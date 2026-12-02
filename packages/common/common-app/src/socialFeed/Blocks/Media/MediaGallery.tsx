@@ -84,9 +84,9 @@ export const MediaGallery = ({
                 file.contentType.startsWith('video') ||
                 file.contentType.startsWith('application/vnd.apple.mpegurl');
 
-              const duration = tryJsonParse<BaseVideoMetadata>(
-                file.descriptorContent || '{}'
-              )?.duration;
+              const duration = isVideo
+                ? tryJsonParse<BaseVideoMetadata>(file.descriptorContent || '{}')?.duration
+                : undefined;
 
               return (
                 <div
