@@ -331,3 +331,11 @@ test('compareAcl', () => {
     { requiredSecurityGroup: SecurityGroupType.Anonymous },
   ]);
 });
+
+test('tryJsonParse recovers single-quoted JSON through sanitizeJson', () => {
+  expect(tryJsonParse("{'a':1}")).toEqual({ a: 1 });
+});
+
+test('tryJsonParse recovers JSON containing a lone backslash', () => {
+  expect(tryJsonParse('{"a":"b\\c"}')).toEqual({ a: 'b\\c' });
+});
