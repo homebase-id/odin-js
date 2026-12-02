@@ -418,10 +418,6 @@ export const getQueryModifiedCursorFromTime = (unixTimeInMs: number) => {
 };
 
 const sanitizeJson = (str: string): string => {
-  const replaceAll = (str: string, find: string, replace: string) => {
-    return str.replace(new RegExp(find, 'g'), replace);
-  };
-
   // Remove BOM if present
   str = str.replace(/^\uFEFF/, '');
 
@@ -433,7 +429,7 @@ const sanitizeJson = (str: string): string => {
   str = str.replace(/'/g, '"');
 
   // Remove or fix improper backslashes
-  str = replaceAll(str, '\\', '\\\\');
+  str = str.replaceAll('\\', '\\\\');
 
   // Remove trailing commas
   str = str.replace(/,(\s*[}\]])/g, '$1');
