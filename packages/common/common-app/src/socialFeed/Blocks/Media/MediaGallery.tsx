@@ -1,5 +1,5 @@
 import { EmbeddedThumb, PayloadDescriptor } from '@homebase-id/js-lib/core';
-import { useState, useRef, useMemo } from 'react';
+import { useState, useRef, useMemo, useCallback } from 'react';
 import { Image } from '../../../media/Image';
 import { getChannelDrive } from '@homebase-id/js-lib/public';
 import { useImageCache } from '@homebase-id/ui-lib';
@@ -47,6 +47,7 @@ export const MediaGallery = ({
   useIntersection(containerRef, () => setIsInView(true));
 
   const [someLoaded, setSomeLoaded] = useState(false);
+  const onNonImageLoad = useCallback(() => setSomeLoaded(true), []);
 
   const slicedFiles = files.length > maxVisible ? files.slice(0, maxVisible) : files;
   const countExcludedFromView = files.length - slicedFiles.length;
@@ -83,9 +84,9 @@ export const MediaGallery = ({
                 file.contentType.startsWith('video') ||
                 file.contentType.startsWith('application/vnd.apple.mpegurl');
 
-              const duration = tryJsonParse<BaseVideoMetadata>(
-                file.descriptorContent || '{}'
-              )?.duration;
+              const duration = isVideo
+                ? tryJsonParse<BaseVideoMetadata>(file.descriptorContent || '{}')?.duration
+                : undefined;
 
               return (
                 <div
@@ -119,6 +120,8 @@ export const MediaGallery = ({
                         targetDrive={getChannelDrive(channelId)}
                         fileId={fileId}
                         file={file}
+                        isCard
+                        onLoad={onNonImageLoad}
                       />
                     )}
 
