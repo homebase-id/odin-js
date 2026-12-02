@@ -168,8 +168,7 @@ export const PostImageDetailCard = ({
                   fileId={postFile.fileId}
                   globalTransitId={postFile.fileMetadata.globalTransitId}
                   file={currentMediaFile}
-                  canDownload={true}
-                  isLegacy={true}
+                  isCard
                 />
               ) : null}
               <ActionButton
