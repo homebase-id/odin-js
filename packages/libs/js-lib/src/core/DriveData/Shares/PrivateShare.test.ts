@@ -206,7 +206,7 @@ const memberReads = async (shares: Awaited<ReturnType<typeof ownerShares>>['writ
   const fileRoute = `/peer/${owner}/drives/${drive.alias}/files/${fileId}`;
   const http = serve(sam, {
     [`GET /peer/${owner}/circles/${circleId}/share-key`]: () => ({
-      sealedKey: shares.members.members[0].sealedKey,
+      sealedKey: shares.members.members[0]?.sealedKey ?? null,
     }),
     [`GET ${fileRoute}/header`]: () => structuredClone(header),
     [`GET ${fileRoute}/payload/pay_key`]: () => ({
@@ -262,6 +262,17 @@ test('a member opens the shared header, its payload and a query page with their 
     url.endsWith(`/circles/${circleId}/share-key`)
   );
   expect(fetched).toHaveLength(1);
+});
+
+test("a query page keeps a shared file whose circle key isn't sealed to the member yet, without content", async () => {
+  const { written } = await ownerShares();
+  const { sam } = await memberReads({ ...written, members: { ...written.members, members: [] } });
+
+  const page = await queryBatchOverPeer(sam, owner, { targetDrive: drive }, undefined, {
+    decrypt: true,
+  });
+  expect(page.searchResults).toHaveLength(1);
+  expect(page.searchResults[0].fileMetadata.appData.content).toBeUndefined();
 });
 
 test('a member with Write edits the file through the share: the same file key, a new IV, no key sent', async () => {

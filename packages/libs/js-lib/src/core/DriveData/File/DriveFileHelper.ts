@@ -8,7 +8,14 @@ import {
   stringifyToQueryParams,
 } from '../../../helpers/DataUtil';
 import { DotYouClient } from '../../DotYouClient';
-import { TargetDrive, SystemFileType, ContentType, HomebaseFile } from './DriveFileTypes';
+import {
+  TargetDrive,
+  SystemFileType,
+  ContentType,
+  EncryptedKeyHeader,
+  KeyHeader,
+  PayloadDescriptor,
+} from './DriveFileTypes';
 import { decryptKeyHeader } from '../SecurityHelpers';
 
 /// Helper methods:
@@ -58,15 +65,21 @@ export const toV2QueryString = (params: Record<string, string | number | boolean
   return queryString ? '?' + queryString : '';
 };
 
+/// A file header the caller already holds, so a client-locked payload read needn't fetch it again
+export interface PayloadFileHeader {
+  fileMetadata: { payloads?: PayloadDescriptor[] };
+  sharedSecretEncryptedKeyHeader: EncryptedKeyHeader | undefined;
+}
+
 /// A client-locked file's payload and thumbnail responses carry no key header: the file key and the payload's IV open them
-export const getPayloadKeyHeader = async (
+export const getPayloadKeyHeader = async <H extends PayloadFileHeader>(
   dotYouClient: DotYouClient,
   targetDrive: TargetDrive,
   payloadKey: string,
   response: AxiosResponse<ArrayBuffer>,
-  getHeader: () => Promise<HomebaseFile | null>,
-  openKeyHeader = (header: HomebaseFile) =>
-    decryptKeyHeader(dotYouClient, header.sharedSecretEncryptedKeyHeader, targetDrive)
+  givenHeader: H | undefined,
+  fetchHeader: () => Promise<H | null>,
+  openKeyHeader?: (header: H) => Promise<KeyHeader>
 ) => {
   if (
     response.headers.payloadencrypted !== 'True' ||
@@ -74,10 +87,15 @@ export const getPayloadKeyHeader = async (
   )
     return undefined;
 
-  const header = await getHeader();
-  if (!header) return undefined;
+  const payloadOf = (header: H | null | undefined) =>
+    header?.fileMetadata.payloads?.find((payload) => payload.key === payloadKey);
+  // A given header without this payload is older than it: fetch the current one
+  const header = payloadOf(givenHeader) ? givenHeader : await fetchHeader();
+  if (!header?.sharedSecretEncryptedKeyHeader) return undefined;
 
-  const fileKey = await openKeyHeader(header);
-  const iv = header.fileMetadata.payloads?.find((payload) => payload.key === payloadKey)?.iv;
+  const fileKey = openKeyHeader
+    ? await openKeyHeader(header)
+    : await decryptKeyHeader(dotYouClient, header.sharedSecretEncryptedKeyHeader, targetDrive);
+  const iv = payloadOf(header)?.iv;
   return { aesKey: fileKey.aesKey, iv: iv ? toUint8Array(iv) : fileKey.iv };
 };

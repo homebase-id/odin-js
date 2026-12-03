@@ -23,6 +23,7 @@ import {
   getThumbBytesByUniqueId,
 } from './File/DriveFileByUniqueIdProvider';
 import { EncryptedKeyHeader, SecurityGroupType, TargetDrive } from './File/DriveFileTypes';
+import { queryBatch } from './Query/DriveQueryService';
 import {
   lockZkDriveKeyHeader,
   openClientLockedKeyHeader,
@@ -233,10 +234,74 @@ const serveUploadedFile = async () => {
     if (range) return bytes(payload.slice(+range[1], +range[1] + +range[2]));
     return bytes(payload);
   });
-  vi.spyOn(dotYouClient, 'createAxiosClient').mockReturnValue({ get } as unknown as ReturnType<
+  // A deposit sealed to a key this device doesn't hold, beside the file it can open
+  const unopenable = {
+    ...structuredClone(header),
+    fileId: 'deposit',
+    sharedSecretEncryptedKeyHeader: { ...header.sharedSecretEncryptedKeyHeader, type: 'sealed' },
+  };
+  const post = vi.fn(async () => ({
+    data: { searchResults: [structuredClone(header), unopenable] },
+  }));
+  vi.spyOn(dotYouClient, 'createAxiosClient').mockReturnValue({
+    get,
+    post,
+  } as unknown as ReturnType<DotYouClient['createAxiosClient']>);
+  return { get, header };
+};
+
+test('a query page keeps a deposit this device can not open, without content, and decrypts the rest', async () => {
+  await serveUploadedFile();
+
+  const page = await queryBatch(dotYouClient, { targetDrive: zkDrive }, undefined, {
+    decrypt: true,
+  });
+  expect(
+    page.searchResults.map((file) => [file.fileId, file.fileMetadata.appData.content])
+  ).toEqual([
+    [fileId, '{"note":"secret"}'],
+    ['deposit', undefined],
+  ]);
+});
+
+test("a drive's own file that doesn't open with its key still fails the read: that is no deposit to skip", async () => {
+  const { header } = await serveUploadedFile();
+  header.sharedSecretEncryptedKeyHeader = {
+    ...(await lockZkDriveKeyHeader(
+      { iv: getRandom16ByteArray(), aesKey: getRandom16ByteArray() },
+      getRandom16ByteArray()
+    )),
+    type: 'zkDrive',
+  };
+  const post = vi.fn(async () => ({ data: { searchResults: [header] } }));
+  vi.spyOn(dotYouClient, 'createAxiosClient').mockReturnValue({ post } as unknown as ReturnType<
     DotYouClient['createAxiosClient']
   >);
-};
+
+  await expect(
+    queryBatch(dotYouClient, { targetDrive: zkDrive }, undefined, { decrypt: true })
+  ).rejects.toThrow();
+});
+
+test('a payload read given the header the caller holds fetches no header', async () => {
+  const { get, header } = await serveUploadedFile();
+  const headerReads = () =>
+    get.mock.calls.map(([url]) => url).filter((url) => url.endsWith('/header')).length;
+
+  const read = await getPayloadBytes(dotYouClient, zkDrive, fileId, 'pay_key', {
+    header: header as never,
+  });
+  expect(byteArrayToString(read!.bytes)).toBe(payloadText);
+  expect(headerReads()).toBe(0);
+
+  // A given header without the payload is older than it: the current one is fetched
+  const older = { ...header, fileMetadata: { ...header.fileMetadata, payloads: [] } };
+  const again = await getPayloadBytes(dotYouClient, zkDrive, fileId, 'pay_key', {
+    header: older as never,
+  });
+  expect(byteArrayToString(again!.bytes)).toBe(payloadText);
+  expect(headerReads()).toBe(1);
+});
 
 test('a file on a zero-knowledge drive reads back: header, payload, a range of it, and a thumbnail', async () => {
   await serveUploadedFile();

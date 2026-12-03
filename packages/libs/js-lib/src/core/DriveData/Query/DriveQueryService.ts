@@ -9,7 +9,7 @@ import {
 } from '../Drive/DriveTypes';
 import { SystemFileType, TargetDrive } from '../File/DriveFileTypes';
 import { AxiosError, AxiosRequestConfig } from 'axios';
-import { decryptJsonContent, decryptKeyHeader } from '../SecurityHelpers';
+import { decryptJsonContent, getZkDriveKey, openKeyHeader } from '../SecurityHelpers';
 
 interface GetBatchRequestV2 {
   queryParams: Omit<FileQueryParams, 'targetDrive'>;
@@ -58,22 +58,31 @@ const decryptBatchResults = async <R>(
   dotYouClient: DotYouClient,
   targetDrive: TargetDrive,
   data: R
-): Promise<R> => ({
-  ...data,
-  searchResults: await Promise.all(
-    (data as QueryBatchResponseWithDeletedResults | QueryBatchResponse).searchResults.map(
-      async (dsr) => {
-        const keyheader = dsr.fileMetadata.isEncrypted
-          ? await decryptKeyHeader(dotYouClient, dsr.sharedSecretEncryptedKeyHeader, targetDrive)
-          : undefined;
+): Promise<R> => {
+  // The page's files share a drive: its keys are opened once, and only for a client-locked file
+  let driveKeys: ReturnType<typeof getZkDriveKey> | undefined;
+  const getDriveKeys = () => (driveKeys ??= getZkDriveKey(targetDrive));
 
-        dsr.fileMetadata.appData.content = await decryptJsonContent(dsr.fileMetadata, keyheader);
+  return {
+    ...data,
+    searchResults: await Promise.all(
+      (data as QueryBatchResponseWithDeletedResults | QueryBatchResponse).searchResults.map(
+        async (dsr) => {
+          const keyheader = dsr.fileMetadata.isEncrypted
+            ? await openKeyHeader(dotYouClient, getDriveKeys, dsr)
+            : undefined;
+          // A file this device can't open stays in the page, without content
+          dsr.fileMetadata.appData.content =
+            keyheader === null
+              ? (undefined as unknown as string)
+              : await decryptJsonContent(dsr.fileMetadata, keyheader);
 
-        return dsr;
-      }
-    )
-  ),
-});
+          return dsr;
+        }
+      )
+    ),
+  };
+};
 
 /// Always a POST: V2's query body is shared-secret encrypted
 export const queryBatch = async <

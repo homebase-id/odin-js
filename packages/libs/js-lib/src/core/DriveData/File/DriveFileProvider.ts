@@ -15,7 +15,8 @@ import {
   decryptChunkedBytesResponse,
   decryptBytesResponse,
   decryptLocalContent,
-  isClientLocked,
+  getZkDriveKey,
+  openKeyHeader,
 } from '../SecurityHelpers';
 import {
   getCacheKey,
@@ -24,6 +25,7 @@ import {
   getRangePath,
   toV2QueryString,
   getPayloadKeyHeader,
+  PayloadFileHeader,
 } from './DriveFileHelper';
 import { assertIfDefined, tryJsonParse } from '../../../helpers/DataUtil';
 import { DEFAULT_PAYLOAD_KEY } from '../../constants';
@@ -142,6 +144,7 @@ export const getPayloadAsJson = async <T>(
     systemFileType?: SystemFileType;
     axiosConfig?: AxiosRequestConfig;
     lastModified?: number;
+    header?: PayloadFileHeader;
   }
 ): Promise<T | null> => {
   const { systemFileType, lastModified } = options ?? { systemFileType: 'Standard' };
@@ -151,6 +154,7 @@ export const getPayloadAsJson = async <T>(
     decrypt: true,
     axiosConfig: options?.axiosConfig,
     lastModified,
+    header: options?.header,
   }).then((bytes) => parseBytesToObject<T>(bytes));
 };
 
@@ -166,6 +170,7 @@ export const getPayloadBytes = async (
     decrypt?: boolean;
     lastModified?: number;
     axiosConfig?: AxiosRequestConfig;
+    header?: PayloadFileHeader;
   }
 ): Promise<{ bytes: Uint8Array; contentType: ContentType } | null> => {
   assertIfDefined('DotYouClient', dotYouClient);
@@ -196,7 +201,7 @@ export const getPayloadBytes = async (
     .then(async (response) => {
       if (!response.data || !response.data.byteLength) return null;
       const payloadKeyHeader = decrypt
-        ? await getPayloadKeyHeader(dotYouClient, targetDrive, key, response, () =>
+        ? await getPayloadKeyHeader(dotYouClient, targetDrive, key, response, options?.header, () =>
             getFileHeaderBytes(dotYouClient, targetDrive, fileId, {
               decrypt: false,
               systemFileType,
@@ -244,6 +249,7 @@ export const getThumbBytes = async (
     systemFileType?: SystemFileType;
     lastModified?: number;
     axiosConfig?: AxiosRequestConfig;
+    header?: PayloadFileHeader;
   }
 ): Promise<{ bytes: Uint8Array; contentType: ImageContentType } | null> => {
   assertIfDefined('DotYouClient', dotYouClient);
@@ -273,11 +279,17 @@ export const getThumbBytes = async (
         bytes: await decryptBytesResponse(
           dotYouClient,
           response,
-          await getPayloadKeyHeader(dotYouClient, targetDrive, payloadKey, response, () =>
-            getFileHeaderBytes(dotYouClient, targetDrive, fileId, {
-              decrypt: false,
-              systemFileType,
-            })
+          await getPayloadKeyHeader(
+            dotYouClient,
+            targetDrive,
+            payloadKey,
+            response,
+            options?.header,
+            () =>
+              getFileHeaderBytes(dotYouClient, targetDrive, fileId, {
+                decrypt: false,
+                systemFileType,
+              })
           )
         ),
         contentType: `${response.headers.decryptedcontenttype}` as ImageContentType,
@@ -336,23 +348,6 @@ export const getTransferHistory = async (
     });
 };
 
-// A client-locked key header this device can't open reads as no content
-const openKeyHeader = (
-  dotYouClient: DotYouClient,
-  targetDrive: TargetDrive,
-  dsr: Parameters<typeof isClientLocked>[0] & {
-    sharedSecretEncryptedKeyHeader: EncryptedKeyHeader | undefined;
-  }
-) =>
-  decryptKeyHeader(
-    dotYouClient,
-    dsr.sharedSecretEncryptedKeyHeader as EncryptedKeyHeader,
-    targetDrive
-  ).catch((error) => {
-    if (isClientLocked(dsr)) return null;
-    throw error;
-  });
-
 export const getContentFromHeader = async <T>(
   dotYouClient: DotYouClient,
   targetDrive: TargetDrive,
@@ -368,7 +363,7 @@ export const getContentFromHeader = async <T>(
   const { fileId, fileMetadata } = dsr;
 
   const keyHeader = fileMetadata.isEncrypted
-    ? await openKeyHeader(dotYouClient, targetDrive, dsr)
+    ? await openKeyHeader(dotYouClient, () => getZkDriveKey(targetDrive), dsr)
     : undefined;
   if (keyHeader === null) return null;
 
@@ -429,6 +424,7 @@ export const getContentFromHeaderOrPayload = async <T>(
     return await getPayloadAsJson<T>(dotYouClient, targetDrive, fileId, DEFAULT_PAYLOAD_KEY, {
       systemFileType: dsr.fileSystemType || systemFileType,
       lastModified: payloadDescriptor?.lastModified,
+      header: dsr,
     });
   }
 };
@@ -451,7 +447,7 @@ export const getLocalContentFromHeader = async <T>(
   }
 
   const keyHeader = fileMetadata.isEncrypted
-    ? await openKeyHeader(dotYouClient, targetDrive, dsr)
+    ? await openKeyHeader(dotYouClient, () => getZkDriveKey(targetDrive), dsr)
     : undefined;
   if (keyHeader === null) return null;
 

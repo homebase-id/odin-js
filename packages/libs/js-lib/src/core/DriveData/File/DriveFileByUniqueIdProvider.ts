@@ -174,7 +174,7 @@ export const getPayloadBytesByUniqueId = async (
     .then(async (response) => {
       if (!response.data) return null;
       const payloadKeyHeader = decrypt
-        ? await getPayloadKeyHeader(dotYouClient, targetDrive, key, response, () =>
+        ? await getPayloadKeyHeader(dotYouClient, targetDrive, key, response, undefined, () =>
             getFileHeaderBytesByUniqueId(dotYouClient, targetDrive, uniqueId, {
               decrypt: false,
               systemFileType,
@@ -251,11 +251,17 @@ export const getThumbBytesByUniqueId = async (
         bytes: await decryptBytesResponse(
           dotYouClient,
           response,
-          await getPayloadKeyHeader(dotYouClient, targetDrive, payloadKey, response, () =>
-            getFileHeaderBytesByUniqueId(dotYouClient, targetDrive, uniqueId, {
-              decrypt: false,
-              systemFileType,
-            })
+          await getPayloadKeyHeader(
+            dotYouClient,
+            targetDrive,
+            payloadKey,
+            response,
+            undefined,
+            () =>
+              getFileHeaderBytesByUniqueId(dotYouClient, targetDrive, uniqueId, {
+                decrypt: false,
+                systemFileType,
+              })
           )
         ),
         contentType: `${response.headers.decryptedcontenttype}` as ImageContentType,

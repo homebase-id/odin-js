@@ -2,6 +2,7 @@ import { DotYouClient } from '../../core/DotYouClient';
 import { AxiosResponse } from 'axios';
 import {
   ContentType,
+  HomebaseFile,
   ImageContentType,
   SystemFileType,
   TargetDrive,
@@ -40,11 +41,12 @@ const peerPayloadKeyHeader = (
   systemFileType: SystemFileType | undefined,
   response: AxiosResponse<ArrayBuffer>
 ) =>
-  getPayloadKeyHeader(
+  getPayloadKeyHeader<HomebaseFile>(
     dotYouClient,
     targetDrive,
     payloadKey,
     response,
+    undefined,
     () =>
       getAxiosClientV2(dotYouClient, systemFileType)
         .get(`${fileRoute}/header`)

@@ -464,6 +464,23 @@ export const clientLockKeyHeader = async (
   return undefined;
 };
 
+/** null for a client-locked key header this device can't open, so one such file can't fail a whole read */
+export const openKeyHeader = async (
+  dotYouClient: DotYouClient,
+  getDriveKeys: () => Promise<ClientLockKeys | null | undefined>,
+  file: FileWithKeyHeader
+) => {
+  const keyHeader = file.sharedSecretEncryptedKeyHeader as EncryptedKeyHeader | undefined;
+  if (!keyHeader) return null;
+  if (!isClientLocked(file)) return decryptKeyHeader(dotYouClient, keyHeader);
+
+  const keys = await getDriveKeys();
+  if (!keys) return null;
+  const opening = openClientLockedKeyHeader(keyHeader, keys);
+  // A deposit is someone else's write: one this device can't open (no write-only key, an older key) is skipped
+  return isDeposit(file) ? opening.catch(() => null) : opening;
+};
+
 export const decryptKeyHeader = async (
   dotYouClient: DotYouClient,
   encryptedKeyHeader: EncryptedKeyHeader | KeyHeader,

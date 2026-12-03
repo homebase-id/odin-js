@@ -46,6 +46,7 @@ export {
   setZkKeyStorage,
 } from './DriveData/SecurityHelpers';
 export type { ClientLockKeys, ClientLockOptions, ZkKeyStorage } from './DriveData/SecurityHelpers';
+export type { PayloadFileHeader } from './DriveData/File/DriveFileHelper';
 export * from './DriveData/Shares/ShareKeys';
 export * from './DriveData/Shares/ShareProvider';
 
