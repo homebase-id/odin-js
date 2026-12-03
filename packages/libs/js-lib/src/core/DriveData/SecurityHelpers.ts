@@ -1,5 +1,5 @@
 import { AxiosResponse } from 'axios';
-import { DotYouClient } from '../DotYouClient';
+import { ApiType, DotYouClient } from '../DotYouClient';
 
 import { cbcEncrypt, streamEncryptWithCbc, cbcDecrypt } from '../../helpers/AesEncrypt';
 import {
@@ -9,10 +9,14 @@ import {
   byteArrayToString,
   splitSharedSecretEncryptedKeyHeader,
   mergeByteArrays,
+  drivesEqual,
+  uint8ArrayToBase64,
 } from '../../helpers/DataUtil';
-import { EncryptedKeyHeader, FileMetadata, KeyHeader } from './File/DriveFileTypes';
+import { EncryptedKeyHeader, FileMetadata, KeyHeader, TargetDrive } from './File/DriveFileTypes';
 import { getSecuredBlob, streamToByteArray } from '../../helpers/BlobHelpers';
-import { zkUnseal } from '../../auth/providers/ZeroKnowledgeKeys';
+import { zkOpen, zkUnseal } from '../../auth/providers/ZeroKnowledgeKeys';
+import { getSecurityContext } from '../SecurityData/SecurityProvider';
+import { DriveGrant } from '../../network/circle/CircleDataTypes';
 const OdinBlob: typeof Blob =
   (typeof window !== 'undefined' && 'CustomBlob' in window && (window.CustomBlob as typeof Blob)) ||
   Blob;
@@ -328,6 +332,81 @@ export const openClientLockedKeyHeader = async (
   }
 
   throw new Error('Not a client-locked key header');
+};
+
+/** Where an app keeps its zero-knowledge keys, protected at rest as it sees fit; calls apply in order. */
+export interface ZkKeyStorage {
+  get(name: string): Promise<string | null | undefined>;
+  set(name: string, value: string): Promise<void>;
+  remove(name: string): Promise<void>;
+}
+
+const ZK_APP_KEY = 'zk-app-key';
+const ZK_DRIVES = 'zk-drives';
+
+let zkKeyStorage: ZkKeyStorage | undefined;
+// Bumped by every clear and refresh: only the latest refresh writes, and none after a sign-out
+let zkKeysGeneration = 0;
+
+export const setZkKeyStorage = (storage: ZkKeyStorage) => {
+  zkKeyStorage = storage;
+};
+
+const zkStorage = () => {
+  if (!zkKeyStorage) throw new Error('No zero-knowledge key storage: call setZkKeyStorage first');
+  return zkKeyStorage;
+};
+
+export const saveZkAppKey = (appKey: Uint8Array) =>
+  zkStorage().set(ZK_APP_KEY, uint8ArrayToBase64(appKey));
+
+export const clearZkKeys = async () => {
+  zkKeysGeneration++;
+  await zkKeyStorage?.remove(ZK_APP_KEY);
+  await zkKeyStorage?.remove(ZK_DRIVES);
+};
+
+/** Keeps the locked keys of the app's zero-knowledge drives from `GET /auth/context`, at start and after a sign-in. */
+export const refreshZkDriveKeys = async (dotYouClient: DotYouClient) => {
+  // Only an app's own grants carry its zero-knowledge drives; any other context would wipe them
+  if (dotYouClient.getType() !== ApiType.App) return;
+  const generation = ++zkKeysGeneration;
+  const context = await getSecurityContext(dotYouClient);
+  const drives = context.permissionContext.permissionGroups
+    .flatMap((group) => group.driveGrants ?? [])
+    .filter((grant) => grant.isZeroKnowledge);
+  if (generation === zkKeysGeneration) await zkStorage().set(ZK_DRIVES, JSON.stringify(drives));
+};
+
+/**
+ * A drive of the signed-in identity's: undefined when it isn't zero knowledge (the shared secret opens it), null when
+ * this device can't open it (no app key, or no copy of the drive's key for the app yet: sign in again with `zkAppKey`).
+ */
+export const getZkDriveKey = async (
+  targetDrive: TargetDrive
+): Promise<ClientLockKeys | null | undefined> => {
+  if (!zkKeyStorage) return undefined;
+  const drives: DriveGrant[] = JSON.parse((await zkKeyStorage.get(ZK_DRIVES)) || '[]');
+  const zkDrive = drives.find((d) => drivesEqual(d.permissionedDrive.drive, targetDrive));
+  if (!zkDrive) return undefined;
+
+  const appKey = await zkKeyStorage.get(ZK_APP_KEY);
+  if (!appKey || !zkDrive.zkAppKeyEncryptedStorageKey) return null;
+
+  const driveKey = await zkOpen(
+    zkDrive.zkAppKeyEncryptedStorageKey,
+    base64ToUint8Array(appKey)
+  ).catch(() => undefined);
+  if (!driveKey) return null;
+
+  return {
+    driveKey,
+    writeOnlyPrivateKey: zkDrive.zkStorageKeyEncryptedWriteOnlyPrivateKey
+      ? await zkOpen(zkDrive.zkStorageKeyEncryptedWriteOnlyPrivateKey, driveKey).catch(
+          () => undefined
+        )
+      : undefined,
+  };
 };
 
 export const decryptKeyHeader = async (

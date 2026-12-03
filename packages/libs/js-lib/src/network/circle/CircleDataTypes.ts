@@ -208,6 +208,11 @@ export interface DriveGrant {
    * DriveGrantRequest and carry no such flag, so it is optional.
    */
   hasStorageKey?: boolean;
+
+  // On an app's grant of a zero-knowledge drive; the two keys only once the app has a copy
+  isZeroKnowledge?: boolean;
+  zkAppKeyEncryptedStorageKey?: string | null;
+  zkStorageKeyEncryptedWriteOnlyPrivateKey?: string | null;
 }
 
 export interface AcceptRequestHeader {
