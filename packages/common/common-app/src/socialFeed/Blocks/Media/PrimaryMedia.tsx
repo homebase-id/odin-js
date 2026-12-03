@@ -129,6 +129,7 @@ interface BaseBoringFileProps {
   onLoad?: () => void;
   isLegacy?: boolean;
   isPreview?: boolean;
+  isCard?: boolean;
 }
 
 interface BoringFilePayloadProps extends BaseBoringFileProps {
@@ -157,6 +158,7 @@ export const BoringFile = ({
   onLoad,
   isLegacy,
   isPreview,
+  isCard,
 }: BoringFileProps) => {
   const contentType =
     (file as NewPayloadDescriptor)?.pendingFile?.type ||
@@ -186,6 +188,54 @@ export const BoringFile = ({
   }, [onLoad]);
 
   if (!file) return null;
+
+  if (isCard) {
+    const cardName = file.descriptorContent || file.key || contentType;
+    const isPdf = contentType.includes('pdf');
+    // Open the blank tab synchronously, the click gesture is gone after the await
+    const doOpen = async () => {
+      if (!isPdf) return doDownload(await fetchFile());
+      const tab = window.open('', '_blank');
+      const url = await fetchFile();
+      if (tab && url) tab.location.href = url;
+      else tab?.close();
+    };
+
+    return (
+      <div
+        className={`flex h-full w-full items-center justify-center bg-surface-container-high p-3 ${className || ''}`}
+      >
+        <div
+          className="flex w-full max-w-sm cursor-pointer flex-col items-center gap-2 rounded-lg border border-border bg-background p-3 text-center text-foreground"
+          onClick={(e) => {
+            e.stopPropagation();
+            doOpen();
+          }}
+          role="button"
+          aria-label={`${t('Open')} ${cardName}`}
+        >
+          <ExtensionThumbnail contentType={contentType} className="h-12 w-12 text-foreground/60" />
+          <div className="w-full min-w-0">
+            <div className="line-clamp-2 break-all text-sm font-medium">{cardName}</div>
+            {byteSize ? (
+              <div className="text-xs text-muted-foreground">{bytesToSize(byteSize)}</div>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            data-action="download"
+            onClick={async (e) => {
+              e.stopPropagation();
+              doDownload(await fetchFile());
+            }}
+            className="inline-flex items-center gap-2 rounded-md border border-border px-2 py-1 text-sm hover:bg-muted"
+          >
+            <Download className="h-4 w-4" /> {t('Download')}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   // Legacy preview-style UI (large square tile with centered icon/text)
   if (isLegacy) {
