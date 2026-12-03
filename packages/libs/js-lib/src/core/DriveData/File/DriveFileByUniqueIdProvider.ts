@@ -174,14 +174,14 @@ export const getPayloadBytesByUniqueId = async (
     )
     .then(async (response) => {
       if (!response.data) return null;
-      const { keyHeader: payloadKeyHeader, payloadSize } = decrypt
+      const payloadInfo = decrypt
         ? await getPayloadKey(dotYouClient, targetDrive, key, response, undefined, () =>
             getFileHeaderBytesByUniqueId(dotYouClient, targetDrive, uniqueId, {
               decrypt: false,
               systemFileType,
             })
           )
-        : {};
+        : undefined;
       return {
         bytes: !decrypt
           ? new Uint8Array(response.data)
@@ -192,8 +192,8 @@ export const getPayloadBytesByUniqueId = async (
                   response,
                   startOffset,
                   updatedChunkStart,
-                  payloadKeyHeader,
-                  rangeReachesEnd(response, updatedChunkStart, length, payloadSize)
+                  payloadInfo?.keyHeader,
+                  rangeReachesEnd(response, updatedChunkStart, length, payloadInfo?.payloadSize)
                 )
               ).slice(
                 0,
@@ -201,7 +201,7 @@ export const getPayloadBytesByUniqueId = async (
                   ? chunkEnd - chunkStart
                   : undefined
               )
-            : await decryptBytesResponse(dotYouClient, response, payloadKeyHeader),
+            : await decryptBytesResponse(dotYouClient, response, payloadInfo?.keyHeader),
 
         contentType: `${response.headers.decryptedcontenttype}` as ContentType,
       };

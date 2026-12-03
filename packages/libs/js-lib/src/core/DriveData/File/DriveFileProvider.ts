@@ -201,14 +201,14 @@ export const getPayloadBytes = async (
     )
     .then(async (response) => {
       if (!response.data || !response.data.byteLength) return null;
-      const { keyHeader: payloadKeyHeader, payloadSize } = decrypt
+      const payloadInfo = decrypt
         ? await getPayloadKey(dotYouClient, targetDrive, key, response, options?.header, () =>
             getFileHeaderBytes(dotYouClient, targetDrive, fileId, {
               decrypt: false,
               systemFileType,
             })
           )
-        : {};
+        : undefined;
       return {
         bytes: !decrypt
           ? new Uint8Array(response.data)
@@ -219,8 +219,8 @@ export const getPayloadBytes = async (
                   response,
                   startOffset,
                   updatedChunkStart,
-                  payloadKeyHeader,
-                  rangeReachesEnd(response, updatedChunkStart, length, payloadSize)
+                  payloadInfo?.keyHeader,
+                  rangeReachesEnd(response, updatedChunkStart, length, payloadInfo?.payloadSize)
                 )
               ).slice(
                 0,
@@ -228,7 +228,7 @@ export const getPayloadBytes = async (
                   ? chunkEnd - chunkStart
                   : undefined
               )
-            : await decryptBytesResponse(dotYouClient, response, payloadKeyHeader),
+            : await decryptBytesResponse(dotYouClient, response, payloadInfo?.keyHeader),
 
         contentType: `${response.headers.decryptedcontenttype}` as ContentType,
       };

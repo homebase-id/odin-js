@@ -69,7 +69,7 @@ export const rangeReachesEnd = (
 ) =>
   !length ||
   response.data.byteLength < length ||
-  (payloadSize !== undefined && updatedChunkStart + response.data.byteLength >= payloadSize);
+  (payloadSize !== undefined && updatedChunkStart + response.data.byteLength === payloadSize);
 
 /// A query string for a V2 payload or thumb read, which carries it unencrypted; undefined values are left out
 export const toV2QueryString = (params: Record<string, string | number | boolean | undefined>) => {
