@@ -10,7 +10,6 @@ import {
   splitSharedSecretEncryptedKeyHeader,
   mergeByteArrays,
   drivesEqual,
-  tryJsonParse,
   uint8ArrayToBase64,
 } from '../../helpers/DataUtil';
 import { EncryptedKeyHeader, FileMetadata, KeyHeader, TargetDrive } from './File/DriveFileTypes';
@@ -360,22 +359,12 @@ export const clearZkKeys = async () => {
   await zkKeyStorage?.remove(ZK_DRIVES);
 };
 
-type ZkDrive = Pick<
-  DriveGrant,
-  'zkAppKeyEncryptedStorageKey' | 'zkStorageKeyEncryptedWriteOnlyPrivateKey'
-> & { drive: TargetDrive };
-
 /** Keeps the locked keys of the app's zero-knowledge drives from `GET /auth/context`, at start and after a sign-in. */
 export const refreshZkDriveKeys = async (dotYouClient: DotYouClient) => {
   const context = await getSecurityContext(dotYouClient);
-  const drives: ZkDrive[] = context.permissionContext.permissionGroups
+  const drives = context.permissionContext.permissionGroups
     .flatMap((group) => group.driveGrants ?? [])
-    .filter((grant) => grant.isZeroKnowledge)
-    .map((grant) => ({
-      drive: grant.permissionedDrive.drive,
-      zkAppKeyEncryptedStorageKey: grant.zkAppKeyEncryptedStorageKey,
-      zkStorageKeyEncryptedWriteOnlyPrivateKey: grant.zkStorageKeyEncryptedWriteOnlyPrivateKey,
-    }));
+    .filter((grant) => grant.isZeroKnowledge);
   await zkStorage().set(ZK_DRIVES, JSON.stringify(drives));
 };
 
@@ -387,8 +376,8 @@ export const getZkDriveKey = async (
   targetDrive: TargetDrive
 ): Promise<ClientLockKeys | null | undefined> => {
   if (!zkKeyStorage) return undefined;
-  const drives = tryJsonParse<ZkDrive[]>((await zkKeyStorage.get(ZK_DRIVES)) || '[]');
-  const zkDrive = drives.find((d) => drivesEqual(d.drive, targetDrive));
+  const drives: DriveGrant[] = JSON.parse((await zkKeyStorage.get(ZK_DRIVES)) || '[]');
+  const zkDrive = drives.find((d) => drivesEqual(d.permissionedDrive.drive, targetDrive));
   if (!zkDrive) return undefined;
 
   const appKey = await zkKeyStorage.get(ZK_APP_KEY);

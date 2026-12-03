@@ -10,7 +10,7 @@ import {
   parseAppCircleRequest,
 } from './AuthenticationProvider';
 import { createEccPair, exportEccPublicKey, getEccSharedSecret } from './EccKeyProvider';
-import { zkSeal } from './ZeroKnowledgeKeys';
+import { sealAppKeyToSignIn } from './ZeroKnowledgeKeys';
 
 const drive = {
   alias: '9ff813aff2d61e2f9b9db189e72d1a11',
@@ -89,29 +89,30 @@ afterEach(() => {
 
 // odin-core SelectiveShareKeyVectorTests' AppZkK, 0x40..0x4f
 const APP_ZK_KEY = 'QEFCQ0RFRkdISUpLTE1OTw==';
+const sealAppZkKey = (publicKey: string) =>
+  sealAppKeyToSignIn(base64ToUint8Array(APP_ZK_KEY), publicKey);
 
-/** The identity's side of a sign-in: the token response for this app's key pair, sealed as odin-core seals it. */
-const signIn = async (sealAppKey?: (appPublicKeyJwk: string) => Promise<string>) => {
+const base64 = (text: string) => uint8ArrayToBase64(stringToUint8Array(text));
+
+/** A sign-in against a mocked token exchange; the identity seals the app key to `public_key` as sent. */
+const signIn = async (sealAppKey?: (publicKey: string) => Promise<string>) => {
   vi.stubGlobal('window', { crypto });
   const app = await createEccPair();
   const identity = await createEccPair();
   const salt = uint8ArrayToBase64(crypto.getRandomValues(new Uint8Array(16)));
-  const appPublicKeyJwk = await exportEccPublicKey(app.publicKey);
   const exchanged = new Uint8Array(
     await getEccSharedSecret(identity.privateKey, app.publicKey, salt)
   );
   const iv = crypto.getRandomValues(new Uint8Array(12));
+  const seal = async (text: string) =>
+    uint8ArrayToBase64(await gcmEncrypt(stringToUint8Array(text), iv, exchanged));
   const token = {
-    base64ClientAuthTokenCipher: uint8ArrayToBase64(
-      await gcmEncrypt(stringToUint8Array('token'), iv, exchanged)
-    ),
+    base64ClientAuthTokenCipher: await seal('token'),
     base64ClientAuthTokenIv: uint8ArrayToBase64(iv),
-    base64SharedSecretCipher: uint8ArrayToBase64(
-      await gcmEncrypt(stringToUint8Array('secret'), iv, exchanged)
-    ),
+    base64SharedSecretCipher: await seal('secret'),
     base64SharedSecretIv: uint8ArrayToBase64(iv),
     cipher: 'aes-gcm',
-    zkAppKey: await sealAppKey?.(appPublicKeyJwk),
+    zkAppKey: await sealAppKey?.(base64(await exportEccPublicKey(app.publicKey))),
   };
   vi.spyOn(DotYouClient.prototype, 'createAxiosClient').mockReturnValue({
     post: async () => ({ data: token }),
@@ -120,28 +121,28 @@ const signIn = async (sealAppKey?: (appPublicKeyJwk: string) => Promise<string>)
   return finalizeAuthentication(
     'frodo.dotyou.cloud',
     app.privateKey,
-    uint8ArrayToBase64(stringToUint8Array(await exportEccPublicKey(identity.publicKey))),
+    base64(await exportEccPublicKey(identity.publicKey)),
     salt
   );
 };
 
 test("a token with zkAppKey gives the app's zero-knowledge key, opened with the sign-in's private key", async () => {
-  const result = await signIn((jwk) => zkSeal(base64ToUint8Array(APP_ZK_KEY), jwk));
+  const result = await signIn(sealAppZkKey);
   expect(uint8ArrayToBase64(result.zkAppKey as Uint8Array)).toBe(APP_ZK_KEY);
-  expect(result.clientAuthToken).toBe(uint8ArrayToBase64(stringToUint8Array('token')));
+  expect(result.clientAuthToken).toBe(base64('token'));
 });
 
 test('a token without zkAppKey signs in as before, with no zero-knowledge key', async () => {
   expect(await signIn()).toEqual({
-    clientAuthToken: uint8ArrayToBase64(stringToUint8Array('token')),
-    sharedSecret: uint8ArrayToBase64(stringToUint8Array('secret')),
+    clientAuthToken: base64('token'),
+    sharedSecret: base64('secret'),
     zkAppKey: undefined,
   });
 });
 
 test('a zkAppKey that does not open still signs in, with no zero-knowledge key', async () => {
-  const anotherKey = await exportEccPublicKey((await createEccPair()).publicKey);
-  const result = await signIn(() => zkSeal(base64ToUint8Array(APP_ZK_KEY), anotherKey));
+  const anotherKey = base64(await exportEccPublicKey((await createEccPair()).publicKey));
+  const result = await signIn(() => sealAppZkKey(anotherKey));
   expect(result.zkAppKey).toBeUndefined();
-  expect(result.sharedSecret).toBe(uint8ArrayToBase64(stringToUint8Array('secret')));
+  expect(result.sharedSecret).toBe(base64('secret'));
 });

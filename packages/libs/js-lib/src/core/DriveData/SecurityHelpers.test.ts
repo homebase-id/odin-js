@@ -1,4 +1,4 @@
-import { expect, test, vi } from 'vitest';
+import { beforeEach, expect, test, vi } from 'vitest';
 import { base64ToUint8Array, uint8ArrayToBase64 } from '../../helpers/DataUtil';
 import { sealKeyId, readSealKeyId, zkLock } from '../../auth/providers/ZeroKnowledgeKeys';
 import { ApiType, DotYouClient } from '../DotYouClient';
@@ -94,23 +94,23 @@ const otherDrive = {
   type: '8f448716e34cedf9014145e043ca6612',
 };
 
-const zkKeyStorage = () => {
-  const stored = new Map<string, string>();
+const stored = new Map<string, string>();
+beforeEach(async () => {
+  stored.clear();
   setZkKeyStorage({
     get: async (name) => stored.get(name),
     set: async (name, value) => void stored.set(name, value),
     remove: async (name) => void stored.delete(name),
   });
-  return stored;
-};
+  await saveZkAppKey(base64ToUint8Array(appZkKey));
+});
 
 /** The app's grants as `GET /auth/context` returns them: a zero-knowledge drive and an ordinary one. */
 const refreshWith = async (zkGrant: Record<string, unknown>) => {
   const dotYouClient = new DotYouClient({ api: ApiType.App, hostIdentity: 'frodo.dotyou.cloud' });
-  const calls: string[] = [];
   vi.spyOn(dotYouClient, 'createAxiosClient').mockReturnValue({
     get: async (url: string) => {
-      calls.push(url);
+      expect(url).toBe('/auth/context');
       return {
         data: {
           caller: {},
@@ -118,10 +118,7 @@ const refreshWith = async (zkGrant: Record<string, unknown>) => {
             permissionGroups: [
               {
                 driveGrants: [
-                  {
-                    permissionedDrive: { drive: otherDrive, permission: 'read' },
-                    hasStorageKey: true,
-                  },
+                  { permissionedDrive: { drive: otherDrive, permission: 'read' } },
                   {
                     permissionedDrive: { drive: zkDrive, permission: 'read' },
                     isZeroKnowledge: true,
@@ -136,7 +133,6 @@ const refreshWith = async (zkGrant: Record<string, unknown>) => {
     },
   } as unknown as ReturnType<DotYouClient['createAxiosClient']>);
   await refreshZkDriveKeys(dotYouClient);
-  return calls;
 };
 
 const lockedGrant = async () => ({
@@ -151,9 +147,7 @@ const lockedGrant = async () => ({
 });
 
 test("a zero-knowledge drive's keys open with the app key, and open its key headers", async () => {
-  zkKeyStorage();
-  await saveZkAppKey(base64ToUint8Array(appZkKey));
-  expect(await refreshWith(await lockedGrant())).toEqual(['/auth/context']);
+  await refreshWith(await lockedGrant());
 
   const keys = await getZkDriveKey(zkDrive);
   expect(uint8ArrayToBase64(keys?.driveKey as Uint8Array)).toBe(driveKey);
@@ -172,8 +166,6 @@ test("a zero-knowledge drive's keys open with the app key, and open its key head
 });
 
 test('an ordinary drive has no zero-knowledge keys: its files open as before', async () => {
-  zkKeyStorage();
-  await saveZkAppKey(base64ToUint8Array(appZkKey));
   await refreshWith(await lockedGrant());
 
   expect(await getZkDriveKey(otherDrive)).toBeUndefined();
@@ -181,7 +173,7 @@ test('an ordinary drive has no zero-knowledge keys: its files open as before', a
 });
 
 test('with no app key (a token without zkAppKey) a zero-knowledge drive reads as locked, not a crash', async () => {
-  zkKeyStorage();
+  stored.clear();
   await refreshWith(await lockedGrant());
 
   expect(await getZkDriveKey(zkDrive)).toBeNull();
@@ -189,9 +181,6 @@ test('with no app key (a token without zkAppKey) a zero-knowledge drive reads as
 });
 
 test('a zero-knowledge drive the app has no copy for, or one locked with another app key, reads as locked', async () => {
-  zkKeyStorage();
-  await saveZkAppKey(base64ToUint8Array(appZkKey));
-
   await refreshWith({});
   expect(await getZkDriveKey(zkDrive)).toBeNull();
 
@@ -217,8 +206,6 @@ test('a zero-knowledge drive the app has no copy for, or one locked with another
 });
 
 test('sign-out forgets every zero-knowledge key', async () => {
-  const stored = zkKeyStorage();
-  await saveZkAppKey(base64ToUint8Array(appZkKey));
   await refreshWith(await lockedGrant());
 
   await clearZkKeys();
