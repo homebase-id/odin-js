@@ -24,8 +24,7 @@ import {
   parseBytesToObject,
   getRangePath,
   toV2QueryString,
-  getPayloadKey,
-  rangeReachesEnd,
+  getPayloadKeyHeader,
   PayloadFileHeader,
 } from './DriveFileHelper';
 import { assertIfDefined, tryJsonParse } from '../../../helpers/DataUtil';
@@ -201,8 +200,8 @@ export const getPayloadBytes = async (
     )
     .then(async (response) => {
       if (!response.data || !response.data.byteLength) return null;
-      const payloadInfo = decrypt
-        ? await getPayloadKey(dotYouClient, targetDrive, key, response, options?.header, () =>
+      const payloadKeyHeader = decrypt
+        ? await getPayloadKeyHeader(dotYouClient, targetDrive, key, response, options?.header, () =>
             getFileHeaderBytes(dotYouClient, targetDrive, fileId, {
               decrypt: false,
               systemFileType,
@@ -219,8 +218,8 @@ export const getPayloadBytes = async (
                   response,
                   startOffset,
                   updatedChunkStart,
-                  payloadInfo?.keyHeader,
-                  rangeReachesEnd(response, updatedChunkStart, length, payloadInfo?.payloadSize)
+                  payloadKeyHeader,
+                  length
                 )
               ).slice(
                 0,
@@ -228,7 +227,7 @@ export const getPayloadBytes = async (
                   ? chunkEnd - chunkStart
                   : undefined
               )
-            : await decryptBytesResponse(dotYouClient, response, payloadInfo?.keyHeader),
+            : await decryptBytesResponse(dotYouClient, response, payloadKeyHeader),
 
         contentType: `${response.headers.decryptedcontenttype}` as ContentType,
       };
@@ -281,20 +280,18 @@ export const getThumbBytes = async (
         bytes: await decryptBytesResponse(
           dotYouClient,
           response,
-          (
-            await getPayloadKey(
-              dotYouClient,
-              targetDrive,
-              payloadKey,
-              response,
-              options?.header,
-              () =>
-                getFileHeaderBytes(dotYouClient, targetDrive, fileId, {
-                  decrypt: false,
-                  systemFileType,
-                })
-            )
-          ).keyHeader
+          await getPayloadKeyHeader(
+            dotYouClient,
+            targetDrive,
+            payloadKey,
+            response,
+            options?.header,
+            () =>
+              getFileHeaderBytes(dotYouClient, targetDrive, fileId, {
+                decrypt: false,
+                systemFileType,
+              })
+          )
         ),
         contentType: `${response.headers.decryptedcontenttype}` as ImageContentType,
       };

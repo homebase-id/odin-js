@@ -11,7 +11,6 @@ import {
 import {
   getAxiosClientV2,
   getRangePath,
-  rangeReachesEnd,
   toV2QueryString,
 } from '../../core/DriveData/File/DriveFileHelper';
 
@@ -63,7 +62,7 @@ export const getPeerPayloadBytesV2 = async (
                   startOffset,
                   updatedChunkStart,
                   undefined,
-                  rangeReachesEnd(response, updatedChunkStart, length, undefined)
+                  length
                 )
               ).slice(
                 0,

@@ -13,7 +13,6 @@ import {
   SystemFileType,
   ContentType,
   EncryptedKeyHeader,
-  KeyHeader,
   PayloadDescriptor,
 } from './DriveFileTypes';
 import { decryptKeyHeader } from '../SecurityHelpers';
@@ -56,20 +55,10 @@ export const getRangePath = (chunkStart?: number, chunkEnd?: number) => {
   // End of range is inclusive, so we need to subtract 1
   const updatedChunkEnd =
     chunkEnd !== undefined ? roundToLargerMultipleOf16(chunkEnd) - 1 : undefined;
-  const length = updatedChunkEnd !== undefined ? updatedChunkEnd - updatedChunkStart + 1 : 0;
+  // One block more: a reply without it got the payload's last block
+  const length = updatedChunkEnd !== undefined ? updatedChunkEnd - updatedChunkStart + 1 + 16 : 0;
   return { startOffset, updatedChunkStart, length, rangePath: `/${updatedChunkStart}/${length}` };
 };
-
-/// Without the stored size a range ending exactly at the end can't be told from a middle one; callers pass a header
-export const rangeReachesEnd = (
-  response: AxiosResponse<ArrayBuffer>,
-  updatedChunkStart: number,
-  length: number,
-  payloadSize: number | undefined
-) =>
-  !length ||
-  response.data.byteLength < length ||
-  (payloadSize !== undefined && updatedChunkStart + response.data.byteLength === payloadSize);
 
 /// A query string for a V2 payload or thumb read, which carries it unencrypted; undefined values are left out
 export const toV2QueryString = (params: Record<string, string | number | boolean | undefined>) => {
@@ -84,34 +73,31 @@ export interface PayloadFileHeader {
 }
 
 /// A client-locked file's payload and thumbnail responses carry no key header: the file key and the payload's IV open them
-export const getPayloadKey = async (
+export const getPayloadKeyHeader = async (
   dotYouClient: DotYouClient,
   targetDrive: TargetDrive,
   payloadKey: string,
   response: AxiosResponse<ArrayBuffer>,
   givenHeader: PayloadFileHeader | undefined,
   fetchHeader: () => Promise<PayloadFileHeader | null>
-): Promise<{ keyHeader?: KeyHeader; payloadSize?: number }> => {
-  const payloadOf = (header: PayloadFileHeader | null | undefined) =>
-    header?.fileMetadata.payloads?.find((payload) => payload.key === payloadKey);
+) => {
   if (
     response.headers.payloadencrypted !== 'True' ||
     response.headers.sharedsecretencryptedheader64
   )
-    return { payloadSize: payloadOf(givenHeader)?.bytesWritten };
+    return undefined;
 
+  const payloadOf = (header: PayloadFileHeader | null | undefined) =>
+    header?.fileMetadata.payloads?.find((payload) => payload.key === payloadKey);
   // A given header without this payload is older than it: fetch the current one
   const header = payloadOf(givenHeader) ? givenHeader : await fetchHeader();
-  const payload = payloadOf(header);
-  if (!header?.sharedSecretEncryptedKeyHeader) return {};
+  if (!header?.sharedSecretEncryptedKeyHeader) return undefined;
 
   const fileKey = await decryptKeyHeader(
     dotYouClient,
     header.sharedSecretEncryptedKeyHeader,
     targetDrive
   );
-  return {
-    keyHeader: { aesKey: fileKey.aesKey, iv: payload?.iv ? toUint8Array(payload.iv) : fileKey.iv },
-    payloadSize: payload?.bytesWritten,
-  };
+  const iv = payloadOf(header)?.iv;
+  return { aesKey: fileKey.aesKey, iv: iv ? toUint8Array(iv) : fileKey.iv };
 };

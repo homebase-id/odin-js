@@ -15,21 +15,21 @@ describe('getRangePath', () => {
     expect(getRangePath(100, 200)).toEqual({
       startOffset: 20,
       updatedChunkStart: 80,
-      length: 128,
-      rangePath: '/80/128',
+      length: 144,
+      rangePath: '/80/144',
     });
   });
 
   it('reads from the start of the payload', () => {
-    expect(getRangePath(0, 1000).rangePath).toBe('/0/1008');
+    expect(getRangePath(0, 1000).rangePath).toBe('/0/1024');
   });
 
   it('never starts before the payload', () => {
     expect(getRangePath(5, 20)).toEqual({
       startOffset: 5,
       updatedChunkStart: 0,
-      length: 32,
-      rangePath: '/0/32',
+      length: 48,
+      rangePath: '/0/48',
     });
   });
 

@@ -218,13 +218,7 @@ const serveUploadedFile = async () => {
     fileMetadata: {
       ...descriptor.fileMetadata,
       versionTag: 'tag',
-      payloads: [
-        {
-          key: 'pay_key',
-          iv: instructions.manifest.PayloadDescriptors[0].iv,
-          bytesWritten: payload.length,
-        },
-      ],
+      payloads: [{ key: 'pay_key', iv: instructions.manifest.PayloadDescriptors[0].iv }],
     },
     // As the server returns a stored key header: base64, the type by name
     sharedSecretEncryptedKeyHeader: { ...descriptor.encryptedKeyHeader, type: 'zkDrive' },

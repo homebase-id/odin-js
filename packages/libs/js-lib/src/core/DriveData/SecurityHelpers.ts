@@ -208,24 +208,20 @@ export const decryptChunkedBytesResponse = async (
   startOffset: number,
   chunkStart: number,
   payloadKeyHeader?: KeyHeader,
-  reachesEnd = false
+  length = 0
 ) => {
-  const responseBa = new Uint8Array(response.data);
+  // A reply with the block past the range didn't get the payload's last block, whose own padding the decrypt checks
+  const reachesEnd = !length || response.data.byteLength < length;
+  const responseBa = new Uint8Array(response.data).slice(0, reachesEnd ? undefined : length - 16);
   const keyHeader = await getResponseKeyHeader(dotYouClient, response, payloadKeyHeader);
 
   if (keyHeader) {
     const key = keyHeader.aesKey;
     const { iv, cipher, offset } = await (async () => {
-      // The last block carries the payload's own padding; a range short of it needs one for the decrypt to check
+      const padding = new Uint8Array(16).fill(16);
       const encryptedPadding = reachesEnd
         ? new Uint8Array(0)
-        : (
-            await cbcEncrypt(
-              new Uint8Array(16).fill(16),
-              responseBa.slice(responseBa.length - 16),
-              key
-            )
-          ).slice(0, 16);
+        : (await cbcEncrypt(padding, responseBa.slice(responseBa.length - 16), key)).slice(0, 16);
 
       if (chunkStart === 0) {
         //First block
