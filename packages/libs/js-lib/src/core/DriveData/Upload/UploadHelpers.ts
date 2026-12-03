@@ -16,6 +16,7 @@ import {
   encryptWithKeyheader,
   encryptWithSharedSecret,
   encryptKeyHeader,
+  lockZkDriveKeyHeader,
 } from '../SecurityHelpers';
 import {
   jsonStringify64,
@@ -130,18 +131,23 @@ export const buildDescriptor = async (
   dotYouClient: DotYouClient,
   keyHeader: KeyHeader | undefined,
   instructions: UploadInstructionSet | TransitInstructionSet | UpdateInstructionSet,
-  metadata: UploadFileMetadata
+  metadata: UploadFileMetadata,
+  /** A zero-knowledge drive's key: the server stores the key header locked with it, as sent */
+  driveKey?: Uint8Array
 ): Promise<Uint8Array> => {
   if (!instructions.transferIv) throw new Error('Transfer IV is required');
 
   return await encryptWithSharedSecret(
     dotYouClient,
     {
-      encryptedKeyHeader: await encryptKeyHeader(
-        dotYouClient,
-        keyHeader ?? EMPTY_KEY_HEADER,
-        instructions.transferIv
-      ),
+      encryptedKeyHeader:
+        keyHeader && driveKey
+          ? await lockZkDriveKeyHeader(keyHeader, driveKey)
+          : await encryptKeyHeader(
+              dotYouClient,
+              keyHeader ?? EMPTY_KEY_HEADER,
+              instructions.transferIv
+            ),
       fileMetadata: await encryptMetaData(metadata, keyHeader),
     },
     instructions.transferIv

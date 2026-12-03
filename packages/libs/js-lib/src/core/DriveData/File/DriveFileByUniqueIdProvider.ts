@@ -88,7 +88,11 @@ export const getFileHeaderBytesByUniqueId = async (
     .then(async (fileHeader) => {
       if (decrypt) {
         const keyheader = fileHeader.fileMetadata.isEncrypted
-          ? await decryptKeyHeader(dotYouClient, fileHeader.sharedSecretEncryptedKeyHeader)
+          ? await decryptKeyHeader(
+              dotYouClient,
+              fileHeader.sharedSecretEncryptedKeyHeader,
+              targetDrive
+            )
           : undefined;
 
         fileHeader.fileMetadata.appData.content = await decryptJsonContent(

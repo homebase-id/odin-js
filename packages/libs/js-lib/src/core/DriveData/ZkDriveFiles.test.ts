@@ -1,0 +1,272 @@
+import { beforeEach, expect, test, vi } from 'vitest';
+import { ApiType, DotYouClient } from '../DotYouClient';
+import { cbcDecrypt } from '../../helpers/AesEncrypt';
+import {
+  base64ToUint8Array,
+  byteArrayToString,
+  getRandom16ByteArray,
+  stringToUint8Array,
+  uint8ArrayToBase64,
+} from '../../helpers/DataUtil';
+import { zkLock } from '../../auth/providers/ZeroKnowledgeKeys';
+import { patchFile, uploadFile } from './Upload/DriveFileUploader';
+import { pureUpdateV2, pureUploadV2 } from './Upload/UploadHelpers';
+import { UploadFileMetadata } from './Upload/DriveUploadTypes';
+import { getFileHeader, getPayloadBytes, getThumbBytes } from './File/DriveFileProvider';
+import { EncryptedKeyHeader, SecurityGroupType, TargetDrive } from './File/DriveFileTypes';
+import {
+  lockZkDriveKeyHeader,
+  openClientLockedKeyHeader,
+  setZkKeyStorage,
+} from './SecurityHelpers';
+
+vi.mock('./Upload/UploadHelpers', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./Upload/UploadHelpers')>()),
+  pureUploadV2: vi.fn(),
+  pureUpdateV2: vi.fn(),
+}));
+
+const zkDrive = {
+  alias: '9ff813aff2d61e2f9b9db189e72d1a11',
+  type: '66ea8355ae4155c39b5a719166b510e3',
+};
+const otherDrive = {
+  alias: 'e8475dc46cb4b6651c2d0dbd0f3aad5f',
+  type: '8f448716e34cedf9014145e043ca6612',
+};
+const fileId = '5a3503d3-c99e-4392-bcf0-8dc0c71919e2';
+const driveKey = getRandom16ByteArray();
+const appKey = getRandom16ByteArray();
+const sharedSecret = new Uint8Array(16).fill(1);
+const dotYouClient = new DotYouClient({
+  api: ApiType.App,
+  hostIdentity: 'frodo.dotyou.cloud',
+  sharedSecret,
+});
+
+const stored = new Map<string, string>();
+beforeEach(async () => {
+  vi.clearAllMocks();
+  vi.restoreAllMocks();
+  vi.mocked(pureUploadV2).mockResolvedValue({ file: { fileId, targetDrive: zkDrive } } as never);
+  vi.mocked(pureUpdateV2).mockResolvedValue({ file: { fileId, targetDrive: zkDrive } } as never);
+
+  stored.clear();
+  setZkKeyStorage({
+    get: async (name) => stored.get(name),
+    set: async (name, value) => void stored.set(name, value),
+    remove: async (name) => void stored.delete(name),
+  });
+  stored.set('zk-app-key', uint8ArrayToBase64(appKey));
+  stored.set(
+    'zk-drives',
+    JSON.stringify([
+      {
+        permissionedDrive: { drive: zkDrive, permission: 'readWrite' },
+        isZeroKnowledge: true,
+        zkAppKeyEncryptedStorageKey: await zkLock(driveKey, appKey),
+      },
+    ])
+  );
+});
+
+const preview = { pixelWidth: 1, pixelHeight: 1, contentType: 'image/webp', content: 'AAAA' };
+const metadata = (): UploadFileMetadata => ({
+  allowDistribution: false,
+  isEncrypted: true,
+  accessControlList: { requiredSecurityGroup: SecurityGroupType.Owner },
+  appData: { fileType: 1, content: '{"note":"secret"}', previewThumbnail: preview },
+});
+const payloadText = 'a payload long enough to span a few AES blocks, so a range read crosses them';
+const payloads = () => [
+  {
+    key: 'pay_key',
+    payload: new Blob([payloadText], { type: 'text/plain' }),
+    previewThumbnail: preview,
+  },
+];
+const thumbnails = () => [
+  {
+    key: 'pay_key',
+    payload: new Blob(['thumb'], { type: 'image/webp' }),
+    pixelWidth: 10,
+    pixelHeight: 10,
+  },
+];
+
+/** What the server gets: the instructions, the descriptor opened with the shared secret, and the parts */
+const sent = async (data: FormData) => {
+  const instructions = JSON.parse(await (data.get('instructions') as File).text());
+  const descriptor = JSON.parse(
+    byteArrayToString(
+      await cbcDecrypt(
+        new Uint8Array(await (data.get('metadata') as File).arrayBuffer()),
+        base64ToUint8Array(instructions.transferIv),
+        sharedSecret
+      )
+    )
+  );
+  const payload = new Uint8Array(await (data.get('payload') as File).arrayBuffer());
+  const thumbnail = new Uint8Array(await (data.get('thumbnail') as File).arrayBuffer());
+  return { instructions, descriptor, payload, thumbnail };
+};
+const lastUpload = () => sent(vi.mocked(pureUploadV2).mock.calls[0][2] as unknown as FormData);
+const updateAt = (i: number) =>
+  sent(vi.mocked(pureUpdateV2).mock.calls[i][2] as unknown as FormData);
+
+const upload = (drive: TargetDrive) =>
+  uploadFile(
+    dotYouClient,
+    { transferIv: getRandom16ByteArray(), storageOptions: { drive } },
+    metadata(),
+    payloads(),
+    thumbnails()
+  );
+
+const fileKeyOf = (keyHeader: EncryptedKeyHeader) =>
+  openClientLockedKeyHeader(keyHeader, { driveKey });
+
+test('an upload to a zero-knowledge drive locks the key header with the drive key; content and payload open with the file key', async () => {
+  const result = await upload(zkDrive);
+  const { instructions, descriptor, payload, thumbnail } = await lastUpload();
+
+  expect(descriptor.encryptedKeyHeader.type).toBe(13);
+  const fileKey = await fileKeyOf(descriptor.encryptedKeyHeader);
+  expect(uint8ArrayToBase64(fileKey.aesKey)).toBe(uint8ArrayToBase64(result!.keyHeader!.aesKey));
+  expect(uint8ArrayToBase64(fileKey.iv)).toBe(uint8ArrayToBase64(result!.keyHeader!.iv));
+
+  const content = await cbcDecrypt(
+    base64ToUint8Array(descriptor.fileMetadata.appData.content),
+    fileKey.iv,
+    fileKey.aesKey
+  );
+  expect(byteArrayToString(content)).toBe('{"note":"secret"}');
+
+  // A payload and its thumbnails are under the payload's own IV
+  const payloadIv = base64ToUint8Array(instructions.manifest.PayloadDescriptors[0].iv);
+  expect(byteArrayToString(await cbcDecrypt(payload, payloadIv, fileKey.aesKey))).toBe(payloadText);
+  expect(byteArrayToString(await cbcDecrypt(thumbnail, payloadIv, fileKey.aesKey))).toBe('thumb');
+
+  // The server would keep preview thumbnails as sent, in the clear
+  expect(descriptor.fileMetadata.appData.previewThumbnail).toBeUndefined();
+  expect(instructions.manifest.PayloadDescriptors[0].previewThumbnail).toBeUndefined();
+});
+
+test('an upload to any other drive is as before: the shared secret locks the key header, previews kept', async () => {
+  await upload(otherDrive);
+  const { instructions, descriptor } = await lastUpload();
+
+  expect(descriptor.encryptedKeyHeader.type).toBe(11);
+  expect(descriptor.fileMetadata.appData.previewThumbnail).toEqual(preview);
+  expect(instructions.manifest.PayloadDescriptors[0].previewThumbnail).toEqual(preview);
+});
+
+test("a device without the drive's key can't write an encrypted file there", async () => {
+  stored.delete('zk-app-key');
+  await expect(upload(zkDrive)).rejects.toThrow(/no key for the zero-knowledge drive/);
+  expect(pureUploadV2).not.toHaveBeenCalled();
+});
+
+test('every update keeps the file key, with a fresh IV for the content and every payload', async () => {
+  const fileKey = { iv: getRandom16ByteArray(), aesKey: getRandom16ByteArray() };
+  const stored = await lockZkDriveKeyHeader(fileKey, driveKey);
+  const update = () =>
+    patchFile(
+      dotYouClient,
+      { ...stored, type: 'zkDrive' },
+      { file: { fileId, targetDrive: zkDrive }, versionTag: 'tag', locale: 'local' },
+      metadata(),
+      payloads(),
+      thumbnails()
+    );
+
+  await update();
+  await update();
+  const sends = [await updateAt(0), await updateAt(1)];
+
+  const ivs = [uint8ArrayToBase64(fileKey.iv)];
+  for (const { instructions, descriptor, payload } of sends) {
+    expect(descriptor.encryptedKeyHeader.type).toBe(13);
+    const opened = await fileKeyOf(descriptor.encryptedKeyHeader);
+    expect(uint8ArrayToBase64(opened.aesKey)).toBe(uint8ArrayToBase64(fileKey.aesKey));
+
+    const payloadIv = instructions.manifest.PayloadDescriptors[0].iv;
+    ivs.push(uint8ArrayToBase64(opened.iv), payloadIv);
+    expect(
+      byteArrayToString(await cbcDecrypt(payload, base64ToUint8Array(payloadIv), fileKey.aesKey))
+    ).toBe(payloadText);
+  }
+  expect(new Set(ivs).size).toBe(ivs.length);
+});
+
+/** The server's answers for the file just uploaded: its stored header, and its payload and thumbnail without a key header */
+const serveUploadedFile = async () => {
+  await upload(zkDrive);
+  const { instructions, descriptor, payload, thumbnail } = await lastUpload();
+  const header = {
+    fileId,
+    fileMetadata: {
+      ...descriptor.fileMetadata,
+      versionTag: 'tag',
+      payloads: [{ key: 'pay_key', iv: instructions.manifest.PayloadDescriptors[0].iv }],
+    },
+    // As the server returns a stored key header: base64, the type by name
+    sharedSecretEncryptedKeyHeader: { ...descriptor.encryptedKeyHeader, type: 'zkDrive' },
+  };
+  const bytes = (data: Uint8Array) => ({
+    data: data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength),
+    headers: { payloadencrypted: 'True', decryptedcontenttype: 'text/plain' },
+  });
+  const get = vi.fn(async (url: string) => {
+    if (url.endsWith('/header')) return { data: structuredClone(header) };
+    if (url.includes('/thumb/')) return bytes(thumbnail);
+    const range = url.match(/\/payload\/pay_key\/(\d+)\/(\d+)/);
+    if (range) return bytes(payload.slice(+range[1], +range[1] + +range[2]));
+    return bytes(payload);
+  });
+  vi.spyOn(dotYouClient, 'createAxiosClient').mockReturnValue({ get } as unknown as ReturnType<
+    DotYouClient['createAxiosClient']
+  >);
+};
+
+test('a file on a zero-knowledge drive reads back: header, payload, a range of it, and a thumbnail', async () => {
+  await serveUploadedFile();
+
+  const header = await getFileHeader(dotYouClient, zkDrive, fileId);
+  expect(header?.fileMetadata.appData.content).toEqual({ note: 'secret' });
+
+  const full = await getPayloadBytes(dotYouClient, zkDrive, fileId, 'pay_key');
+  expect(byteArrayToString(full!.bytes)).toBe(payloadText);
+
+  const ranged = await getPayloadBytes(dotYouClient, zkDrive, fileId, 'pay_key', {
+    chunkStart: 40,
+    chunkEnd: 70,
+  });
+  expect(byteArrayToString(ranged!.bytes)).toBe(payloadText.slice(40, 70));
+
+  const thumb = await getThumbBytes(dotYouClient, zkDrive, fileId, 'pay_key', 10, 10);
+  expect(byteArrayToString(thumb!.bytes)).toBe('thumb');
+});
+
+test('without the app key the file reads as locked, as before', async () => {
+  await serveUploadedFile();
+  stored.delete('zk-app-key');
+
+  await expect(getFileHeader(dotYouClient, zkDrive, fileId)).rejects.toThrow();
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  expect(await getPayloadBytes(dotYouClient, zkDrive, fileId, 'pay_key')).toBeNull();
+});
+
+test('a payload read on any other drive asks for no header and no zero-knowledge key', async () => {
+  const get = vi.fn(async () => ({
+    data: stringToUint8Array('plain').buffer,
+    headers: { payloadencrypted: 'False' },
+  }));
+  vi.spyOn(dotYouClient, 'createAxiosClient').mockReturnValue({ get } as unknown as ReturnType<
+    DotYouClient['createAxiosClient']
+  >);
+
+  const read = await getPayloadBytes(dotYouClient, otherDrive, fileId, 'pay_key');
+  expect(byteArrayToString(read!.bytes)).toBe('plain');
+  expect(get).toHaveBeenCalledOnce();
+});

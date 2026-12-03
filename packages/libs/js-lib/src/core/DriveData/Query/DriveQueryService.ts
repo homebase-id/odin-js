@@ -7,7 +7,7 @@ import {
   QueryBatchResponseResult,
   QueryBatchResponseWithDeletedResults,
 } from '../Drive/DriveTypes';
-import { SystemFileType } from '../File/DriveFileTypes';
+import { SystemFileType, TargetDrive } from '../File/DriveFileTypes';
 import { AxiosError, AxiosRequestConfig } from 'axios';
 import { decryptJsonContent, decryptKeyHeader } from '../SecurityHelpers';
 
@@ -54,13 +54,17 @@ const toBatchQueryParams = (
   return strippedQueryParams;
 };
 
-const decryptBatchResults = async <R>(dotYouClient: DotYouClient, data: R): Promise<R> => ({
+const decryptBatchResults = async <R>(
+  dotYouClient: DotYouClient,
+  targetDrive: TargetDrive,
+  data: R
+): Promise<R> => ({
   ...data,
   searchResults: await Promise.all(
     (data as QueryBatchResponseWithDeletedResults | QueryBatchResponse).searchResults.map(
       async (dsr) => {
         const keyheader = dsr.fileMetadata.isEncrypted
-          ? await decryptKeyHeader(dotYouClient, dsr.sharedSecretEncryptedKeyHeader)
+          ? await decryptKeyHeader(dotYouClient, dsr.sharedSecretEncryptedKeyHeader, targetDrive)
           : undefined;
 
         dsr.fileMetadata.appData.content = await decryptJsonContent(dsr.fileMetadata, keyheader);
@@ -104,7 +108,7 @@ export const queryBatch = async <
   return client
     .post<R>(`/drives/${targetDrive.alias}/files/query-batch`, request, axiosConfig)
     .then(async (response) =>
-      decrypt ? decryptBatchResults(dotYouClient, response.data) : response.data
+      decrypt ? decryptBatchResults(dotYouClient, targetDrive, response.data) : response.data
     );
 };
 

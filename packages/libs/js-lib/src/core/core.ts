@@ -39,6 +39,7 @@ export {
   isClientLocked,
   isDeposit,
   isSealedKeyHeader,
+  lockZkDriveKeyHeader,
   openClientLockedKeyHeader,
   refreshZkDriveKeys,
   saveZkAppKey,
