@@ -182,7 +182,7 @@ export const getPayloadBytesByUniqueId = async (
               ).slice(
                 0,
                 chunkEnd !== undefined && chunkStart !== undefined
-                  ? chunkEnd - chunkStart + 1
+                  ? chunkEnd - chunkStart
                   : undefined
               )
             : await decryptBytesResponse(dotYouClient, response),
