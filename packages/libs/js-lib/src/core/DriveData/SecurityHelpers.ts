@@ -207,7 +207,7 @@ export const decryptChunkedBytesResponse = async (
     );
     const keyHeader = await decryptKeyHeader(dotYouClient, encryptedKeyHeader);
     const key = keyHeader.aesKey;
-    const { iv, cipher } = await (async () => {
+    const { iv, cipher, offset } = await (async () => {
       const padding = new Uint8Array(16).fill(16);
       const encryptedPadding = (
         await cbcEncrypt(padding, responseBa.slice(responseBa.length - 16), key)
@@ -215,20 +215,25 @@ export const decryptChunkedBytesResponse = async (
 
       if (chunkStart === 0) {
         //First block
-        return { iv: keyHeader.iv, cipher: mergeByteArrays([responseBa, encryptedPadding]) };
+        return {
+          iv: keyHeader.iv,
+          cipher: mergeByteArrays([responseBa, encryptedPadding]),
+          offset: startOffset,
+        };
       }
 
       // Center blocks
       return {
         iv: responseBa.slice(0, 16),
         cipher: mergeByteArrays([responseBa.slice(16), encryptedPadding]),
+        // Its first 16 bytes went to the IV
+        offset: startOffset - 16,
       };
     })();
 
     const decryptedBytes = await cbcDecrypt(cipher, iv, key);
 
-    // Return without full block offset; a later range spent its first 16 bytes on the IV, the first range didn't
-    return decryptedBytes.slice(chunkStart === 0 ? startOffset : startOffset - 16);
+    return decryptedBytes.slice(offset);
   } else if (response.headers.payloadencrypted === 'True') {
     // As decryptBytesResponse: a client-locked file's payload comes without a key header, and returning
     // its ciphertext as the payload would show garbage instead of failing
