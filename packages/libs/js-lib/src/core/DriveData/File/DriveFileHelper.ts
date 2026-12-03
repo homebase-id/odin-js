@@ -44,8 +44,7 @@ export const getRangePath = (chunkStart?: number, chunkEnd?: number) => {
   const updatedChunkStart = Math.max(0, roundToSmallerMultipleOf16(chunkStart - 16));
   const startOffset = Math.abs(chunkStart - updatedChunkStart);
   // End of range is inclusive, so we need to subtract 1
-  const updatedChunkEnd =
-    chunkEnd !== undefined ? roundToLargerMultipleOf16(chunkEnd) - 1 : undefined;
+  const updatedChunkEnd = chunkEnd !== undefined ? roundToLargerMultipleOf16(chunkEnd) - 1 : undefined;
   const length = updatedChunkEnd !== undefined ? updatedChunkEnd - updatedChunkStart + 1 : 0;
   return { startOffset, updatedChunkStart, rangePath: `/${updatedChunkStart}/${length}` };
 };
