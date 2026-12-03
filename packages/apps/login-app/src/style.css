@@ -72,10 +72,14 @@ body {
 
 #app.embedded {
   min-height: 0;
-  padding: 0;
-  gap: 0.5rem;
+  padding: 0 0.25rem;
+  gap: 0.375rem;
   align-items: stretch;
   justify-content: flex-start;
+}
+/* Same scheme as the embedding page, or browsers paint the frame opaque */
+:root:has(.embedded) {
+  color-scheme: normal;
 }
 body:has(.embedded) {
   background: transparent;
@@ -84,7 +88,14 @@ body:has(.embedded) {
   font-size: 1.125rem;
 }
 .embedded form {
-  gap: 0.5rem;
+  gap: 0.375rem;
+}
+.embedded .field,
+.embedded .btn {
+  padding-block: 0.5rem;
+}
+.embedded #homebase-identities {
+  max-height: 6.5rem;
 }
 
 .logo {
@@ -285,15 +296,21 @@ form.loading button::after {
 .selectable-input {
   position: relative;
 }
-.selectable-input ul + a {
+#toggle {
+  display: none;
+}
+.selectable-input #toggle {
+  display: block;
   position: absolute;
   top: 0;
   right: 0.5rem;
   bottom: 0;
   width: 2.5rem;
+  background: none;
+  border: 0;
   cursor: pointer;
 }
-.selectable-input ul + a::after {
+.selectable-input #toggle::after {
   content: '';
   position: absolute;
   right: 0.75rem;
@@ -303,7 +320,7 @@ form.loading button::after {
   border-right: 5px solid transparent;
   border-top: 5px solid var(--ink-muted);
 }
-.selectable-input ul:empty + a {
+.selectable-input:has(#homebase-identities:empty) #toggle {
   display: none;
 }
 
@@ -344,6 +361,9 @@ form.loading button::after {
   display: flex;
   align-items: center;
   padding: 0 0.75rem;
+  background: none;
+  border: 0;
+  cursor: pointer;
   opacity: 0.6;
 }
 .option .remove:hover {

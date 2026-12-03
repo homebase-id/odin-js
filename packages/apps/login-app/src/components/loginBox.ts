@@ -14,13 +14,13 @@ const INVALID_MESSAGE = 'Not a valid Homebase address';
 
 const setupHtml = () => {
   renderFrame(`
-      <form id="main">
+      <form id="main" novalidate>
         <h1>Sign in with Homebase</h1>
         <label for="homebase-id">Your Homebase address</label>
         <div id="selectable-wrapper">
           <input class="field" type="text" name="homebase-id" list="homebase-identities" id="homebase-id" inputmode="url" autocomplete="off" />
+          <button type="button" id="toggle" aria-label="Saved addresses"></button>
           <ul id="homebase-identities"></ul>
-          <a id="toggle"></a>
         </div>
         <span class="error">${INVALID_MESSAGE}</span>
         <button class="btn">Sign in</button>
@@ -42,7 +42,7 @@ export const LoginBox = async (
 
   const selectableWrapper = document.getElementById('selectable-wrapper') as HTMLDivElement;
   const homebaseIdentities = document.getElementById('homebase-identities') as HTMLUListElement;
-  const identitiesToggle = document.getElementById('toggle') as HTMLAnchorElement;
+  const identitiesToggle = document.getElementById('toggle') as HTMLButtonElement;
 
   if (
     !mainForm ||
@@ -115,8 +115,6 @@ export const LoginBox = async (
       return;
     }
 
-    if (!mainForm.reportValidity()) return;
-
     if (!localDomainCheck(dotyouInputBox.value)) return;
     mainForm.classList.add(LOADING_CLASSNAME);
 
@@ -147,7 +145,7 @@ export const LoginBox = async (
       homebaseIdentities.innerHTML = previousIdentities
         .map(
           (identity) =>
-            `<li class="option" data-identity="${escapeHtml(identity)}">${escapeHtml(identity)}<a class="remove"></a></li>`
+            `<li class="option" data-identity="${escapeHtml(identity)}">${escapeHtml(identity)}<button type="button" class="remove" aria-label="Forget ${escapeHtml(identity)}"></button></li>`
         )
         .join('');
 

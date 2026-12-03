@@ -8,7 +8,8 @@ on:
     paths:
       - 'packages/apps/login-app/src/**'
       - 'packages/apps/login-app/index.html'
-      - 'packages/common/common-app/src/theme/**'
+      - 'packages/apps/login-app/public/**'
+      - 'packages/apps/login-app/package.json'
 
 jobs:
   deploy:
