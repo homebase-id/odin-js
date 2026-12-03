@@ -434,19 +434,23 @@ export const getZkLockingKey = async (targetDrive: TargetDrive) => {
 };
 
 /** null for a client-locked key header this device can't open, so one such file can't fail a whole read */
-export const openKeyHeader = (
+export const openKeyHeader = async (
   dotYouClient: DotYouClient,
   targetDrive: TargetDrive,
   file: FileWithKeyHeader
-) =>
-  decryptKeyHeader(
-    dotYouClient,
-    file.sharedSecretEncryptedKeyHeader as EncryptedKeyHeader,
-    targetDrive
-  ).catch((error) => {
-    if (isClientLocked(file)) return null;
-    throw error;
-  });
+) => {
+  const keyHeader = file.sharedSecretEncryptedKeyHeader as EncryptedKeyHeader | undefined;
+  if (!keyHeader) return null;
+  if (!isClientLocked(file)) return decryptKeyHeader(dotYouClient, keyHeader);
+
+  const keys = await getZkDriveKey(targetDrive);
+  if (!keys) return null;
+  if (!isSealedKeyHeader(keyHeader)) return openClientLockedKeyHeader(keyHeader, keys);
+  // A deposit is someone else's write: one this device can't open (no write-only key, an older key) is skipped
+  return keys.writeOnlyPrivateKey
+    ? openClientLockedKeyHeader(keyHeader, keys).catch(() => null)
+    : null;
+};
 
 export const decryptKeyHeader = async (
   dotYouClient: DotYouClient,

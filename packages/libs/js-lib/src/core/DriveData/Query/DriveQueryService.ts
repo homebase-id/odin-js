@@ -66,8 +66,11 @@ const decryptBatchResults = async <R>(
         const keyheader = dsr.fileMetadata.isEncrypted
           ? await openKeyHeader(dotYouClient, targetDrive, dsr)
           : undefined;
-        // A file this device can't open stays in the page, undecrypted
-        if (keyheader === null) return dsr;
+        // A file this device can't open stays in the page, without content
+        if (keyheader === null) {
+          dsr.fileMetadata.appData.content = undefined as unknown as string;
+          return dsr;
+        }
 
         dsr.fileMetadata.appData.content = await decryptJsonContent(dsr.fileMetadata, keyheader);
 

@@ -200,17 +200,11 @@ export const getPayloadBytes = async (
     .then(async (response) => {
       if (!response.data || !response.data.byteLength) return null;
       const payloadKeyHeader = decrypt
-        ? await getPayloadKeyHeader(
-            dotYouClient,
-            targetDrive,
-            key,
-            response,
-            () =>
-              options?.header ??
-              getFileHeaderBytes(dotYouClient, targetDrive, fileId, {
-                decrypt: false,
-                systemFileType,
-              })
+        ? await getPayloadKeyHeader(dotYouClient, targetDrive, key, response, options?.header, () =>
+            getFileHeaderBytes(dotYouClient, targetDrive, fileId, {
+              decrypt: false,
+              systemFileType,
+            })
           )
         : undefined;
       return {
@@ -289,8 +283,8 @@ export const getThumbBytes = async (
             targetDrive,
             payloadKey,
             response,
+            options?.header,
             () =>
-              options?.header ??
               getFileHeaderBytes(dotYouClient, targetDrive, fileId, {
                 decrypt: false,
                 systemFileType,

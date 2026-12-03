@@ -250,26 +250,57 @@ const serveUploadedFile = async () => {
   return { get, header };
 };
 
-test('a query page keeps a file this device can not open, undecrypted, and decrypts the rest', async () => {
-  const { header } = await serveUploadedFile();
+test('a query page keeps a deposit this device can not open, without content, and decrypts the rest', async () => {
+  await serveUploadedFile();
 
   const page = await queryBatch(dotYouClient, { targetDrive: zkDrive }, undefined, {
     decrypt: true,
   });
-  expect(page.searchResults.map((file) => file.fileMetadata.appData.content)).toEqual([
-    '{"note":"secret"}',
-    header.fileMetadata.appData.content,
+  expect(
+    page.searchResults.map((file) => [file.fileId, file.fileMetadata.appData.content])
+  ).toEqual([
+    [fileId, '{"note":"secret"}'],
+    ['deposit', undefined],
   ]);
+});
+
+test("a drive's own file that doesn't open with its key still fails the read: that is no deposit to skip", async () => {
+  const { header } = await serveUploadedFile();
+  header.sharedSecretEncryptedKeyHeader = {
+    ...(await lockZkDriveKeyHeader(
+      { iv: getRandom16ByteArray(), aesKey: getRandom16ByteArray() },
+      getRandom16ByteArray()
+    )),
+    type: 'zkDrive',
+  };
+  const post = vi.fn(async () => ({ data: { searchResults: [header] } }));
+  vi.spyOn(dotYouClient, 'createAxiosClient').mockReturnValue({ post } as unknown as ReturnType<
+    DotYouClient['createAxiosClient']
+  >);
+
+  await expect(
+    queryBatch(dotYouClient, { targetDrive: zkDrive }, undefined, { decrypt: true })
+  ).rejects.toThrow();
 });
 
 test('a payload read given the header the caller holds fetches no header', async () => {
   const { get, header } = await serveUploadedFile();
+  const headerReads = () =>
+    get.mock.calls.map(([url]) => url).filter((url) => url.endsWith('/header')).length;
 
   const read = await getPayloadBytes(dotYouClient, zkDrive, fileId, 'pay_key', {
     header: header as never,
   });
   expect(byteArrayToString(read!.bytes)).toBe(payloadText);
-  expect(get.mock.calls.map(([url]) => url).filter((url) => url.endsWith('/header'))).toEqual([]);
+  expect(headerReads()).toBe(0);
+
+  // A given header without the payload is older than it: the current one is fetched
+  const older = { ...header, fileMetadata: { ...header.fileMetadata, payloads: [] } };
+  const again = await getPayloadBytes(dotYouClient, zkDrive, fileId, 'pay_key', {
+    header: older as never,
+  });
+  expect(byteArrayToString(again!.bytes)).toBe(payloadText);
+  expect(headerReads()).toBe(1);
 });
 
 test('a file on a zero-knowledge drive reads back: header, payload, a range of it, and a thumbnail', async () => {

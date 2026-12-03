@@ -76,7 +76,8 @@ export const getPayloadKeyHeader = async (
   targetDrive: TargetDrive,
   payloadKey: string,
   response: AxiosResponse<ArrayBuffer>,
-  getHeader: () => PayloadFileHeader | null | Promise<PayloadFileHeader | null>
+  givenHeader: PayloadFileHeader | undefined,
+  fetchHeader: () => Promise<PayloadFileHeader | null>
 ) => {
   if (
     response.headers.payloadencrypted !== 'True' ||
@@ -84,7 +85,10 @@ export const getPayloadKeyHeader = async (
   )
     return undefined;
 
-  const header = await getHeader();
+  // A given header without this payload is older than it: fetch the current one
+  const header = givenHeader?.fileMetadata.payloads?.some((payload) => payload.key === payloadKey)
+    ? givenHeader
+    : await fetchHeader();
   if (!header?.sharedSecretEncryptedKeyHeader) return undefined;
 
   const fileKey = await decryptKeyHeader(
