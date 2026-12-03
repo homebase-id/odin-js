@@ -64,7 +64,7 @@ export const uploadFileOverPeer = async (
     keyHeader,
     metadata,
     payloads,
-    { sealTo: options?.sealTo }
+    options
   ));
   const { systemFileType, ...strippedInstructions } = instructions;
 

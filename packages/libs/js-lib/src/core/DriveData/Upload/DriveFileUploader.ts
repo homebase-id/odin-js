@@ -135,9 +135,7 @@ export const uploadFile = async (
     keyHeader,
     metadata,
     payloads,
-    {
-      sealTo: options?.sealTo,
-    }
+    options
   ));
 
   const { systemFileType, ...strippedInstructions } = instructions;
@@ -204,7 +202,7 @@ const overwriteFileOnV1 = async (
     keyHeader,
     metadata,
     payloads,
-    { sealTo: options?.sealTo }
+    options
   ));
 
   const { systemFileType, ...strippedInstructions } = instructions;

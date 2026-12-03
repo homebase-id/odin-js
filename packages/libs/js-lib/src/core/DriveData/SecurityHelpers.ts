@@ -430,19 +430,6 @@ export const getZkAppKey = async () => {
 /** Changes with every sign-in and sign-out, so what was opened with the keys before can be dropped */
 export const getZkKeysGeneration = () => zkKeysGeneration;
 
-/** A file's key header sealed to a drive's write-only public key (12/'sealed'): a deposit only the drive's owner opens */
-export const sealKeyHeader = async (
-  keyHeader: KeyHeader,
-  publicKeyJwk: string
-): Promise<EncryptedKeyHeader> => ({
-  iv: keyHeader.iv,
-  encryptedAesKey: base64ToUint8Array(
-    await zkSeal(mergeByteArrays([keyHeader.iv, keyHeader.aesKey]), publicKeyJwk)
-  ),
-  encryptionVersion: 1,
-  type: 12,
-});
-
 export interface ClientLockOptions {
   /** A drive's write-only public key (getDrivePublicKey): without the drive's key, deposit the file sealed to it */
   sealTo?: string;
@@ -461,7 +448,15 @@ export const clientLockKeyHeader = async (
 
   const keys = targetDrive && (await getZkDriveKey(targetDrive));
   if (keys?.driveKey) return lockZkDriveKeyHeader(keyHeader, keys.driveKey);
-  if (options?.sealTo) return sealKeyHeader(keyHeader, options.sealTo);
+  if (options?.sealTo)
+    return {
+      iv: keyHeader.iv,
+      encryptedAesKey: base64ToUint8Array(
+        await zkSeal(mergeByteArrays([keyHeader.iv, keyHeader.aesKey]), options.sealTo)
+      ),
+      encryptionVersion: 1,
+      type: 12,
+    };
   if (keys === null)
     throw new Error(
       'This device holds no key for the zero-knowledge drive: sign in again with zkAppKey'

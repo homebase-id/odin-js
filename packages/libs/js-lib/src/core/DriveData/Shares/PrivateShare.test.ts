@@ -346,7 +346,6 @@ test("a member's new file is sealed to the owner's drive and shared with their c
 });
 
 test("a device without the drive's key deposits only when told to: sealed to the drive's write-only key", async () => {
-  await signIn(ownerDriveKey);
   // A write-only grant: no copy of the drive's key
   setZkKeyStorage({
     get: async (name) =>

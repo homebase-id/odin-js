@@ -8,12 +8,11 @@ import {
   getZkDriveKey,
   getZkKeysGeneration,
 } from '../SecurityHelpers';
-import { getNewId, toUint8Array } from '../../../helpers/DataUtil';
+import { getNewId, getRandom16ByteArray, toUint8Array } from '../../../helpers/DataUtil';
 import {
   lockCircleKey,
   lockFileKey,
   lockFileKeyByGlobalTransitId,
-  newCircleKey,
   openCircleKey,
   openFileKey,
   sealCircleKey,
@@ -120,6 +119,7 @@ export const getDrivePublicKey = (
 
 // Members' opened circle keys, dropped at every sign-in and sign-out, or when one fails to open a file key
 const memberCircleKeys = new Map<string, Promise<Uint8Array>>();
+let memberCircleKeysGeneration = getZkKeysGeneration();
 
 /** Made and set on the first share. Fetched every time, not cached: another device may reset it */
 export const getOwnCircleKey = async (dotYouClient: DotYouClient, circleId: string) => {
@@ -138,7 +138,7 @@ const setNewCircleKey = async (
   circleId: string,
   appKey: Uint8Array
 ) => {
-  const locked = await lockCircleKey(appKey, newCircleKey(), circleId);
+  const locked = await lockCircleKey(appKey, getRandom16ByteArray(), circleId);
   try {
     await setCircleShareKey(dotYouClient, circleId, locked);
     return locked;
@@ -166,11 +166,7 @@ export const sealCircleKeyToMembers = async (
     await Promise.all(
       members.map(async (odinId) => {
         const drive = await getDrivePublicKey(dotYouClient, odinId, appSlug, driveSlug).catch(
-          (error) => {
-            if ((error as { response?: { status?: number } }).response?.status === 404)
-              return undefined;
-            throw error;
-          }
+          (error) => (error?.response?.status === 404 ? undefined : Promise.reject(error))
         );
         // Never to a drive whose key others hold
         if (!drive?.isZeroKnowledge || drive.sharingModel === 'collaborative') return undefined;
@@ -192,9 +188,6 @@ export const sealCircleKeyToMembers = async (
   return sealed.map((member) => member.odinId);
 };
 
-const memberCircleKeyName = (odinId: string, circleId: string, ownDrive: TargetDrive) =>
-  `${getZkKeysGeneration()}|${odinId}|${circleId}|${ownDrive.alias}`;
-
 /** Opened with the write-only key of `ownDrive`, this identity's drive the owner sealed it to */
 export const getMemberCircleKey = (
   dotYouClient: DotYouClient,
@@ -202,7 +195,11 @@ export const getMemberCircleKey = (
   circleId: string,
   ownDrive: TargetDrive
 ) => {
-  const name = memberCircleKeyName(odinId, circleId, ownDrive);
+  if (memberCircleKeysGeneration !== getZkKeysGeneration()) {
+    memberCircleKeys.clear();
+    memberCircleKeysGeneration = getZkKeysGeneration();
+  }
+  const name = `${odinId}|${circleId}|${ownDrive.alias}`;
   const cached = memberCircleKeys.get(name);
   if (cached) return cached;
 
@@ -247,19 +244,21 @@ export const decryptKeyHeaderOverPeer = async (
   const circleId = file.shares?.[0]?.circleId;
   if (!circleId) throw new Error(`File ${file.fileId} came with a share key header but no share`);
 
-  const open = async () =>
+  const circleKey = getMemberCircleKey(dotYouClient, odinId, circleId, targetDrive);
+  const open = async (key: Uint8Array) =>
     openFileKey(
-      await getMemberCircleKey(dotYouClient, odinId, circleId, targetDrive),
+      key,
       keyHeader.encryptedAesKey,
       targetDrive.alias,
       file.fileId,
       file.fileMetadata.globalTransitId,
       circleId
     );
-  const aesKey = await open().catch(() => {
-    // The owner may have reset the circle's key since it was cached: once more with a fresh copy
-    memberCircleKeys.delete(memberCircleKeyName(odinId, circleId, targetDrive));
-    return open();
+  const aesKey = await open(await circleKey).catch(async () => {
+    // The owner may have reset the circle's key since it was cached: once more with a fresh copy, shared by the page
+    const name = `${odinId}|${circleId}|${targetDrive.alias}`;
+    if (memberCircleKeys.get(name) === circleKey) memberCircleKeys.delete(name);
+    return open(await getMemberCircleKey(dotYouClient, odinId, circleId, targetDrive));
   });
   return { iv: toUint8Array(keyHeader.iv), aesKey };
 };

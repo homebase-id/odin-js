@@ -43,7 +43,6 @@ export {
   openClientLockedKeyHeader,
   refreshZkDriveKeys,
   saveZkAppKey,
-  sealKeyHeader,
   setZkKeyStorage,
 } from './DriveData/SecurityHelpers';
 export type { ClientLockKeys, ClientLockOptions, ZkKeyStorage } from './DriveData/SecurityHelpers';

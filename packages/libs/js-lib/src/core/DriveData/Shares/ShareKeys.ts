@@ -1,6 +1,5 @@
 import {
   base64ToUint8Array,
-  getRandom16ByteArray,
   mergeByteArrays,
   stringToUint8Array,
   toUint8Array,
@@ -40,8 +39,6 @@ const fileKeyAad = (driveId: string, fileId: string, circleId: string) =>
 
 const sealedAad = (circleId: string, member: string) =>
   mergeByteArrays([guidToDotNetBytes(circleId), stringToUint8Array(member.toLowerCase())]);
-
-export const newCircleKey = () => getRandom16ByteArray();
 
 export const lockFileKey = (
   circleKey: Uint8Array,
