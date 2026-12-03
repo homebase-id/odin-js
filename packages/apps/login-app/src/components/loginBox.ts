@@ -18,11 +18,11 @@ const setupHtml = () => {
         <h1>Sign in with Homebase</h1>
         <label for="homebase-id">Your Homebase address</label>
         <div id="selectable-wrapper">
-          <input class="field" type="text" name="homebase-id" list="homebase-identities" id="homebase-id" inputmode="url" autocomplete="off" />
+          <input class="field" type="text" name="homebase-id" list="homebase-identities" id="homebase-id" inputmode="url" autocomplete="off" aria-describedby="address-error" />
           <button type="button" id="toggle" aria-label="Saved addresses"></button>
           <ul id="homebase-identities"></ul>
         </div>
-        <span class="error">${INVALID_MESSAGE}</span>
+        <p id="address-error" class="error" aria-live="polite"></p>
         <button class="btn">Sign in</button>
       </form>
       <p class="or">or</p>
@@ -60,15 +60,17 @@ export const LoginBox = async (
     return false;
   };
 
+  const errorText = document.getElementById('address-error') as HTMLParagraphElement;
+  const setInvalid = (invalid: boolean) => {
+    dotyouInputBox.setCustomValidity(invalid ? INVALID_MESSAGE : '');
+    errorText.textContent = invalid ? INVALID_MESSAGE : '';
+  };
+
   const localDomainCheck = (domain: string) => {
     const strippedIdentity = stripIdentity(domain);
-    if (domainRegex.test(strippedIdentity)) {
-      dotyouInputBox.setCustomValidity('');
-      return true;
-    }
-
-    dotyouInputBox.setCustomValidity(INVALID_MESSAGE);
-    return false;
+    const valid = domainRegex.test(strippedIdentity);
+    setInvalid(!valid);
+    return valid;
   };
 
   let validateTimer: number | undefined;
@@ -94,7 +96,7 @@ export const LoginBox = async (
     }
   };
 
-  dotyouInputBox.addEventListener('keydown', debouncedDomainValidator);
+  dotyouInputBox.addEventListener('input', debouncedDomainValidator);
   dotyouInputBox.addEventListener('keyup', replaceSeparatorsWithDots);
 
   const pingIdentity = async (identity: string) => {
@@ -108,6 +110,7 @@ export const LoginBox = async (
   console.debug('storagePartioned', storagePartioned);
   mainForm.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (mainForm.classList.contains(LOADING_CLASSNAME)) return;
     clearTimeout(validateTimer);
 
     if (dotyouInputBox.value === '' && allowEmptySubmit) {
@@ -121,7 +124,7 @@ export const LoginBox = async (
     const strippedIdentity = stripIdentity(dotyouInputBox.value);
     if (!(await pingIdentity(strippedIdentity))) {
       mainForm.classList.remove(LOADING_CLASSNAME);
-      dotyouInputBox.setCustomValidity(INVALID_MESSAGE);
+      setInvalid(true);
       return;
     }
 
@@ -137,7 +140,7 @@ export const LoginBox = async (
     if (dotyouInputBox.value) return;
 
     const previousIdentities = getIdentityFromStorage();
-    dotyouInputBox.setCustomValidity('');
+    setInvalid(false);
 
     if (previousIdentities?.length >= 1) dotyouInputBox.value = previousIdentities[0];
     if (previousIdentities?.length > 1) {
@@ -161,11 +164,13 @@ export const LoginBox = async (
           if (!identity) return;
           removeIdentity(identity);
           indentityListItem?.remove();
+          if (!homebaseIdentities.children.length)
+            selectableWrapper.classList.remove('selectable-input', 'show');
         } else {
           const identity = e.target.getAttribute('data-identity');
           dotyouInputBox.value = identity || '';
           selectableWrapper.classList.remove('show');
-          dotyouInputBox.setCustomValidity('');
+          setInvalid(false);
         }
       });
 

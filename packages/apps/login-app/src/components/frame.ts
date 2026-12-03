@@ -8,7 +8,7 @@ export const renderFrame = (content: string, isAbout = false) => {
   const app = document.querySelector<HTMLDivElement>('#app')!;
   // In another site's frame (photo-app's is 16rem tall) only the form fits, and no link may navigate it
   if (window.self !== window.top) {
-    app.classList.add('embedded');
+    document.documentElement.classList.add('embedded');
     app.innerHTML = content;
     return;
   }
