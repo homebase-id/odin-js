@@ -6,13 +6,14 @@ import {
   storeIdentity,
   stripIdentity,
 } from '../helpers/identity';
-import { frame } from './frame';
+import { renderFrame } from './frame';
 
 const domainRegex = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]{2,25}(?::\d{1,5})?$/i;
 const LOADING_CLASSNAME = 'loading';
+const INVALID_MESSAGE = 'Not a valid Homebase address';
 
 const setupHtml = () => {
-  document.querySelector<HTMLDivElement>('#app')!.innerHTML = frame(`
+  renderFrame(`
       <form id="main">
         <h1>Sign in with Homebase</h1>
         <label for="homebase-id">Your Homebase address</label>
@@ -20,8 +21,8 @@ const setupHtml = () => {
           <input class="field" type="text" name="homebase-id" list="homebase-identities" id="homebase-id" inputmode="url" autocomplete="off" />
           <ul id="homebase-identities"></ul>
           <a id="toggle"></a>
-          <span class="error">Not a valid Homebase address</span>
         </div>
+        <span class="error">${INVALID_MESSAGE}</span>
         <button class="btn">Sign in</button>
       </form>
       <p class="or">or</p>
@@ -66,7 +67,7 @@ export const LoginBox = async (
       return true;
     }
 
-    dotyouInputBox.setCustomValidity('Not a valid Homebase address');
+    dotyouInputBox.setCustomValidity(INVALID_MESSAGE);
     return false;
   };
 
@@ -121,7 +122,7 @@ export const LoginBox = async (
     const strippedIdentity = stripIdentity(dotyouInputBox.value);
     if (!(await pingIdentity(strippedIdentity))) {
       mainForm.classList.remove(LOADING_CLASSNAME);
-      dotyouInputBox.setCustomValidity('Not a valid Homebase address');
+      dotyouInputBox.setCustomValidity(INVALID_MESSAGE);
       return;
     }
 

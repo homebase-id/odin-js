@@ -1,5 +1,4 @@
-/* homebase.id's colours (homebase-web app.css), light and dark. Hand-written, no
-   framework: this page should load next to nothing. */
+/* homebase.id's colours, hand-written: no framework keeps this page light */
 :root {
   --surface: #ffffff;
   --surface-alt: #f4f1f9;
@@ -8,6 +7,7 @@
   --line: #e5e1ee;
   --brand: #603e90;
   --on-brand: #ffffff;
+  --logo-ink: #1d1d1b;
   --accent: #eb00eb;
   --error: #b3261e;
   color-scheme: light;
@@ -22,6 +22,7 @@
     --line: #322c40;
     --brand: #c3aee6;
     --on-brand: #15131b;
+    --logo-ink: #ffffff;
     --error: #ffb4ab;
     color-scheme: dark;
   }
@@ -36,6 +37,7 @@
   --line: #322c40;
   --brand: #c3aee6;
   --on-brand: #15131b;
+  --logo-ink: #ffffff;
   --error: #ffb4ab;
   color-scheme: dark;
 }
@@ -48,7 +50,6 @@
 
 body {
   margin: 0;
-  min-height: 100vh;
   background: var(--surface-alt);
   color: var(--ink);
   font:
@@ -73,23 +74,7 @@ body {
   display: block;
   height: 2.5rem;
   width: auto;
-}
-.logo.on-dark {
-  display: none;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not(.light) .logo.on-light {
-    display: none;
-  }
-  :root:not(.light) .logo.on-dark {
-    display: block;
-  }
-}
-:root.dark .logo.on-light {
-  display: none;
-}
-:root.dark .logo.on-dark {
-  display: block;
+  color: var(--logo-ink);
 }
 
 .card {
@@ -111,7 +96,6 @@ h1 {
   margin: 0;
   font-size: 1.5rem;
   line-height: 1.25;
-  font-weight: 700;
 }
 
 p {
@@ -129,8 +113,7 @@ p {
   color: var(--ink-muted);
 }
 
-a,
-.link {
+a {
   color: var(--brand);
   font-weight: 600;
   text-underline-offset: 3px;
@@ -149,10 +132,6 @@ label {
   border: 1px solid var(--line);
   border-radius: 999px;
   padding: 0.625rem 1.25rem;
-}
-.field:read-only {
-  background: var(--surface-alt);
-  color: var(--ink-muted);
 }
 .field:focus-visible {
   outline: 2px solid var(--brand);
@@ -209,11 +188,10 @@ a:focus-visible {
   font-weight: 600;
   color: var(--error);
 }
-.field:invalid ~ .error {
+#selectable-wrapper:has(.field:invalid) + .error {
   display: block;
 }
 
-/* Who the link opens as (and the switch to someone else), then the page */
 .identity,
 .target {
   display: flex;
@@ -235,7 +213,6 @@ a:focus-visible {
 }
 .identity strong {
   font-size: 1.125rem;
-  color: var(--ink);
   overflow-wrap: anywhere;
 }
 .target code {
@@ -253,6 +230,7 @@ a:focus-visible {
   gap: 0.375rem;
   font: inherit;
   font-weight: 600;
+  color: var(--brand);
   background: none;
   border: 0;
   border-radius: 0.25rem;
@@ -268,12 +246,8 @@ a:focus-visible {
   fill: currentColor;
 }
 
-/* The login box's button while it checks the identity */
 form.loading {
   pointer-events: none;
-}
-form.loading button {
-  cursor: not-allowed;
 }
 form.loading button::after {
   content: '';
@@ -291,7 +265,6 @@ form.loading button::after {
   }
 }
 
-/* The list of identities this browser remembers */
 .selectable-input {
   position: relative;
 }
@@ -299,7 +272,7 @@ form.loading button::after {
   position: absolute;
   top: 0;
   right: 0.5rem;
-  height: 2.875rem;
+  bottom: 0;
   width: 2.5rem;
   cursor: pointer;
 }
@@ -320,7 +293,7 @@ form.loading button::after {
 #homebase-identities {
   display: none;
   position: absolute;
-  top: 3.125rem;
+  top: calc(100% + 0.25rem);
   left: 0;
   right: 0;
   z-index: 5;
