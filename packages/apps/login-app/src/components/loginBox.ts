@@ -6,7 +6,7 @@ import {
   storeIdentity,
   stripIdentity,
 } from '../helpers/identity';
-import { renderFrame } from './frame';
+import { escapeHtml, renderFrame } from './frame';
 
 const domainRegex = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]{2,25}(?::\d{1,5})?$/i;
 const LOADING_CLASSNAME = 'loading';
@@ -108,6 +108,7 @@ export const LoginBox = async (
   console.debug('storagePartioned', storagePartioned);
   mainForm.addEventListener('submit', async (e) => {
     e.preventDefault();
+    clearTimeout(validateTimer);
 
     if (dotyouInputBox.value === '' && allowEmptySubmit) {
       onSubmit('');
@@ -146,7 +147,7 @@ export const LoginBox = async (
       homebaseIdentities.innerHTML = previousIdentities
         .map(
           (identity) =>
-            `<li class="option" data-identity="${identity}">${identity}<a class="remove"></a></li>`
+            `<li class="option" data-identity="${escapeHtml(identity)}">${escapeHtml(identity)}<a class="remove"></a></li>`
         )
         .join('');
 

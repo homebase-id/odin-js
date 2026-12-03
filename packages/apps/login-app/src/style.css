@@ -70,6 +70,23 @@ body {
   padding: 2rem 1rem;
 }
 
+#app.embedded {
+  min-height: 0;
+  padding: 0;
+  gap: 0.5rem;
+  align-items: stretch;
+  justify-content: flex-start;
+}
+body:has(.embedded) {
+  background: transparent;
+}
+.embedded h1 {
+  font-size: 1.125rem;
+}
+.embedded form {
+  gap: 0.5rem;
+}
+
 .logo {
   display: block;
   height: 2.5rem;
@@ -347,6 +364,9 @@ form.loading button::after {
   }
   .option:hover .remove {
     opacity: 0.6;
+  }
+  .option .remove:hover {
+    opacity: 1;
   }
 }
 
