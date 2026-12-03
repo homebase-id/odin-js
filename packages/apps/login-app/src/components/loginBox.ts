@@ -63,7 +63,12 @@ export const LoginBox = async (
   const errorText = document.getElementById('address-error') as HTMLParagraphElement;
   const setInvalid = (invalid: boolean) => {
     dotyouInputBox.setCustomValidity(invalid ? INVALID_MESSAGE : '');
-    errorText.textContent = invalid ? INVALID_MESSAGE : '';
+    // Emptied first, so screen readers announce a repeated error again
+    errorText.textContent = '';
+    if (invalid)
+      requestAnimationFrame(() => {
+        if (!dotyouInputBox.validity.valid) errorText.textContent = INVALID_MESSAGE;
+      });
   };
 
   const localDomainCheck = (domain: string) => {
@@ -105,6 +110,11 @@ export const LoginBox = async (
       .then((validation) => validation?.odinId.toLowerCase() === identity)
       .catch(() => false);
   };
+
+  // Back from the signed-in page restores this one, still loading
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted) mainForm.classList.remove(LOADING_CLASSNAME);
+  });
 
   const storagePartioned = await isPartitioned();
   console.debug('storagePartioned', storagePartioned);

@@ -6,8 +6,9 @@ export const Logon = async () => {
   const isDarkMode = urlParams.get('isDarkMode');
   urlParams.delete('isDarkMode');
 
-  // The embedding site's choice wins over the system setting
-  if (isDarkMode) document.documentElement.classList.add(isDarkMode === 'true' ? 'dark' : 'light');
+  // The embedding site's choice wins over the system setting; a frame that doesn't say stays light
+  if (isDarkMode || window.self !== window.top)
+    document.documentElement.classList.add(isDarkMode === 'true' ? 'dark' : 'light');
 
   LoginBox((identity) => authorize(identity, urlParams), true);
 };

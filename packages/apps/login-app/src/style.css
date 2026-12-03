@@ -216,8 +216,13 @@ a:focus-visible {
   font-weight: 600;
   color: var(--error);
 }
+/* Empty, it stays in the accessibility tree, or its first message isn't announced */
 .error:empty {
-  display: none;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 .identity,
@@ -298,6 +303,9 @@ form.loading .btn::after {
 }
 #toggle {
   display: none;
+}
+.selectable-input .field {
+  padding-right: 3rem;
 }
 .selectable-input #toggle {
   display: block;
