@@ -1,5 +1,6 @@
 import { DotYouClient } from '../../../core/DotYouClient';
-import { decryptKeyHeader, decryptJsonContent } from '../../../core/DriveData/SecurityHelpers';
+import { decryptJsonContent } from '../../../core/DriveData/SecurityHelpers';
+import { ShareRow, decryptKeyHeaderOverPeer } from '../../../core/DriveData/Shares/ShareProvider';
 import { DEFAULT_PAYLOAD_KEY } from '../../../core/constants';
 import {
   TargetDrive,
@@ -71,6 +72,8 @@ export const getPayloadBytesOverPeerByGlobalTransitId = async (
 
   return getPeerPayloadBytesV2(
     dotYouClient,
+    odinId,
+    targetDrive,
     peerFileByGtidV2(odinId, targetDrive.alias, globalTransitId),
     key,
     { systemFileType, chunkStart, chunkEnd, decrypt, lastModified },
@@ -103,6 +106,8 @@ export const getThumbBytesOverPeerByGlobalTransitId = async (
 
   return getPeerThumbBytesV2(
     dotYouClient,
+    odinId,
+    targetDrive,
     peerFileByGtidV2(odinId, targetDrive.alias, globalTransitId),
     payloadKey,
     width,
@@ -177,7 +182,7 @@ export const getFileHeaderBytesOverPeerByGlobalTransitId = async (
     .then(async (fileHeader) => {
       if (decrypt) {
         const keyheader = fileHeader.fileMetadata.isEncrypted
-          ? await decryptKeyHeader(dotYouClient, fileHeader.sharedSecretEncryptedKeyHeader)
+          ? await decryptKeyHeaderOverPeer(dotYouClient, odinId, targetDrive, fileHeader)
           : undefined;
 
         fileHeader.fileMetadata.appData.content = await decryptJsonContent(
@@ -204,18 +209,23 @@ export const getContentFromHeaderOrPayloadOverPeerByGlobalTransitId = async <T>(
   odinId: string,
   targetDrive: TargetDrive,
   dsr: {
+    fileId?: string;
     globalTransitId: string;
     fileMetadata: FileMetadata;
     sharedSecretEncryptedKeyHeader: EncryptedKeyHeader;
+    shares?: ShareRow[];
   },
   includesJsonContent: boolean,
   systemFileType?: SystemFileType
 ): Promise<T | null> => {
-  const { globalTransitId, fileMetadata, sharedSecretEncryptedKeyHeader } = dsr;
+  const { globalTransitId, fileMetadata } = dsr;
   const contentIsComplete =
     fileMetadata.payloads?.filter((payload) => payload.key === DEFAULT_PAYLOAD_KEY).length === 0;
   const keyHeader = fileMetadata.isEncrypted
-    ? await decryptKeyHeader(dotYouClient, sharedSecretEncryptedKeyHeader)
+    ? await decryptKeyHeaderOverPeer(dotYouClient, odinId, targetDrive, {
+        ...dsr,
+        fileMetadata: { ...fileMetadata, globalTransitId },
+      })
     : undefined;
 
   if (contentIsComplete) {

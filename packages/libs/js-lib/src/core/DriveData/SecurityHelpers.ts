@@ -14,7 +14,7 @@ import {
 } from '../../helpers/DataUtil';
 import { EncryptedKeyHeader, FileMetadata, KeyHeader, TargetDrive } from './File/DriveFileTypes';
 import { getSecuredBlob, streamToByteArray } from '../../helpers/BlobHelpers';
-import { zkOpen, zkUnseal } from '../../auth/providers/ZeroKnowledgeKeys';
+import { zkOpen, zkSeal, zkUnseal } from '../../auth/providers/ZeroKnowledgeKeys';
 import { getSecurityContext } from '../SecurityData/SecurityProvider';
 import { DriveGrant } from '../../network/circle/CircleDataTypes';
 const OdinBlob: typeof Blob =
@@ -367,6 +367,7 @@ let zkKeyStorage: ZkKeyStorage | undefined;
 let zkKeysGeneration = 0;
 
 export const setZkKeyStorage = (storage: ZkKeyStorage) => {
+  zkKeysGeneration++;
   zkKeyStorage = storage;
 };
 
@@ -408,13 +409,10 @@ export const getZkDriveKey = async (
   const zkDrive = drives.find((d) => drivesEqual(d.permissionedDrive.drive, targetDrive));
   if (!zkDrive) return undefined;
 
-  const appKey = await zkKeyStorage.get(ZK_APP_KEY);
+  const appKey = await getZkAppKey();
   if (!appKey || !zkDrive.zkAppKeyEncryptedStorageKey) return null;
 
-  const driveKey = await zkOpen(
-    zkDrive.zkAppKeyEncryptedStorageKey,
-    base64ToUint8Array(appKey)
-  ).catch(() => undefined);
+  const driveKey = await zkOpen(zkDrive.zkAppKeyEncryptedStorageKey, appKey).catch(() => undefined);
   if (!driveKey) return null;
 
   return {
@@ -427,14 +425,47 @@ export const getZkDriveKey = async (
   };
 };
 
+/** The app's zero-knowledge key on this device, which opens its drives' and its circles' keys */
+export const getZkAppKey = async () => {
+  const appKey = await zkKeyStorage?.get(ZK_APP_KEY);
+  return appKey ? base64ToUint8Array(appKey) : undefined;
+};
+
+/** Changes with every sign-in and sign-out, so what was opened with the keys before can be dropped */
+export const getZkKeysGeneration = () => zkKeysGeneration;
+
+export interface ClientLockOptions {
+  /** A drive's write-only public key (getDrivePublicKey): without the drive's key, deposit the file sealed to it */
+  sealTo?: string;
+  /** A member's update of a file shared with them (14/'share'): keeps the file key, sending the new IV alone */
+  throughShare?: boolean;
+}
+
 /** Throws on a zero-knowledge drive this device can't open: the server would refuse an `aes` key header there */
-export const getZkLockingKey = async (targetDrive: TargetDrive) => {
-  const keys = await getZkDriveKey(targetDrive);
+export const clientLockKeyHeader = async (
+  keyHeader: KeyHeader,
+  targetDrive: TargetDrive | undefined,
+  options?: ClientLockOptions
+): Promise<EncryptedKeyHeader | undefined> => {
+  if (options?.throughShare)
+    return { iv: keyHeader.iv, encryptedAesKey: new Uint8Array(), encryptionVersion: 1, type: 14 };
+
+  const keys = targetDrive && (await getZkDriveKey(targetDrive));
+  if (keys?.driveKey) return lockZkDriveKeyHeader(keyHeader, keys.driveKey);
+  if (options?.sealTo)
+    return {
+      iv: keyHeader.iv,
+      encryptedAesKey: base64ToUint8Array(
+        await zkSeal(mergeByteArrays([keyHeader.iv, keyHeader.aesKey]), options.sealTo)
+      ),
+      encryptionVersion: 1,
+      type: 12,
+    };
   if (keys === null)
     throw new Error(
       'This device holds no key for the zero-knowledge drive: sign in again with zkAppKey'
     );
-  return keys?.driveKey;
+  return undefined;
 };
 
 /** null for a client-locked key header this device can't open, so one such file can't fail a whole read */

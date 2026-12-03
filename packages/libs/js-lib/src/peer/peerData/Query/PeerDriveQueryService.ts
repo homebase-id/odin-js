@@ -5,12 +5,15 @@ import {
   GetBatchQueryResultOptions,
   QueryBatchResponse,
   DEFAULT_QUERY_BATCH_RESULT_OPTION,
-  decryptKeyHeader,
   decryptJsonContent,
   QueryBatchResponseWithDeletedResults,
 } from '../../../core/core';
 import { getAxiosClientV2 } from '../../../core/DriveData/File/DriveFileHelper';
 import { peerDriveRootV2 } from '../PeerRoutesV2';
+import {
+  decryptKeyHeaderOverPeer,
+  isShareKeyHeader,
+} from '../../../core/DriveData/Shares/ShareProvider';
 
 type QueryBatchParamsWithoutFileState = Omit<FileQueryParams, 'fileState'>;
 interface QueryBatchParamsWithFileState extends Omit<FileQueryParams, 'fileState'> {
@@ -63,13 +66,18 @@ export const queryBatchOverPeer = async <
             response.data as QueryBatchResponseWithDeletedResults | QueryBatchResponse
           ).searchResults.map(async (dsr) => {
             const keyheader = dsr.fileMetadata.isEncrypted
-              ? await decryptKeyHeader(dotYouClient, dsr.sharedSecretEncryptedKeyHeader)
+              ? await decryptKeyHeaderOverPeer(dotYouClient, odinId, targetDrive, dsr).catch(
+                  (error) => {
+                    if (isShareKeyHeader(dsr.sharedSecretEncryptedKeyHeader)) return null;
+                    throw error;
+                  }
+                )
               : undefined;
-
-            dsr.fileMetadata.appData.content = await decryptJsonContent(
-              dsr.fileMetadata,
-              keyheader
-            );
+            // A shared file this device can't open yet (its circle's key not sealed to it) stays in the page, without content
+            dsr.fileMetadata.appData.content =
+              keyheader === null
+                ? (undefined as unknown as string)
+                : await decryptJsonContent(dsr.fileMetadata, keyheader);
 
             return dsr;
           })

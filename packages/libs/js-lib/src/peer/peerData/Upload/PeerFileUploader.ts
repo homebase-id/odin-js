@@ -17,6 +17,8 @@ import { getRandom16ByteArray } from '../../../helpers/DataUtil';
 import { AxiosRequestConfig } from 'axios';
 import { getAxiosClientV2 } from '../../../core/DriveData/File/DriveFileHelper';
 import { peerDriveRootV2 } from '../PeerRoutesV2';
+import { forZkDrive } from '../../../core/DriveData/Upload/DriveFileUploader';
+import { NewFileShare, lockNewFileShares } from '../../../core/DriveData/Shares/ShareProvider';
 
 const isDebug = hasDebugFlag();
 
@@ -32,6 +34,10 @@ export const uploadFileOverPeer = async (
   options?: {
     aesKey?: Uint8Array | undefined;
     axiosConfig?: AxiosRequestConfig;
+    /** The recipient drive's write-only public key (getDrivePublicKey): a deposit only its owner opens */
+    sealTo?: string;
+    /** A member's new file on a Private Share drive, shared with their circles (getMemberCircleKey) */
+    shareWith?: NewFileShare[];
   }
 ): Promise<TransitUploadResult | void> => {
   const url = `${peerDriveRootV2(
@@ -45,9 +51,21 @@ export const uploadFileOverPeer = async (
       metadata,
     });
 
+  const remoteDrive = instructions.remoteTargetDrive;
+  if (options?.shareWith?.length && !remoteDrive)
+    throw new Error('shareWith needs remoteTargetDrive: the shares are bound to its id');
+
   metadata.isEncrypted = encrypt || !!options?.aesKey;
 
   const keyHeader = encrypt ? GenerateKeyHeader(options?.aesKey) : undefined;
+  let lockedKeyHeader;
+  ({ lockedKeyHeader, metadata, payloads } = await forZkDrive(
+    undefined,
+    keyHeader,
+    metadata,
+    payloads,
+    options
+  ));
   const { systemFileType, ...strippedInstructions } = instructions;
 
   const manifest = buildManifest(payloads, thumbnails, encrypt);
@@ -61,7 +79,11 @@ export const uploadFileOverPeer = async (
     dotYouClient,
     keyHeader,
     instructionsWithManifest,
-    metadata
+    metadata,
+    lockedKeyHeader,
+    options?.shareWith?.length && remoteDrive
+      ? await lockNewFileShares(remoteDrive.alias, keyHeader, options.shareWith)
+      : undefined
   );
 
   const data = await buildFormData(

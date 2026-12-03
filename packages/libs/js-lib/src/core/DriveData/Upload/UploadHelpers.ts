@@ -16,8 +16,8 @@ import {
   encryptWithKeyheader,
   encryptWithSharedSecret,
   encryptKeyHeader,
-  lockZkDriveKeyHeader,
 } from '../SecurityHelpers';
+import type { ShareRequest } from '../Shares/ShareProvider';
 import {
   jsonStringify64,
   uint8ArrayToBase64,
@@ -29,6 +29,7 @@ import {
   SystemFileType,
   PayloadFile,
   KeyHeader,
+  EncryptedKeyHeader,
   PayloadFileWithManualEncryption,
   TargetDrive,
   FileIdFileIdentifier,
@@ -132,7 +133,9 @@ export const buildDescriptor = async (
   keyHeader: KeyHeader | undefined,
   instructions: UploadInstructionSet | TransitInstructionSet | UpdateInstructionSet,
   metadata: UploadFileMetadata,
-  driveKey?: Uint8Array
+  lockedKeyHeader?: EncryptedKeyHeader,
+  /** A new file's shares, bound to the global transit id it names */
+  shares?: { globalTransitId: string; shares: ShareRequest[] }
 ): Promise<Uint8Array> => {
   if (!instructions.transferIv) throw new Error('Transfer IV is required');
 
@@ -140,14 +143,14 @@ export const buildDescriptor = async (
     dotYouClient,
     {
       encryptedKeyHeader:
-        keyHeader && driveKey
-          ? await lockZkDriveKeyHeader(keyHeader, driveKey)
-          : await encryptKeyHeader(
-              dotYouClient,
-              keyHeader ?? EMPTY_KEY_HEADER,
-              instructions.transferIv
-            ),
+        lockedKeyHeader ??
+        (await encryptKeyHeader(
+          dotYouClient,
+          keyHeader ?? EMPTY_KEY_HEADER,
+          instructions.transferIv
+        )),
       fileMetadata: await encryptMetaData(metadata, keyHeader),
+      ...shares,
     },
     instructions.transferIv
   );

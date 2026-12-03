@@ -18,7 +18,13 @@ import {
   UpdateResult,
   UpdateInstructionSet,
 } from './DriveUploadTypes';
-import { decryptKeyHeader, encryptWithKeyheader, getZkLockingKey } from '../SecurityHelpers';
+import {
+  ClientLockOptions,
+  clientLockKeyHeader,
+  decryptKeyHeader,
+  encryptWithKeyheader,
+} from '../SecurityHelpers';
+import { NewFileShare, lockNewFileShares } from '../Shares/ShareProvider';
 import {
   GenerateKeyHeader,
   buildDescriptor,
@@ -45,17 +51,18 @@ const OdinBlob: typeof Blob =
 
 const isDebug = hasDebugFlag();
 
-/// The drive key for an encrypted file on a zero-knowledge drive, which gets no preview thumbnails: the server stores them as sent
-const forZkDrive = async (
+/// A client-locked key header for an encrypted file, which then gets no preview thumbnails: the server stores them as sent
+export const forZkDrive = async (
   drive: TargetDrive | undefined,
   keyHeader: KeyHeader | undefined,
   metadata: UploadFileMetadata,
-  payloads: PayloadFile[] | undefined
+  payloads: PayloadFile[] | undefined,
+  lock?: ClientLockOptions
 ) => {
-  const driveKey = drive && keyHeader ? await getZkLockingKey(drive) : undefined;
-  if (!driveKey) return { driveKey, metadata, payloads };
+  const lockedKeyHeader = keyHeader && (await clientLockKeyHeader(keyHeader, drive, lock));
+  if (!lockedKeyHeader) return { lockedKeyHeader, metadata, payloads };
   return {
-    driveKey,
+    lockedKeyHeader,
     metadata: { ...metadata, appData: { ...metadata.appData, previewThumbnail: undefined } },
     payloads: payloads?.map((payload) => ({ ...payload, previewThumbnail: undefined })),
   };
@@ -73,6 +80,10 @@ export const uploadFile = async (
   options?: {
     axiosConfig?: AxiosRequestConfig;
     aesKey?: Uint8Array | undefined;
+    /** Without the drive's key, deposit the new file sealed to the drive's write-only public key */
+    sealTo?: string;
+    /** Shares the new file with these circles as it is stored (a Private Share drive) */
+    shareWith?: NewFileShare[];
   }
 ): Promise<UploadResult | void> => {
   const drive = instructions.storageOptions?.drive;
@@ -80,6 +91,8 @@ export const uploadFile = async (
 
   const overwriteFileId = instructions.storageOptions?.overwriteFileId;
   if (overwriteFileId) {
+    if (options?.shareWith?.length)
+      throw new Error('shareWith is for a new file: share an existing one with shareFiles');
     return await overwriteFile(
       dotYouClient,
       drive,
@@ -116,8 +129,14 @@ export const uploadFile = async (
   metadata.isEncrypted = encrypt || !!options?.aesKey;
 
   const keyHeader = encrypt ? GenerateKeyHeader(options?.aesKey) : undefined;
-  let driveKey;
-  ({ driveKey, metadata, payloads } = await forZkDrive(drive, keyHeader, metadata, payloads));
+  let lockedKeyHeader;
+  ({ lockedKeyHeader, metadata, payloads } = await forZkDrive(
+    drive,
+    keyHeader,
+    metadata,
+    payloads,
+    options
+  ));
 
   const { systemFileType, ...strippedInstructions } = instructions;
 
@@ -134,7 +153,10 @@ export const uploadFile = async (
     keyHeader,
     instructionsWithManifest,
     metadata,
-    driveKey
+    lockedKeyHeader,
+    options?.shareWith?.length
+      ? await lockNewFileShares(drive.alias, keyHeader, options.shareWith)
+      : undefined
   );
 
   const data = await buildFormData(
@@ -170,12 +192,18 @@ const overwriteFileOnV1 = async (
   thumbnails: ThumbnailFile[] | undefined,
   encrypt: boolean,
   onVersionConflict: (() => Promise<void | UploadResult> | void) | undefined,
-  axiosConfig: AxiosRequestConfig | undefined
+  options: { axiosConfig?: AxiosRequestConfig; sealTo?: string } | undefined
 ): Promise<UploadResult | void> => {
   metadata.isEncrypted = encrypt;
   const keyHeader = encrypt ? GenerateKeyHeader() : undefined;
-  let driveKey;
-  ({ driveKey, metadata, payloads } = await forZkDrive(drive, keyHeader, metadata, payloads));
+  let lockedKeyHeader;
+  ({ lockedKeyHeader, metadata, payloads } = await forZkDrive(
+    drive,
+    keyHeader,
+    metadata,
+    payloads,
+    options
+  ));
 
   const { systemFileType, ...strippedInstructions } = instructions;
   const manifest = buildManifest(payloads, thumbnails, encrypt);
@@ -190,7 +218,7 @@ const overwriteFileOnV1 = async (
     keyHeader,
     instructionsWithManifest,
     metadata,
-    driveKey
+    lockedKeyHeader
   );
   const data = await buildFormData(
     instructionsWithManifest,
@@ -206,7 +234,7 @@ const overwriteFileOnV1 = async (
     data,
     systemFileType,
     onVersionConflict,
-    axiosConfig
+    options?.axiosConfig
   );
   if (!uploadResult) return;
   uploadResult.keyHeader = keyHeader;
@@ -224,7 +252,9 @@ const overwriteFile = async (
   thumbnails: ThumbnailFile[] | undefined,
   encrypt: boolean,
   onVersionConflict: (() => Promise<void | UploadResult> | void) | undefined,
-  options: { axiosConfig?: AxiosRequestConfig; aesKey?: Uint8Array | undefined } | undefined
+  options:
+    | { axiosConfig?: AxiosRequestConfig; aesKey?: Uint8Array | undefined; sealTo?: string }
+    | undefined
 ): Promise<UploadResult | void> => {
   // Payloads encrypted with a caller's key could not be read under the file's own key, which PATCH requires
   if (options?.aesKey)
@@ -248,7 +278,7 @@ const overwriteFile = async (
       thumbnails,
       encrypt,
       onVersionConflict,
-      options?.axiosConfig
+      options
     );
   }
 
@@ -300,7 +330,7 @@ export const patchFile = async (
   onVersionConflict?: () => Promise<void | UpdateResult> | void,
   options?: {
     axiosConfig?: AxiosRequestConfig;
-  }
+  } & ClientLockOptions
 ): Promise<UpdateResult | void> => {
   // A peer update has no local file: V2 names it by global transit id on its one recipient
   const localFile = instructions.locale === 'local' ? instructions.file : undefined;
@@ -325,23 +355,23 @@ export const patchFile = async (
       }
     );
 
-  const decryptedKeyHeader =
+  let decryptedKeyHeader =
     keyHeader && 'encryptionVersion' in keyHeader
       ? await decryptKeyHeader(dotYouClient, keyHeader, localFile?.targetDrive)
       : keyHeader;
 
-  if (decryptedKeyHeader) {
-    // Generate a new IV for the keyHeader
-    decryptedKeyHeader.iv = getRandom16ByteArray();
-  }
+  // A new IV, on a copy: the caller's header still decrypts the file's current content
+  if (decryptedKeyHeader)
+    decryptedKeyHeader = { ...decryptedKeyHeader, iv: getRandom16ByteArray() };
 
   // Only the identity's own drives: a peer's drive of the same alias isn't one of them
-  let driveKey;
-  ({ driveKey, metadata, payloads } = await forZkDrive(
+  let lockedKeyHeader;
+  ({ lockedKeyHeader, metadata, payloads } = await forZkDrive(
     localFile?.targetDrive,
     decryptedKeyHeader,
     metadata,
-    payloads
+    payloads,
+    options
   ));
 
   const { systemFileType, ...strippedInstructions } = instructions;
@@ -364,7 +394,7 @@ export const patchFile = async (
     decryptedKeyHeader,
     instructionsWithManifest,
     metadata,
-    driveKey
+    lockedKeyHeader
   );
 
   const data = await buildFormData(
