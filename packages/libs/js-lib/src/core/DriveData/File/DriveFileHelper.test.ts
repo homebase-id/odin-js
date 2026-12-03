@@ -18,6 +18,14 @@ describe('getRangePath', () => {
     expect(getRangePath(0, 1000).rangePath).toBe('/0/1008');
   });
 
+  it('never starts before the payload', () => {
+    expect(getRangePath(5, 20)).toEqual({
+      startOffset: 5,
+      updatedChunkStart: 0,
+      rangePath: '/0/32',
+    });
+  });
+
   it('reads to the end with a length of 0 when there is no end', () => {
     expect(getRangePath(50).rangePath).toBe('/32/0');
   });
