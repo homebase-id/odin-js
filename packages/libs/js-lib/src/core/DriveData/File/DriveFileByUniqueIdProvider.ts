@@ -19,7 +19,6 @@ import {
   getAxiosClientV2,
   getCacheKey,
   getPayloadKeyHeader,
-  PayloadFileHeader,
   getRangePath,
   parseBytesToObject,
   toV2QueryString,
@@ -145,7 +144,6 @@ export const getPayloadBytesByUniqueId = async (
     chunkEnd?: number;
     decrypt?: boolean;
     lastModified?: number;
-    header?: PayloadFileHeader;
   }
 ): Promise<{ bytes: Uint8Array; contentType: ContentType } | null> => {
   assertIfDefined('DotYouClient', dotYouClient);
@@ -176,7 +174,7 @@ export const getPayloadBytesByUniqueId = async (
     .then(async (response) => {
       if (!response.data) return null;
       const payloadKeyHeader = decrypt
-        ? await getPayloadKeyHeader(dotYouClient, targetDrive, key, response, options?.header, () =>
+        ? await getPayloadKeyHeader(dotYouClient, targetDrive, key, response, undefined, () =>
             getFileHeaderBytesByUniqueId(dotYouClient, targetDrive, uniqueId, {
               decrypt: false,
               systemFileType,
@@ -223,7 +221,6 @@ export const getThumbBytesByUniqueId = async (
   options?: {
     systemFileType?: SystemFileType;
     lastModified?: number;
-    header?: PayloadFileHeader;
   }
 ): Promise<{ bytes: Uint8Array; contentType: ImageContentType } | null> => {
   assertIfDefined('DotYouClient', dotYouClient);
@@ -259,7 +256,7 @@ export const getThumbBytesByUniqueId = async (
             targetDrive,
             payloadKey,
             response,
-            options?.header,
+            undefined,
             () =>
               getFileHeaderBytesByUniqueId(dotYouClient, targetDrive, uniqueId, {
                 decrypt: false,

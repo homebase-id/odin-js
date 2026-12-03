@@ -15,6 +15,7 @@ import {
   decryptChunkedBytesResponse,
   decryptBytesResponse,
   decryptLocalContent,
+  getZkDriveKey,
   openKeyHeader,
 } from '../SecurityHelpers';
 import {
@@ -362,7 +363,7 @@ export const getContentFromHeader = async <T>(
   const { fileId, fileMetadata } = dsr;
 
   const keyHeader = fileMetadata.isEncrypted
-    ? await openKeyHeader(dotYouClient, targetDrive, dsr)
+    ? await openKeyHeader(dotYouClient, () => getZkDriveKey(targetDrive), dsr)
     : undefined;
   if (keyHeader === null) return null;
 
@@ -446,7 +447,7 @@ export const getLocalContentFromHeader = async <T>(
   }
 
   const keyHeader = fileMetadata.isEncrypted
-    ? await openKeyHeader(dotYouClient, targetDrive, dsr)
+    ? await openKeyHeader(dotYouClient, () => getZkDriveKey(targetDrive), dsr)
     : undefined;
   if (keyHeader === null) return null;
 

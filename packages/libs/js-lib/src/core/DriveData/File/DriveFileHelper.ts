@@ -85,10 +85,10 @@ export const getPayloadKeyHeader = async (
   )
     return undefined;
 
+  const payloadOf = (header: PayloadFileHeader | null | undefined) =>
+    header?.fileMetadata.payloads?.find((payload) => payload.key === payloadKey);
   // A given header without this payload is older than it: fetch the current one
-  const header = givenHeader?.fileMetadata.payloads?.some((payload) => payload.key === payloadKey)
-    ? givenHeader
-    : await fetchHeader();
+  const header = payloadOf(givenHeader) ? givenHeader : await fetchHeader();
   if (!header?.sharedSecretEncryptedKeyHeader) return undefined;
 
   const fileKey = await decryptKeyHeader(
@@ -96,6 +96,6 @@ export const getPayloadKeyHeader = async (
     header.sharedSecretEncryptedKeyHeader,
     targetDrive
   );
-  const iv = header.fileMetadata.payloads?.find((payload) => payload.key === payloadKey)?.iv;
+  const iv = payloadOf(header)?.iv;
   return { aesKey: fileKey.aesKey, iv: iv ? toUint8Array(iv) : fileKey.iv };
 };
