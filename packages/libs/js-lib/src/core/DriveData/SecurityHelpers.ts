@@ -227,9 +227,8 @@ export const decryptChunkedBytesResponse = async (
 
     const decryptedBytes = await cbcDecrypt(cipher, iv, key);
 
-    // Return without full block offset; Ignore 16 extra bytes at
-    //  the start of the first block as that's already removed from the cipher to get the iv
-    return decryptedBytes.slice(startOffset ? startOffset - 16 : 0);
+    // Return without full block offset; a later range spent its first 16 bytes on the IV, the first range didn't
+    return decryptedBytes.slice(chunkStart === 0 ? startOffset : startOffset - 16);
   } else if (response.headers.payloadencrypted === 'True') {
     // As decryptBytesResponse: a client-locked file's payload comes without a key header, and returning
     // its ciphertext as the payload would show garbage instead of failing
