@@ -1,12 +1,15 @@
+import { AxiosResponse } from 'axios';
 import {
   byteArrayToString,
+  toUint8Array,
   roundToLargerMultipleOf16,
   roundToSmallerMultipleOf16,
   tryJsonParse,
   stringifyToQueryParams,
 } from '../../../helpers/DataUtil';
 import { DotYouClient } from '../../DotYouClient';
-import { TargetDrive, SystemFileType, ContentType } from './DriveFileTypes';
+import { TargetDrive, SystemFileType, ContentType, HomebaseFile } from './DriveFileTypes';
+import { decryptKeyHeader } from '../SecurityHelpers';
 
 /// Helper methods:
 export const getCacheKey = (targetDrive: TargetDrive, id: string, decrypt: boolean) =>
@@ -43,7 +46,8 @@ export const getRangePath = (chunkStart?: number, chunkEnd?: number) => {
   const updatedChunkStart = chunkStart === 0 ? 0 : roundToSmallerMultipleOf16(chunkStart - 16);
   const startOffset = Math.abs(chunkStart - updatedChunkStart);
   // End of range is inclusive, so we need to subtract 1
-  const updatedChunkEnd = chunkEnd !== undefined ? roundToLargerMultipleOf16(chunkEnd) - 1 : undefined;
+  const updatedChunkEnd =
+    chunkEnd !== undefined ? roundToLargerMultipleOf16(chunkEnd) - 1 : undefined;
   const length = updatedChunkEnd !== undefined ? updatedChunkEnd - updatedChunkStart + 1 : 0;
   return { startOffset, updatedChunkStart, rangePath: `/${updatedChunkStart}/${length}` };
 };
@@ -52,4 +56,30 @@ export const getRangePath = (chunkStart?: number, chunkEnd?: number) => {
 export const toV2QueryString = (params: Record<string, string | number | boolean | undefined>) => {
   const queryString = stringifyToQueryParams(params);
   return queryString ? '?' + queryString : '';
+};
+
+/// A client-locked file's payload and thumbnail responses carry no key header: the file key and the payload's IV open them
+export const getPayloadKeyHeader = async (
+  dotYouClient: DotYouClient,
+  targetDrive: TargetDrive,
+  payloadKey: string,
+  response: AxiosResponse<ArrayBuffer>,
+  getHeader: () => Promise<HomebaseFile | null>
+) => {
+  if (
+    response.headers.payloadencrypted !== 'True' ||
+    response.headers.sharedsecretencryptedheader64
+  )
+    return undefined;
+
+  const header = await getHeader();
+  if (!header) return undefined;
+
+  const fileKey = await decryptKeyHeader(
+    dotYouClient,
+    header.sharedSecretEncryptedKeyHeader,
+    targetDrive
+  );
+  const iv = header.fileMetadata.payloads?.find((payload) => payload.key === payloadKey)?.iv;
+  return { aesKey: fileKey.aesKey, iv: iv ? toUint8Array(iv) : fileKey.iv };
 };

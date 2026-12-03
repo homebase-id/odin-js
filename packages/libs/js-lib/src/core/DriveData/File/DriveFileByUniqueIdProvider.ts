@@ -18,6 +18,7 @@ import { assertIfDefined, tryJsonParse } from '../../../helpers/DataUtil';
 import {
   getAxiosClientV2,
   getCacheKey,
+  getPayloadKeyHeader,
   getRangePath,
   parseBytesToObject,
   toV2QueryString,
@@ -172,6 +173,14 @@ export const getPayloadBytesByUniqueId = async (
     )
     .then(async (response) => {
       if (!response.data) return null;
+      const payloadKeyHeader = decrypt
+        ? await getPayloadKeyHeader(dotYouClient, targetDrive, key, response, () =>
+            getFileHeaderBytesByUniqueId(dotYouClient, targetDrive, uniqueId, {
+              decrypt: false,
+              systemFileType,
+            })
+          )
+        : undefined;
       return {
         bytes: !decrypt
           ? new Uint8Array(response.data)
@@ -181,7 +190,8 @@ export const getPayloadBytesByUniqueId = async (
                   dotYouClient,
                   response,
                   startOffset,
-                  updatedChunkStart
+                  updatedChunkStart,
+                  payloadKeyHeader
                 )
               ).slice(
                 0,
@@ -189,7 +199,7 @@ export const getPayloadBytesByUniqueId = async (
                   ? chunkEnd - chunkStart + 1
                   : undefined
               )
-            : await decryptBytesResponse(dotYouClient, response),
+            : await decryptBytesResponse(dotYouClient, response, payloadKeyHeader),
 
         contentType: `${response.headers.decryptedcontenttype}` as ContentType,
       };
@@ -238,7 +248,16 @@ export const getThumbBytesByUniqueId = async (
     .then(async (response) => {
       if (!response.data) return null;
       return {
-        bytes: await decryptBytesResponse(dotYouClient, response),
+        bytes: await decryptBytesResponse(
+          dotYouClient,
+          response,
+          await getPayloadKeyHeader(dotYouClient, targetDrive, payloadKey, response, () =>
+            getFileHeaderBytesByUniqueId(dotYouClient, targetDrive, uniqueId, {
+              decrypt: false,
+              systemFileType,
+            })
+          )
+        ),
         contentType: `${response.headers.decryptedcontenttype}` as ImageContentType,
       };
     })

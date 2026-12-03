@@ -114,24 +114,21 @@ export const deleteFilesByGroupId = async (
 
 export interface TransformKeyHeaderResult {
   fileId: string;
-  /** The zkDrive key header now stored; null when refused */
   keyHeader: EncryptedKeyHeader | null;
-  /**
-   * Why the file kept its sealed key header, null on success: 'versionTagMismatch' (it changed since it was read:
-   * transform it on its next read), 'notSealed' (another device transformed it already), 'invalidKeyHeader' (not the
-   * IV the content was encrypted with), 'fileNotFound' or 'cannotUpdateNonActiveFile'.
-   */
-  errorCode: string | null;
+  /** versionTagMismatch: changed since read, transform it on its next read; notSealed: another device did it */
+  errorCode:
+    | 'versionTagMismatch'
+    | 'notSealed'
+    | 'invalidKeyHeader'
+    | 'fileNotFound'
+    | 'cannotUpdateNonActiveFile'
+    | string
+    | null;
 }
 
 const MAX_TRANSFORMS_PER_REQUEST = 1000;
 
-/**
- * Stores the drive's own (zkDrive) key header in place of each deposit's sealed one, on the identity's own
- * zero-knowledge drive: opened with the write-only private key, locked with the drive key under the same IV. Only
- * deposits are sent, at the version tag they were read at, and only standard files (the server looks nowhere else);
- * one this device can't open (sealed to an older key) is left out. One file's refusal never fails the others.
- */
+/** Re-locks deposits with the drive key; standard files only, as the server looks nowhere else. One sealed to an older key is left out */
 export const transformKeyHeaders = async (
   dotYouClient: DotYouClient,
   targetDrive: TargetDrive,

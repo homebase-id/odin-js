@@ -165,7 +165,6 @@ export const decryptUsingKeyHeader = async (
 export const decryptBytesResponse = async (
   dotYouClient: DotYouClient,
   response: AxiosResponse<ArrayBuffer>,
-  /** A client-locked file's response carries no key header: its file key, under the payload's IV, opens it */
   payloadKeyHeader?: KeyHeader
 ): Promise<Uint8Array> => {
   const responseBa = new Uint8Array(response.data);
@@ -202,7 +201,6 @@ export const decryptChunkedBytesResponse = async (
   response: AxiosResponse<ArrayBuffer>,
   startOffset: number,
   chunkStart: number,
-  /** As decryptBytesResponse's */
   payloadKeyHeader?: KeyHeader
 ) => {
   const responseBa = new Uint8Array(response.data);
@@ -421,10 +419,7 @@ export const getZkDriveKey = async (
   };
 };
 
-/**
- * The key that locks a new key header on the identity's own zero-knowledge drive; undefined on any other drive.
- * Throws when this device can't open the drive: the server refuses an `aes` key header there.
- */
+/** Throws on a zero-knowledge drive this device can't open: the server would refuse an `aes` key header there */
 export const getZkLockingKey = async (targetDrive: TargetDrive) => {
   const keys = await getZkDriveKey(targetDrive);
   if (keys === null)
@@ -434,10 +429,6 @@ export const getZkLockingKey = async (targetDrive: TargetDrive) => {
   return keys?.driveKey;
 };
 
-/**
- * Opens a file's key header: with the shared secret, or a client-locked one, given the identity's own drive it is on,
- * with that drive's keys (getZkDriveKey).
- */
 export const decryptKeyHeader = async (
   dotYouClient: DotYouClient,
   encryptedKeyHeader: EncryptedKeyHeader | KeyHeader,

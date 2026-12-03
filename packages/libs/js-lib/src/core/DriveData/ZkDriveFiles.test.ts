@@ -12,7 +12,16 @@ import { zkLock } from '../../auth/providers/ZeroKnowledgeKeys';
 import { patchFile, uploadFile } from './Upload/DriveFileUploader';
 import { pureUpdateV2, pureUploadV2 } from './Upload/UploadHelpers';
 import { UploadFileMetadata } from './Upload/DriveUploadTypes';
-import { getFileHeader, getPayloadBytes, getThumbBytes } from './File/DriveFileProvider';
+import {
+  getContentFromHeaderOrPayload,
+  getFileHeader,
+  getPayloadBytes,
+  getThumbBytes,
+} from './File/DriveFileProvider';
+import {
+  getPayloadBytesByUniqueId,
+  getThumbBytesByUniqueId,
+} from './File/DriveFileByUniqueIdProvider';
 import { EncryptedKeyHeader, SecurityGroupType, TargetDrive } from './File/DriveFileTypes';
 import {
   lockZkDriveKeyHeader,
@@ -219,7 +228,7 @@ const serveUploadedFile = async () => {
   });
   const get = vi.fn(async (url: string) => {
     if (url.endsWith('/header')) return { data: structuredClone(header) };
-    if (url.includes('/thumb/')) return bytes(thumbnail);
+    if (url.includes('/thumb')) return bytes(thumbnail);
     const range = url.match(/\/payload\/pay_key\/(\d+)\/(\d+)/);
     if (range) return bytes(payload.slice(+range[1], +range[1] + +range[2]));
     return bytes(payload);
@@ -246,6 +255,11 @@ test('a file on a zero-knowledge drive reads back: header, payload, a range of i
 
   const thumb = await getThumbBytes(dotYouClient, zkDrive, fileId, 'pay_key', 10, 10);
   expect(byteArrayToString(thumb!.bytes)).toBe('thumb');
+
+  const byUid = await getPayloadBytesByUniqueId(dotYouClient, zkDrive, 'uid', 'pay_key');
+  expect(byteArrayToString(byUid!.bytes)).toBe(payloadText);
+  const thumbByUid = await getThumbBytesByUniqueId(dotYouClient, zkDrive, 'uid', 'pay_key', 10, 10);
+  expect(byteArrayToString(thumbByUid!.bytes)).toBe('thumb');
 });
 
 test('without the app key the file reads as locked, as before', async () => {
@@ -253,6 +267,20 @@ test('without the app key the file reads as locked, as before', async () => {
   stored.delete('zk-app-key');
 
   await expect(getFileHeader(dotYouClient, zkDrive, fileId)).rejects.toThrow();
+  const { fileMetadata, sharedSecretEncryptedKeyHeader } = (await getFileHeader(
+    dotYouClient,
+    zkDrive,
+    fileId,
+    { decrypt: false }
+  ))!;
+  expect(
+    await getContentFromHeaderOrPayload(
+      dotYouClient,
+      zkDrive,
+      { fileId, fileMetadata, sharedSecretEncryptedKeyHeader },
+      true
+    )
+  ).toBeNull();
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   expect(await getPayloadBytes(dotYouClient, zkDrive, fileId, 'pay_key')).toBeNull();
 });

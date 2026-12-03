@@ -132,7 +132,6 @@ export const buildDescriptor = async (
   keyHeader: KeyHeader | undefined,
   instructions: UploadInstructionSet | TransitInstructionSet | UpdateInstructionSet,
   metadata: UploadFileMetadata,
-  /** A zero-knowledge drive's key: the server stores the key header locked with it, as sent */
   driveKey?: Uint8Array
 ): Promise<Uint8Array> => {
   if (!instructions.transferIv) throw new Error('Transfer IV is required');
