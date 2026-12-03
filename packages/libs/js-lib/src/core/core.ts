@@ -32,14 +32,19 @@ export { GenerateKeyHeader } from './DriveData/Upload/UploadHelpers';
 export * from './DriveData/Upload/DriveUploadTypes';
 
 export {
+  clearZkKeys,
   decryptJsonContent,
   decryptKeyHeader,
+  getZkDriveKey,
   isClientLocked,
   isDeposit,
   isSealedKeyHeader,
   openClientLockedKeyHeader,
+  refreshZkDriveKeys,
+  saveZkAppKey,
+  setZkKeyStorage,
 } from './DriveData/SecurityHelpers';
-export type { ClientLockKeys } from './DriveData/SecurityHelpers';
+export type { ClientLockKeys, ZkKeyStorage } from './DriveData/SecurityHelpers';
 
 // WebsocketData
 export * from './WebsocketData/WebsocketProvider';

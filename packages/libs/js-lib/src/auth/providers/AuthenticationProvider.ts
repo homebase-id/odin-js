@@ -9,6 +9,7 @@ import {
 } from '../../network/circle/CircleProvider';
 import { getBrowser, getOperatingSystem } from '../helpers/browserInfo';
 import { exportEccPublicKey, getEccSharedSecret, importRemotePublicEccKey } from './EccKeyProvider';
+import { zkUnseal } from './ZeroKnowledgeKeys';
 
 /**
  * Which cipher the identity server seals the token response with. `aes-gcm` is what this library
@@ -29,6 +30,8 @@ export interface YouAuthorizationParams {
   state: string;
   redirect_uri: string;
   cipher?: YouAuthCipher;
+  /** `1` asks for the app's zero-knowledge key in the token response. */
+  zk_app_key?: '1';
 }
 
 export interface AppAuthorizationParams {
@@ -215,7 +218,8 @@ export const getRegistrationParams = async (
   clientFriendlyName?: string,
   state?: string,
   /** Circles to create with the app; optional. See {@link AppCircleRequest}. */
-  appCircles?: AppCircleRequest[]
+  appCircles?: AppCircleRequest[],
+  zkAppKey?: boolean
 ): Promise<YouAuthorizationParams> => {
   const clientFriendly = clientFriendlyName || `${getBrowser()} | ${getOperatingSystem().name}`;
 
@@ -249,6 +253,7 @@ export const getRegistrationParams = async (
     state: state || '',
     redirect_uri: returnUrl,
     cipher: 'aes-gcm',
+    ...(zkAppKey ? { zk_app_key: '1' } : {}),
   };
 };
 
@@ -299,6 +304,8 @@ export const exchangeDigestForToken = async (
   base64SharedSecretIv: string;
   /** What sealed the two ciphers. Absent from an identity server that predates the field: CBC. */
   cipher?: YouAuthCipher;
+  /** The app's zero-knowledge key sealed to the sign-in's public key, when asked for. */
+  zkAppKey?: string | null;
 }> => {
   const axiosClient = dotYouClient.createAxiosClient({ overrideEncryption: true });
   const tokenResponse = await axiosClient
@@ -315,7 +322,11 @@ export const finalizeAuthentication = async (
   privateKey: CryptoKey,
   publicKey: string,
   salt: string
-): Promise<{ clientAuthToken: string; sharedSecret: string }> => {
+): Promise<{
+  clientAuthToken: string;
+  sharedSecret: string;
+  zkAppKey?: Uint8Array;
+}> => {
   const importedRemotePublicKey = await importRemotePublicEccKey(publicKey);
 
   const exchangedSecret = new Uint8Array(
@@ -348,7 +359,21 @@ export const finalizeAuthentication = async (
   return {
     clientAuthToken: uint8ArrayToBase64(clientAuthToken),
     sharedSecret: uint8ArrayToBase64(sharedSecret),
+    zkAppKey: token.zkAppKey ? await openZkAppKey(token.zkAppKey, privateKey) : undefined,
   };
+};
+
+// A key that doesn't open leaves the device without it, like a token without one: its drives read as locked
+const openZkAppKey = async (sealed: string, privateKey: CryptoKey) => {
+  try {
+    return await zkUnseal(
+      sealed,
+      new Uint8Array(await crypto.subtle.exportKey('pkcs8', privateKey))
+    );
+  } catch (error) {
+    console.warn('[odin-js] The zero-knowledge app key did not open', error);
+    return undefined;
+  }
 };
 
 /**
