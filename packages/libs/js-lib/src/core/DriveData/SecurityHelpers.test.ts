@@ -1,11 +1,17 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { base64ToUint8Array, uint8ArrayToBase64 } from '../../helpers/DataUtil';
-import { sealKeyId, readSealKeyId } from '../../auth/providers/ZeroKnowledgeKeys';
+import { sealKeyId, readSealKeyId, zkLock } from '../../auth/providers/ZeroKnowledgeKeys';
+import { ApiType, DotYouClient } from '../DotYouClient';
 import {
+  clearZkKeys,
+  getZkDriveKey,
   isClientLocked,
   isClientLockedKeyHeader,
   isDeposit,
   openClientLockedKeyHeader,
+  refreshZkDriveKeys,
+  saveZkAppKey,
+  setZkKeyStorage,
 } from './SecurityHelpers';
 
 // Fixed values for the two client-locked key headers (odin-core docs/zero-knowledge-drive-api-plan.md,
@@ -75,4 +81,147 @@ test('an aes key header is not opened here', async () => {
   await expect(
     openClientLockedKeyHeader({ type: 'aes', iv, encryptedAesKey: zkDriveEncryptedAesKey }, {})
   ).rejects.toThrow();
+});
+
+// odin-core SelectiveShareKeyVectorTests' AppZkK, 0x40..0x4f; the drive's keys are the vectors above
+const appZkKey = 'QEFCQ0RFRkdISUpLTE1OTw==';
+const zkDrive = {
+  alias: '9ff813aff2d61e2f9b9db189e72d1a11',
+  type: '66ea8355ae4155c39b5a719166b510e3',
+};
+const otherDrive = {
+  alias: 'e8475dc46cb4b6651c2d0dbd0f3aad5f',
+  type: '8f448716e34cedf9014145e043ca6612',
+};
+
+const zkKeyStorage = () => {
+  const stored = new Map<string, string>();
+  setZkKeyStorage({
+    get: async (name) => stored.get(name),
+    set: async (name, value) => void stored.set(name, value),
+    remove: async (name) => void stored.delete(name),
+  });
+  return stored;
+};
+
+/** The app's grants as `GET /auth/context` returns them: a zero-knowledge drive and an ordinary one. */
+const refreshWith = async (zkGrant: Record<string, unknown>) => {
+  const dotYouClient = new DotYouClient({ api: ApiType.App, hostIdentity: 'frodo.dotyou.cloud' });
+  const calls: string[] = [];
+  vi.spyOn(dotYouClient, 'createAxiosClient').mockReturnValue({
+    get: async (url: string) => {
+      calls.push(url);
+      return {
+        data: {
+          caller: {},
+          permissionContext: {
+            permissionGroups: [
+              {
+                driveGrants: [
+                  {
+                    permissionedDrive: { drive: otherDrive, permission: 'read' },
+                    hasStorageKey: true,
+                  },
+                  {
+                    permissionedDrive: { drive: zkDrive, permission: 'read' },
+                    isZeroKnowledge: true,
+                    ...zkGrant,
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      };
+    },
+  } as unknown as ReturnType<DotYouClient['createAxiosClient']>);
+  await refreshZkDriveKeys(dotYouClient);
+  return calls;
+};
+
+const lockedGrant = async () => ({
+  zkAppKeyEncryptedStorageKey: await zkLock(
+    base64ToUint8Array(driveKey),
+    base64ToUint8Array(appZkKey)
+  ),
+  zkStorageKeyEncryptedWriteOnlyPrivateKey: await zkLock(
+    base64ToUint8Array(writeOnlyPrivateKeyPkcs8),
+    base64ToUint8Array(driveKey)
+  ),
+});
+
+test("a zero-knowledge drive's keys open with the app key, and open its key headers", async () => {
+  zkKeyStorage();
+  await saveZkAppKey(base64ToUint8Array(appZkKey));
+  expect(await refreshWith(await lockedGrant())).toEqual(['/auth/context']);
+
+  const keys = await getZkDriveKey(zkDrive);
+  expect(uint8ArrayToBase64(keys?.driveKey as Uint8Array)).toBe(driveKey);
+  expect(uint8ArrayToBase64(keys?.writeOnlyPrivateKey as Uint8Array)).toBe(
+    writeOnlyPrivateKeyPkcs8
+  );
+
+  const zkDriveHeader = { type: 'zkDrive', iv, encryptedAesKey: zkDriveEncryptedAesKey };
+  const sealedHeader = { type: 'sealed', iv, encryptedAesKey: sealedEncryptedAesKey };
+  expect(opened(await openClientLockedKeyHeader(zkDriveHeader, keys!))).toEqual({ iv, aesKey });
+  expect(opened(await openClientLockedKeyHeader(sealedHeader, keys!))).toEqual({ iv, aesKey });
+
+  // The alias as a GUID with dashes is the same drive
+  const dashed = zkDrive.alias.replace(/(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-');
+  expect(await getZkDriveKey({ ...zkDrive, alias: dashed })).toEqual(keys);
+});
+
+test('an ordinary drive has no zero-knowledge keys: its files open as before', async () => {
+  zkKeyStorage();
+  await saveZkAppKey(base64ToUint8Array(appZkKey));
+  await refreshWith(await lockedGrant());
+
+  expect(await getZkDriveKey(otherDrive)).toBeUndefined();
+  expect(await getZkDriveKey({ ...zkDrive, type: otherDrive.type })).toBeUndefined();
+});
+
+test('with no app key (a token without zkAppKey) a zero-knowledge drive reads as locked, not a crash', async () => {
+  zkKeyStorage();
+  await refreshWith(await lockedGrant());
+
+  expect(await getZkDriveKey(zkDrive)).toBeNull();
+  expect(await getZkDriveKey(otherDrive)).toBeUndefined();
+});
+
+test('a zero-knowledge drive the app has no copy for, or one locked with another app key, reads as locked', async () => {
+  zkKeyStorage();
+  await saveZkAppKey(base64ToUint8Array(appZkKey));
+
+  await refreshWith({});
+  expect(await getZkDriveKey(zkDrive)).toBeNull();
+
+  await refreshWith({
+    zkAppKeyEncryptedStorageKey: await zkLock(
+      base64ToUint8Array(driveKey),
+      base64ToUint8Array(driveKey)
+    ),
+  });
+  expect(await getZkDriveKey(zkDrive)).toBeNull();
+
+  // The drive key opens but its write-only key doesn't: its zkDrive headers still open
+  await refreshWith({
+    ...(await lockedGrant()),
+    zkStorageKeyEncryptedWriteOnlyPrivateKey: await zkLock(
+      base64ToUint8Array(writeOnlyPrivateKeyPkcs8),
+      base64ToUint8Array(appZkKey)
+    ),
+  });
+  const keys = await getZkDriveKey(zkDrive);
+  expect(uint8ArrayToBase64(keys?.driveKey as Uint8Array)).toBe(driveKey);
+  expect(keys?.writeOnlyPrivateKey).toBeUndefined();
+});
+
+test('sign-out forgets every zero-knowledge key', async () => {
+  const stored = zkKeyStorage();
+  await saveZkAppKey(base64ToUint8Array(appZkKey));
+  await refreshWith(await lockedGrant());
+
+  await clearZkKeys();
+  expect(stored.size).toBe(0);
+  expect(await getZkDriveKey(zkDrive)).toBeUndefined();
 });
