@@ -33,7 +33,7 @@
     "react-dom": "^19.3.1",
     "react-helmet-async": "3.0.0",
     "react-json-pretty": "^2.2.0",
-    "react-router-dom": "^7.18.3",
+    "react-router-dom": "^7.18.7",
     "timeago-react": "^3.0.7",
     "timeago.js": "^4.0.2",
     "zxcvbn": "^4.4.2"
