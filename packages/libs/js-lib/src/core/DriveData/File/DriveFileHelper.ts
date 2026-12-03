@@ -60,7 +60,7 @@ export const getRangePath = (chunkStart?: number, chunkEnd?: number) => {
   return { startOffset, updatedChunkStart, length, rangePath: `/${updatedChunkStart}/${length}` };
 };
 
-/// Whether a range read got the payload's last block: to the end, short of what was asked, or up to the stored size
+/// Without the stored size a range ending exactly at the end can't be told from a middle one; callers pass a header
 export const rangeReachesEnd = (
   response: AxiosResponse<ArrayBuffer>,
   updatedChunkStart: number,
@@ -83,8 +83,7 @@ export interface PayloadFileHeader {
   sharedSecretEncryptedKeyHeader: EncryptedKeyHeader | undefined;
 }
 
-/// The payload's stored size, from a header that has it; and for a client-locked file, whose payload and thumbnail
-/// responses carry no key header, the file key under the payload's IV
+/// A client-locked file's payload and thumbnail responses carry no key header: the file key and the payload's IV open them
 export const getPayloadKey = async (
   dotYouClient: DotYouClient,
   targetDrive: TargetDrive,

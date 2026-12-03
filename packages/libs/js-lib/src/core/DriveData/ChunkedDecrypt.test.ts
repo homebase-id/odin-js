@@ -94,3 +94,12 @@ test("a range to the payload's end leaves out the payload's padding", async () =
     expect(byteArrayToString(byUid!.bytes), `by unique id from ${chunkStart}`).toBe(expected);
   }
 });
+
+test('a range starting at the stored end reads empty', async () => {
+  const { dotYouClient, storedSize } = await serving();
+  const read = await getPayloadBytes(dotYouClient, drive, 'file-id', 'pay_key', {
+    chunkStart: storedSize,
+    decrypt: true,
+  });
+  expect(read?.bytes).toEqual(new Uint8Array(0));
+});

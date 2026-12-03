@@ -208,7 +208,6 @@ export const decryptChunkedBytesResponse = async (
   startOffset: number,
   chunkStart: number,
   payloadKeyHeader?: KeyHeader,
-  /** The range has the payload's last block, which carries the payload's own padding */
   reachesEnd = false
 ) => {
   const responseBa = new Uint8Array(response.data);
@@ -217,7 +216,7 @@ export const decryptChunkedBytesResponse = async (
   if (keyHeader) {
     const key = keyHeader.aesKey;
     const { iv, cipher, offset } = await (async () => {
-      // A range short of the end gets a padding block of its own, so the decrypt can check it
+      // The last block carries the payload's own padding; a range short of it needs one for the decrypt to check
       const encryptedPadding = reachesEnd
         ? new Uint8Array(0)
         : (
@@ -246,6 +245,8 @@ export const decryptChunkedBytesResponse = async (
       };
     })();
 
+    // A range starting past the last block got only its IV
+    if (!cipher.length) return new Uint8Array(0);
     const decryptedBytes = await cbcDecrypt(cipher, iv, key);
 
     return decryptedBytes.slice(offset);
