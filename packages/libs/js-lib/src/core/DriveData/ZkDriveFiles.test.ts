@@ -304,7 +304,7 @@ test('a payload read given the header the caller holds fetches no header', async
 });
 
 test('a file on a zero-knowledge drive reads back: header, payload, a range of it, and a thumbnail', async () => {
-  await serveUploadedFile();
+  const { get } = await serveUploadedFile();
 
   const header = await getFileHeader(dotYouClient, zkDrive, fileId);
   expect(header?.fileMetadata.appData.content).toEqual({ note: 'secret' });
@@ -317,6 +317,18 @@ test('a file on a zero-knowledge drive reads back: header, payload, a range of i
     chunkEnd: 70,
   });
   expect(byteArrayToString(ranged!.bytes)).toBe(payloadText.slice(40, 70));
+
+  // Ranges starting in the first 32 bytes, where the IV is the payload's own
+  for (const chunkStart of [0, 5, 20]) {
+    const options = { chunkStart, chunkEnd: chunkStart + 20, decrypt: true };
+    const expected = payloadText.slice(chunkStart, chunkStart + 20);
+    get.mockClear();
+    const read = await getPayloadBytes(dotYouClient, zkDrive, fileId, 'pay_key', options);
+    expect(byteArrayToString(read!.bytes), `from ${chunkStart}`).toBe(expected);
+    expect(get.mock.calls[0][0]).toMatch(/\/payload\/pay_key\/0\/\d+$/);
+    const byUid = await getPayloadBytesByUniqueId(dotYouClient, zkDrive, 'uid', 'pay_key', options);
+    expect(byteArrayToString(byUid!.bytes), `by unique id from ${chunkStart}`).toBe(expected);
+  }
 
   const thumb = await getThumbBytes(dotYouClient, zkDrive, fileId, 'pay_key', 10, 10);
   expect(byteArrayToString(thumb!.bytes)).toBe('thumb');
