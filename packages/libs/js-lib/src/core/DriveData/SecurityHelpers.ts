@@ -162,6 +162,21 @@ export const decryptUsingKeyHeader = async (
   keyHeader: KeyHeader
 ): Promise<Uint8Array> => await cbcDecrypt(cipher, keyHeader.iv, keyHeader.aesKey);
 
+// An encrypted response's key header: from the response, or a client-locked file's file key under its payload's IV
+const getResponseKeyHeader = async (
+  dotYouClient: DotYouClient,
+  response: AxiosResponse<ArrayBuffer>,
+  payloadKeyHeader: KeyHeader | undefined
+) => {
+  if (response.headers.payloadencrypted !== 'True') return undefined;
+  return response.headers.sharedsecretencryptedheader64
+    ? await decryptKeyHeader(
+        dotYouClient,
+        splitSharedSecretEncryptedKeyHeader(response.headers.sharedsecretencryptedheader64)
+      )
+    : payloadKeyHeader;
+};
+
 export const decryptBytesResponse = async (
   dotYouClient: DotYouClient,
   response: AxiosResponse<ArrayBuffer>,
@@ -177,18 +192,9 @@ export const decryptBytesResponse = async (
 
   //   return decryptUsingKeyHeader(responseBa, decryptedKeyHeader);
   // } else
-  if (
-    response.headers.payloadencrypted === 'True' &&
-    response.headers.sharedsecretencryptedheader64
-  ) {
-    const encryptedKeyHeader = splitSharedSecretEncryptedKeyHeader(
-      response.headers.sharedsecretencryptedheader64
-    );
-    const keyHeader = await decryptKeyHeader(dotYouClient, encryptedKeyHeader);
-
+  const keyHeader = await getResponseKeyHeader(dotYouClient, response, payloadKeyHeader);
+  if (keyHeader) {
     return await decryptUsingKeyHeader(responseBa, keyHeader);
-  } else if (response.headers.payloadencrypted === 'True' && payloadKeyHeader) {
-    return await decryptUsingKeyHeader(responseBa, payloadKeyHeader);
   } else if (response.headers.payloadencrypted === 'True') {
     throw new Error(`Can't decrypt; missing keyheader`);
   } else {
@@ -204,15 +210,7 @@ export const decryptChunkedBytesResponse = async (
   payloadKeyHeader?: KeyHeader
 ) => {
   const responseBa = new Uint8Array(response.data);
-  const encrypted = response.headers.payloadencrypted === 'True';
-  const keyHeader = !encrypted
-    ? undefined
-    : response.headers.sharedsecretencryptedheader64
-      ? await decryptKeyHeader(
-          dotYouClient,
-          splitSharedSecretEncryptedKeyHeader(response.headers.sharedsecretencryptedheader64)
-        )
-      : payloadKeyHeader;
+  const keyHeader = await getResponseKeyHeader(dotYouClient, response, payloadKeyHeader);
 
   if (keyHeader) {
     const key = keyHeader.aesKey;
@@ -239,7 +237,7 @@ export const decryptChunkedBytesResponse = async (
     // Return without full block offset; Ignore 16 extra bytes at
     //  the start of the first block as that's already removed from the cipher to get the iv
     return decryptedBytes.slice(startOffset ? startOffset - 16 : 0);
-  } else if (encrypted) {
+  } else if (response.headers.payloadencrypted === 'True') {
     // As decryptBytesResponse: a client-locked file's payload comes without a key header, and returning
     // its ciphertext as the payload would show garbage instead of failing
     throw new Error(`Can't decrypt; missing keyheader`);

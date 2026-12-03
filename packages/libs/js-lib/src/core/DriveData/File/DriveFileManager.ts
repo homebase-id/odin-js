@@ -116,14 +116,7 @@ export interface TransformKeyHeaderResult {
   fileId: string;
   keyHeader: EncryptedKeyHeader | null;
   /** versionTagMismatch: changed since read, transform it on its next read; notSealed: another device did it */
-  errorCode:
-    | 'versionTagMismatch'
-    | 'notSealed'
-    | 'invalidKeyHeader'
-    | 'fileNotFound'
-    | 'cannotUpdateNonActiveFile'
-    | string
-    | null;
+  errorCode: string | null;
 }
 
 const MAX_TRANSFORMS_PER_REQUEST = 1000;

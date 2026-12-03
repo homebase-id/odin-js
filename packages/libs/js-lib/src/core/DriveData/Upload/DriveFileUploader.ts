@@ -45,14 +45,21 @@ const OdinBlob: typeof Blob =
 
 const isDebug = hasDebugFlag();
 
-/// The server stores preview thumbnails as sent, never encrypted: an encrypted file on a zero-knowledge drive gets none
-const withoutPreviewThumbnails = (
+/// The drive key for an encrypted file on a zero-knowledge drive, which gets no preview thumbnails: the server stores them as sent
+const forZkDrive = async (
+  drive: TargetDrive | undefined,
+  keyHeader: KeyHeader | undefined,
   metadata: UploadFileMetadata,
   payloads: PayloadFile[] | undefined
-): [UploadFileMetadata, PayloadFile[] | undefined] => [
-  { ...metadata, appData: { ...metadata.appData, previewThumbnail: undefined } },
-  payloads?.map((payload) => ({ ...payload, previewThumbnail: undefined })),
-];
+) => {
+  const driveKey = drive && keyHeader ? await getZkLockingKey(drive) : undefined;
+  if (!driveKey) return { driveKey, metadata, payloads };
+  return {
+    driveKey,
+    metadata: { ...metadata, appData: { ...metadata.appData, previewThumbnail: undefined } },
+    payloads: payloads?.map((payload) => ({ ...payload, previewThumbnail: undefined })),
+  };
+};
 
 /// Upload methods:
 export const uploadFile = async (
@@ -109,8 +116,8 @@ export const uploadFile = async (
   metadata.isEncrypted = encrypt || !!options?.aesKey;
 
   const keyHeader = encrypt ? GenerateKeyHeader(options?.aesKey) : undefined;
-  const driveKey = keyHeader ? await getZkLockingKey(drive) : undefined;
-  if (driveKey) [metadata, payloads] = withoutPreviewThumbnails(metadata, payloads);
+  let driveKey;
+  ({ driveKey, metadata, payloads } = await forZkDrive(drive, keyHeader, metadata, payloads));
 
   const { systemFileType, ...strippedInstructions } = instructions;
 
@@ -167,8 +174,8 @@ const overwriteFileOnV1 = async (
 ): Promise<UploadResult | void> => {
   metadata.isEncrypted = encrypt;
   const keyHeader = encrypt ? GenerateKeyHeader() : undefined;
-  const driveKey = keyHeader ? await getZkLockingKey(drive) : undefined;
-  if (driveKey) [metadata, payloads] = withoutPreviewThumbnails(metadata, payloads);
+  let driveKey;
+  ({ driveKey, metadata, payloads } = await forZkDrive(drive, keyHeader, metadata, payloads));
 
   const { systemFileType, ...strippedInstructions } = instructions;
   const manifest = buildManifest(payloads, thumbnails, encrypt);
@@ -328,10 +335,14 @@ export const patchFile = async (
     decryptedKeyHeader.iv = getRandom16ByteArray();
   }
 
-  // The identity's own zero-knowledge drives only: a peer's drive of the same alias isn't one of them
-  const driveKey =
-    decryptedKeyHeader && localFile ? await getZkLockingKey(localFile.targetDrive) : undefined;
-  if (driveKey) [metadata, payloads] = withoutPreviewThumbnails(metadata, payloads);
+  // Only the identity's own drives: a peer's drive of the same alias isn't one of them
+  let driveKey;
+  ({ driveKey, metadata, payloads } = await forZkDrive(
+    localFile?.targetDrive,
+    decryptedKeyHeader,
+    metadata,
+    payloads
+  ));
 
   const { systemFileType, ...strippedInstructions } = instructions;
 

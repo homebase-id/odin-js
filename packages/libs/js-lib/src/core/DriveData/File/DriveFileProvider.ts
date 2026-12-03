@@ -336,20 +336,22 @@ export const getTransferHistory = async (
     });
 };
 
-// A client-locked key header opens only on a device holding its drive's keys
-const canOpenKeyHeader = (
+// A client-locked key header this device can't open reads as no content
+const openKeyHeader = (
   dotYouClient: DotYouClient,
   targetDrive: TargetDrive,
-  dsr: { sharedSecretEncryptedKeyHeader: EncryptedKeyHeader | undefined }
+  dsr: Parameters<typeof isClientLocked>[0] & {
+    sharedSecretEncryptedKeyHeader: EncryptedKeyHeader | undefined;
+  }
 ) =>
   decryptKeyHeader(
     dotYouClient,
     dsr.sharedSecretEncryptedKeyHeader as EncryptedKeyHeader,
     targetDrive
-  ).then(
-    () => true,
-    () => false
-  );
+  ).catch((error) => {
+    if (isClientLocked(dsr)) return null;
+    throw error;
+  });
 
 export const getContentFromHeader = async <T>(
   dotYouClient: DotYouClient,
@@ -363,15 +365,12 @@ export const getContentFromHeader = async <T>(
   includesJsonContent: boolean,
   systemFileType?: SystemFileType
 ) => {
-  const { fileId, fileMetadata, sharedSecretEncryptedKeyHeader } = dsr;
+  const { fileId, fileMetadata } = dsr;
 
   const keyHeader = fileMetadata.isEncrypted
-    ? await decryptKeyHeader(
-        dotYouClient,
-        sharedSecretEncryptedKeyHeader as EncryptedKeyHeader,
-        targetDrive
-      )
+    ? await openKeyHeader(dotYouClient, targetDrive, dsr)
     : undefined;
+  if (keyHeader === null) return null;
 
   let decryptedJsonContent;
   if (includesJsonContent) {
@@ -414,7 +413,6 @@ export const getContentFromHeaderOrPayload = async <T>(
   const contentIsComplete =
     fileMetadata.payloads?.filter((payload) => payload.key === DEFAULT_PAYLOAD_KEY).length === 0;
   if (fileMetadata.isEncrypted && !sharedSecretEncryptedKeyHeader) return null;
-  if (isClientLocked(dsr) && !(await canOpenKeyHeader(dotYouClient, targetDrive, dsr))) return null;
 
   if (contentIsComplete) {
     return getContentFromHeader<T>(
@@ -447,19 +445,15 @@ export const getLocalContentFromHeader = async <T>(
   includesJsonContent: boolean,
   systemFileType?: SystemFileType
 ): Promise<T | null> => {
-  const { fileId, fileMetadata, sharedSecretEncryptedKeyHeader } = dsr;
+  const { fileId, fileMetadata } = dsr;
   if (!fileId || !fileMetadata) {
     throw new Error('[odin-js] getLocalContentFromHeader: fileId or fileMetadata is undefined');
   }
-  if (isClientLocked(dsr) && !(await canOpenKeyHeader(dotYouClient, targetDrive, dsr))) return null;
 
   const keyHeader = fileMetadata.isEncrypted
-    ? await decryptKeyHeader(
-        dotYouClient,
-        sharedSecretEncryptedKeyHeader as EncryptedKeyHeader,
-        targetDrive
-      )
+    ? await openKeyHeader(dotYouClient, targetDrive, dsr)
     : undefined;
+  if (keyHeader === null) return null;
 
   let decryptedLocalContent;
   if (includesJsonContent) {
