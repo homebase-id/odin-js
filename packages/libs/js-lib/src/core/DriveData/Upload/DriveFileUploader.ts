@@ -18,7 +18,7 @@ import {
   UpdateResult,
   UpdateInstructionSet,
 } from './DriveUploadTypes';
-import { decryptKeyHeader, encryptWithKeyheader } from '../SecurityHelpers';
+import { decryptKeyHeader, encryptWithKeyheader, getZkLockingKey } from '../SecurityHelpers';
 import {
   GenerateKeyHeader,
   buildDescriptor,
@@ -44,6 +44,22 @@ const OdinBlob: typeof Blob =
   Blob;
 
 const isDebug = hasDebugFlag();
+
+/// The drive key for an encrypted file on a zero-knowledge drive, which gets no preview thumbnails: the server stores them as sent
+const forZkDrive = async (
+  drive: TargetDrive | undefined,
+  keyHeader: KeyHeader | undefined,
+  metadata: UploadFileMetadata,
+  payloads: PayloadFile[] | undefined
+) => {
+  const driveKey = drive && keyHeader ? await getZkLockingKey(drive) : undefined;
+  if (!driveKey) return { driveKey, metadata, payloads };
+  return {
+    driveKey,
+    metadata: { ...metadata, appData: { ...metadata.appData, previewThumbnail: undefined } },
+    payloads: payloads?.map((payload) => ({ ...payload, previewThumbnail: undefined })),
+  };
+};
 
 /// Upload methods:
 export const uploadFile = async (
@@ -100,6 +116,8 @@ export const uploadFile = async (
   metadata.isEncrypted = encrypt || !!options?.aesKey;
 
   const keyHeader = encrypt ? GenerateKeyHeader(options?.aesKey) : undefined;
+  let driveKey;
+  ({ driveKey, metadata, payloads } = await forZkDrive(drive, keyHeader, metadata, payloads));
 
   const { systemFileType, ...strippedInstructions } = instructions;
 
@@ -115,7 +133,8 @@ export const uploadFile = async (
     dotYouClient,
     keyHeader,
     instructionsWithManifest,
-    metadata
+    metadata,
+    driveKey
   );
 
   const data = await buildFormData(
@@ -144,6 +163,7 @@ export const uploadFile = async (
 
 const overwriteFileOnV1 = async (
   dotYouClient: DotYouClient,
+  drive: TargetDrive,
   instructions: UploadInstructionSet,
   metadata: UploadFileMetadata,
   payloads: PayloadFile[] | undefined,
@@ -154,6 +174,8 @@ const overwriteFileOnV1 = async (
 ): Promise<UploadResult | void> => {
   metadata.isEncrypted = encrypt;
   const keyHeader = encrypt ? GenerateKeyHeader() : undefined;
+  let driveKey;
+  ({ driveKey, metadata, payloads } = await forZkDrive(drive, keyHeader, metadata, payloads));
 
   const { systemFileType, ...strippedInstructions } = instructions;
   const manifest = buildManifest(payloads, thumbnails, encrypt);
@@ -167,7 +189,8 @@ const overwriteFileOnV1 = async (
     dotYouClient,
     keyHeader,
     instructionsWithManifest,
-    metadata
+    metadata,
+    driveKey
   );
   const data = await buildFormData(
     instructionsWithManifest,
@@ -218,6 +241,7 @@ const overwriteFile = async (
     // PATCH can't switch encryption, and deleting then re-creating loses the file if the upload fails
     return await overwriteFileOnV1(
       dotYouClient,
+      drive,
       instructions,
       metadata,
       payloads,
@@ -229,7 +253,7 @@ const overwriteFile = async (
   }
 
   const keyHeader = encrypt
-    ? await decryptKeyHeader(dotYouClient, existing.sharedSecretEncryptedKeyHeader)
+    ? await decryptKeyHeader(dotYouClient, existing.sharedSecretEncryptedKeyHeader, drive)
     : undefined;
 
   const toDeletePayloads = (existing.fileMetadata.payloads ?? [])
@@ -303,13 +327,22 @@ export const patchFile = async (
 
   const decryptedKeyHeader =
     keyHeader && 'encryptionVersion' in keyHeader
-      ? await decryptKeyHeader(dotYouClient, keyHeader)
+      ? await decryptKeyHeader(dotYouClient, keyHeader, localFile?.targetDrive)
       : keyHeader;
 
   if (decryptedKeyHeader) {
     // Generate a new IV for the keyHeader
     decryptedKeyHeader.iv = getRandom16ByteArray();
   }
+
+  // Only the identity's own drives: a peer's drive of the same alias isn't one of them
+  let driveKey;
+  ({ driveKey, metadata, payloads } = await forZkDrive(
+    localFile?.targetDrive,
+    decryptedKeyHeader,
+    metadata,
+    payloads
+  ));
 
   const { systemFileType, ...strippedInstructions } = instructions;
 
@@ -330,7 +363,8 @@ export const patchFile = async (
     dotYouClient,
     decryptedKeyHeader,
     instructionsWithManifest,
-    metadata
+    metadata,
+    driveKey
   );
 
   const data = await buildFormData(
@@ -487,7 +521,7 @@ export const uploadLocalMetadataContent = async (
   const axiosClient = dotYouClient.createAxiosClient();
 
   const decryptedKeyHeader = file.sharedSecretEncryptedKeyHeader
-    ? await decryptKeyHeader(dotYouClient, file.sharedSecretEncryptedKeyHeader)
+    ? await decryptKeyHeader(dotYouClient, file.sharedSecretEncryptedKeyHeader, targetDrive)
     : undefined;
 
   if (file.fileMetadata.isEncrypted && !decryptedKeyHeader) {

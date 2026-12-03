@@ -162,10 +162,25 @@ export const decryptUsingKeyHeader = async (
   keyHeader: KeyHeader
 ): Promise<Uint8Array> => await cbcDecrypt(cipher, keyHeader.iv, keyHeader.aesKey);
 
+// An encrypted response's key header: from the response, or a client-locked file's file key under its payload's IV
+const getResponseKeyHeader = async (
+  dotYouClient: DotYouClient,
+  response: AxiosResponse<ArrayBuffer>,
+  payloadKeyHeader: KeyHeader | undefined
+) => {
+  if (response.headers.payloadencrypted !== 'True') return undefined;
+  return response.headers.sharedsecretencryptedheader64
+    ? await decryptKeyHeader(
+        dotYouClient,
+        splitSharedSecretEncryptedKeyHeader(response.headers.sharedsecretencryptedheader64)
+      )
+    : payloadKeyHeader;
+};
+
 export const decryptBytesResponse = async (
   dotYouClient: DotYouClient,
-  response: AxiosResponse<ArrayBuffer>
-  // keyHeader: KeyHeader | EncryptedKeyHeader | undefined
+  response: AxiosResponse<ArrayBuffer>,
+  payloadKeyHeader?: KeyHeader
 ): Promise<Uint8Array> => {
   const responseBa = new Uint8Array(response.data);
 
@@ -177,15 +192,8 @@ export const decryptBytesResponse = async (
 
   //   return decryptUsingKeyHeader(responseBa, decryptedKeyHeader);
   // } else
-  if (
-    response.headers.payloadencrypted === 'True' &&
-    response.headers.sharedsecretencryptedheader64
-  ) {
-    const encryptedKeyHeader = splitSharedSecretEncryptedKeyHeader(
-      response.headers.sharedsecretencryptedheader64
-    );
-    const keyHeader = await decryptKeyHeader(dotYouClient, encryptedKeyHeader);
-
+  const keyHeader = await getResponseKeyHeader(dotYouClient, response, payloadKeyHeader);
+  if (keyHeader) {
     return await decryptUsingKeyHeader(responseBa, keyHeader);
   } else if (response.headers.payloadencrypted === 'True') {
     throw new Error(`Can't decrypt; missing keyheader`);
@@ -198,18 +206,13 @@ export const decryptChunkedBytesResponse = async (
   dotYouClient: DotYouClient,
   response: AxiosResponse<ArrayBuffer>,
   startOffset: number,
-  chunkStart: number
+  chunkStart: number,
+  payloadKeyHeader?: KeyHeader
 ) => {
   const responseBa = new Uint8Array(response.data);
+  const keyHeader = await getResponseKeyHeader(dotYouClient, response, payloadKeyHeader);
 
-  if (
-    response.headers.payloadencrypted === 'True' &&
-    response.headers.sharedsecretencryptedheader64
-  ) {
-    const encryptedKeyHeader = splitSharedSecretEncryptedKeyHeader(
-      response.headers.sharedsecretencryptedheader64
-    );
-    const keyHeader = await decryptKeyHeader(dotYouClient, encryptedKeyHeader);
+  if (keyHeader) {
     const key = keyHeader.aesKey;
     const { iv, cipher, offset } = await (async () => {
       const padding = new Uint8Array(16).fill(16);
@@ -305,6 +308,21 @@ const openCbcKeyHeader = async (
   );
   return { iv: bytes.subarray(0, 16), aesKey: bytes.subarray(16) };
 };
+
+/** A file's key header locked with a zero-knowledge drive's key, under the file's own IV (13/'zkDrive') */
+export const lockZkDriveKeyHeader = async (
+  keyHeader: KeyHeader,
+  driveKey: Uint8Array
+): Promise<EncryptedKeyHeader> => ({
+  iv: keyHeader.iv,
+  encryptedAesKey: await cbcEncrypt(
+    mergeByteArrays([keyHeader.iv, keyHeader.aesKey]),
+    keyHeader.iv,
+    driveKey
+  ),
+  encryptionVersion: 1,
+  type: 13,
+});
 
 /**
  * Opens a client-locked key header: a sealed one with the drive's write-only private key, a zkDrive
@@ -409,9 +427,37 @@ export const getZkDriveKey = async (
   };
 };
 
+/** Throws on a zero-knowledge drive this device can't open: the server would refuse an `aes` key header there */
+export const getZkLockingKey = async (targetDrive: TargetDrive) => {
+  const keys = await getZkDriveKey(targetDrive);
+  if (keys === null)
+    throw new Error(
+      'This device holds no key for the zero-knowledge drive: sign in again with zkAppKey'
+    );
+  return keys?.driveKey;
+};
+
+/** null for a client-locked key header this device can't open, so one such file can't fail a whole read */
+export const openKeyHeader = async (
+  dotYouClient: DotYouClient,
+  getDriveKeys: () => Promise<ClientLockKeys | null | undefined>,
+  file: FileWithKeyHeader
+) => {
+  const keyHeader = file.sharedSecretEncryptedKeyHeader as EncryptedKeyHeader | undefined;
+  if (!keyHeader) return null;
+  if (!isClientLocked(file)) return decryptKeyHeader(dotYouClient, keyHeader);
+
+  const keys = await getDriveKeys();
+  if (!keys) return null;
+  const opening = openClientLockedKeyHeader(keyHeader, keys);
+  // A deposit is someone else's write: one this device can't open (no write-only key, an older key) is skipped
+  return isDeposit(file) ? opening.catch(() => null) : opening;
+};
+
 export const decryptKeyHeader = async (
   dotYouClient: DotYouClient,
-  encryptedKeyHeader: EncryptedKeyHeader | KeyHeader
+  encryptedKeyHeader: EncryptedKeyHeader | KeyHeader,
+  targetDrive?: TargetDrive
 ): Promise<KeyHeader> => {
   const encryptedKeyHeaderIsAlreadyDecrypted =
     'iv' in encryptedKeyHeader && 'aesKey' in encryptedKeyHeader;
@@ -421,9 +467,12 @@ export const decryptKeyHeader = async (
 
   // A client-locked key header is locked with the drive's keys, not the shared secret
   if (isClientLockedKeyHeader(encryptedKeyHeader)) {
-    throw new Error(
-      "A client-locked key header opens only with the drive's keys (openClientLockedKeyHeader)"
-    );
+    const keys = targetDrive && (await getZkDriveKey(targetDrive));
+    if (!keys)
+      throw new Error(
+        "A client-locked key header opens only with the drive's keys (openClientLockedKeyHeader)"
+      );
+    return openClientLockedKeyHeader(encryptedKeyHeader, keys);
   }
 
   const ss = dotYouClient.getSharedSecret();

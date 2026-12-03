@@ -2,12 +2,16 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { base64ToUint8Array, uint8ArrayToBase64 } from '../../helpers/DataUtil';
 import { sealKeyId, readSealKeyId, zkLock } from '../../auth/providers/ZeroKnowledgeKeys';
 import { ApiType, BaseDotYouClient, DotYouClient } from '../DotYouClient';
+import { transformKeyHeaders } from './File/DriveFileManager';
+import { HomebaseFile } from './File/DriveFileTypes';
 import {
   clearZkKeys,
+  decryptKeyHeader,
   getZkDriveKey,
   isClientLocked,
   isClientLockedKeyHeader,
   isDeposit,
+  lockZkDriveKeyHeader,
   openClientLockedKeyHeader,
   refreshZkDriveKeys,
   saveZkAppKey,
@@ -237,4 +241,123 @@ test("a refresh with an owner client leaves the app's drives as they are", async
   const owner = new BaseDotYouClient({ api: ApiType.Owner, hostIdentity: 'frodo.dotyou.cloud' });
   await refreshZkDriveKeys(owner as DotYouClient);
   expect(stored.get('zk-drives')).toBe(drives);
+});
+
+test('a file key locked with the drive key is the zkDrive vector, and opens again', async () => {
+  const fileKey = { iv: base64ToUint8Array(iv), aesKey: base64ToUint8Array(aesKey) };
+  const locked = await lockZkDriveKeyHeader(fileKey, base64ToUint8Array(driveKey));
+
+  expect(locked.type).toBe(13);
+  expect(uint8ArrayToBase64(locked.iv)).toBe(iv);
+  expect(uint8ArrayToBase64(locked.encryptedAesKey)).toBe(zkDriveEncryptedAesKey);
+  expect(
+    opened(await openClientLockedKeyHeader(locked, { driveKey: base64ToUint8Array(driveKey) }))
+  ).toEqual({ iv, aesKey });
+});
+
+test('a transform opens the sealed vector and locks its file key into the zkDrive vector', async () => {
+  const sealedHeader = { type: 'sealed', iv, encryptedAesKey: sealedEncryptedAesKey };
+  const fileKey = await openClientLockedKeyHeader(sealedHeader, {
+    writeOnlyPrivateKey: base64ToUint8Array(writeOnlyPrivateKeyPkcs8),
+  });
+  const transformed = await lockZkDriveKeyHeader(fileKey, base64ToUint8Array(driveKey));
+  expect(uint8ArrayToBase64(transformed.encryptedAesKey)).toBe(zkDriveEncryptedAesKey);
+});
+
+test("decryptKeyHeader opens a client-locked key header with the keys of the identity's own drive", async () => {
+  await refreshWith(await lockedGrant());
+  const dotYouClient = new DotYouClient({ api: ApiType.App, hostIdentity: 'frodo.dotyou.cloud' });
+  const zkDriveHeader = {
+    encryptionVersion: 1,
+    type: 'zkDrive',
+    iv: base64ToUint8Array(iv),
+    encryptedAesKey: base64ToUint8Array(zkDriveEncryptedAesKey),
+  };
+  const sealedHeader = {
+    ...zkDriveHeader,
+    type: 'sealed',
+    encryptedAesKey: base64ToUint8Array(sealedEncryptedAesKey),
+  };
+
+  for (const header of [zkDriveHeader, sealedHeader])
+    expect(opened(await decryptKeyHeader(dotYouClient, header, zkDrive))).toEqual({ iv, aesKey });
+
+  // Without the drive, or on a drive that isn't zero knowledge, it can't
+  await expect(decryptKeyHeader(dotYouClient, zkDriveHeader)).rejects.toThrow();
+  await expect(decryptKeyHeader(dotYouClient, zkDriveHeader, otherDrive)).rejects.toThrow();
+});
+
+test('transformKeyHeaders sends only deposits, locked with the drive key, and returns per-file results', async () => {
+  await refreshWith(await lockedGrant());
+  const deposit = (fileId: string, versionTag: string) =>
+    ({
+      fileId,
+      fileMetadata: { isEncrypted: true, versionTag },
+      sharedSecretEncryptedKeyHeader: {
+        encryptionVersion: 1,
+        type: 'sealed',
+        iv,
+        encryptedAesKey: sealedEncryptedAesKey,
+      },
+    }) as unknown as HomebaseFile;
+  const notADeposit = {
+    ...deposit('own-file', 'tag'),
+    sharedSecretEncryptedKeyHeader: {
+      type: 'zkDrive',
+      iv,
+      encryptedAesKey: zkDriveEncryptedAesKey,
+    },
+  } as unknown as HomebaseFile;
+  // Sealed to another key: left out, not a failure of the others
+  const unopenable = deposit('old-key', 'tag');
+  unopenable.sharedSecretEncryptedKeyHeader = {
+    ...unopenable.sharedSecretEncryptedKeyHeader,
+    encryptedAesKey: base64ToUint8Array(zkDriveEncryptedAesKey),
+  };
+
+  const results = [
+    { fileId: 'a', keyHeader: { type: 'zkDrive' }, errorCode: null },
+    { fileId: 'b', keyHeader: null, errorCode: 'notSealed' },
+    { fileId: 'c', keyHeader: null, errorCode: 'invalidKeyHeader' },
+    { fileId: 'd', keyHeader: null, errorCode: 'versionTagMismatch' },
+  ];
+  const post = vi.fn().mockResolvedValue({ data: { results } });
+  const dotYouClient = new DotYouClient({ api: ApiType.App, hostIdentity: 'frodo.dotyou.cloud' });
+  vi.spyOn(dotYouClient, 'createAxiosClient').mockReturnValue({ post } as unknown as ReturnType<
+    DotYouClient['createAxiosClient']
+  >);
+
+  expect(
+    await transformKeyHeaders(dotYouClient, zkDrive, [
+      deposit('a', 'tag-a'),
+      notADeposit,
+      unopenable,
+      deposit('b', 'tag-b'),
+      deposit('c', 'tag-c'),
+      deposit('d', 'tag-d'),
+    ])
+  ).toEqual(results);
+
+  expect(post).toHaveBeenCalledOnce();
+  const [url, body] = post.mock.calls[0];
+  expect(url).toBe(`/drives/${zkDrive.alias}/files/transform-key-headers`);
+  expect(
+    body.files.map((f: { fileId: string; versionTag: string }) => [f.fileId, f.versionTag])
+  ).toEqual([
+    ['a', 'tag-a'],
+    ['b', 'tag-b'],
+    ['c', 'tag-c'],
+    ['d', 'tag-d'],
+  ]);
+  for (const file of body.files) {
+    expect(file.keyHeader.type).toBe(13);
+    expect(uint8ArrayToBase64(file.keyHeader.iv)).toBe(iv);
+    expect(uint8ArrayToBase64(file.keyHeader.encryptedAesKey)).toBe(zkDriveEncryptedAesKey);
+  }
+});
+
+test('transformKeyHeaders needs the write-only key', async () => {
+  await refreshWith({});
+  const dotYouClient = new DotYouClient({ api: ApiType.App, hostIdentity: 'frodo.dotyou.cloud' });
+  await expect(transformKeyHeaders(dotYouClient, zkDrive, [])).rejects.toThrow();
 });

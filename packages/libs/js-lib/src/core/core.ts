@@ -39,12 +39,14 @@ export {
   isClientLocked,
   isDeposit,
   isSealedKeyHeader,
+  lockZkDriveKeyHeader,
   openClientLockedKeyHeader,
   refreshZkDriveKeys,
   saveZkAppKey,
   setZkKeyStorage,
 } from './DriveData/SecurityHelpers';
 export type { ClientLockKeys, ZkKeyStorage } from './DriveData/SecurityHelpers';
+export type { PayloadFileHeader } from './DriveData/File/DriveFileHelper';
 
 // WebsocketData
 export * from './WebsocketData/WebsocketProvider';
