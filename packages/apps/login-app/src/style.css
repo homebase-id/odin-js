@@ -1,102 +1,384 @@
-@import 'tailwindcss';
-@import '../../../common/common-app/src/theme/tokens.css';
-@import '../../../common/common-app/src/theme/homebase-m3.css';
+/* homebase.id's colours (homebase-web app.css), light and dark. Hand-written, no
+   framework: this page should load next to nothing. */
+:root {
+  --surface: #ffffff;
+  --surface-alt: #f4f1f9;
+  --ink: #1d1d1b;
+  --ink-muted: #55526a;
+  --line: #e5e1ee;
+  --brand: #603e90;
+  --on-brand: #ffffff;
+  --accent: #eb00eb;
+  --error: #b3261e;
+  color-scheme: light;
+}
 
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    --surface: #15131b;
+    --surface-alt: #1f1b29;
+    --ink: #f2f0f6;
+    --ink-muted: #b3aec2;
+    --line: #322c40;
+    --brand: #c3aee6;
+    --on-brand: #15131b;
+    --error: #ffb4ab;
+    color-scheme: dark;
+  }
+}
+
+/* The embedding site can ask for dark (/anonymous?isDarkMode=true) */
+:root.dark {
+  --surface: #15131b;
+  --surface-alt: #1f1b29;
+  --ink: #f2f0f6;
+  --ink-muted: #b3aec2;
+  --line: #322c40;
+  --brand: #c3aee6;
+  --on-brand: #15131b;
+  --error: #ffb4ab;
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--surface-alt);
+  color: var(--ink);
+  font:
+    16px/1.5 system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+}
+
+#app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  padding: 2rem 1rem;
+}
+
+.logo {
+  display: block;
+  height: 2.5rem;
+  width: auto;
+}
+.logo.on-dark {
+  display: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) .logo.on-light {
+    display: none;
+  }
+  :root:not(.light) .logo.on-dark {
+    display: block;
+  }
+}
+:root.dark .logo.on-light {
+  display: none;
+}
+:root.dark .logo.on-dark {
+  display: block;
+}
+
+.card {
+  width: 100%;
+  max-width: 26rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 1.5rem;
+  padding: 2rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.card.wide {
+  max-width: 40rem;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 1.25;
+  font-weight: 700;
+}
+
+p {
+  margin: 0;
+}
+
+.muted {
+  color: var(--ink-muted);
+}
+
+.foot {
+  max-width: 26rem;
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--ink-muted);
+}
+
+a,
+.link {
+  color: var(--brand);
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+
+label {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.field {
+  width: 100%;
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.625rem 1.25rem;
+}
+.field:read-only {
+  background: var(--surface-alt);
+  color: var(--ink-muted);
+}
+.field:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+.field:invalid {
+  border-color: var(--error);
+}
+
+.btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  font: inherit;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  border: 1px solid var(--brand);
+  border-radius: 999px;
+  padding: 0.625rem 1.25rem;
+  cursor: pointer;
+  background: var(--brand);
+  color: var(--on-brand);
+}
+.btn:hover {
+  opacity: 0.9;
+}
+.btn.secondary {
+  background: transparent;
+  color: var(--brand);
+}
+.btn.secondary:hover {
+  background: var(--surface-alt);
+  opacity: 1;
+}
+
+.btn:focus-visible,
+.link:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.or {
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--ink-muted);
+}
+
+.error {
+  display: none;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--error);
+}
+.field:invalid ~ .error {
+  display: block;
+}
+
+/* Who the link opens as (and the switch to someone else), then the page */
+.identity,
+.target {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.875rem;
+}
+.identity {
+  background: var(--surface-alt);
+  border-radius: 1rem;
+  padding: 0.75rem 1rem;
+}
+.identity p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+}
+.identity strong {
+  font-size: 1.125rem;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.target code {
+  font:
+    600 1rem/1.5 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace;
+  overflow-wrap: anywhere;
+}
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font: inherit;
+  font-weight: 600;
+  background: none;
+  border: 0;
+  border-radius: 0.25rem;
+  padding: 0.25rem;
+  cursor: pointer;
+}
+.link:hover {
+  text-decoration: underline;
+}
+.link svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  fill: currentColor;
+}
+
+/* The login box's button while it checks the identity */
 form.loading {
   pointer-events: none;
 }
 form.loading button {
   cursor: not-allowed;
-
-  position: relative;
-  display: flex;
-  flex-direction: row;
-  justify-content: center;
-  align-items: center;
 }
-
-form.loading button:after {
+form.loading button::after {
   content: '';
-  display: block;
   width: 16px;
   height: 16px;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
   margin-left: 10px;
   border: 4px solid transparent;
-  border-top-color: rgb(var(--color-primary-contrast));
+  border-top-color: var(--on-brand);
   border-radius: 50%;
   animation: button-loading-spinner 1s ease infinite;
 }
-
 @keyframes button-loading-spinner {
-  from {
-    transform: rotate(0turn);
-  }
-
   to {
     transform: rotate(1turn);
   }
 }
 
+/* The list of identities this browser remembers */
 .selectable-input {
   position: relative;
 }
-
 .selectable-input ul + a {
   position: absolute;
   top: 0;
-  right: 0;
-  bottom: 0;
-  display: block;
-  width: 3rem;
+  right: 0.5rem;
+  height: 2.875rem;
+  width: 2.5rem;
   cursor: pointer;
 }
-
-/* Toggle arrow */
-.selectable-input ul + a:after {
-  position: absolute;
+.selectable-input ul + a::after {
   content: '';
-  right: 0.5rem;
+  position: absolute;
+  right: 0.75rem;
   top: 50%;
   transform: translateY(-50%);
-  width: 0;
-  height: 0;
   border-left: 5px solid transparent;
   border-right: 5px solid transparent;
-  border-top: 5px solid rgb(var(--color-muted-foreground));
+  border-top: 5px solid var(--ink-muted);
 }
-
 .selectable-input ul:empty + a {
   display: none;
 }
 
-.selectable-input ul {
+#homebase-identities {
   display: none;
   position: absolute;
-  top: calc(100% - 2px);
-  width: 100%;
+  top: 3.125rem;
+  left: 0;
+  right: 0;
   z-index: 5;
-
-  max-height: 8rem;
+  max-height: 10rem;
   overflow: auto;
-  font-size: 1rem;
+  margin: 0;
+  padding: 0.25rem;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
 }
-
-.selectable-input.show ul {
+.selectable-input.show #homebase-identities {
   display: block;
 }
-
-.selectable-input ul li .remove:after {
+.option {
+  position: relative;
+  padding: 0.5rem 2.5rem 0.5rem 1rem;
+  border-radius: 0.75rem;
+  cursor: pointer;
+}
+.option:hover {
+  background: var(--surface-alt);
+}
+.option .remove {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 0.75rem;
+  opacity: 0.6;
+}
+.option .remove:hover {
+  opacity: 1;
+}
+/* Font Awesome Free 6.7.1 "xmark" by @fontawesome (https://fontawesome.com/license/free) */
+.option .remove::after {
   content: '';
+  width: 0.875rem;
+  height: 0.875rem;
+  background: var(--ink-muted);
+  mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><path d="M342.6 150.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L192 210.7 86.6 105.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3L146.7 256 41.4 361.4c-12.5 12.5-12.5 32.8 0 45.3s32.8 12.5 45.3 0L192 301.3 297.4 406.6c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L237.3 256 342.6 150.6z"/></svg>')
+    center / contain no-repeat;
+}
+@media (hover: hover) {
+  .option .remove {
+    opacity: 0;
+  }
+  .option:hover .remove {
+    opacity: 0.6;
+  }
+}
 
-  background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--!Font Awesome Free 6.7.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free Copyright 2024 Fonticons, Inc.--><path d="M342.6 150.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L192 210.7 86.6 105.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3L146.7 256 41.4 361.4c-12.5 12.5-12.5 32.8 0 45.3s32.8 12.5 45.3 0L192 301.3 297.4 406.6c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L237.3 256 342.6 150.6z"/></svg>');
-  background-position: center;
-  background-size: contain;
-  background-repeat: no-repeat;
-  display: block;
-  width: 1rem;
-  height: 1rem;
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
 }

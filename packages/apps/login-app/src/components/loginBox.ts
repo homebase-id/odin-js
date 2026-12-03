@@ -6,41 +6,33 @@ import {
   storeIdentity,
   stripIdentity,
 } from '../helpers/identity';
-import { debounce } from 'lodash-es';
+import { frame } from './frame';
 
 const domainRegex = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]{2,25}(?::\d{1,5})?$/i;
 const LOADING_CLASSNAME = 'loading';
 
-const setupHtml = (isStandalone?: boolean) => {
-  document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
-    <div class="${isStandalone ? 'max-w-lg m-auto px-3 w-full' : 'max-w-4xl w-full mx-auto'}">
-      <form id="main" class="flex flex-col">
-        <h1 class="text-lg">YouAuth</h1>
-        <div class="flex flex-col">
-          <label htmlFor="homebase-id" class="text-sm leading-7 text-muted-foreground">
-            Homebase Id
-          </label>
-          <div id="selectable-wrapper" class="relative">
-            <input class="w-full rounded border border-outline bg-background px-3 py-1 text-base leading-8 text-foreground outline-none transition-colors duration-200 ease-in-out focus:border-primary focus:ring-2 focus:ring-primary peer invalid:border invalid:border-destructive" type="text" name="homebase-id" list="homebase-identities" id="homebase-id" inputmode="url" autoComplete="off" />
-            <span class="absolute -top-[1.7rem] right-0 hidden peer-invalid:block peer-invalid:text-destructive">Invalid identity</span>
-            <ul id="homebase-identities" class="bg-background border border-outline rounded-b hidden"></ul>
-            <a id="toggle"></a>
-          </div>
+const setupHtml = () => {
+  document.querySelector<HTMLDivElement>('#app')!.innerHTML = frame(`
+      <form id="main">
+        <h1>Sign in with Homebase</h1>
+        <label for="homebase-id">Your Homebase address</label>
+        <div id="selectable-wrapper">
+          <input class="field" type="text" name="homebase-id" list="homebase-identities" id="homebase-id" inputmode="url" autocomplete="off" />
+          <ul id="homebase-identities"></ul>
+          <a id="toggle"></a>
+          <span class="error">Not a valid Homebase address</span>
         </div>
-
-        <button class="cursor-pointer block my-3 rounded-md text-center w-full px-4 py-2 bg-primary text-primary-contrast hover:filter hover:brightness-90">Login</button>
+        <button class="btn">Sign in</button>
       </form>
-      <p class="text-center">or</p>
-      <a class="block my-3 rounded-md text-center w-full px-4 py-2 bg-surface-container-highest text-foreground hover:filter hover:brightness-90" href="https://homebase.id/sign-up" target="_blank">Signup</a>
-    </div>`;
+      <p class="or">or</p>
+      <a class="btn secondary" href="https://homebase.id/sign-up" target="_blank">Sign up</a>`);
 };
 
 export const LoginBox = async (
   onSubmit: (identity: string) => void,
-  isStandalone?: boolean,
   allowEmptySubmit?: boolean
 ) => {
-  setupHtml(isStandalone);
+  setupHtml();
 
   const mainForm = document.getElementById('main') as HTMLFormElement;
   const dotyouInputBox: HTMLInputElement | null = document.getElementById(
@@ -74,14 +66,18 @@ export const LoginBox = async (
       return true;
     }
 
-    dotyouInputBox.setCustomValidity('Invalid identity');
+    dotyouInputBox.setCustomValidity('Not a valid Homebase address');
     return false;
   };
 
-  const debouncedDomainValidator = debounce(async (e) => {
-    if (!localDomainComplete(e.target.value)) return;
-    localDomainCheck(e.target.value);
-  }, 500);
+  let validateTimer: number | undefined;
+  const debouncedDomainValidator = () => {
+    clearTimeout(validateTimer);
+    validateTimer = window.setTimeout(() => {
+      if (!localDomainComplete(dotyouInputBox.value)) return;
+      localDomainCheck(dotyouInputBox.value);
+    }, 500);
+  };
 
   // Space and comma both act as the dot key. Kept in sync BY HAND with
   // common-app/src/helpers/domainCleaner.ts (replaceDomainSeparatorsInPlace) - this app
@@ -125,7 +121,7 @@ export const LoginBox = async (
     const strippedIdentity = stripIdentity(dotyouInputBox.value);
     if (!(await pingIdentity(strippedIdentity))) {
       mainForm.classList.remove(LOADING_CLASSNAME);
-      dotyouInputBox.setCustomValidity('Invalid identity');
+      dotyouInputBox.setCustomValidity('Not a valid Homebase address');
       return;
     }
 
@@ -149,7 +145,7 @@ export const LoginBox = async (
       homebaseIdentities.innerHTML = previousIdentities
         .map(
           (identity) =>
-            `<li class="group option hover:bg-surface-container-high px-3 py-1 cursor-pointer relative" data-identity="${identity}">${identity}<a class="remove absolute inset-0 left-auto flex items-center justify-center px-2 py-1 opacity-50 md:opacity-0 transition-opacity group-hover:opacity-50 hover:opacity-100 "></a></li>`
+            `<li class="option" data-identity="${identity}">${identity}<a class="remove"></a></li>`
         )
         .join('');
 
