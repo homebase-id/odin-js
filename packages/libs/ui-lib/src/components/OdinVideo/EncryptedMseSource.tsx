@@ -149,7 +149,7 @@ export const EncryptedMseSource = ({
       const nextChunkStart = (currentChunk + 1) * chunkSize;
       const nextChunkEnd = nextChunkStart + chunkSize;
       const endOfFile = nextChunkEnd >= fileSize;
-      await appendRange(nextChunkStart, !endOfFile ? nextChunkEnd : undefined, endOfFile);
+      await appendRange(nextChunkStart, !endOfFile ? nextChunkEnd : fileSize - 16, endOfFile);
       currentChunk++;
     };
 

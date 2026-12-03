@@ -163,7 +163,7 @@ export const getPayloadBytesByUniqueId = async (
   };
 
   // V2 ignores a Range header on payload/{key}; a partial read is the ranged route
-  const { startOffset, updatedChunkStart, length, rangePath } = getRangePath(chunkStart, chunkEnd);
+  const { startOffset, updatedChunkStart, rangePath } = getRangePath(chunkStart, chunkEnd);
 
   return client
     .get<ArrayBuffer>(
@@ -191,8 +191,7 @@ export const getPayloadBytesByUniqueId = async (
                   response,
                   startOffset,
                   updatedChunkStart,
-                  payloadKeyHeader,
-                  length
+                  payloadKeyHeader
                 )
               ).slice(
                 0,

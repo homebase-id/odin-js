@@ -46,7 +46,7 @@ export const parseBytesToObject = <T>(
 /// The start is 16-byte aligned so an encrypted chunk can be decrypted with an offset; a length of 0 means to the end
 export const getRangePath = (chunkStart?: number, chunkEnd?: number) => {
   if (chunkStart === undefined) {
-    return { startOffset: 0, updatedChunkStart: undefined, length: 0, rangePath: '' };
+    return { startOffset: 0, updatedChunkStart: undefined, rangePath: '' };
   }
 
   // A block before the start is the IV of the first one read; a start in the first 32 bytes reads from 0
@@ -55,9 +55,8 @@ export const getRangePath = (chunkStart?: number, chunkEnd?: number) => {
   // End of range is inclusive, so we need to subtract 1
   const updatedChunkEnd =
     chunkEnd !== undefined ? roundToLargerMultipleOf16(chunkEnd) - 1 : undefined;
-  // One block more: a reply without it got the payload's last block
-  const length = updatedChunkEnd !== undefined ? updatedChunkEnd - updatedChunkStart + 1 + 16 : 0;
-  return { startOffset, updatedChunkStart, length, rangePath: `/${updatedChunkStart}/${length}` };
+  const length = updatedChunkEnd !== undefined ? updatedChunkEnd - updatedChunkStart + 1 : 0;
+  return { startOffset, updatedChunkStart, rangePath: `/${updatedChunkStart}/${length}` };
 };
 
 /// A query string for a V2 payload or thumb read, which carries it unencrypted; undefined values are left out
