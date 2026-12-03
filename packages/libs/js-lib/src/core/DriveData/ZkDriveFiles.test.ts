@@ -23,6 +23,7 @@ import {
   getThumbBytesByUniqueId,
 } from './File/DriveFileByUniqueIdProvider';
 import { EncryptedKeyHeader, SecurityGroupType, TargetDrive } from './File/DriveFileTypes';
+import { queryBatch } from './Query/DriveQueryService';
 import {
   lockZkDriveKeyHeader,
   openClientLockedKeyHeader,
@@ -233,10 +234,43 @@ const serveUploadedFile = async () => {
     if (range) return bytes(payload.slice(+range[1], +range[1] + +range[2]));
     return bytes(payload);
   });
-  vi.spyOn(dotYouClient, 'createAxiosClient').mockReturnValue({ get } as unknown as ReturnType<
-    DotYouClient['createAxiosClient']
-  >);
+  // A deposit sealed to a key this device doesn't hold, beside the file it can open
+  const unopenable = {
+    ...structuredClone(header),
+    fileId: 'deposit',
+    sharedSecretEncryptedKeyHeader: { ...header.sharedSecretEncryptedKeyHeader, type: 'sealed' },
+  };
+  const post = vi.fn(async () => ({
+    data: { searchResults: [structuredClone(header), unopenable] },
+  }));
+  vi.spyOn(dotYouClient, 'createAxiosClient').mockReturnValue({
+    get,
+    post,
+  } as unknown as ReturnType<DotYouClient['createAxiosClient']>);
+  return { get, header };
 };
+
+test('a query page keeps a file this device can not open, undecrypted, and decrypts the rest', async () => {
+  const { header } = await serveUploadedFile();
+
+  const page = await queryBatch(dotYouClient, { targetDrive: zkDrive }, undefined, {
+    decrypt: true,
+  });
+  expect(page.searchResults.map((file) => file.fileMetadata.appData.content)).toEqual([
+    '{"note":"secret"}',
+    header.fileMetadata.appData.content,
+  ]);
+});
+
+test('a payload read given the header the caller holds fetches no header', async () => {
+  const { get, header } = await serveUploadedFile();
+
+  const read = await getPayloadBytes(dotYouClient, zkDrive, fileId, 'pay_key', {
+    header: header as never,
+  });
+  expect(byteArrayToString(read!.bytes)).toBe(payloadText);
+  expect(get.mock.calls.map(([url]) => url).filter((url) => url.endsWith('/header'))).toEqual([]);
+});
 
 test('a file on a zero-knowledge drive reads back: header, payload, a range of it, and a thumbnail', async () => {
   await serveUploadedFile();

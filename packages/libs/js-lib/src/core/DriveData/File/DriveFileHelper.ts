@@ -8,7 +8,13 @@ import {
   stringifyToQueryParams,
 } from '../../../helpers/DataUtil';
 import { DotYouClient } from '../../DotYouClient';
-import { TargetDrive, SystemFileType, ContentType, HomebaseFile } from './DriveFileTypes';
+import {
+  TargetDrive,
+  SystemFileType,
+  ContentType,
+  EncryptedKeyHeader,
+  PayloadDescriptor,
+} from './DriveFileTypes';
 import { decryptKeyHeader } from '../SecurityHelpers';
 
 /// Helper methods:
@@ -58,13 +64,19 @@ export const toV2QueryString = (params: Record<string, string | number | boolean
   return queryString ? '?' + queryString : '';
 };
 
+/// A file header the caller already holds, so a client-locked payload read needn't fetch it again
+export interface PayloadFileHeader {
+  fileMetadata: { payloads?: PayloadDescriptor[] };
+  sharedSecretEncryptedKeyHeader: EncryptedKeyHeader | undefined;
+}
+
 /// A client-locked file's payload and thumbnail responses carry no key header: the file key and the payload's IV open them
 export const getPayloadKeyHeader = async (
   dotYouClient: DotYouClient,
   targetDrive: TargetDrive,
   payloadKey: string,
   response: AxiosResponse<ArrayBuffer>,
-  getHeader: () => Promise<HomebaseFile | null>
+  getHeader: () => PayloadFileHeader | null | Promise<PayloadFileHeader | null>
 ) => {
   if (
     response.headers.payloadencrypted !== 'True' ||
@@ -73,7 +85,7 @@ export const getPayloadKeyHeader = async (
     return undefined;
 
   const header = await getHeader();
-  if (!header) return undefined;
+  if (!header?.sharedSecretEncryptedKeyHeader) return undefined;
 
   const fileKey = await decryptKeyHeader(
     dotYouClient,

@@ -433,6 +433,21 @@ export const getZkLockingKey = async (targetDrive: TargetDrive) => {
   return keys?.driveKey;
 };
 
+/** null for a client-locked key header this device can't open, so one such file can't fail a whole read */
+export const openKeyHeader = (
+  dotYouClient: DotYouClient,
+  targetDrive: TargetDrive,
+  file: FileWithKeyHeader
+) =>
+  decryptKeyHeader(
+    dotYouClient,
+    file.sharedSecretEncryptedKeyHeader as EncryptedKeyHeader,
+    targetDrive
+  ).catch((error) => {
+    if (isClientLocked(file)) return null;
+    throw error;
+  });
+
 export const decryptKeyHeader = async (
   dotYouClient: DotYouClient,
   encryptedKeyHeader: EncryptedKeyHeader | KeyHeader,

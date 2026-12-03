@@ -46,6 +46,7 @@ export {
   setZkKeyStorage,
 } from './DriveData/SecurityHelpers';
 export type { ClientLockKeys, ZkKeyStorage } from './DriveData/SecurityHelpers';
+export type { PayloadFileHeader } from './DriveData/File/DriveFileHelper';
 
 // WebsocketData
 export * from './WebsocketData/WebsocketProvider';

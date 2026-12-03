@@ -9,7 +9,7 @@ import {
 } from '../Drive/DriveTypes';
 import { SystemFileType, TargetDrive } from '../File/DriveFileTypes';
 import { AxiosError, AxiosRequestConfig } from 'axios';
-import { decryptJsonContent, decryptKeyHeader } from '../SecurityHelpers';
+import { decryptJsonContent, openKeyHeader } from '../SecurityHelpers';
 
 interface GetBatchRequestV2 {
   queryParams: Omit<FileQueryParams, 'targetDrive'>;
@@ -64,8 +64,10 @@ const decryptBatchResults = async <R>(
     (data as QueryBatchResponseWithDeletedResults | QueryBatchResponse).searchResults.map(
       async (dsr) => {
         const keyheader = dsr.fileMetadata.isEncrypted
-          ? await decryptKeyHeader(dotYouClient, dsr.sharedSecretEncryptedKeyHeader, targetDrive)
+          ? await openKeyHeader(dotYouClient, targetDrive, dsr)
           : undefined;
+        // A file this device can't open stays in the page, undecrypted
+        if (keyheader === null) return dsr;
 
         dsr.fileMetadata.appData.content = await decryptJsonContent(dsr.fileMetadata, keyheader);
 
