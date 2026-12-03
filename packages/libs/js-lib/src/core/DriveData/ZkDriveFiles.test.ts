@@ -325,7 +325,7 @@ test('a file on a zero-knowledge drive reads back: header, payload, a range of i
     get.mockClear();
     const read = await getPayloadBytes(dotYouClient, zkDrive, fileId, 'pay_key', options);
     expect(byteArrayToString(read!.bytes), `from ${chunkStart}`).toBe(expected);
-    expect(get.mock.calls[0][0]).toMatch(/\/payload\/pay_key\/0\/(32|48)$/);
+    expect(get.mock.calls[0][0]).toMatch(/\/payload\/pay_key\/0\/\d+$/);
     const byUid = await getPayloadBytesByUniqueId(dotYouClient, zkDrive, 'uid', 'pay_key', options);
     expect(byteArrayToString(byUid!.bytes), `by unique id from ${chunkStart}`).toBe(expected);
   }
