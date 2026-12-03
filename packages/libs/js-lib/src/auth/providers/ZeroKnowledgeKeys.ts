@@ -49,18 +49,20 @@ export const pbkdf2HmacSha256 = async (password: string, salt: Uint8Array): Prom
   return new Uint8Array(bits);
 };
 
-export const zkLock = async (data: Uint8Array, key: Uint8Array): Promise<string> => {
+export const zkLock = async (data: Uint8Array, key: Uint8Array, aad?: Uint8Array): Promise<string> => {
   const iv = crypto.getRandomValues(new Uint8Array(IV_LENGTH));
-  return uint8ArrayToBase64(mergeByteArrays([iv, await gcmEncrypt(data, iv, key)]));
+  return uint8ArrayToBase64(mergeByteArrays([iv, await gcmEncrypt(data, iv, key, aad)]));
 };
 
-export const zkOpen = async (locked64: string, key: Uint8Array): Promise<Uint8Array> => {
+export const zkOpen = async (locked64: string, key: Uint8Array, aad?: Uint8Array): Promise<Uint8Array> => {
   const bytes = base64ToUint8Array(locked64);
-  return gcmDecrypt(bytes.slice(IV_LENGTH), bytes.slice(0, IV_LENGTH), key);
+  return gcmDecrypt(bytes.slice(IV_LENGTH), bytes.slice(0, IV_LENGTH), key, aad);
 };
 
 const ECDH_P384 = { name: 'ECDH', namedCurve: 'P-384' };
 const SEAL_VERSION = 1;
+// Private Share's sealed circle keys: the same layout, bound to an AAD
+const SEAL_VERSION_WITH_AAD = 2;
 const SEAL_PUBLIC_KEY_LENGTH = 97;
 const SEAL_KEY_ID_END = 1 + 4;
 const SEAL_HEADER_LENGTH = SEAL_KEY_ID_END + SEAL_PUBLIC_KEY_LENGTH;
@@ -86,9 +88,9 @@ export const sealKeyId = async (publicKeyJwk: string): Promise<number> => {
   return crc32(new Uint8Array(await crypto.subtle.exportKey('raw', key)));
 };
 
-const assertSealed = (sealed: string | Uint8Array): Uint8Array => {
+const assertSealed = (sealed: string | Uint8Array, version = SEAL_VERSION): Uint8Array => {
   const bytes = toUint8Array(sealed);
-  if (bytes.length < SEAL_HEADER_LENGTH + IV_LENGTH + 16 || bytes[0] !== SEAL_VERSION) {
+  if (bytes.length < SEAL_HEADER_LENGTH + IV_LENGTH + 16 || bytes[0] !== version) {
     throw new Error('Not a sealed value');
   }
   return bytes;
@@ -109,24 +111,33 @@ export const createExportedEccPair = async (): Promise<{ privateKeyPkcs8: Uint8A
   };
 };
 
-/** Seals `data` to a P-384 public key (a JWK, as `exportEccPublicKey` makes it). */
-export const zkSeal = async (data: Uint8Array, publicKeyJwk: string): Promise<string> => {
+/** Seals `data` to a P-384 public key (a JWK, as `exportEccPublicKey` makes it); with `aad`, bound to it. */
+export const zkSeal = async (data: Uint8Array, publicKeyJwk: string, aad?: Uint8Array): Promise<string> => {
   const recipient = await crypto.subtle.importKey('jwk', JSON.parse(publicKeyJwk), ECDH_P384, true, []);
   const recipientPublicKey = new Uint8Array(await crypto.subtle.exportKey('raw', recipient));
   const throwaway = await createEccPair();
   const throwawayPublicKey = new Uint8Array(await crypto.subtle.exportKey('raw', throwaway.publicKey));
-  const locked = await zkLock(data, await sealKey(throwaway.privateKey, recipient));
+  const locked = await zkLock(data, await sealKey(throwaway.privateKey, recipient), aad);
 
   const keyId = new Uint8Array(4);
   new DataView(keyId.buffer).setUint32(0, crc32(recipientPublicKey), false);
   return uint8ArrayToBase64(
-    mergeByteArrays([new Uint8Array([SEAL_VERSION]), keyId, throwawayPublicKey, base64ToUint8Array(locked)])
+    mergeByteArrays([
+      new Uint8Array([aad ? SEAL_VERSION_WITH_AAD : SEAL_VERSION]),
+      keyId,
+      throwawayPublicKey,
+      base64ToUint8Array(locked),
+    ])
   );
 };
 
-/** Opens a sealed value with the private key (PKCS8). */
-export const zkUnseal = async (sealed: string | Uint8Array, privateKeyPkcs8: Uint8Array): Promise<Uint8Array> => {
-  const bytes = assertSealed(sealed);
+/** Opens a sealed value with the private key (PKCS8); one sealed with `aad` only with the same. */
+export const zkUnseal = async (
+  sealed: string | Uint8Array,
+  privateKeyPkcs8: Uint8Array,
+  aad?: Uint8Array
+): Promise<Uint8Array> => {
+  const bytes = assertSealed(sealed, aad ? SEAL_VERSION_WITH_AAD : SEAL_VERSION);
   const me = await crypto.subtle.importKey('pkcs8', privateKeyPkcs8, ECDH_P384, false, ['deriveBits']);
   const throwaway = await crypto.subtle.importKey(
     'raw',
@@ -135,7 +146,7 @@ export const zkUnseal = async (sealed: string | Uint8Array, privateKeyPkcs8: Uin
     false,
     []
   );
-  return zkOpen(uint8ArrayToBase64(bytes.slice(SEAL_HEADER_LENGTH)), await sealKey(me, throwaway));
+  return zkOpen(uint8ArrayToBase64(bytes.slice(SEAL_HEADER_LENGTH)), await sealKey(me, throwaway), aad);
 };
 
 /** The second password key: the same pbkdf2 as the KEK, with its own salt. */

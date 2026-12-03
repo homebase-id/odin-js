@@ -65,13 +65,14 @@ export const cbcDecrypt = async (
 export const gcmDecrypt = async (
   cipher: Uint8Array,
   iv: Uint8Array,
-  key: Uint8Array
+  key: Uint8Array,
+  additionalData?: Uint8Array
 ): Promise<Uint8Array> => {
   const importedKey = await crypto.subtle.importKey('raw', key, { name: 'AES-GCM' }, false, [
     'decrypt',
   ]);
   const decrypted = await crypto.subtle.decrypt(
-    { name: 'AES-GCM', iv: iv.slice(0, 12) },
+    { name: 'AES-GCM', iv: iv.slice(0, 12), ...(additionalData && { additionalData }) },
     importedKey,
     cipher
   );
@@ -86,13 +87,14 @@ export const gcmDecrypt = async (
 export const gcmEncrypt = async (
   data: Uint8Array,
   iv: Uint8Array,
-  key: Uint8Array
+  key: Uint8Array,
+  additionalData?: Uint8Array
 ): Promise<Uint8Array> => {
   const importedKey = await crypto.subtle.importKey('raw', key, { name: 'AES-GCM' }, false, [
     'encrypt',
   ]);
   const encrypted = await crypto.subtle.encrypt(
-    { name: 'AES-GCM', iv: iv.slice(0, 12) },
+    { name: 'AES-GCM', iv: iv.slice(0, 12), ...(additionalData && { additionalData }) },
     importedKey,
     data
   );

@@ -43,9 +43,12 @@ export {
   openClientLockedKeyHeader,
   refreshZkDriveKeys,
   saveZkAppKey,
+  sealKeyHeader,
   setZkKeyStorage,
 } from './DriveData/SecurityHelpers';
-export type { ClientLockKeys, ZkKeyStorage } from './DriveData/SecurityHelpers';
+export type { ClientLockKeys, ClientLockOptions, ZkKeyStorage } from './DriveData/SecurityHelpers';
+export * from './DriveData/Shares/ShareKeys';
+export * from './DriveData/Shares/ShareProvider';
 
 // WebsocketData
 export * from './WebsocketData/WebsocketProvider';

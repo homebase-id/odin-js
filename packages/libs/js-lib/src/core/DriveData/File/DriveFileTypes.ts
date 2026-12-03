@@ -1,3 +1,5 @@
+import type { ShareRow } from '../Shares/ShareProvider';
+
 export type SystemFileType = 'Standard' | 'Comment';
 
 export interface FileMetadata<T = string, L = string> {
@@ -261,7 +263,7 @@ export interface KeyHeader {
 
 export interface EncryptedKeyHeader {
   encryptionVersion: number;
-  /** 11 (or 'aes' as the identity server returns it); client-locked: 12/'sealed' (a deposit) or 13/'zkDrive' (SecurityHelpers.openClientLockedKeyHeader) */
+  /** 11 (or 'aes' as the identity server returns it); client-locked: 12/'sealed' (a deposit) or 13/'zkDrive' (SecurityHelpers.openClientLockedKeyHeader); a member's 14/'share' */
   type: number | string;
   iv: Uint8Array;
   encryptedAesKey: Uint8Array;
@@ -275,6 +277,8 @@ interface BaseHomebaseFile<T = string, L = string> {
   fileMetadata: FileMetadata<T, L>;
   sharedSecretEncryptedKeyHeader: EncryptedKeyHeader;
   serverMetadata: ServerMetaData | undefined;
+  /** A member's shares of the file, the one its key header is from first */
+  shares?: ShareRow[];
 }
 
 export interface HomebaseFile<T = string, L = string> extends BaseHomebaseFile<T, L> {

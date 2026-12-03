@@ -5,12 +5,12 @@ import {
   GetBatchQueryResultOptions,
   QueryBatchResponse,
   DEFAULT_QUERY_BATCH_RESULT_OPTION,
-  decryptKeyHeader,
   decryptJsonContent,
   QueryBatchResponseWithDeletedResults,
 } from '../../../core/core';
 import { getAxiosClientV2 } from '../../../core/DriveData/File/DriveFileHelper';
 import { peerDriveRootV2 } from '../PeerRoutesV2';
+import { decryptKeyHeaderOverPeer } from '../../../core/DriveData/Shares/ShareProvider';
 
 type QueryBatchParamsWithoutFileState = Omit<FileQueryParams, 'fileState'>;
 interface QueryBatchParamsWithFileState extends Omit<FileQueryParams, 'fileState'> {
@@ -63,7 +63,7 @@ export const queryBatchOverPeer = async <
             response.data as QueryBatchResponseWithDeletedResults | QueryBatchResponse
           ).searchResults.map(async (dsr) => {
             const keyheader = dsr.fileMetadata.isEncrypted
-              ? await decryptKeyHeader(dotYouClient, dsr.sharedSecretEncryptedKeyHeader)
+              ? await decryptKeyHeaderOverPeer(dotYouClient, odinId, targetDrive, dsr)
               : undefined;
 
             dsr.fileMetadata.appData.content = await decryptJsonContent(

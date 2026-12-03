@@ -1,6 +1,7 @@
 import { AxiosRequestConfig } from 'axios';
 import { DotYouClient } from '../../../core/DotYouClient';
-import { decryptKeyHeader, decryptJsonContent } from '../../../core/DriveData/SecurityHelpers';
+import { decryptJsonContent } from '../../../core/DriveData/SecurityHelpers';
+import { ShareRow, decryptKeyHeaderOverPeer } from '../../../core/DriveData/Shares/ShareProvider';
 import { DEFAULT_PAYLOAD_KEY } from '../../../core/constants';
 import {
   assertIfDefined,
@@ -67,6 +68,8 @@ export const getPayloadBytesOverPeer = async (
 
   return getPeerPayloadBytesV2(
     dotYouClient,
+    odinId,
+    targetDrive,
     peerFileByIdV2(odinId, targetDrive.alias, fileId),
     key,
     { systemFileType, chunkStart, chunkEnd, decrypt, lastModified },
@@ -99,6 +102,8 @@ export const getThumbBytesOverPeer = async (
 
   return getPeerThumbBytesV2(
     dotYouClient,
+    odinId,
+    targetDrive,
     peerFileByIdV2(odinId, targetDrive.alias, fileId),
     payloadKey,
     width,
@@ -167,7 +172,7 @@ export const getFileHeaderBytesOverPeer = async (
     .then(async (fileHeader) => {
       if (decrypt) {
         const keyheader = fileHeader.fileMetadata.isEncrypted
-          ? await decryptKeyHeader(dotYouClient, fileHeader.sharedSecretEncryptedKeyHeader)
+          ? await decryptKeyHeaderOverPeer(dotYouClient, odinId, targetDrive, fileHeader)
           : undefined;
 
         fileHeader.fileMetadata.appData.content = await decryptJsonContent(
@@ -198,14 +203,15 @@ export const getContentFromHeaderOverPeer = async <T>(
     fileMetadata: FileMetadata;
     sharedSecretEncryptedKeyHeader: EncryptedKeyHeader;
     fileSystemType?: SystemFileType;
+    shares?: ShareRow[];
   },
   includesJsonContent: boolean,
   systemFileType?: SystemFileType
 ) => {
-  const { fileId, fileMetadata, sharedSecretEncryptedKeyHeader } = dsr;
+  const { fileId, fileMetadata } = dsr;
 
   const keyHeader = fileMetadata.isEncrypted
-    ? await decryptKeyHeader(dotYouClient, sharedSecretEncryptedKeyHeader as EncryptedKeyHeader)
+    ? await decryptKeyHeaderOverPeer(dotYouClient, odinId, targetDrive, dsr)
     : undefined;
 
   let decryptedJsonContent;
@@ -238,6 +244,7 @@ export const getContentFromHeaderOrPayloadOverPeer = async <T>(
     fileMetadata: FileMetadata;
     sharedSecretEncryptedKeyHeader: EncryptedKeyHeader;
     fileSystemType?: SystemFileType;
+    shares?: ShareRow[];
   },
   includesJsonContent: boolean,
   systemFileType?: SystemFileType

@@ -64,7 +64,9 @@ export const getPayloadKeyHeader = async (
   targetDrive: TargetDrive,
   payloadKey: string,
   response: AxiosResponse<ArrayBuffer>,
-  getHeader: () => Promise<HomebaseFile | null>
+  getHeader: () => Promise<HomebaseFile | null>,
+  openKeyHeader = (header: HomebaseFile) =>
+    decryptKeyHeader(dotYouClient, header.sharedSecretEncryptedKeyHeader, targetDrive)
 ) => {
   if (
     response.headers.payloadencrypted !== 'True' ||
@@ -75,11 +77,7 @@ export const getPayloadKeyHeader = async (
   const header = await getHeader();
   if (!header) return undefined;
 
-  const fileKey = await decryptKeyHeader(
-    dotYouClient,
-    header.sharedSecretEncryptedKeyHeader,
-    targetDrive
-  );
+  const fileKey = await openKeyHeader(header);
   const iv = header.fileMetadata.payloads?.find((payload) => payload.key === payloadKey)?.iv;
   return { aesKey: fileKey.aesKey, iv: iv ? toUint8Array(iv) : fileKey.iv };
 };

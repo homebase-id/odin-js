@@ -1,5 +1,9 @@
 import { ApiType, DotYouClient } from '../../core/DotYouClient';
-import { TargetDrive } from '../../core/DriveData/File/DriveFileTypes';
+import { EncryptedKeyHeader, TargetDrive } from '../../core/DriveData/File/DriveFileTypes';
+import {
+  decryptKeyHeaderOverPeer,
+  isShareKeyHeader,
+} from '../../core/DriveData/Shares/ShareProvider';
 import { encryptData, getRandomIv } from '../../core/InterceptionEncryptionUtil';
 import {
   RawClientNotification,
@@ -32,6 +36,8 @@ let lastPong: number | undefined;
 
 let reconnectCounter = 0;
 let reconnectPromise: Promise<void> | undefined = undefined;
+// Opening a share's key header awaits the network: deliveries chain so they keep their order
+let delivery: Promise<void> = Promise.resolve();
 
 const subscribers: {
   handler: (dotYouClient: DotYouClient, data: TypedConnectionNotification) => void;
@@ -227,10 +233,14 @@ const ConnectSocket = async (
       if (isDebug) console.debug(`[WebsocketProviderOverPeer] `, notification);
       if (notification.notificationType === 'pong') lastPong = Date.now();
 
-      const parsedNotification = ParseRawClientNotification(notification);
-      subscribers.map(
-        async (subscriber) => await subscriber.handler(directGuestClient, parsedNotification)
-      );
+      const parsed = ParseRawClientNotification(notification);
+      delivery = delivery.then(async () => {
+        const parsedNotification = await openShareKeyHeader(dotYouClient, odinId, parsed);
+        if (!parsedNotification) return;
+        subscribers.map(
+          async (subscriber) => await subscriber.handler(directGuestClient, parsedNotification)
+        );
+      });
     };
 
     webSocketClient.onerror = (e) => {
@@ -251,6 +261,34 @@ const ConnectSocket = async (
   });
 
   return connectPromise;
+};
+
+// A share's key header opens with this identity's copy of the circle's key, which the guest client subscribers get can't fetch
+const openShareKeyHeader = async (
+  dotYouClient: DotYouClient,
+  odinId: string,
+  notification: TypedConnectionNotification
+) => {
+  if (!('header' in notification) || !notification.targetDrive) return notification;
+  const { header, targetDrive } = notification;
+  if (!isShareKeyHeader(header?.sharedSecretEncryptedKeyHeader)) return notification;
+
+  try {
+    // Opened, as decryptKeyHeader takes it
+    header.sharedSecretEncryptedKeyHeader = (await decryptKeyHeaderOverPeer(
+      dotYouClient,
+      odinId,
+      targetDrive,
+      header
+    )) as unknown as EncryptedKeyHeader;
+  } catch (error) {
+    console.warn(
+      "[WebsocketProviderOverPeer] Dropped: a shared file's key header did not open",
+      error
+    );
+    return undefined;
+  }
+  return notification;
 };
 
 const ReconnectSocket = async (

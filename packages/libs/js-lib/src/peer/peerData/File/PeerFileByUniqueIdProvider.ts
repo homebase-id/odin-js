@@ -1,5 +1,6 @@
 import { DotYouClient } from '../../../core/DotYouClient';
-import { decryptKeyHeader, decryptJsonContent } from '../../../core/DriveData/SecurityHelpers';
+import { decryptJsonContent } from '../../../core/DriveData/SecurityHelpers';
+import { decryptKeyHeaderOverPeer } from '../../../core/DriveData/Shares/ShareProvider';
 import { TargetDrive, HomebaseFile, SystemFileType } from '../../../core/core';
 import {
   assertIfDefined,
@@ -76,7 +77,7 @@ export const getFileHeaderBytesOverPeerByUniqueId = async (
     .then(async (fileHeader) => {
       if (decrypt) {
         const keyheader = fileHeader.fileMetadata.isEncrypted
-          ? await decryptKeyHeader(dotYouClient, fileHeader.sharedSecretEncryptedKeyHeader)
+          ? await decryptKeyHeaderOverPeer(dotYouClient, odinId, targetDrive, fileHeader)
           : undefined;
 
         fileHeader.fileMetadata.appData.content = await decryptJsonContent(
