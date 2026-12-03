@@ -11,6 +11,7 @@ import {
 import {
   getAxiosClientV2,
   getRangePath,
+  rangeReachesEnd,
   toV2QueryString,
 } from '../../core/DriveData/File/DriveFileHelper';
 
@@ -42,7 +43,7 @@ export const getPeerPayloadBytesV2 = async (
 ): Promise<{ bytes: Uint8Array; contentType: ContentType } | null> => {
   const { systemFileType, chunkStart, chunkEnd, decrypt, lastModified } = options;
   const client = getAxiosClientV2(dotYouClient, systemFileType, { noSharedSecret: true });
-  const { startOffset, updatedChunkStart, rangePath } = getRangePath(chunkStart, chunkEnd);
+  const { startOffset, updatedChunkStart, length, rangePath } = getRangePath(chunkStart, chunkEnd);
 
   return client
     .get<ArrayBuffer>(
@@ -60,7 +61,9 @@ export const getPeerPayloadBytesV2 = async (
                   dotYouClient,
                   response,
                   startOffset,
-                  updatedChunkStart
+                  updatedChunkStart,
+                  undefined,
+                  rangeReachesEnd(response, updatedChunkStart, length, undefined)
                 )
               ).slice(
                 0,

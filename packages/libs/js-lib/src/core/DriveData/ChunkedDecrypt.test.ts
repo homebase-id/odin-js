@@ -36,18 +36,19 @@ const serving = async () => {
     const [, start, length] = url.match(/\/payload\/[^/]+\/(\d+)\/(\d+)/) ?? [];
     expect(start, url).toBeDefined();
     return {
-      data: cipher.slice(+start, +start + +length).buffer,
+      // A length of 0 is to the end, and a range past the end stops there
+      data: cipher.slice(+start, +length ? +start + +length : undefined).buffer,
       headers: { payloadencrypted: 'True', sharedsecretencryptedheader64: header64 },
     };
   };
   vi.spyOn(dotYouClient, 'createAxiosClient').mockReturnValue({ get } as unknown as ReturnType<
     DotYouClient['createAxiosClient']
   >);
-  return dotYouClient;
+  return { dotYouClient, storedSize: cipher.length };
 };
 
 test('a range read decrypts to exactly the bytes asked for, wherever it starts', async () => {
-  const dotYouClient = await serving();
+  const { dotYouClient } = await serving();
 
   for (const chunkStart of [0, 1, 15, 16, 20, 31, 32, 40, 47]) {
     const chunkEnd = chunkStart + 20;
@@ -58,6 +59,38 @@ test('a range read decrypts to exactly the bytes asked for, wherever it starts',
     expect(byteArrayToString(byId!.bytes), `by id from ${chunkStart}`).toBe(expected);
 
     const byUid = await getPayloadBytesByUniqueId(dotYouClient, drive, 'uid', 'pay_key', options);
+    expect(byteArrayToString(byUid!.bytes), `by unique id from ${chunkStart}`).toBe(expected);
+  }
+});
+
+test("a range to the payload's end leaves out the payload's padding", async () => {
+  const { dotYouClient, storedSize } = await serving();
+  const header = {
+    fileMetadata: { payloads: [{ key: 'pay_key', bytesWritten: storedSize }] },
+    sharedSecretEncryptedKeyHeader: undefined,
+  } as never;
+
+  for (const chunkStart of [0, 5, 20, 40, 80]) {
+    const expected = text.slice(chunkStart);
+    const read = async (chunkEnd: number | undefined, withHeader = false) =>
+      byteArrayToString(
+        (await getPayloadBytes(dotYouClient, drive, 'file-id', 'pay_key', {
+          chunkStart,
+          chunkEnd,
+          decrypt: true,
+          header: withHeader ? header : undefined,
+        }))!.bytes
+      );
+
+    expect(await read(undefined), `open-ended from ${chunkStart}`).toBe(expected);
+    expect(await read(1000), `past the end from ${chunkStart}`).toBe(expected);
+    // Up to the stored size exactly: only the header's size says it is the end
+    expect(await read(storedSize, true), `to the stored size from ${chunkStart}`).toBe(expected);
+
+    const byUid = await getPayloadBytesByUniqueId(dotYouClient, drive, 'uid', 'pay_key', {
+      chunkStart,
+      decrypt: true,
+    });
     expect(byteArrayToString(byUid!.bytes), `by unique id from ${chunkStart}`).toBe(expected);
   }
 });

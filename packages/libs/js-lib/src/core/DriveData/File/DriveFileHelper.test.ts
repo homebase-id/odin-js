@@ -3,13 +3,19 @@ import { getRangePath, toV2QueryString } from './DriveFileHelper';
 
 describe('getRangePath', () => {
   it('is empty for a whole payload', () => {
-    expect(getRangePath()).toEqual({ startOffset: 0, updatedChunkStart: undefined, rangePath: '' });
+    expect(getRangePath()).toEqual({
+      startOffset: 0,
+      updatedChunkStart: undefined,
+      length: 0,
+      rangePath: '',
+    });
   });
 
   it('covers bytes 80-207 for a read of 100-200, aligned to 16 bytes', () => {
     expect(getRangePath(100, 200)).toEqual({
       startOffset: 20,
       updatedChunkStart: 80,
+      length: 128,
       rangePath: '/80/128',
     });
   });
@@ -22,6 +28,7 @@ describe('getRangePath', () => {
     expect(getRangePath(5, 20)).toEqual({
       startOffset: 5,
       updatedChunkStart: 0,
+      length: 32,
       rangePath: '/0/32',
     });
   });

@@ -207,7 +207,9 @@ export const decryptChunkedBytesResponse = async (
   response: AxiosResponse<ArrayBuffer>,
   startOffset: number,
   chunkStart: number,
-  payloadKeyHeader?: KeyHeader
+  payloadKeyHeader?: KeyHeader,
+  /** The range has the payload's last block, which carries the payload's own padding */
+  reachesEnd = false
 ) => {
   const responseBa = new Uint8Array(response.data);
   const keyHeader = await getResponseKeyHeader(dotYouClient, response, payloadKeyHeader);
@@ -215,10 +217,16 @@ export const decryptChunkedBytesResponse = async (
   if (keyHeader) {
     const key = keyHeader.aesKey;
     const { iv, cipher, offset } = await (async () => {
-      const padding = new Uint8Array(16).fill(16);
-      const encryptedPadding = (
-        await cbcEncrypt(padding, responseBa.slice(responseBa.length - 16), key)
-      ).slice(0, 16);
+      // A range short of the end gets a padding block of its own, so the decrypt can check it
+      const encryptedPadding = reachesEnd
+        ? new Uint8Array(0)
+        : (
+            await cbcEncrypt(
+              new Uint8Array(16).fill(16),
+              responseBa.slice(responseBa.length - 16),
+              key
+            )
+          ).slice(0, 16);
 
       if (chunkStart === 0) {
         //First block
