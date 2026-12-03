@@ -1,7 +1,7 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { base64ToUint8Array, uint8ArrayToBase64 } from '../../helpers/DataUtil';
 import { sealKeyId, readSealKeyId, zkLock } from '../../auth/providers/ZeroKnowledgeKeys';
-import { ApiType, DotYouClient } from '../DotYouClient';
+import { ApiType, BaseDotYouClient, DotYouClient } from '../DotYouClient';
 import { transformKeyHeaders } from './File/DriveFileManager';
 import { HomebaseFile } from './File/DriveFileTypes';
 import {
@@ -110,11 +110,15 @@ beforeEach(async () => {
 });
 
 /** The app's grants as `GET /auth/context` returns them: a zero-knowledge drive and an ordinary one. */
-const refreshWith = async (zkGrant: Record<string, unknown>) => {
+const refreshWith = async (
+  zkGrant: Record<string, unknown>,
+  whileInFlight?: () => Promise<void>
+) => {
   const dotYouClient = new DotYouClient({ api: ApiType.App, hostIdentity: 'frodo.dotyou.cloud' });
   vi.spyOn(dotYouClient, 'createAxiosClient').mockReturnValue({
     get: async (url: string) => {
       expect(url).toBe('/auth/context');
+      await whileInFlight?.();
       return {
         data: {
           caller: {},
@@ -215,6 +219,28 @@ test('sign-out forgets every zero-knowledge key', async () => {
   await clearZkKeys();
   expect(stored.size).toBe(0);
   expect(await getZkDriveKey(zkDrive)).toBeUndefined();
+});
+
+test('a sign-out during a refresh wins: the drives are not written back', async () => {
+  await refreshWith(await lockedGrant(), clearZkKeys);
+
+  expect(stored.size).toBe(0);
+  expect(await getZkDriveKey(zkDrive)).toBeUndefined();
+});
+
+test('of two refreshes in flight, the later one wins', async () => {
+  await refreshWith({}, async () => refreshWith(await lockedGrant()));
+
+  expect(uint8ArrayToBase64((await getZkDriveKey(zkDrive))?.driveKey as Uint8Array)).toBe(driveKey);
+});
+
+test("a refresh with an owner client leaves the app's drives as they are", async () => {
+  await refreshWith(await lockedGrant());
+  const drives = stored.get('zk-drives');
+
+  const owner = new BaseDotYouClient({ api: ApiType.Owner, hostIdentity: 'frodo.dotyou.cloud' });
+  await refreshZkDriveKeys(owner as DotYouClient);
+  expect(stored.get('zk-drives')).toBe(drives);
 });
 
 test('a file key locked with the drive key is the zkDrive vector, and opens again', async () => {

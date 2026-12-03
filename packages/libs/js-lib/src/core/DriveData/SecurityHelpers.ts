@@ -1,5 +1,5 @@
 import { AxiosResponse } from 'axios';
-import { DotYouClient } from '../DotYouClient';
+import { ApiType, DotYouClient } from '../DotYouClient';
 
 import { cbcEncrypt, streamEncryptWithCbc, cbcDecrypt } from '../../helpers/AesEncrypt';
 import {
@@ -348,7 +348,7 @@ export const openClientLockedKeyHeader = async (
   throw new Error('Not a client-locked key header');
 };
 
-/** Where an app keeps its zero-knowledge keys; the app decides how they are protected at rest. */
+/** Where an app keeps its zero-knowledge keys, protected at rest as it sees fit; calls apply in order. */
 export interface ZkKeyStorage {
   get(name: string): Promise<string | null | undefined>;
   set(name: string, value: string): Promise<void>;
@@ -359,6 +359,8 @@ const ZK_APP_KEY = 'zk-app-key';
 const ZK_DRIVES = 'zk-drives';
 
 let zkKeyStorage: ZkKeyStorage | undefined;
+// Bumped by every clear and refresh: only the latest refresh writes, and none after a sign-out
+let zkKeysGeneration = 0;
 
 export const setZkKeyStorage = (storage: ZkKeyStorage) => {
   zkKeyStorage = storage;
@@ -373,17 +375,21 @@ export const saveZkAppKey = (appKey: Uint8Array) =>
   zkStorage().set(ZK_APP_KEY, uint8ArrayToBase64(appKey));
 
 export const clearZkKeys = async () => {
+  zkKeysGeneration++;
   await zkKeyStorage?.remove(ZK_APP_KEY);
   await zkKeyStorage?.remove(ZK_DRIVES);
 };
 
 /** Keeps the locked keys of the app's zero-knowledge drives from `GET /auth/context`, at start and after a sign-in. */
 export const refreshZkDriveKeys = async (dotYouClient: DotYouClient) => {
+  // Only an app's own grants carry its zero-knowledge drives; any other context would wipe them
+  if (dotYouClient.getType() !== ApiType.App) return;
+  const generation = ++zkKeysGeneration;
   const context = await getSecurityContext(dotYouClient);
   const drives = context.permissionContext.permissionGroups
     .flatMap((group) => group.driveGrants ?? [])
     .filter((grant) => grant.isZeroKnowledge);
-  await zkStorage().set(ZK_DRIVES, JSON.stringify(drives));
+  if (generation === zkKeysGeneration) await zkStorage().set(ZK_DRIVES, JSON.stringify(drives));
 };
 
 /**
