@@ -49,8 +49,9 @@ export const getRangePath = (chunkStart?: number, chunkEnd?: number) => {
     return { startOffset: 0, updatedChunkStart: undefined, rangePath: '' };
   }
 
-  const updatedChunkStart = chunkStart === 0 ? 0 : roundToSmallerMultipleOf16(chunkStart - 16);
-  const startOffset = Math.abs(chunkStart - updatedChunkStart);
+  // A block before the start is the IV of the first one read; a start in the first 32 bytes reads from 0
+  const updatedChunkStart = Math.max(0, roundToSmallerMultipleOf16(chunkStart - 16));
+  const startOffset = chunkStart - updatedChunkStart;
   // End of range is inclusive, so we need to subtract 1
   const updatedChunkEnd =
     chunkEnd !== undefined ? roundToLargerMultipleOf16(chunkEnd) - 1 : undefined;
