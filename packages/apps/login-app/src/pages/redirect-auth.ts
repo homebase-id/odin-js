@@ -20,5 +20,5 @@ export const RedirectAuth = () => {
     } else {
       window.location.href = `https://${identity}/api/${target}?${params.startsWith('?') ? params.slice(1) : params}`;
     }
-  }, true);
+  });
 };

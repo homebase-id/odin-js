@@ -1,7 +1,6 @@
 import fs from 'fs';
 
 import { defineConfig } from 'vite';
-import tailwindcss from '@tailwindcss/vite';
 
 const hostConfig = {
   host: 'anon.dotyou.cloud',
@@ -10,7 +9,6 @@ const hostConfig = {
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [tailwindcss()],
   server: {
     ...hostConfig,
     https: {
