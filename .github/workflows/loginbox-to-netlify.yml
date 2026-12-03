@@ -6,9 +6,8 @@ on:
     branches:
       - 'main'
     paths:
-      - 'packages/apps/login-app/src/**'
-      - 'packages/apps/login-app/index.html'
-      - 'packages/common/common-app/src/theme/**'
+      - 'packages/apps/login-app/**'
+      - 'package-lock.json'
 
 jobs:
   deploy:

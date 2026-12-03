@@ -2,11 +2,6 @@ import { LoginBox } from '../components/loginBox';
 import { RedirectBox } from '../components/redirectBox';
 
 export const Redirect = () => {
-  document.documentElement.classList.toggle(
-    'dark',
-    window.matchMedia('(prefers-color-scheme: dark)').matches
-  );
-
   // 1. Parse target URL
   const pathName = window.location.pathname + window.location.search;
   const rawTarget = pathName.split('/redirect')[1];
@@ -22,7 +17,7 @@ export const Redirect = () => {
   })();
 
   // 2. Get identity
-  const getIdentity = () => new Promise<string>((resolve) => LoginBox(resolve, true));
+  const getIdentity = () => new Promise<string>((resolve) => LoginBox(resolve));
 
   // TODO: Make it a config option to directly redirect to the target
   // const getIdentity = () => {
@@ -33,10 +28,10 @@ export const Redirect = () => {
 
   //         if (previousIdentities?.length === 1) {
   //           resolve(previousIdentities[0]);
-  //         } else LoginBox(resolve, true);
+  //         } else LoginBox(resolve);
   //       })
   //       .catch(() => {
-  //         LoginBox(resolve, true);
+  //         LoginBox(resolve);
   //       });
   //   });
   // };

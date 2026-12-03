@@ -1,4 +1,8 @@
 import { getIdentityFromStorage } from '../helpers/identity';
+import { escapeHtml, renderFrame } from './frame';
+
+// Font Awesome Free 6.7.2 "pen" by @fontawesome (https://fontawesome.com/license/free)
+const pencil = `<svg aria-hidden="true" viewBox="0 0 512 512"><path d="M410.3 231l11.3-11.3-33.9-33.9-62.1-62.1L291.7 89.8l-11.3 11.3-22.6 22.6L58.6 322.9c-10.4 10.4-18 23.3-22.2 37.4L1 480.7c-2.5 8.4-.2 17.5 6.1 23.7s15.3 8.5 23.7 6.1l120.3-35.4c14.1-4.2 27-11.8 37.4-22.2L387.7 253.7 410.3 231zM160 399.4l-9.1 22.7c-4 3.1-8.5 5.4-13.3 6.9L59.4 452l23-78.1c1.4-4.9 3.8-9.4 6.9-13.3l22.7-9.1 0 32c0 8.8 7.2 16 16 16l32 0zM362.7 18.7L348.3 33.2 325.7 55.8 314.3 67.1l33.9 33.9 62.1 62.1 33.9 33.9 11.3-11.3 22.6-22.6 14.5-14.5c25-25 25-65.5 0-90.5L453.3 18.7c-25-25-65.5-25-90.5 0zm-47.4 168l-144 144c-6.2 6.2-16.4 6.2-22.6 0s-6.2-16.4 0-22.6l144-144c6.2-6.2 16.4-6.2 22.6 0s6.2 16.4 0 22.6z"/></svg>`;
 
 const setupHtml = (target: string, yourIdentity?: string) => {
   const targetApp = target.startsWith('/owner')
@@ -13,34 +17,40 @@ const setupHtml = (target: string, yourIdentity?: string) => {
             ? 'Homebase Mail'
             : null;
 
-  const targetDescription =
+  const where =
     targetApp === 'owner'
-      ? `You've been linked to a page in your Homebase owner console`
-      : `You've been linked to a page in your <span class="font-bold">"${targetApp}"</span> app`;
+      ? 'your Homebase owner console'
+      : targetApp
+        ? `your <strong>${targetApp}</strong> app`
+        : 'your Homebase';
 
-  document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
-      <div class="max-w-lg px-3 w-full m-auto">
-        <h1 class="text-xl mb-2">Open page in your Homebase identity?</h1>
-        <p id="target-description" class="mb-3">${targetDescription}</p>
-        <input type="text" readonly id="target" class="w-full rounded border border-outline bg-background px-3 py-1 text-base leading-8 text-foreground outline-none transition-colors duration-200 ease-in-out focus:border-primary focus:ring-2 focus:ring-primary peer invalid:border invalid:border-destructive" />
-
-        <button id="open" class="cursor-pointer block my-3 rounded-md text-center w-full px-4 py-2 bg-primary text-primary-contrast hover:filter hover:brightness-90" >Open link</button>
-        ${yourIdentity && yourIdentity?.length ? `<p>Your homebase identity: <span class="text-muted-foreground cursor-pointer inline-flex flex-row gap-1" id="identity-edit">${yourIdentity} <img height="16" width="16" src="/icons/pencil.svg" /></span></p>` : ''}
-      </div>`;
+  renderFrame(`
+        <h1>Open in Homebase?</h1>
+        ${
+          yourIdentity
+            ? `<div class="identity">
+                <span class="muted">Your Homebase address</span>
+                <p><strong>${escapeHtml(yourIdentity)}</strong> <button type="button" class="link" id="identity-edit" aria-label="Change address">${pencil} Change</button></p>
+              </div>`
+            : ''
+        }
+        <div class="target">
+          <span class="muted">Opens ${where}</span>
+          <code id="target"></code>
+        </div>
+        <button id="open" class="btn">Open link</button>`);
 };
 
 export const RedirectBox = async (target: string, onConfirm: (identity?: string) => void) => {
   const yourIdentity = getIdentityFromStorage()[0];
   setupHtml(target, yourIdentity);
 
-  const targetInput = document.getElementById('target') as HTMLInputElement;
-  targetInput.value = target;
+  document.getElementById('target')!.textContent = target;
 
   const openButton = document.querySelector('#open') as HTMLButtonElement;
-  openButton.addEventListener('click', () =>
-    onConfirm(yourIdentity?.length ? yourIdentity : undefined)
-  );
+  openButton.addEventListener('click', () => onConfirm(yourIdentity || undefined));
 
-  const identityEdit = document.querySelector('#identity-edit') as HTMLSpanElement;
-  identityEdit?.addEventListener('click', () => onConfirm());
+  document
+    .querySelector<HTMLButtonElement>('#identity-edit')
+    ?.addEventListener('click', () => onConfirm());
 };
