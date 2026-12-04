@@ -43,9 +43,11 @@ const status = { zkSaltKek64: 'salt', recoveryPhrase: 'onDevice' };
 /** A client whose session-key reads answer, in turn, from `sessionKeys`: a key, or an error to throw. */
 const clientWithSessionKeys = (...sessionKeys: (Uint8Array | Error)[]) => {
   const posted: string[] = [];
+  const reads = { count: 0 };
   const get = async (url: string) => {
     if (url === '/security/zk') return { data: status };
     if (url === '/security/zk/session-key') {
+      reads.count++;
       const next = sessionKeys.shift();
       if (!next) throw new Error('session key read once too often');
       if (next instanceof Error) throw next;
@@ -58,7 +60,7 @@ const clientWithSessionKeys = (...sessionKeys: (Uint8Array | Error)[]) => {
     return { data: {} };
   };
   const client = { createAxiosClient: () => ({ get, post }) } as unknown as DotYouClient;
-  return { client, posted };
+  return { client, posted, reads };
 };
 
 describe('openZkMasterKeyWithPassword', () => {
@@ -120,21 +122,23 @@ describe('ensureZeroKnowledgeKeys', () => {
 });
 
 describe('getZkMasterKey', () => {
-  it('reads the session key once for a page that opens the key twice', async () => {
+  // The page's last read key is module state shared by these tests, so each uses keys no other test reads.
+  it('reads the session key once, so a later network failure still opens the key', async () => {
     const sessionKey = new Uint8Array([9]);
-    const { client } = clientWithSessionKeys(sessionKey);
+    const { client, reads } = clientWithSessionKeys(sessionKey, new Error('network'));
     storage.set('zk', sessionKey.join());
 
     expect(await getZkMasterKey(client)).toBe(masterKey);
     expect(await getZkMasterKey(client)).toBe(masterKey);
+    expect(reads.count).toBe(1);
   });
 
   it('opens the key another tab kept after its own login, though this page read the earlier session key', async () => {
-    const before = new Uint8Array([7]);
-    const after = new Uint8Array([8]);
+    const before = new Uint8Array([10]);
+    const after = new Uint8Array([11]);
     const { client } = clientWithSessionKeys(before, after);
     storage.set('zk', before.join());
-    await getZkMasterKey(client);
+    expect(await getZkMasterKey(client)).toBe(masterKey);
 
     storage.set('zk', after.join());
 

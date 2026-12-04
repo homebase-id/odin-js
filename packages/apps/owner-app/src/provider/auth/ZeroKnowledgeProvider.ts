@@ -120,8 +120,7 @@ const takeOverPhrase = async (dotYouClient: DotYouClient, password: string, mast
   });
 };
 
-// The session key comes only from the server, to a request carrying the owner's cookie; localStorage holds the master
-// key locked by it. Either half alone opens nothing.
+// For reads only, so a moment's network trouble doesn't lose the key; kept until the page reloads.
 let lastSessionKey: Uint8Array | undefined;
 
 const getSessionKey = async (dotYouClient: DotYouClient) => {
@@ -340,7 +339,7 @@ const shardRecoveryDriveOpens = async (lockedKey: string | null | undefined, mas
   }
 };
 
-// Locks with a key read for this write, never `lastSessionKey`: a login here or in another tab may have replaced it.
+// Never with `lastSessionKey`: a login here or in another tab may have replaced it.
 const rememberZkMasterKey = async (masterKey: Uint8Array, sessionKey: Uint8Array) =>
   window.localStorage.setItem(OWNER_ZK_MASTER_KEY, await zkLock(masterKey, sessionKey));
 
