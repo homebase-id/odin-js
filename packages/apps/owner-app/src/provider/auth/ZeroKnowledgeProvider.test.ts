@@ -96,7 +96,19 @@ describe('ensureZeroKnowledgeKeys', () => {
     expect(storage.get('zk')).toBe(after.join());
   });
 
-  it("goes on with the login's other steps when the key can't be kept", async () => {
+  it("goes on with the login's other steps when storage won't keep the key", async () => {
+    const { client, posted } = clientWithSessionKeys(new Uint8Array([7]));
+    vi.spyOn(window.localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('storage blocked');
+    });
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    await ensureZeroKnowledgeKeys(client, 'password');
+
+    expect(posted).toContain('/security/zk/convert-shard-recovery-drive');
+  });
+
+  it("goes on with the login's other steps when the session key can't be read", async () => {
     const { client, posted } = clientWithSessionKeys(new Error('500'));
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
@@ -108,6 +120,15 @@ describe('ensureZeroKnowledgeKeys', () => {
 });
 
 describe('getZkMasterKey', () => {
+  it('reads the session key once for a page that opens the key twice', async () => {
+    const sessionKey = new Uint8Array([9]);
+    const { client } = clientWithSessionKeys(sessionKey);
+    storage.set('zk', sessionKey.join());
+
+    expect(await getZkMasterKey(client)).toBe(masterKey);
+    expect(await getZkMasterKey(client)).toBe(masterKey);
+  });
+
   it('opens the key another tab kept after its own login, though this page read the earlier session key', async () => {
     const before = new Uint8Array([7]);
     const after = new Uint8Array([8]);

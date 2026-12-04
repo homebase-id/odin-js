@@ -120,11 +120,16 @@ const takeOverPhrase = async (dotYouClient: DotYouClient, password: string, mast
   });
 };
 
-const getSessionKey = async (dotYouClient: DotYouClient) =>
-  dotYouClient
+// The session key comes only from the server, to a request carrying the owner's cookie; localStorage holds the master
+// key locked by it. Either half alone opens nothing.
+let lastSessionKey: Uint8Array | undefined;
+
+const getSessionKey = async (dotYouClient: DotYouClient) => {
+  const response = await dotYouClient
     .createAxiosClient()
-    .get<{ sessionKey64: string }>('/security/zk/session-key')
-    .then((response) => base64ToUint8Array(response.data.sessionKey64));
+    .get<{ sessionKey64: string }>('/security/zk/session-key');
+  return (lastSessionKey = base64ToUint8Array(response.data.sessionKey64));
+};
 
 const convertShardRecoveryDrive = async (
   dotYouClient: DotYouClient,
@@ -335,9 +340,7 @@ const shardRecoveryDriveOpens = async (lockedKey: string | null | undefined, mas
   }
 };
 
-// The session key comes only from the server, to a request carrying the owner's cookie; localStorage holds the master
-// key locked by it. Either half alone opens nothing. It is read each time, never kept: a login, here or in another tab,
-// replaces it.
+// Locks with a key read for this write, never `lastSessionKey`: a login here or in another tab may have replaced it.
 const rememberZkMasterKey = async (masterKey: Uint8Array, sessionKey: Uint8Array) =>
   window.localStorage.setItem(OWNER_ZK_MASTER_KEY, await zkLock(masterKey, sessionKey));
 
@@ -350,6 +353,13 @@ export const getZkMasterKey = async (dotYouClient: DotYouClient): Promise<Uint8A
   const locked = window.localStorage.getItem(OWNER_ZK_MASTER_KEY);
   if (!locked) return undefined;
 
+  if (lastSessionKey) {
+    try {
+      return await zkOpen(locked, lastSessionKey);
+    } catch {
+      // A login since, here or in another tab, replaced the session key: read it again
+    }
+  }
   try {
     return await zkOpen(locked, await getSessionKey(dotYouClient));
   } catch {
