@@ -1,25 +1,69 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DotYouClient } from '@homebase-id/js-lib/core';
-import { openZkMasterKeyWithPassword } from './ZeroKnowledgeProvider';
+import {
+  ensureZeroKnowledgeKeys,
+  getZkMasterKey,
+  openZkMasterKeyWithPassword,
+} from './ZeroKnowledgeProvider';
 
 // common-app's index reads `window` on import.
-vi.mock('@homebase-id/common-app', () => ({ t: (text: string) => text }));
+vi.mock('@homebase-id/common-app', () => ({ OWNER_ZK_MASTER_KEY: 'zk', t: (text: string) => text }));
 
 const masterKey = new Uint8Array([1, 2, 3]);
+// A key locked with a session key is that session key's bytes; it opens only with the same session key.
 vi.mock('@homebase-id/js-lib/auth', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@homebase-id/js-lib/auth')>()),
   openZkMasterKey: async () => masterKey,
+  zkLock: async (_key: Uint8Array, sessionKey: Uint8Array) => sessionKey.join(),
+  zkOpen: async (locked: string, sessionKey: Uint8Array) => {
+    if (locked !== sessionKey.join()) throw new Error('wrong key');
+    return masterKey;
+  },
+  makeZkDriveKeys: async () => ({ request: {} }),
 }));
 
-afterEach(() => vi.restoreAllMocks());
+vi.mock('@homebase-id/js-lib/core', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@homebase-id/js-lib/core')>()),
+  getDrivesByType: async () => ({ results: [] }),
+}));
 
-const clientFailingSessionKeyWith = (error: Error) => {
+const storage = new Map<string, string>();
+beforeEach(() => {
+  storage.clear();
+  vi.stubGlobal('window', {
+    localStorage: {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+      removeItem: (key: string) => storage.delete(key),
+    },
+  });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+const status = { zkSaltKek64: 'salt', recoveryPhrase: 'onDevice', hasPasswordCopy: true, hasShamirPasswordCopy: true };
+
+/** A client whose session-key reads answer, in turn, from `sessionKeys`: a key, or an error to throw. */
+const clientWithSessionKeys = (...sessionKeys: (Uint8Array | Error)[]) => {
+  const posted: string[] = [];
   const get = async (url: string) => {
-    if (url === '/security/zk') return { data: { recoveryPhrase: 'onDevice' } };
-    if (url === '/security/zk/session-key') throw error;
-    throw new Error(`unexpected ${url}`);
+    if (url === '/security/zk') return { data: status };
+    if (url === '/security/zk/session-key') {
+      const next = sessionKeys.shift();
+      if (next instanceof Error) throw next;
+      return { data: { sessionKey64: btoa(String.fromCharCode(...(next ?? []))) } };
+    }
+    return { data: [] };
   };
-  return { createAxiosClient: () => ({ get }) } as unknown as DotYouClient;
+  const post = async (url: string) => {
+    posted.push(url);
+    return { data: {} };
+  };
+  const client = { createAxiosClient: () => ({ get, post }) } as unknown as DotYouClient;
+  return { client, posted };
 };
 
 describe('openZkMasterKeyWithPassword', () => {
@@ -30,7 +74,7 @@ describe('openZkMasterKeyWithPassword', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
     await expect(
-      openZkMasterKeyWithPassword(clientFailingSessionKeyWith(noSessionKey), 'password')
+      openZkMasterKeyWithPassword(clientWithSessionKeys(noSessionKey).client, 'password')
     ).resolves.toBe(masterKey);
     expect(warn).toHaveBeenCalledWith(expect.any(String), noSessionKey);
   });
@@ -39,7 +83,31 @@ describe('openZkMasterKeyWithPassword', () => {
     const serverError = new Error('500');
 
     await expect(
-      openZkMasterKeyWithPassword(clientFailingSessionKeyWith(serverError), 'password')
+      openZkMasterKeyWithPassword(clientWithSessionKeys(serverError).client, 'password')
     ).rejects.toBe(serverError);
+  });
+});
+
+describe('ensureZeroKnowledgeKeys', () => {
+  it("keeps the key with the new session's key after an earlier session's key was read in this page", async () => {
+    const before = new Uint8Array([7]);
+    const after = new Uint8Array([8]);
+    const { client } = clientWithSessionKeys(before, after);
+    storage.set('zk', 'kept by an earlier session');
+    await getZkMasterKey(client);
+
+    await ensureZeroKnowledgeKeys(client, 'password');
+
+    expect(storage.get('zk')).toBe(after.join());
+  });
+
+  it("goes on with the login's other steps when the key can't be kept", async () => {
+    const { client, posted } = clientWithSessionKeys(new Error('500'), new Error('500'));
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    await ensureZeroKnowledgeKeys(client, 'password');
+
+    expect(storage.has('zk')).toBe(false);
+    expect(posted).toContain('/security/zk/convert-shard-recovery-drive');
   });
 });

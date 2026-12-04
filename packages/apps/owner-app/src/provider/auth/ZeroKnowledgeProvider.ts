@@ -376,11 +376,13 @@ export const getZkMasterKey = async (dotYouClient: DotYouClient): Promise<Uint8A
  * safe to cut off; the next login picks up where this one stopped.
  */
 export const ensureZeroKnowledgeKeys = async (dotYouClient: DotYouClient, password: string) => {
+  // This login began a new session: a key cached in this page belongs to the one before.
+  sessionKey = undefined;
   // The reads don't depend on each other: one round trip instead of three.
   const [status, shardRecoveryDriveKey] = await Promise.all([
     getZkStatus(dotYouClient),
     getShardRecoveryDriveKey(dotYouClient),
-    getSessionKeyOnce(dotYouClient),
+    getSessionKeyOnce(dotYouClient).catch(() => undefined),
   ]);
 
   let masterKey: Uint8Array;
@@ -395,7 +397,10 @@ export const ensureZeroKnowledgeKeys = async (dotYouClient: DotYouClient, passwo
     await saveMissingPasswordCopies(dotYouClient, password, status);
   }
 
-  await rememberZkMasterKey(dotYouClient, masterKey);
+  // Kept only so pages needn't ask for the password: the steps below, the phrase takeover above all, can't wait on it.
+  await rememberZkMasterKey(dotYouClient, masterKey).catch((error) =>
+    console.warn('The zero-knowledge master key could not be kept for this session', error)
+  );
 
   if (!(await shardRecoveryDriveOpens(shardRecoveryDriveKey, masterKey))) {
     const { request } = await makeZkDriveKeys(SHARD_RECOVERY_DRIVE.alias, masterKey);
