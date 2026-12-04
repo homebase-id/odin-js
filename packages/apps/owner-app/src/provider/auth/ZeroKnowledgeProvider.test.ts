@@ -13,16 +13,33 @@ vi.mock('@homebase-id/js-lib/auth', async (importOriginal) => ({
 
 afterEach(() => vi.restoreAllMocks());
 
+const clientFailingSessionKeyWith = (error: Error) => {
+  const get = async (url: string) => {
+    if (url === '/security/zk') return { data: { recoveryPhrase: 'onDevice' } };
+    if (url === '/security/zk/session-key') throw error;
+    throw new Error(`unexpected ${url}`);
+  };
+  return { createAxiosClient: () => ({ get }) } as unknown as DotYouClient;
+};
+
 describe('openZkMasterKeyWithPassword', () => {
-  it('opens the key for a session that has no session key to keep it with', async () => {
-    const get = async (url: string) => {
-      if (url !== '/security/zk') throw new Error('400');
-      return { data: { recoveryPhrase: 'onDevice' } };
-    };
-    const client = { createAxiosClient: () => ({ get }) } as unknown as DotYouClient;
+  it('opens the key for a session from before session keys, which has none to keep it with', async () => {
+    const noSessionKey = Object.assign(new Error('400'), {
+      response: { data: { errorCode: 'passwordLoginRequired' } },
+    });
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
-    await expect(openZkMasterKeyWithPassword(client, 'password')).resolves.toBe(masterKey);
-    expect(warn).toHaveBeenCalled();
+    await expect(
+      openZkMasterKeyWithPassword(clientFailingSessionKeyWith(noSessionKey), 'password')
+    ).resolves.toBe(masterKey);
+    expect(warn).toHaveBeenCalledWith(expect.any(String), noSessionKey);
+  });
+
+  it('fails when the session key could not be read for another reason', async () => {
+    const serverError = new Error('500');
+
+    await expect(
+      openZkMasterKeyWithPassword(clientFailingSessionKeyWith(serverError), 'password')
+    ).rejects.toBe(serverError);
   });
 });
