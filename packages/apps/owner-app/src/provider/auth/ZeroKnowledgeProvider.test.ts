@@ -1,8 +1,9 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DotYouClient } from '@homebase-id/js-lib/core';
 import { openZkMasterKeyWithPassword } from './ZeroKnowledgeProvider';
 
-vi.mock('@homebase-id/common-app', () => ({ OWNER_ZK_MASTER_KEY: 'zk', t: (text: string) => text }));
+// common-app's index reads `window` on import.
+vi.mock('@homebase-id/common-app', () => ({ t: (text: string) => text }));
 
 const masterKey = new Uint8Array([1, 2, 3]);
 vi.mock('@homebase-id/js-lib/auth', async (importOriginal) => ({
@@ -10,15 +11,18 @@ vi.mock('@homebase-id/js-lib/auth', async (importOriginal) => ({
   openZkMasterKey: async () => masterKey,
 }));
 
+afterEach(() => vi.restoreAllMocks());
+
 describe('openZkMasterKeyWithPassword', () => {
   it('opens the key for a session that has no session key to keep it with', async () => {
     const get = async (url: string) => {
-      if (url === '/security/zk') return { data: { recoveryPhrase: 'onDevice' } };
-      throw Object.assign(new Error('Request failed with status code 400'), { response: { status: 400 } });
+      if (url !== '/security/zk') throw new Error('400');
+      return { data: { recoveryPhrase: 'onDevice' } };
     };
     const client = { createAxiosClient: () => ({ get }) } as unknown as DotYouClient;
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
     await expect(openZkMasterKeyWithPassword(client, 'password')).resolves.toBe(masterKey);
+    expect(warn).toHaveBeenCalled();
   });
 });
