@@ -120,11 +120,15 @@ const takeOverPhrase = async (dotYouClient: DotYouClient, password: string, mast
   });
 };
 
-const getSessionKey = async (dotYouClient: DotYouClient) =>
-  dotYouClient
+// For reads only, so a moment's network trouble doesn't lose the key; kept until the page reloads.
+let lastSessionKey: Uint8Array | undefined;
+
+const getSessionKey = async (dotYouClient: DotYouClient) => {
+  const response = await dotYouClient
     .createAxiosClient()
-    .get<{ sessionKey64: string }>('/security/zk/session-key')
-    .then((response) => base64ToUint8Array(response.data.sessionKey64));
+    .get<{ sessionKey64: string }>('/security/zk/session-key');
+  return (lastSessionKey = base64ToUint8Array(response.data.sessionKey64));
+};
 
 const convertShardRecoveryDrive = async (
   dotYouClient: DotYouClient,
@@ -335,22 +339,9 @@ const shardRecoveryDriveOpens = async (lockedKey: string | null | undefined, mas
   }
 };
 
-// The session key comes only from the server, to a request carrying the owner's cookie, and stays
-// in memory; localStorage holds the master key locked by it. Either half alone opens nothing.
-let sessionKey: Promise<Uint8Array> | undefined;
-
-const getSessionKeyOnce = (dotYouClient: DotYouClient) => {
-  sessionKey ??= getSessionKey(dotYouClient).catch((error) => {
-    sessionKey = undefined;
-    throw error;
-  });
-  return sessionKey;
-};
-
-const rememberZkMasterKey = async (dotYouClient: DotYouClient, masterKey: Uint8Array) => {
-  const locked = await zkLock(masterKey, await getSessionKeyOnce(dotYouClient));
-  window.localStorage.setItem(OWNER_ZK_MASTER_KEY, locked);
-};
+// Never with `lastSessionKey`: a login here or in another tab may have replaced it.
+const rememberZkMasterKey = async (masterKey: Uint8Array, sessionKey: Uint8Array) =>
+  window.localStorage.setItem(OWNER_ZK_MASTER_KEY, await zkLock(masterKey, sessionKey));
 
 /**
  * The zero-knowledge master key for this owner session, with no password. Undefined when this
@@ -361,8 +352,15 @@ export const getZkMasterKey = async (dotYouClient: DotYouClient): Promise<Uint8A
   const locked = window.localStorage.getItem(OWNER_ZK_MASTER_KEY);
   if (!locked) return undefined;
 
+  if (lastSessionKey) {
+    try {
+      return await zkOpen(locked, lastSessionKey);
+    } catch {
+      // A login since, here or in another tab, replaced the session key: read it again
+    }
+  }
   try {
-    return await zkOpen(locked, await getSessionKeyOnce(dotYouClient));
+    return await zkOpen(locked, await getSessionKey(dotYouClient));
   } catch {
     return undefined;
   }
@@ -377,10 +375,13 @@ export const getZkMasterKey = async (dotYouClient: DotYouClient): Promise<Uint8A
  */
 export const ensureZeroKnowledgeKeys = async (dotYouClient: DotYouClient, password: string) => {
   // The reads don't depend on each other: one round trip instead of three.
-  const [status, shardRecoveryDriveKey] = await Promise.all([
+  const [status, shardRecoveryDriveKey, sessionKey] = await Promise.all([
     getZkStatus(dotYouClient),
     getShardRecoveryDriveKey(dotYouClient),
-    getSessionKeyOnce(dotYouClient),
+    getSessionKey(dotYouClient).catch((error) => {
+      console.warn('The session key could not be read; this login keeps no zero-knowledge master key', error);
+      return undefined;
+    }),
   ]);
 
   let masterKey: Uint8Array;
@@ -395,7 +396,12 @@ export const ensureZeroKnowledgeKeys = async (dotYouClient: DotYouClient, passwo
     await saveMissingPasswordCopies(dotYouClient, password, status);
   }
 
-  await rememberZkMasterKey(dotYouClient, masterKey);
+  // Only spares pages the password: the steps below, the phrase takeover above all, don't depend on it.
+  if (sessionKey) {
+    await rememberZkMasterKey(masterKey, sessionKey).catch((error) =>
+      console.warn('The zero-knowledge master key could not be kept for this session', error)
+    );
+  }
 
   if (!(await shardRecoveryDriveOpens(shardRecoveryDriveKey, masterKey))) {
     const { request } = await makeZkDriveKeys(SHARD_RECOVERY_DRIVE.alias, masterKey);
@@ -505,7 +511,13 @@ export const openZkMasterKeyWithPassword = async (dotYouClient: DotYouClient, pa
     throw new WrongPasswordError();
   });
   if (status.recoveryPhrase === 'onServer') await takeOverPhrase(dotYouClient, password, masterKey);
-  await rememberZkMasterKey(dotYouClient, masterKey);
+  // A login from before the session key existed has none: this page then asks for the password again next time.
+  await getSessionKey(dotYouClient)
+    .then((sessionKey) => rememberZkMasterKey(masterKey, sessionKey))
+    .catch((error) => {
+      if (error?.response?.data?.errorCode !== 'passwordLoginRequired') throw error;
+      console.warn('This session has no zero-knowledge session key; log in again to keep the key', error);
+    });
   return masterKey;
 };
 
