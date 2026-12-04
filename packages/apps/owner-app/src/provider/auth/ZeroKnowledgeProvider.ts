@@ -505,7 +505,10 @@ export const openZkMasterKeyWithPassword = async (dotYouClient: DotYouClient, pa
     throw new WrongPasswordError();
   });
   if (status.recoveryPhrase === 'onServer') await takeOverPhrase(dotYouClient, password, masterKey);
-  await rememberZkMasterKey(dotYouClient, masterKey);
+  // A login from before the session key existed has none: this page then asks for the password again next time.
+  await rememberZkMasterKey(dotYouClient, masterKey).catch((error) =>
+    console.warn('The zero-knowledge master key could not be kept for this session', error)
+  );
   return masterKey;
 };
 
