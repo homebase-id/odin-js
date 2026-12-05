@@ -504,82 +504,78 @@ const AppDetails = () => {
         </Section>
       </div>
 
-      <Section
-        title={
-          <>
-            {t('Danger zone')}
-            <small className="block text-sm font-normal text-muted-foreground">
-              {t('Revoking can be undone. Uninstalling cannot.')}
-            </small>
-          </>
-        }
-        className="border-destructive/60"
-      >
-        <div className="flex flex-col gap-5">
-          <DangerAction
-            title={t('Revoke app')}
-            description={t(
-              'Cuts the app and every device using it off from your identity. Nothing is deleted, and you can restore it at any time.'
-            )}
-            hint={app.isRevoked ? t('Already revoked; restore it at the top of this page.') : undefined}
-          >
-            <ActionButton
-              type="remove"
-              onClick={() => revokeApp({ appId: decodedAppKey })}
-              state={revokeAppStatus}
-              icon={Times}
-              disabled={app.isRevoked}
-              confirmOptions={{
-                type: 'warning',
-                title: t('Revoke App'),
-                buttonText: t('Revoke'),
-                body: `${t('Are you sure you want to revoke')} ${app.name} ${t(
-                  'from all access to your identity'
-                )}`,
-              }}
+      {!app.isBuiltIn && (
+        <Section
+          title={
+            <>
+              {t('Danger zone')}
+              <small className="block text-sm font-normal text-muted-foreground">
+                {t('Revoking can be undone. Uninstalling cannot.')}
+              </small>
+            </>
+          }
+          className="border-destructive/60"
+        >
+          <div className="flex flex-col gap-5">
+            <DangerAction
+              title={t('Revoke app')}
+              description={t(
+                'Cuts the app and every device using it off from your identity. Nothing is deleted, and you can restore it at any time.'
+              )}
+              hint={app.isRevoked ? t('Already revoked; restore it at the top of this page.') : undefined}
             >
-              {t('Revoke app')}
-            </ActionButton>
-          </DangerAction>
+              <ActionButton
+                type="remove"
+                onClick={() => revokeApp({ appId: decodedAppKey })}
+                state={revokeAppStatus}
+                icon={Times}
+                disabled={app.isRevoked}
+                confirmOptions={{
+                  type: 'warning',
+                  title: t('Revoke App'),
+                  buttonText: t('Revoke'),
+                  body: `${t('Are you sure you want to revoke')} ${app.name} ${t(
+                    'from all access to your identity'
+                  )}`,
+                }}
+              >
+                {t('Revoke app')}
+              </ActionButton>
+            </DangerAction>
 
-          <DangerAction
-            title={t('Uninstall app')}
-            description={t(
-              'Deletes the app from your identity, with the circles and drives it owns and everything on them. Your connections lose everything it granted them.'
-            )}
-            hint={
-              app.isBuiltIn
-                ? t("Built-in apps can't be uninstalled; revoke it instead.")
-                : !app.isRevoked
-                  ? t('Revoke the app first.')
-                  : undefined
-            }
-          >
-            <ActionButton
-              type="remove"
-              onClick={async () => {
-                await uninstallApp({ appId: decodedAppKey, deleteOwnedCirclesAndDrives: true });
-                navigate('/owner/apps');
-              }}
-              state={uninstallAppStatus}
-              icon={Trash}
-              disabled={!!app.isBuiltIn || !app.isRevoked}
-              confirmOptions={{
-                type: 'critical',
-                title: t('Uninstall App'),
-                buttonText: t('Uninstall'),
-                body: uninstallWarning(app.name, ownedDrives, ownedCircles),
-                trickQuestion: {
-                  question: `${t('To confirm, type')} "${t('uninstall')} ${app.name}":`,
-                  answer: `${t('uninstall')} ${app.name}`,
-                },
-              }}
+            <DangerAction
+              title={t('Uninstall app')}
+              description={t(
+                'Deletes the app from your identity, with the circles and drives it owns and everything on them. Your connections lose everything it granted them.'
+              )}
+              hint={!app.isRevoked ? t('Revoke the app first.') : undefined}
             >
-              {t('Uninstall app')}
-            </ActionButton>
-          </DangerAction>
-        </div>
-      </Section>
+              <ActionButton
+                type="remove"
+                onClick={async () => {
+                  await uninstallApp({ appId: decodedAppKey, deleteOwnedCirclesAndDrives: true });
+                  navigate('/owner/apps');
+                }}
+                state={uninstallAppStatus}
+                icon={Trash}
+                disabled={!app.isRevoked}
+                confirmOptions={{
+                  type: 'critical',
+                  title: t('Uninstall App'),
+                  buttonText: t('Uninstall'),
+                  body: uninstallWarning(app.name, ownedDrives, ownedCircles),
+                  trickQuestion: {
+                    question: `${t('To confirm, type')} "${t('uninstall')} ${app.name}":`,
+                    answer: `${t('uninstall')} ${app.name}`,
+                  },
+                }}
+              >
+                {t('Uninstall app')}
+              </ActionButton>
+            </DangerAction>
+          </div>
+        </Section>
+      )}
 
       <CirclePermissionSelectorDialog
         title={`${t('Edit circles within')} "${app.name}"`}
