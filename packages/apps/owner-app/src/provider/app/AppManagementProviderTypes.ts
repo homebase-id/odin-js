@@ -128,7 +128,7 @@ export interface RedactedAppRegistration {
 
   corsHostName?: string;
   isRevoked: boolean;
-  /** The owner console or a platform app: it can be revoked, not uninstalled. */
+  /** A core app (the server's name for it is still isBuiltIn): it can be neither revoked nor uninstalled. */
   isBuiltIn?: boolean;
   grant: RedactedExchangeGrant;
   circleMemberPermissionSetGrantRequest: {
