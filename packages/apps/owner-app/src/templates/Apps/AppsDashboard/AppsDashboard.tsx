@@ -17,6 +17,7 @@ import { stringGuidsEqual } from '@homebase-id/js-lib/helpers';
 import { DriveDefinition } from '@homebase-id/js-lib/core';
 import { CircleDefinition } from '@homebase-id/js-lib/network';
 import CardLink from '../../../components/ui/Buttons/CardLink';
+import { SectionTitle } from '../../../components/ui/Sections/Section';
 import { DrivePurgeStatus } from '../../../components/Drives/DrivePurgeStatus/DrivePurgeStatus';
 import { useApps } from '../../../hooks/apps/useApps';
 import { useDrives } from '../../../hooks/drives/useDrives';
@@ -54,6 +55,11 @@ const AppsDashboard = () => {
   const ownerConsoleDrives = (drives ?? []).filter((d) => isOwnerConsoleApp(d.appId));
   const ownerConsoleCircles = (circles ?? []).filter((c) => isOwnerConsoleApp(c.appId));
 
+  // The owner console is registered as the System app under the same id; its own card stands for it.
+  const listed = (apps ?? []).filter((app) => !isOwnerConsoleApp(app.appId));
+  const homebaseApps = listed.filter((app) => app.isBuiltIn);
+  const installedApps = listed.filter((app) => !app.isBuiltIn);
+
   return (
     <>
       <PageMeta icon={Grid} title={t('Apps')} />
@@ -66,16 +72,26 @@ const AppsDashboard = () => {
           <LoadingBlock className="h-32" />
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 py-4 sm:grid-cols-2 lg:grid-cols-3">
-          <OwnerConsoleCard drives={ownerConsoleDrives} circles={ownerConsoleCircles} />
-          {/* The owner console is registered as the built-in System app under the same id; the card
-              above already stands for it, so it is not listed a second time. */}
-          {(apps ?? [])
-            .filter((app) => !isOwnerConsoleApp(app.appId))
-            .map((app) => (
+        <>
+          <SectionTitle title={t('Homebase apps')} />
+          <div className="grid grid-cols-1 gap-4 py-4 sm:grid-cols-2 lg:grid-cols-3">
+            <OwnerConsoleCard drives={ownerConsoleDrives} circles={ownerConsoleCircles} />
+            {homebaseApps.map((app) => (
               <AppCard key={app.appId} app={app} {...ownedBy(app.appId)} />
             ))}
-        </div>
+          </div>
+
+          {installedApps.length ? (
+            <>
+              <SectionTitle title={t('Installed apps')} />
+              <div className="grid grid-cols-1 gap-4 py-4 sm:grid-cols-2 lg:grid-cols-3">
+                {installedApps.map((app) => (
+                  <AppCard key={app.appId} app={app} {...ownedBy(app.appId)} />
+                ))}
+              </div>
+            </>
+          ) : null}
+        </>
       )}
     </>
   );
