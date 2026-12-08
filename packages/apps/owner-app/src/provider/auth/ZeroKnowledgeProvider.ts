@@ -150,7 +150,7 @@ interface MissingZkDrive {
  * Creates each missing built-in zero-knowledge drive with its keys; the server then sets up the app and circles
  * that waited for it. A drive that fails is left for the next login, and doesn't hold up the others.
  */
-export const createMissingZkDrives = async (dotYouClient: DotYouClient, masterKey: Uint8Array) => {
+const createMissingZkDrives = async (dotYouClient: DotYouClient, masterKey: Uint8Array) => {
   const client = dotYouClient.createAxiosClient();
   const missing = (await client.get<MissingZkDrive[]>('/security/zk/missing-drives')).data;
   for (const drive of missing) {

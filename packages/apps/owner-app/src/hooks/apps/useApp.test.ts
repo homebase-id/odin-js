@@ -31,12 +31,10 @@ vi.mock('../../provider/app/AppManagementProvider', () => ({
   RegisterApp: async () => sent.push('register'),
 }));
 
-// No key in the session: the drives are made and the app's copy locked only with the key the password opened.
+// No key in the session: the app's copy is locked only with the key the drive's creation opened.
 vi.mock('../../provider/auth/ZeroKnowledgeProvider', () => ({
   getZkMasterKey: async () => undefined,
   openZkMasterKeyWithPassword: async () => masterKey,
-  createMissingZkDrives: async (_client: DotYouClient, key: Uint8Array) =>
-    sent.push(key === masterKey ? 'drives the server lists' : 'drives with another key'),
   backfillAppKeys: async (_client: DotYouClient, key: Uint8Array) =>
     sent.push(key === masterKey ? 'lock' : 'lock with another key'),
 }));
@@ -65,10 +63,10 @@ describe('installApp', () => {
     expect(sent).toEqual(['drive', 'register', 'lock']);
   });
 
-  it('registers an uninstalled app first, then creates the drives the server lists for it', async () => {
+  it('registers an uninstalled app first, then creates its drives as its request describes them', async () => {
     driveRefusals = [refusedWith('owningAppUninstalled')];
     await installApp(dotYouClient, photos, 'password');
-    expect(sent).toEqual(['drive refused', 'register', 'drives the server lists', 'lock']);
+    expect(sent).toEqual(['drive refused', 'register', 'drive', 'lock']);
   });
 
   it('registers nothing when a drive is refused for any other reason', async () => {
