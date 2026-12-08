@@ -12,6 +12,7 @@ const masterKey = new Uint8Array([1, 2, 3]);
 const sent: string[] = [];
 // The server's answers to creating the drive, in order; none left means it is created.
 let driveRefusals: unknown[] = [];
+let registerRefusals: unknown[] = [];
 
 vi.mock('@homebase-id/js-lib/core', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@homebase-id/js-lib/core')>()),
@@ -28,7 +29,11 @@ vi.mock('@homebase-id/js-lib/core', async (importOriginal) => ({
 }));
 
 vi.mock('../../provider/app/AppManagementProvider', () => ({
-  RegisterApp: async () => sent.push('register'),
+  RegisterApp: async () => {
+    const refusal = registerRefusals.shift();
+    sent.push(refusal ? 'register refused' : 'register');
+    if (refusal) throw refusal;
+  },
 }));
 
 // No key in the session: the app's copy is locked only with the key the drive's creation opened.
@@ -56,6 +61,7 @@ describe('installApp', () => {
   beforeEach(() => {
     sent.length = 0;
     driveRefusals = [];
+    registerRefusals = [];
   });
 
   it('creates the drives before it registers the app', async () => {
@@ -67,6 +73,26 @@ describe('installApp', () => {
     driveRefusals = [refusedWith('owningAppUninstalled')];
     await installApp(dotYouClient, photos, 'password');
     expect(sent).toEqual(['drive refused', 'register', 'drive', 'lock']);
+  });
+
+  it('finishes on a second try when the first failed after registering the app', async () => {
+    const offline = new Error('offline');
+    driveRefusals = [refusedWith('owningAppUninstalled'), offline];
+    await expect(installApp(dotYouClient, photos, 'password')).rejects.toBe(offline);
+    expect(sent).toEqual(['drive refused', 'register', 'drive refused']);
+
+    sent.length = 0;
+    registerRefusals = [refusedWith('appAlreadyRegistered')];
+    await installApp(dotYouClient, photos, 'password');
+    expect(sent).toEqual(['drive', 'register refused', 'lock']);
+  });
+
+  it('stops when the registration is refused for any other reason', async () => {
+    const refusal = refusedWith('driveStillBeingDeleted');
+    driveRefusals = [refusedWith('owningAppUninstalled')];
+    registerRefusals = [refusal];
+    await expect(installApp(dotYouClient, photos, 'password')).rejects.toBe(refusal);
+    expect(sent).toEqual(['drive refused', 'register refused']);
   });
 
   it('registers nothing when a drive is refused for any other reason', async () => {

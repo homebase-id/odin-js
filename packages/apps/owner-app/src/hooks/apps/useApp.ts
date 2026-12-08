@@ -220,8 +220,8 @@ export const applyRequestedDriveChanges = async (
 
 /**
  * Installs an app: its drives, then its registration, which is only granted drives that exist. An app the owner
- * uninstalled comes back the other way round: the server refuses its drives until it is registered again, so they
- * are created after, as the app's request describes them like at any install.
+ * uninstalled is registered first: the server refuses its drives until then, makes the ones it defines itself at the
+ * registration, and the rest are created after it, from the app's request as at any install.
  */
 export const installApp = async (
   dotYouClient: DotYouClient,
@@ -238,7 +238,12 @@ export const installApp = async (
     return undefined;
   });
 
-  await RegisterApp(dotYouClient, { ...appRegRequest, drives: appRegRequest.drives ?? [] });
+  await RegisterApp(dotYouClient, { ...appRegRequest, drives: appRegRequest.drives ?? [] }).catch(
+    (error) => {
+      // An earlier try that failed after registering it: the page offers no install for an app registered before
+      if (error?.response?.data?.errorCode !== 'appAlreadyRegistered') throw error;
+    }
+  );
   if (uninstalled) zkMasterKey = await ensureDrives();
   await lockGrantedDrivesForApp(dotYouClient, appRegRequest.appId, zkMasterKey);
 
