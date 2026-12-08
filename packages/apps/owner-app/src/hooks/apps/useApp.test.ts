@@ -69,22 +69,10 @@ describe('installApp', () => {
     expect(sent).toEqual(['drive', 'register', 'lock']);
   });
 
-  it('registers an uninstalled app first, then creates its drives as its request describes them', async () => {
+  it('registers an uninstalled app first, then creates its drives', async () => {
     driveRefusals = [refusedWith('owningAppUninstalled')];
     await installApp(dotYouClient, photos, 'password');
     expect(sent).toEqual(['drive refused', 'register', 'drive', 'lock']);
-  });
-
-  it('finishes on a second try when the first failed after registering the app', async () => {
-    const offline = new Error('offline');
-    driveRefusals = [refusedWith('owningAppUninstalled'), offline];
-    await expect(installApp(dotYouClient, photos, 'password')).rejects.toBe(offline);
-    expect(sent).toEqual(['drive refused', 'register', 'drive refused']);
-
-    sent.length = 0;
-    registerRefusals = [refusedWith('appAlreadyRegistered')];
-    await installApp(dotYouClient, photos, 'password');
-    expect(sent).toEqual(['drive', 'register refused', 'lock']);
   });
 
   it('stops when the registration is refused for any other reason', async () => {
