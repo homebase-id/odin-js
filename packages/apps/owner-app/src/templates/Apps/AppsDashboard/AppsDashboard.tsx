@@ -73,7 +73,7 @@ const AppsDashboard = () => {
         </div>
       ) : (
         <>
-          <SectionTitle title={t('Homebase apps')} />
+          <SectionTitle title={t('System apps')} />
           <div className="grid grid-cols-1 gap-4 py-4 sm:grid-cols-2 lg:grid-cols-3">
             <OwnerConsoleCard drives={ownerConsoleDrives} circles={ownerConsoleCircles} />
             {homebaseApps.map((app) => (
