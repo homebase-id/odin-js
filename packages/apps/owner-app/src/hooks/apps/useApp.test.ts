@@ -31,36 +31,25 @@ vi.mock('../../provider/app/AppManagementProvider', () => ({
   RegisterApp: async () => sent.push('register'),
 }));
 
+// No key in the session: the drives are made and the app's copy locked only with the key the password opened.
 vi.mock('../../provider/auth/ZeroKnowledgeProvider', () => ({
-  getZkMasterKey: async () => masterKey,
+  getZkMasterKey: async () => undefined,
   openZkMasterKeyWithPassword: async () => masterKey,
+  createMissingZkDrives: async (_client: DotYouClient, key: Uint8Array) =>
+    sent.push(key === masterKey ? 'drives the server lists' : 'drives with another key'),
   backfillAppKeys: async (_client: DotYouClient, key: Uint8Array) =>
-    sent.push(key === masterKey ? 'lock' : 'lock without the key'),
+    sent.push(key === masterKey ? 'lock' : 'lock with another key'),
 }));
 
 const dotYouClient = {} as DotYouClient;
 const refusedWith = (errorCode: string) => ({ response: { data: { errorCode } } });
 
-const photos: AppRegistrationRequest = {
-  appId: '704334ed-e383-476b-b82e-2b0d5bab36fd',
-  name: 'Homebase Photos',
-  appSlug: 'photobase',
+const photos = {
+  appId: 'a',
   drives: [
     {
-      permissionedDrive: {
-        drive: {
-          alias: 'e3e5d4ed462a4fc0835c2d3722820be8',
-          type: '764a8e3a13b946e1b53f092679dc9953',
-        },
-        permission: [],
-      },
-      driveMeta: {
-        name: 'Photos',
-        description: '',
-        driveSlug: 'photos',
-        driveTypeSlug: 'photos',
-        sharingModel: 'selectiveShare',
-      },
+      permissionedDrive: { drive: { alias: 'b', type: 'c' } },
+      driveMeta: { name: 'Photos', driveTypeSlug: 'photos', sharingModel: 'selectiveShare' },
     },
   ],
 } as AppRegistrationRequest;
@@ -72,20 +61,20 @@ describe('installApp', () => {
   });
 
   it('creates the drives before it registers the app', async () => {
-    await installApp(dotYouClient, photos);
+    await installApp(dotYouClient, photos, 'password');
     expect(sent).toEqual(['drive', 'register', 'lock']);
   });
 
-  it('registers an uninstalled app before its drives, which the server refuses until then', async () => {
+  it('registers an uninstalled app first, then creates the drives the server lists for it', async () => {
     driveRefusals = [refusedWith('owningAppUninstalled')];
-    await installApp(dotYouClient, photos);
-    expect(sent).toEqual(['drive refused', 'register', 'drive', 'lock']);
+    await installApp(dotYouClient, photos, 'password');
+    expect(sent).toEqual(['drive refused', 'register', 'drives the server lists', 'lock']);
   });
 
   it('registers nothing when a drive is refused for any other reason', async () => {
     const refusal = refusedWith('driveStillBeingDeleted');
     driveRefusals = [refusal];
-    await expect(installApp(dotYouClient, photos)).rejects.toBe(refusal);
+    await expect(installApp(dotYouClient, photos, 'password')).rejects.toBe(refusal);
     expect(sent).toEqual(['drive refused']);
   });
 });

@@ -38,6 +38,7 @@ import {
 } from '@homebase-id/common-app';
 import {
   backfillAppKeys,
+  createMissingZkDrives,
   getZkMasterKey,
   openZkMasterKeyWithPassword,
 } from '../../provider/auth/ZeroKnowledgeProvider';
@@ -75,6 +76,11 @@ export class ZkPasswordNeededError extends Error {
     super(t('Enter your password to create the private drives this app asked for'));
   }
 }
+
+/** The zero-knowledge master key this session holds, or opened with `password`; undefined without either. */
+const getOrOpenZkMasterKey = async (dotYouClient: DotYouClient, password?: string) =>
+  (await getZkMasterKey(dotYouClient)) ??
+  (password ? await openZkMasterKeyWithPassword(dotYouClient, password) : undefined);
 
 /**
  * Creates the drives an app asked for that do not exist yet, stamped with that app as their owner.
@@ -120,10 +126,9 @@ const ensureAppOwnedDrives = async (
   let zkMasterKey: Promise<Uint8Array> | undefined;
   const getMasterKey = () =>
     (zkMasterKey ??= (async () => {
-      const key = await getZkMasterKey(dotYouClient);
-      if (key) return key;
-      if (!password) throw new ZkPasswordNeededError();
-      return await openZkMasterKeyWithPassword(dotYouClient, password);
+      const key = await getOrOpenZkMasterKey(dotYouClient, password);
+      if (!key) throw new ZkPasswordNeededError();
+      return key;
     })());
 
   await Promise.all(
@@ -220,26 +225,31 @@ export const applyRequestedDriveChanges = async (
 
 /**
  * Installs an app: its drives, then its registration, which is only granted drives that exist. An app the owner
- * uninstalled comes back the other way round: the server refuses its drives until it is registered again, makes the
- * ones it can itself, and grants the app each of the others as this creates it.
+ * uninstalled comes back the other way round, as on a new identity: the server refuses its drives until it is
+ * registered again, makes the ones it can itself, and lists its private ones for this browser to create.
  */
 export const installApp = async (
   dotYouClient: DotYouClient,
   appRegRequest: AppRegistrationRequest,
   password?: string
 ) => {
-  const ensureDrives = () =>
-    ensureAppOwnedDrives(dotYouClient, appRegRequest.appId, appRegRequest.drives, password);
-
   let uninstalled = false;
-  let zkMasterKey = await ensureDrives().catch((error) => {
+  let zkMasterKey = await ensureAppOwnedDrives(
+    dotYouClient,
+    appRegRequest.appId,
+    appRegRequest.drives,
+    password
+  ).catch((error) => {
     if (error?.response?.data?.errorCode !== 'owningAppUninstalled') throw error;
     uninstalled = true;
     return undefined;
   });
 
   await RegisterApp(dotYouClient, { ...appRegRequest, drives: appRegRequest.drives ?? [] });
-  if (uninstalled) zkMasterKey = await ensureDrives();
+  if (uninstalled) {
+    zkMasterKey = await getOrOpenZkMasterKey(dotYouClient, password);
+    if (zkMasterKey) await createMissingZkDrives(dotYouClient, zkMasterKey);
+  }
   await lockGrantedDrivesForApp(dotYouClient, appRegRequest.appId, zkMasterKey);
 
   if (appRegRequest.drives)
