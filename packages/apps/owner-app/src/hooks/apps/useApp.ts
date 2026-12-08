@@ -218,6 +218,34 @@ export const applyRequestedDriveChanges = async (
   );
 };
 
+/**
+ * Installs an app: its drives, then its registration, which is only granted drives that exist. An app the owner
+ * uninstalled is registered first: the server refuses its drives until then. It makes the app's server-made drives at
+ * the registration; the private ones are created after it, from the app's request as at any install.
+ */
+export const installApp = async (
+  dotYouClient: DotYouClient,
+  appRegRequest: AppRegistrationRequest,
+  password?: string
+) => {
+  const ensureDrives = () =>
+    ensureAppOwnedDrives(dotYouClient, appRegRequest.appId, appRegRequest.drives, password);
+
+  let uninstalled = false;
+  let zkMasterKey = await ensureDrives().catch((error) => {
+    if (error?.response?.data?.errorCode !== 'owningAppUninstalled') throw error;
+    uninstalled = true;
+    return undefined;
+  });
+
+  await RegisterApp(dotYouClient, { ...appRegRequest, drives: appRegRequest.drives ?? [] });
+  if (uninstalled) zkMasterKey = await ensureDrives();
+  await lockGrantedDrivesForApp(dotYouClient, appRegRequest.appId, zkMasterKey);
+
+  if (appRegRequest.drives)
+    await applyRequestedDriveChanges(dotYouClient, appRegRequest.drives, appRegRequest.appId);
+};
+
 export const useApp = ({ appId }: { appId?: string }) => {
   const queryClient = useQueryClient();
   const dotYouClient = useDotYouClientContext();
@@ -229,20 +257,8 @@ export const useApp = ({ appId }: { appId?: string }) => {
     return (await GetAppRegistration(dotYouClient, { appId: appId })) || null;
   };
 
-  const registerNewApp = async (appRegRequest: AppRegistrationRequest) => {
-    const zkMasterKey = await ensureAppOwnedDrives(
-      dotYouClient,
-      appRegRequest.appId,
-      appRegRequest.drives,
-      zkPassword.current
-    );
-
-    await RegisterApp(dotYouClient, { ...appRegRequest, drives: appRegRequest.drives ?? [] });
-    await lockGrantedDrivesForApp(dotYouClient, appRegRequest.appId, zkMasterKey);
-
-    if (appRegRequest.drives)
-      await applyRequestedDriveChanges(dotYouClient, appRegRequest.drives, appRegRequest.appId);
-  };
+  const registerNewApp = async (appRegRequest: AppRegistrationRequest) =>
+    await installApp(dotYouClient, appRegRequest, zkPassword.current);
 
   const revokeAppInternal = async ({ appId }: { appId: string }) => {
     return await RevokeApp(dotYouClient, { appId: appId });
