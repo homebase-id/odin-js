@@ -2,6 +2,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiType, DotYouClient } from '../DotYouClient';
 import type { TargetDrive } from '../core';
 
+// Plain-text frames, so a test can read what the provider sends and feed it notifications
+vi.mock('../InterceptionEncryptionUtil', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../InterceptionEncryptionUtil')>()),
+  encryptData: async (json: string) => json,
+}));
+vi.mock('./WebsocketHelpers', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./WebsocketHelpers')>()),
+  parseMessage: async (e: { data: unknown }) => e.data,
+}));
+
 const loadProvider = async () => {
   vi.resetModules();
   return import('./WebsocketProvider');
@@ -11,17 +21,25 @@ const loadProvider = async () => {
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
 let captured: { url: string; protocols?: string[] | string; args: unknown }[];
+let sockets: FakeWebSocket[];
 
 class FakeWebSocket {
   onopen: (() => void) | null = null;
   onmessage: ((e: unknown) => void) | null = null;
   onerror: ((e: unknown) => void) | null = null;
   onclose: ((e: unknown) => void) | null = null;
+  sent: string[] = [];
+  closed = false;
   constructor(url: string, protocols?: string[] | string, args?: unknown) {
     captured.push({ url, protocols, args });
+    sockets.push(this);
   }
-  close() {}
-  send() {}
+  close() {
+    this.closed = true;
+  }
+  send(data: string) {
+    this.sent.push(data);
+  }
 }
 
 const makeClient = (api: ApiType, headers?: Record<string, string>) => {
@@ -41,6 +59,7 @@ const drives: TargetDrive[] = [];
 
 beforeEach(() => {
   captured = [];
+  sockets = [];
   vi.stubGlobal('WebSocket', FakeWebSocket);
 });
 
@@ -90,5 +109,109 @@ describe('WebsocketProvider route selection', () => {
     Subscribe(client, drives, () => {}, undefined, undefined, args).catch(() => {});
     await flush();
     expect(captured[0].args).toBe(args);
+  });
+});
+
+describe('WebsocketProvider drives', () => {
+  const driveA: TargetDrive = {
+    alias: '11111111-1111-1111-1111-111111111111',
+    type: '22222222-2222-2222-2222-222222222222',
+  };
+  const driveB: TargetDrive = {
+    alias: '33333333-3333-3333-3333-333333333333',
+    type: '44444444-4444-4444-4444-444444444444',
+  };
+
+  const tick = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
+  const receive = (socket: FakeWebSocket, notificationType: string) =>
+    socket.onmessage?.({ data: { notificationType, data: '{}' } });
+  const handshake = async (socket: FakeWebSocket) => {
+    socket.onopen?.();
+    await tick();
+    await receive(socket, 'deviceHandshakeSuccess');
+    await tick();
+  };
+  const requestedDrives = (socket: FakeWebSocket) =>
+    JSON.parse(JSON.parse(JSON.parse(socket.sent[0])).data).drives;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('reconnects with the union of drives when a later subscriber needs another drive, keeping every handler', async () => {
+    const { Subscribe } = await loadProvider();
+    const { client } = makeClient(ApiType.Owner);
+    const first = vi.fn();
+    const second = vi.fn();
+
+    const firstSubscribe = Subscribe(client, [driveA], first);
+    await handshake(sockets[0]);
+    await firstSubscribe;
+
+    const secondSubscribe = Subscribe(client, [driveB], second);
+    await tick();
+    expect(sockets[0].closed).toBe(true);
+    await tick(1000);
+    expect(sockets).toHaveLength(2);
+    await handshake(sockets[1]);
+    await expect(secondSubscribe).resolves.toBeUndefined();
+    expect(requestedDrives(sockets[1])).toEqual([driveA, driveB]);
+
+    await receive(sockets[1], 'fileAdded');
+    expect(first).toHaveBeenCalledTimes(1);
+    expect(second).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the open socket for a subscriber whose drives it already covers', async () => {
+    const { Subscribe } = await loadProvider();
+    const { client } = makeClient(ApiType.Owner);
+
+    const firstSubscribe = Subscribe(client, [driveA, driveB], vi.fn());
+    await handshake(sockets[0]);
+    await firstSubscribe;
+
+    await Subscribe(client, [driveB], vi.fn());
+    expect(sockets).toHaveLength(1);
+    expect(sockets[0].closed).toBe(false);
+  });
+
+  it('starts fresh with the new drives after the last subscriber leaves', async () => {
+    const { Subscribe, Unsubscribe } = await loadProvider();
+    const { client } = makeClient(ApiType.Owner);
+    const first = vi.fn();
+
+    const firstSubscribe = Subscribe(client, [driveA], first);
+    await handshake(sockets[0]);
+    await firstSubscribe;
+    Unsubscribe(first);
+    expect(sockets[0].closed).toBe(true);
+
+    const secondSubscribe = Subscribe(client, [driveB], vi.fn());
+    await tick();
+    await handshake(sockets[1]);
+    await secondSubscribe;
+    expect(requestedDrives(sockets[1])).toEqual([driveB]);
+    await tick(10_000);
+    expect(sockets).toHaveLength(2);
+  });
+
+  it('does not leave the handler registered when the subscribe fails', async () => {
+    const { Subscribe } = await loadProvider();
+    const { client, post } = makeClient(ApiType.App);
+    post.mockRejectedValue(new Error('preauth failed'));
+    const handler = vi.fn();
+
+    const subscribe = Subscribe(client, [driveA], handler);
+    const failed = expect(subscribe).rejects.toBeDefined();
+    await tick();
+    await failed;
+
+    await handshake(sockets[0]);
+    await receive(sockets[0], 'fileAdded');
+    expect(handler).not.toHaveBeenCalled();
   });
 });

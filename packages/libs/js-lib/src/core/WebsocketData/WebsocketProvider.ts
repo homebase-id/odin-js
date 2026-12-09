@@ -58,7 +58,6 @@ const getBearerProtocol = (dotYouClient: DotYouClient): string | undefined => {
 
 const ConnectSocket = async (
   dotYouClient: DotYouClient,
-  drives: TargetDrive[],
   args?: unknown // Extra parameters to pass to WebSocket constructor; Only applicable for React Native...;
 ) => {
   if (webSocketClient) throw new Error('Socket already connected');
@@ -70,8 +69,6 @@ const ConnectSocket = async (
   if (connectPromise) return connectPromise;
   // eslint-disable-next-line no-async-promise-executor
   connectPromise = new Promise<void>(async (resolve, reject) => {
-    subscribedDrives = drives;
-
     if (!onlineManager.isOnline()) {
       if (isDebug)
         console.debug('[WebsocketProvider] Offline, ConnectSocket: skipping connection attempt');
@@ -117,7 +114,7 @@ const ConnectSocket = async (
 
     webSocketClient.onopen = () => {
       const establishConnectionRequest: EstablishConnectionRequest = {
-        drives,
+        drives: subscribedDrives ?? [],
         waitTimeMs: 2000,
         batchSize: 1,
       };
@@ -139,7 +136,7 @@ const ConnectSocket = async (
 
           // 2 ping intervals have passed without a pong, reconnect
           if (isDebug) console.debug(`[WebsocketProvider] Ping timeout`);
-          ReconnectSocket(dotYouClient, drives, args);
+          ReconnectSocket(dotYouClient, args);
           return;
         }
         Notify({
@@ -189,7 +186,7 @@ const ConnectSocket = async (
         }
       }
 
-      ReconnectSocket(dotYouClient, drives, args);
+      ReconnectSocket(dotYouClient, args);
     };
   });
 
@@ -198,7 +195,6 @@ const ConnectSocket = async (
 
 const ReconnectSocket = async (
   dotYouClient: DotYouClient,
-  drives: TargetDrive[],
   args?: unknown // Extra parameters to pass to WebSocket constructor; Only applicable for React Native...; TODO: Remove this
 ) => {
   if (reconnectPromise) return;
@@ -231,7 +227,7 @@ const ReconnectSocket = async (
           );
 
         try {
-          await ConnectSocket(dotYouClient, drives, args);
+          await ConnectSocket(dotYouClient, args);
         } catch (e) {
           console.error('[WebsocketProvider] Reconnect failed', e);
           reject();
@@ -251,7 +247,11 @@ const ReconnectSocket = async (
 const DisconnectSocket = async () => {
   try {
     if (!webSocketClient) console.warn('No active client to disconnect');
-    else webSocketClient.close(1000, 'Normal Disconnect');
+    else {
+      // Don't let the close event reconnect it
+      webSocketClient.onclose = null;
+      webSocketClient.close(1000, 'Normal Disconnect');
+    }
   } catch {
     // Ignore any errors on close, as we always want to clean up
   }
@@ -259,6 +259,7 @@ const DisconnectSocket = async () => {
   isHandshaked = false;
   connectPromise = undefined;
   webSocketClient = undefined;
+  subscribedDrives = undefined;
   clearInterval(pingInterval);
 
   // if there are still subscribes, inform them that the connection was closed
@@ -295,17 +296,22 @@ export const Subscribe = async (
   subscribers.push({ handler, onDisconnect, onReconnect });
   if (isDebug) console.debug(`[WebsocketProvider] New subscriber (${subscribers.length})`, refId);
 
-  if (
-    subscribedDrives &&
-    (subscribedDrives.length !== drives.length ||
-      drives.some((drive) => !subscribedDrives?.find((d) => drivesEqual(d, drive))))
-  ) {
-    throw new Error('Socket already connected with different drives');
-  }
+  const missing = drives.filter((drive) => !subscribedDrives?.some((d) => drivesEqual(d, drive)));
+  subscribedDrives = [...(subscribedDrives ?? []), ...missing];
 
-  // Already connected, no need to initiate a new connection
-  if (webSocketClient) return Promise.resolve();
-  return ConnectSocket(dotYouClient, drives, args);
+  try {
+    // Already connected, no need to initiate a new connection
+    if (webSocketClient && !missing.length) return;
+    if (!webSocketClient) return await ConnectSocket(dotYouClient, args);
+
+    // The socket lacks some of these drives: once it's up, reconnect it with all of them, keeping every subscriber
+    await connectPromise;
+    ReconnectSocket(dotYouClient, args);
+    await reconnectPromise;
+  } catch (error) {
+    Unsubscribe(handler);
+    throw error;
+  }
 };
 
 export const Unsubscribe = (

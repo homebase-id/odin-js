@@ -132,7 +132,6 @@ const getOrFetchPeerToken = async (
 const ConnectSocket = async (
   dotYouClient: DotYouClient,
   odinId: string,
-  drives: TargetDrive[],
   args?: unknown // Extra parameters to pass to WebSocket constructor; Only applicable for React Native...;
 ) => {
   if (webSocketClient) throw new Error('Socket already connected');
@@ -141,8 +140,6 @@ const ConnectSocket = async (
   if (connectPromise) return connectPromise;
   // eslint-disable-next-line no-async-promise-executor
   connectPromise = new Promise<void>(async (resolve, reject) => {
-    subscribedDrives = drives;
-
     // we need to preauth before we can connect (cached)
     const tokenToConnectOverPeer = await getOrFetchPeerToken(dotYouClient, odinId);
     if (!tokenToConnectOverPeer) {
@@ -173,7 +170,7 @@ const ConnectSocket = async (
 
     webSocketClient.onopen = () => {
       const establishConnectionRequest: EstablishConnectionRequest = {
-        drives,
+        drives: subscribedDrives ?? [],
         waitTimeMs: 2000,
         batchSize: 1,
       };
@@ -195,7 +192,7 @@ const ConnectSocket = async (
           // 2 ping intervals have passed without a pong, reconnect
           if (isDebug) console.debug(`[WebsocketProviderOverPeer] Ping timeout`);
 
-          ReconnectSocket(dotYouClient, odinId, drives, args);
+          ReconnectSocket(dotYouClient, odinId, args);
           return;
         }
         NotifyOverPeer({
@@ -214,7 +211,7 @@ const ConnectSocket = async (
       if (notification.notificationType === 'authenticationError') {
         isDebug && console.warn('[WebsocketProviderOverPeer] Error:', notification.data);
         invalidatePeerToken(odinId);
-        ReconnectSocket(dotYouClient, odinId, drives, args);
+        ReconnectSocket(dotYouClient, odinId, args);
         return;
       }
 
@@ -256,7 +253,7 @@ const ConnectSocket = async (
         }
       }
 
-      ReconnectSocket(dotYouClient, odinId, drives, args);
+      ReconnectSocket(dotYouClient, odinId, args);
     };
   });
 
@@ -294,7 +291,6 @@ const openShareKeyHeader = async (
 const ReconnectSocket = async (
   dotYouClient: DotYouClient,
   odinId: string,
-  drives: TargetDrive[],
   args?: unknown // Extra parameters to pass to WebSocket constructor; Only applicable for React Native...; TODO: Remove this
 ) => {
   if (reconnectPromise) return;
@@ -314,11 +310,11 @@ const ReconnectSocket = async (
     setTimeout(async () => {
       if (isDebug) console.debug('[WebsocketProviderOverPeer] Reconnecting - Delayed reconnect');
       try {
-        await ConnectSocket(dotYouClient, odinId, drives, args);
+        await ConnectSocket(dotYouClient, odinId, args);
       } catch (e) {
         console.error('[WebsocketProviderOverPeer] Reconnect failed', e);
         reject();
-        ReconnectSocket(dotYouClient, odinId, drives, args);
+        ReconnectSocket(dotYouClient, odinId, args);
         return;
       }
       subscribers.map((subscriber) => subscriber.onReconnect && subscriber.onReconnect());
@@ -331,7 +327,11 @@ const ReconnectSocket = async (
 const DisconnectSocket = async () => {
   try {
     if (!webSocketClient) console.warn('No active client to disconnect');
-    else webSocketClient.close(1000, 'Normal Disconnect');
+    else {
+      // Don't let the close event reconnect it
+      webSocketClient.onclose = null;
+      webSocketClient.close(1000, 'Normal Disconnect');
+    }
   } catch {
     // Ignore any errors on close, as we always want to clean up
   }
@@ -340,6 +340,7 @@ const DisconnectSocket = async () => {
   isHandshaked = false;
   connectPromise = undefined;
   webSocketClient = undefined;
+  subscribedDrives = undefined;
   clearInterval(pingInterval);
 
   // if there are still subscribes, inform them that the connection was closed
@@ -370,17 +371,22 @@ export const SubscribeOverPeer = async (
   if (isDebug)
     console.debug(`[WebsocketProviderOverPeer] New subscriber (${subscribers.length})`, refId);
 
-  if (
-    subscribedDrives &&
-    (subscribedDrives.length !== drives.length ||
-      drives.some((drive) => !subscribedDrives?.find((d) => drivesEqual(d, drive))))
-  ) {
-    throw new Error('Socket already connected with different drives');
-  }
+  const missing = drives.filter((drive) => !subscribedDrives?.some((d) => drivesEqual(d, drive)));
+  subscribedDrives = [...(subscribedDrives ?? []), ...missing];
 
-  // Already connected, no need to initiate a new connection
-  if (webSocketClient) return Promise.resolve();
-  return ConnectSocket(dotYouClient, odinId, drives, args);
+  try {
+    // Already connected, no need to initiate a new connection
+    if (webSocketClient && !missing.length) return;
+    if (!webSocketClient) return await ConnectSocket(dotYouClient, odinId, args);
+
+    // The socket lacks some of these drives: once it's up, reconnect it with all of them, keeping every subscriber
+    await connectPromise;
+    ReconnectSocket(dotYouClient, odinId, args);
+    await reconnectPromise;
+  } catch (error) {
+    UnsubscribeOverPeer(handler);
+    throw error;
+  }
 };
 
 export const UnsubscribeOverPeer = (
