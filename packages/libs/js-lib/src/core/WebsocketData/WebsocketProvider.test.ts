@@ -199,21 +199,30 @@ describe('WebsocketProvider drives', () => {
     expect(sockets).toHaveLength(2);
   });
 
-  it('settles a subscribe with other drives when the socket closes mid-handshake', async () => {
+  it('keeps every subscriber through a socket that closes mid-handshake, and resolves them on the reconnect', async () => {
     const { Subscribe } = await loadProvider();
     const { client } = makeClient(ApiType.Owner);
+    const first = vi.fn();
+    const second = vi.fn();
 
-    const firstSubscribe = Subscribe(client, [driveA], vi.fn());
-    const firstFailed = expect(firstSubscribe).rejects.toBeDefined();
+    const firstSubscribe = Subscribe(client, [driveA], first);
     sockets[0].onopen?.();
     await tick();
-
-    const secondSubscribe = Subscribe(client, [driveB], vi.fn());
-    const secondFailed = expect(secondSubscribe).rejects.toBeDefined();
+    const secondSubscribe = Subscribe(client, [driveB], second);
     sockets[0].onclose?.({ wasClean: false });
+
+    await tick(1000);
+    expect(sockets).toHaveLength(2);
+    await handshake(sockets[1]);
+    await expect(firstSubscribe).resolves.toBeUndefined();
+    await expect(secondSubscribe).resolves.toBeUndefined();
+    expect(requestedDrives(sockets[1])).toEqual([driveA, driveB]);
+    expect(sockets).toHaveLength(2);
+
+    await receive(sockets[1], 'fileAdded');
     await tick();
-    await firstFailed;
-    await secondFailed;
+    expect(first).toHaveBeenCalledTimes(1);
+    expect(second).toHaveBeenCalledTimes(1);
   });
 
   it('does not leave the handler registered when the subscribe fails', async () => {

@@ -26,6 +26,7 @@ let webSocketClient: WebSocket | undefined;
 let activeSs: Uint8Array;
 
 let subscribedDrives: TargetDrive[] | undefined;
+let socketDrives: TargetDrive[] = [];
 
 let connectPromise: Promise<void> | undefined = undefined;
 let isHandshaked = false;
@@ -46,6 +47,30 @@ const subscribers: {
 }[] = [];
 
 const isDebug = hasDebugFlag();
+
+// Outlives a socket that closes before its handshake, so a subscribe waits for the reconnect
+let handshake:
+  | { promise: Promise<void>; resolve: () => void; reject: (e: unknown) => void }
+  | undefined;
+
+const nextHandshake = () => {
+  if (!handshake) {
+    let resolve = () => {};
+    let reject: (e: unknown) => void = () => {};
+    const promise = new Promise<void>((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    handshake = { promise, resolve, reject };
+  }
+  return handshake.promise;
+};
+
+const settleHandshake = (error?: unknown) => {
+  if (error === undefined) handshake?.resolve();
+  else handshake?.reject(error);
+  handshake = undefined;
+};
 
 // Keep a cache of peer tokens in localStorage to avoid repeated calls
 type PeerTokenCacheItem = {
@@ -169,8 +194,9 @@ const ConnectSocket = async (
     isHandshaked = false;
 
     webSocketClient.onopen = () => {
+      socketDrives = subscribedDrives ?? [];
       const establishConnectionRequest: EstablishConnectionRequest = {
-        drives: subscribedDrives ?? [],
+        drives: socketDrives,
         waitTimeMs: 2000,
         batchSize: 1,
       };
@@ -223,6 +249,7 @@ const ConnectSocket = async (
           reconnectCounter = 0;
           setupPing();
           resolve();
+          settleHandshake();
           return;
         }
       }
@@ -242,8 +269,6 @@ const ConnectSocket = async (
 
     webSocketClient.onerror = (e) => {
       console.error('[NotificationProvider]', e);
-      // Settle the connect, so a subscribe waiting on it doesn't hang
-      if (!isHandshaked) reject('[WebsocketProviderOverPeer] Socket error before handshake');
     };
 
     webSocketClient.onclose = (e) => {
@@ -255,8 +280,6 @@ const ConnectSocket = async (
         }
       }
 
-      // Settle the connect, so a subscribe waiting on it doesn't hang
-      if (!isHandshaked) reject('[WebsocketProviderOverPeer] Socket closed before handshake');
       ReconnectSocket(dotYouClient, odinId, args);
     };
   });
@@ -346,6 +369,7 @@ const DisconnectSocket = async () => {
   webSocketClient = undefined;
   subscribedDrives = undefined;
   clearInterval(pingInterval);
+  settleHandshake('[WebsocketProviderOverPeer] Disconnected');
 
   // if there are still subscribes, inform them that the connection was closed
   subscribers.map((subscriber) => subscriber.onDisconnect && subscriber.onDisconnect());
@@ -381,12 +405,16 @@ export const SubscribeOverPeer = async (
   try {
     // Already connected, no need to initiate a new connection
     if (webSocketClient && !missing.length) return;
-    if (!webSocketClient) return await ConnectSocket(dotYouClient, odinId, args);
+    if (!webSocketClient) {
+      await Promise.race([ConnectSocket(dotYouClient, odinId, args), nextHandshake()]);
+      return;
+    }
 
-    // The socket lacks some of these drives: once it's up, reconnect it with all of them, keeping every subscriber
-    await connectPromise;
+    // The socket lacks some of these drives: once it's up, reconnect it with all of them
+    if (!isHandshaked) await nextHandshake();
+    if (drives.every((drive) => socketDrives.some((d) => drivesEqual(d, drive)))) return;
     ReconnectSocket(dotYouClient, odinId, args);
-    await reconnectPromise;
+    await nextHandshake();
   } catch (error) {
     UnsubscribeOverPeer(handler);
     throw error;
