@@ -175,6 +175,8 @@ const ConnectSocket = async (
 
     webSocketClient.onerror = (e) => {
       console.log('[WebsocketProvider] Error:', e); // Grok says console.error may causes issues in React Native
+      // Settle the connect, so a subscribe waiting on it doesn't hang
+      if (!isHandshaked) reject('[WebsocketProvider] Socket error before handshake');
     };
 
     webSocketClient.onclose = (e) => {
@@ -186,6 +188,8 @@ const ConnectSocket = async (
         }
       }
 
+      // Settle the connect, so a subscribe waiting on it doesn't hang
+      if (!isHandshaked) reject('[WebsocketProvider] Socket closed before handshake');
       ReconnectSocket(dotYouClient, args);
     };
   });

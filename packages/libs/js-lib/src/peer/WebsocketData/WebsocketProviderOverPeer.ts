@@ -242,6 +242,8 @@ const ConnectSocket = async (
 
     webSocketClient.onerror = (e) => {
       console.error('[NotificationProvider]', e);
+      // Settle the connect, so a subscribe waiting on it doesn't hang
+      if (!isHandshaked) reject('[WebsocketProviderOverPeer] Socket error before handshake');
     };
 
     webSocketClient.onclose = (e) => {
@@ -253,6 +255,8 @@ const ConnectSocket = async (
         }
       }
 
+      // Settle the connect, so a subscribe waiting on it doesn't hang
+      if (!isHandshaked) reject('[WebsocketProviderOverPeer] Socket closed before handshake');
       ReconnectSocket(dotYouClient, odinId, args);
     };
   });

@@ -199,6 +199,23 @@ describe('WebsocketProvider drives', () => {
     expect(sockets).toHaveLength(2);
   });
 
+  it('settles a subscribe with other drives when the socket closes mid-handshake', async () => {
+    const { Subscribe } = await loadProvider();
+    const { client } = makeClient(ApiType.Owner);
+
+    const firstSubscribe = Subscribe(client, [driveA], vi.fn());
+    const firstFailed = expect(firstSubscribe).rejects.toBeDefined();
+    sockets[0].onopen?.();
+    await tick();
+
+    const secondSubscribe = Subscribe(client, [driveB], vi.fn());
+    const secondFailed = expect(secondSubscribe).rejects.toBeDefined();
+    sockets[0].onclose?.({ wasClean: false });
+    await tick();
+    await firstFailed;
+    await secondFailed;
+  });
+
   it('does not leave the handler registered when the subscribe fails', async () => {
     const { Subscribe } = await loadProvider();
     const { client, post } = makeClient(ApiType.App);

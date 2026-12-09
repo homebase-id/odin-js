@@ -101,6 +101,24 @@ describe('WebsocketProviderOverPeer drives', () => {
     expect(second).toHaveBeenCalledTimes(1);
   });
 
+  it('settles a subscribe with other drives when the socket closes mid-handshake', async () => {
+    vi.resetModules();
+    const { SubscribeOverPeer } = await import('./WebsocketProviderOverPeer');
+
+    const firstSubscribe = SubscribeOverPeer(client, 'frodo.dotyou.cloud', [driveA], vi.fn());
+    const firstFailed = expect(firstSubscribe).rejects.toBeDefined();
+    await tick();
+    sockets[0].onopen?.();
+    await tick();
+
+    const secondSubscribe = SubscribeOverPeer(client, 'frodo.dotyou.cloud', [driveB], vi.fn());
+    const secondFailed = expect(secondSubscribe).rejects.toBeDefined();
+    sockets[0].onclose?.({ wasClean: false });
+    await tick();
+    await firstFailed;
+    await secondFailed;
+  });
+
   it('starts fresh with the new drives after the last subscriber leaves', async () => {
     vi.resetModules();
     const { SubscribeOverPeer, UnsubscribeOverPeer } = await import('./WebsocketProviderOverPeer');
