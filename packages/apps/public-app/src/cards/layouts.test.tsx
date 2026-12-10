@@ -671,3 +671,29 @@ describe('background keeps the design colour', () => {
     expect(draw('board', { background: 'dots' }, false)).toContain('<circle cx="-20" cy="150"');
   });
 });
+
+describe('label buttons', () => {
+  const LABEL = {
+    blocks: [
+      { kind: 'links', presentation: 'label' },
+      { kind: 'moments', presentation: 'label' },
+    ],
+  };
+
+  it.each(['poster', 'board', 'collage', 'dossier', 'links'] as const)(
+    '%s draws each link as its label alone, with no address line',
+    (layout) => {
+      const html = render(layout, LABEL);
+      expect(html).toContain('Shire Weekly');
+      expect(html).toContain('Feed');
+      expect(html).not.toMatch(/>[^<]*shire\.example/);
+      expect(html).toContain('justify-center');
+    }
+  );
+
+  it('links design gives the first link no featured tile', () => {
+    const html = render('links', LABEL);
+    expect(html).not.toContain('text-[20px]');
+    expect(html).not.toContain('<img');
+  });
+});

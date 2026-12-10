@@ -1,6 +1,9 @@
 import {
   BACKGROUNDS,
   BLOCK_KINDS,
+  BUTTON_CORNERS,
+  BUTTON_FILLS,
+  BUTTON_SHADOWS,
   FONT_STACKS,
   PORTRAIT_SIZES,
   PRESENTATIONS,
@@ -8,6 +11,7 @@ import {
   SOCIALS,
   type BackgroundId,
   type BlockKind,
+  type CardButtons,
   type CardDesign,
   type FontId,
   type Portrait,
@@ -22,10 +26,15 @@ import {
  *   type      { display, text, label } each a FONT_STACKS key; displayCase "none"|"upper"|"italic-2nd-line"
  *   portraits [{ size "small"|"medium"|"large" (default medium), source "photo"|"header", shape "circle"|"square"|"rounded"|"ellipse", ring 0..12,
  *               shadow "soft"|"hard", tilt -15..15, tape bool, mono bool }]  (max 2; replaces the preset's list)
- *   blocks    [{ kind "links"|"moments"|"posts", presentation "bare"|"boxed"|"row"|"button" }]
- *             existing kinds only, first mention wins; listed order is the order, unlisted kinds are hidden
+ *   blocks    [{ kind "links"|"moments"|"posts", presentation "bare"|"boxed"|"row"|"button"|"label" }]
+ *             existing kinds only, first mention wins; listed order is the order, unlisted kinds are hidden;
+ *             "label" is a full-width button with only its centred label
  *   socials   "glyphs"|"bar"|"wordmark"|"handles"
  *   background "default"|"none"|"circles"|"blobs"|"dots"|"waves"|"lines"; "default" keeps the preset's own art
+ *   buttons   { fill "solid"|"glass"|"outline", corners "square"|"slight"|"rounded"|"pill",
+ *               shadow "none"|"soft"|"strong"|"hard" }
+ *             the look of boxed, button and label blocks (not bare or row, not socials); a missing part keeps
+ *             that block's own look. solid is palette.surface with surfaceInk; glass and outline use ink
  */
 export type CardOverrides = {
   palette?: Partial<CardDesign['palette']>;
@@ -34,6 +43,7 @@ export type CardOverrides = {
   blocks?: { kind: BlockKind; presentation?: Presentation }[];
   socials?: SocialsVariant;
   background?: BackgroundId | 'default';
+  buttons?: CardButtons;
 };
 
 const DISPLAY_CASES = ['none', 'upper', 'italic-2nd-line'] as const;
@@ -143,6 +153,16 @@ export const applyOverrides = (preset: CardDesign, overrides: unknown): CardDesi
 
   const background = oneOf(BACKGROUNDS, overrides.background);
   if (background) design.background = background;
+
+  if (isRecord(overrides.buttons)) {
+    const b = overrides.buttons;
+    const buttons = defined({
+      fill: oneOf(BUTTON_FILLS, b.fill),
+      corners: oneOf(BUTTON_CORNERS, b.corners),
+      shadow: oneOf(BUTTON_SHADOWS, b.shadow),
+    });
+    if (Object.keys(buttons).length) design.buttons = buttons;
+  }
 
   return design;
 };

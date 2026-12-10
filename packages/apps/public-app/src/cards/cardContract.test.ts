@@ -94,11 +94,13 @@ describe('overrides chat-kmp stores, applied by the page', () => {
     ]);
     expect(design.blocks).toEqual(overrides.blocks);
     expect(design.socials).toBe(overrides.socials);
+    expect(design.buttons).toEqual(overrides.buttons);
   });
 
   it('keeps every key of the stored overrides object', () => {
     expect(Object.keys(overrides).sort()).toEqual([
       'blocks',
+      'buttons',
       'palette',
       'portraits',
       'socials',

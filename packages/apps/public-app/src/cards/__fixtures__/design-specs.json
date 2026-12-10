@@ -12,6 +12,10 @@
                 "ACCENT",
                 "BACKGROUND",
                 "BLOCK_ORDER",
+                "BLOCK_STYLE",
+                "BUTTON_CORNERS",
+                "BUTTON_FILL",
+                "BUTTON_SHADOW",
                 "COLOURS",
                 "DISPLAY_FONT",
                 "PORTRAIT_SHAPE",
@@ -37,6 +41,9 @@
                 "BACKGROUND",
                 "BLOCK_ORDER",
                 "BLOCK_STYLE",
+                "BUTTON_CORNERS",
+                "BUTTON_FILL",
+                "BUTTON_SHADOW",
                 "COLOURS",
                 "DISPLAY_FONT",
                 "SOCIALS_STYLE",
@@ -59,6 +66,9 @@
                 "BACKGROUND",
                 "BLOCK_ORDER",
                 "BLOCK_STYLE",
+                "BUTTON_CORNERS",
+                "BUTTON_FILL",
+                "BUTTON_SHADOW",
                 "COLOURS",
                 "DISPLAY_FONT",
                 "PORTRAIT_SHAPE",
@@ -83,6 +93,10 @@
                 "ACCENT",
                 "BACKGROUND",
                 "BLOCK_ORDER",
+                "BLOCK_STYLE",
+                "BUTTON_CORNERS",
+                "BUTTON_FILL",
+                "BUTTON_SHADOW",
                 "COLOURS",
                 "DISPLAY_FONT",
                 "PORTRAIT_SHAPE",
@@ -110,6 +124,9 @@
                 "BACKGROUND",
                 "BLOCK_ORDER",
                 "BLOCK_STYLE",
+                "BUTTON_CORNERS",
+                "BUTTON_FILL",
+                "BUTTON_SHADOW",
                 "COLOURS",
                 "DISPLAY_FONT",
                 "PORTRAIT_SHAPE",
@@ -161,6 +178,30 @@
         "links",
         "moments",
         "posts"
+    ],
+    "presentations": [
+        "bare",
+        "boxed",
+        "row",
+        "button",
+        "label"
+    ],
+    "buttonFills": [
+        "solid",
+        "glass",
+        "outline"
+    ],
+    "buttonCorners": [
+        "square",
+        "slight",
+        "rounded",
+        "pill"
+    ],
+    "buttonShadows": [
+        "none",
+        "soft",
+        "strong",
+        "hard"
     ],
     "audienceTemplates": {
         "public": {
