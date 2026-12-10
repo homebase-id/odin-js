@@ -15,6 +15,7 @@ import { POSTS_HREF, postDate } from '../../parts/posts';
 import { CardSignIn } from '../../parts/SignIn';
 import { CardImg } from '../../parts/CardImg';
 import { PosterCaption } from './PosterCaption';
+import { CardBio } from '../../parts/Header';
 
 const FOCUS_ON_PAPER =
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--card-ground)]';
@@ -125,6 +126,10 @@ const Hero = ({ design, data, grow }: LayoutProps & { grow: boolean }) => (
         design={design}
         data={data}
         className="pt-3.5 text-[length:clamp(76px,10vw,118px)] font-light leading-[0.93] tracking-[-0.03em]"
+      />
+      <CardBio
+        data={data}
+        className="max-w-[36rem] pt-4 text-[18px] leading-7 text-[color:var(--card-muted)]"
       />
       <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4 pt-[22px]">
         <CardBlocks design={design} data={data} className={ROW} />

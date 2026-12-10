@@ -3,6 +3,7 @@ import { CardGround } from '../../parts/Ground';
 import { CardName } from '../../parts/Type';
 import { CardBlocks } from '../../parts/Blocks';
 import { CardSocials } from '../../parts/Socials';
+import { CardBio } from '../../parts/Header';
 import { collageFrames, Cutout, firstNameOnly, Print } from './frames';
 
 export const CollageCard = ({ design, data }: LayoutProps) => {
@@ -44,6 +45,10 @@ export const CollageCard = ({ design, data }: LayoutProps) => {
             {data.headline}
           </p>
         ) : null}
+        <CardBio
+          data={data}
+          className="mt-2 pl-1 text-[14px] leading-5 text-[color:var(--card-muted)]"
+        />
       </div>
 
       <CardBlocks

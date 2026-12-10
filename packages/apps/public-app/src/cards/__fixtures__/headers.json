@@ -1,0 +1,49 @@
+{
+    "layouts": {
+        "links": [
+            "classic",
+            "hero",
+            "banner"
+        ],
+        "poster": [
+            "classic"
+        ],
+        "board": [
+            "classic",
+            "hero",
+            "banner"
+        ],
+        "collage": [
+            "classic"
+        ],
+        "dossier": [
+            "classic"
+        ]
+    },
+    "samples": [
+        {
+            "header": {
+                "layout": "hero",
+                "source": "photo"
+            }
+        },
+        {
+            "header": {
+                "layout": "hero",
+                "source": "header"
+            }
+        },
+        {
+            "header": {
+                "layout": "banner",
+                "source": "photo"
+            }
+        },
+        {
+            "header": {
+                "layout": "banner",
+                "source": "header"
+            }
+        }
+    ]
+}

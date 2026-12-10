@@ -2,6 +2,9 @@ import {
   BACKGROUNDS,
   BLOCK_KINDS,
   FONT_STACKS,
+  HEADER_DESIGNS,
+  HEADER_LAYOUTS,
+  HEADER_SOURCES,
   PORTRAIT_SIZES,
   PRESENTATIONS,
   SHAPES,
@@ -9,6 +12,7 @@ import {
   type BackgroundId,
   type BlockKind,
   type CardDesign,
+  type CardHeader,
   type FontId,
   type Portrait,
   type Presentation,
@@ -26,6 +30,12 @@ import {
  *             existing kinds only, first mention wins; listed order is the order, unlisted kinds are hidden
  *   socials   "glyphs"|"bar"|"wordmark"|"handles"
  *   background "default"|"none"|"circles"|"blobs"|"dots"|"waves"|"lines"; "default" keeps the preset's own art
+ *   header    { layout "classic"|"hero"|"banner" (default classic), source "photo"|"header" (default photo) }
+ *             hero: the image large across the top, fading into the ground, with the name and bio on its faded end.
+ *             banner: the image as a strip across the top, the first portrait overlapping its lower edge.
+ *             source picks the profile photo or the site's header image; a banner of the profile photo blurs it.
+ *             Only links and board draw them (HEADER_DESIGNS); the other designs, a missing image and an unknown
+ *             layout draw the classic header, as an older reader does.
  */
 export type CardOverrides = {
   palette?: Partial<CardDesign['palette']>;
@@ -34,6 +44,7 @@ export type CardOverrides = {
   blocks?: { kind: BlockKind; presentation?: Presentation }[];
   socials?: SocialsVariant;
   background?: BackgroundId | 'default';
+  header?: { layout?: string; source?: string };
 };
 
 const DISPLAY_CASES = ['none', 'upper', 'italic-2nd-line'] as const;
@@ -144,5 +155,15 @@ export const applyOverrides = (preset: CardDesign, overrides: unknown): CardDesi
   const background = oneOf(BACKGROUNDS, overrides.background);
   if (background) design.background = background;
 
+  const header = readHeader(preset, overrides.header);
+  if (header) design.header = header;
+
   return design;
+};
+
+const readHeader = (preset: CardDesign, raw: unknown): CardHeader | undefined => {
+  if (!isRecord(raw) || !HEADER_DESIGNS.includes(preset.layout)) return undefined;
+  const layout = oneOf(HEADER_LAYOUTS, raw.layout);
+  if (!layout || layout === 'classic') return undefined;
+  return { layout, source: oneOf(HEADER_SOURCES, raw.source) ?? 'photo' };
 };

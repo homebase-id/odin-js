@@ -1,0 +1,87 @@
+import type { ReactNode } from 'react';
+import type { CardDesign } from '../CardDesign';
+import type { CardData } from '../useCardData';
+import { CardImg } from './CardImg';
+
+const BIO_MAX = 160;
+
+const truncateCodePoints = (text: string, max: number) => {
+  const points = Array.from(text);
+  return points.length > max ? `${points.slice(0, max).join('').trimEnd()}…` : text;
+};
+
+// eslint-disable-next-line react-refresh/only-export-components
+export const headerImage = (design: CardDesign, data: CardData) =>
+  design.header ? data[design.header.source] : undefined;
+
+// Picks one of three sizes, large to small, by the name's length in code points
+// eslint-disable-next-line react-refresh/only-export-components
+export const nameStep = <T,>(name: string, [large, medium, small]: readonly [T, T, T]) => {
+  const length = Array.from(name).length;
+  return length > 32 ? small : length > 18 ? medium : large;
+};
+
+export const CardBio = ({ data, className }: { data: CardData; className?: string }) => {
+  const bio = data.bio?.trim();
+  if (!bio) return null;
+  return (
+    <p
+      dir="auto"
+      className={`line-clamp-3 max-w-full text-pretty [overflow-wrap:anywhere] ${className ?? ''}`}
+    >
+      {truncateCodePoints(bio, BIO_MAX)}
+    </p>
+  );
+};
+
+// The photo fades out rather than under a ground-coloured overlay, so the pattern or backdrop behind the card
+// carries on through it. The text sits where at most 30% of the photo is left, which keeps the palette's ink and
+// the ground-coloured halo readable over any photo
+const HERO_FADE =
+  'linear-gradient(to bottom, #000 30%, rgba(0,0,0,0.3) 62%, rgba(0,0,0,0.08) 80%, transparent 94%)';
+const HALO = '[text-shadow:0_0_14px_var(--card-ground),0_0_2px_var(--card-ground)]';
+
+export const CardHero = ({
+  image,
+  photoClassName,
+  overlap,
+  className,
+  children,
+}: {
+  image: NonNullable<CardData['photo']>;
+  photoClassName: string;
+  overlap: string;
+  className?: string;
+  children: ReactNode;
+}) => (
+  <div className={`relative ${className ?? ''}`}>
+    <div
+      aria-hidden
+      className={`relative overflow-hidden ${photoClassName}`}
+      style={{ maskImage: HERO_FADE, WebkitMaskImage: HERO_FADE }}
+    >
+      <CardImg image={image} alt="" className="absolute inset-0 h-full w-full" />
+    </div>
+    <div className={`relative flex flex-col justify-end ${HALO} ${overlap}`}>{children}</div>
+  </div>
+);
+
+// A profile photo would only repeat the portrait over it, so it is drawn as a soft wash of its colours
+export const CardBanner = ({
+  image,
+  blur,
+  className,
+}: {
+  image: NonNullable<CardData['photo']>;
+  blur: boolean;
+  className?: string;
+}) => (
+  <div aria-hidden className={`relative isolate overflow-hidden ${className ?? ''}`}>
+    <CardImg
+      image={image}
+      alt=""
+      className={`absolute inset-0 h-full w-full ${blur ? 'scale-150 blur-2xl saturate-150' : ''}`}
+    />
+    <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/15 to-transparent" />
+  </div>
+);
