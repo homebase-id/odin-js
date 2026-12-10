@@ -88,7 +88,7 @@ const DriveDetails = () => {
         )
     );
 
-    // What each enabled circle's members hold here: the circle's grants, and what its apps give its members
+    // An app's circle-member grants count too: the server adds them to the circle's members' own
     const timeBoxedRead = timeBoxedReadSeconds(
         driveDef.attributes,
         (circles ?? [])

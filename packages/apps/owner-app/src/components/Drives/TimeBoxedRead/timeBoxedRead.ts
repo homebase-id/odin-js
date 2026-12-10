@@ -15,12 +15,13 @@ const ceilingSeconds = (value: string | undefined) => {
   return seconds > 0 ? seconds : DEFAULT_TEMPORAL_READ_MAX_AGE_SECONDS;
 };
 
-// As the server's TemporalReadPolicy, per member: Read from any of their grants is never clamped
+// How far a circle's time-boxed read reaches (TemporalReadPolicy); a circle whose members also read isn't time-boxed.
+// Per circle: a person in a reading circle too reads unclamped, which only their memberships could tell
 export const timeBoxedReadSeconds = (
   attributes: Record<string, string> | null | undefined,
-  grantsPerMember: DriveGrant[][]
+  grantsPerCircle: DriveGrant[][]
 ) => {
-  const windows = grantsPerMember
+  const windows = grantsPerCircle
     .map((grants) => grants.map((grant) => grant.permissionedDrive))
     .filter(
       (grants) => !grants.some((grant) => grant.permission.includes(DrivePermissionType.Read))
