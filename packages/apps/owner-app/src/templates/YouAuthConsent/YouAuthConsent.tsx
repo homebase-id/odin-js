@@ -1,6 +1,6 @@
 import { useSearchParams } from 'react-router-dom';
 import { REDEAL_APP_KEY, RETURN_URL_PARAM, loginHref } from '../../hooks/auth/useAuth';
-import { getDomainFromUrl, stringGuidsEqual } from '@homebase-id/js-lib/helpers';
+import { getDomainFromUrl } from '@homebase-id/js-lib/helpers';
 import { getKnownOdinErrorMessages } from '@homebase-id/js-lib/core';
 import { Helmet } from 'react-helmet-async';
 import { MinimalLayout } from '../../components/ui/Layout/Layout';
@@ -23,7 +23,11 @@ import {
 } from '@homebase-id/common-app';
 import { Arrow, Loader } from '@homebase-id/common-app/icons';
 import { getDataVersionInfo } from '../../provider/system/DataConversionProvider';
-import { getZkMasterKey, sealAppKeysForSignIn } from '../../provider/auth/ZeroKnowledgeProvider';
+import {
+  getZkMasterKey,
+  isClientIdOf,
+  sealAppKeysForSignIn,
+} from '../../provider/auth/ZeroKnowledgeProvider';
 
 type AuthDuration = 'always' | 'for-1-year' | 'for-1-month' | 'for-1-week' | 'for-1-day' | 'never';
 
@@ -54,9 +58,15 @@ type SealedAppKey =
   | { state: 'needsPassword' }
   | { state: 'failed'; message: string };
 
+const sealForSignIn = (...args: Parameters<typeof sealAppKeysForSignIn>) =>
+  sealAppKeysForSignIn(...args).then(([own, ...others]) => {
+    if ('error' in own) throw own.error;
+    return { own, others };
+  });
+
 // One sealing per sign-in: React may run the effect twice, and two first-time keys made at once would race (the
 // server keeps one, and refuses consent naming the other)
-const sealings = new Map<string, ReturnType<typeof sealAppKeysForSignIn>>();
+const sealings = new Map<string, ReturnType<typeof sealForSignIn>>();
 
 /**
  * The apps' zero-knowledge keys sealed to this sign-in, when the app asked for them: with the zero-knowledge master key
@@ -89,25 +99,19 @@ const useSealedAppKey = (
       // A failed one is forgotten, so the effect running again (or a reload) tries again
       const sealing =
         sealings.get(publicKey) ??
-        sealAppKeysForSignIn(dotYouClient, [clientId, ...alsoApps], publicKey, masterKey)
-          .then((results) => {
-            if ('error' in results[0]) throw results[0].error;
-            return results;
-          })
-          .catch((error) => {
+        sealForSignIn(dotYouClient, [clientId, ...alsoApps], publicKey, masterKey).catch(
+          (error) => {
             sealings.delete(publicKey);
             throw error;
-          });
+          }
+        );
       sealings.set(publicKey, sealing);
 
-      const [own, ...others] = await sealing;
-      if ('error' in own) throw own.error;
+      const { own, others } = await sealing;
       const alsoAppsSealed: Record<string, AppKey> = {};
       for (const other of others) {
-        if ('error' in other) {
-          console.error(other.error);
-          sealings.delete(publicKey);
-        } else alsoAppsSealed[other.clientId] = { sealed: other.sealed, locked: other.locked };
+        if ('error' in other) console.error(other.error);
+        else alsoAppsSealed[other.clientId] = { sealed: other.sealed, locked: other.locked };
       }
       settle({ state: 'sealed', sealed: own.sealed, locked: own.locked, alsoApps: alsoAppsSealed });
     })().catch((error) => {
@@ -437,19 +441,11 @@ const dateFormat: Intl.DateTimeFormatOptions = {
   year: 'numeric',
 };
 
-// An app's client_id is its app id or, from a device that knows only the slug, its slug (odin-core #1933).
-// The server matches a slug regardless of case.
-const GUID = /^\{?[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}\}?$/i;
-
 const useAppByClientId = (clientId?: string) => {
   const { data: apps, isSuccess, isFetching } = useApps({ enabled: !!clientId }).fetchRegistered;
 
   return {
-    app: apps?.find((app) =>
-      clientId && GUID.test(clientId)
-        ? stringGuidsEqual(app.appId, clientId.replace(/[{}]/g, ''))
-        : app.appSlug?.toLowerCase() === clientId?.toLowerCase()
-    ),
+    app: clientId ? apps?.find(isClientIdOf(clientId)) : undefined,
     // A failed or refreshing list doesn't say an app is missing
     isCurrent: isSuccess && !isFetching,
   };

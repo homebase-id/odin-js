@@ -169,7 +169,7 @@ describe('sealAppKeysForSignIn', () => {
 
     const results = await sealAppKeysForSignIn(
       client,
-      [`{${chat.appId}}`, 'FILESYNC', 'broken', 'not-installed'],
+      [`{${chat.appId}}`, 'FILESYNC', 'broken', 'not-installed', `{${filesync.appId}`],
       'pk',
       masterKey
     );
@@ -179,9 +179,11 @@ describe('sealAppKeysForSignIn', () => {
       { clientId: `{${chat.appId}}`, sealed: 'chat sealed to pk', locked: 'locked chat' },
       { clientId: 'FILESYNC', sealed: 'filesync sealed to pk', locked: 'locked filesync' },
     ]);
+    // An unbalanced brace isn't an id to the server, nor a slug of any app
     expect(results.slice(2).map((result) => [result.clientId, 'error' in result])).toEqual([
       ['broken', true],
       ['not-installed', true],
+      [`{${filesync.appId}`, true],
     ]);
   });
 });

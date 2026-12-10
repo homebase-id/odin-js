@@ -454,10 +454,22 @@ const backfillAppKey = async (dotYouClient: DotYouClient, app: ZkAppKeys, master
   return backfill;
 };
 
-/** Whether a listed app is the one a client id names: its id or its slug. */
-const isApp = (clientId: string) => (app: ZkAppKeys) =>
-  stringGuidsEqual(app.appId, clientId.replace(/[{}]/g, '')) ||
-  app.appSlug.toLowerCase() === clientId.toLowerCase();
+const GUID_FORMS = [
+  /^[0-9a-f]{32}$/i,
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+  /^\{[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\}$/i,
+  /^\([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\)$/i,
+];
+
+// The server takes a client id that parses as a Guid for an app id, and anything else for a slug (case aside)
+export const isClientIdOf =
+  (clientId: string) => (app: { appId: string; appSlug?: string | null }) => {
+    const id = clientId.trim();
+    return GUID_FORMS.some((form) => form.test(id))
+      ? stringGuidsEqual(app.appId, id.replace(/[{}()]/g, ''))
+      : app.appSlug?.toLowerCase() === clientId.toLowerCase();
+  };
+
 
 /**
  * The login's backfill, for every app missing a copy, or for the one `appId` names (after it was granted a drive created
@@ -465,7 +477,9 @@ const isApp = (clientId: string) => (app: ZkAppKeys) =>
  */
 export const backfillAppKeys = async (dotYouClient: DotYouClient, masterKey: Uint8Array, appId?: string) => {
   const apps = await getZkAppKeys(dotYouClient);
-  for (const app of apps.filter((a) => (!appId || isApp(appId)(a)) && missingAppCopies(a).length)) {
+  for (const app of apps.filter(
+    (a) => (!appId || isClientIdOf(appId)(a)) && missingAppCopies(a).length
+  )) {
     await backfillAppKey(dotYouClient, app, masterKey).catch((error) =>
       console.warn(`The zero-knowledge keys of app ${app.appSlug} could not be completed`, error)
     );
@@ -483,7 +497,7 @@ export const sealAppKeysForSignIn = async (
   const results: SealedAppKeyForSignIn[] = [];
   for (const clientId of clientIds) {
     try {
-      const app = apps.find(isApp(clientId));
+      const app = apps.find(isClientIdOf(clientId));
       if (!app) throw new Error(t('This app is not registered on your identity'));
 
       const { appKey, locked } = await backfillAppKey(dotYouClient, app, masterKey);
