@@ -24,7 +24,7 @@ const GlyphList = ({
       data-socials={variant}
       className={`flex flex-wrap items-center ${
         bar
-          ? 'w-fit gap-1 rounded-[1.25rem] bg-[color:color-mix(in_srgb,var(--card-accent)_14%,transparent)] p-1 text-[color:var(--card-accent)]'
+          ? 'w-fit gap-1 rounded-[1.25rem] bg-[color:color-mix(in_srgb,var(--card-socials-plate)_14%,transparent)] p-1 text-[color:var(--card-socials)]'
           : `gap-3 ${className ?? ''}`
       }`}
     >
@@ -39,7 +39,7 @@ const GlyphList = ({
               aria-label={s.type || hostName(s.link) || s.link}
               className={
                 bar
-                  ? `flex h-9 w-9 items-center justify-center rounded-full hover:bg-[color:color-mix(in_srgb,var(--card-accent)_18%,transparent)] ${CARD_FOCUS}`
+                  ? `flex h-9 w-9 items-center justify-center rounded-full hover:bg-[color:color-mix(in_srgb,var(--card-socials-plate)_18%,transparent)] ${CARD_FOCUS}`
                   : `-m-1.5 block p-1.5 opacity-80 hover:opacity-100 ${CARD_FOCUS}`
               }
             >

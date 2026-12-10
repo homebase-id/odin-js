@@ -1,0 +1,34 @@
+export type Rgb = [number, number, number];
+
+export const parseColour = (c: string): [number, number, number, number] => {
+  const hex = /^#([0-9a-f]{6})$/i.exec(c);
+  if (hex) {
+    const n = parseInt(hex[1], 16);
+    return [n >> 16, (n >> 8) & 255, n & 255, 1];
+  }
+  const fn = /^rgba?\(([^)]+)\)$/.exec(c);
+  if (!fn) return [0, 0, 0, 1];
+  const [r, g, b, a = '1'] = fn[1].split(',').map((v) => v.trim());
+  return [+r, +g, +b, +a];
+};
+
+export const flatten = (c: string, base: Rgb): Rgb => {
+  const [r, g, b, a] = parseColour(c);
+  return [r, g, b].map((v, i) => v * a + base[i] * (1 - a)) as Rgb;
+};
+
+const luminance = (c: Rgb) => {
+  const [r, g, b] = c.map((v) => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+
+export const contrast = (a: Rgb, b: Rgb) => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+
+export const contrastOf = (a: string, b: string) =>
+  contrast(flatten(a, [0, 0, 0]), flatten(b, [0, 0, 0]));

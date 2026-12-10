@@ -20,7 +20,7 @@ export const CardPage = ({ design, data }: LayoutProps) => {
   const Layout = PAGES[design.layout];
   return (
     <div style={cardVars(design)} className="relative isolate min-h-screen overflow-hidden">
-      <CardBackground design={design} />
+      <CardBackground design={design} data={data} />
       <Layout design={design} data={data} />
     </div>
   );
