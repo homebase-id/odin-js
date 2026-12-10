@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { Backdrop, BackgroundId, CardDesign } from '../CardDesign';
 import type { CardData } from '../useCardData';
 import { CardImg } from './CardImg';
+import { contrast, flatten, parseColour, type Rgb } from '../colour';
 
 const W = 100;
 const H = 160;
@@ -189,38 +190,6 @@ const SHAPES: Partial<Record<BackgroundId, ReactNode>> = {
       })}
     </>
   ),
-};
-
-type Rgb = [number, number, number];
-
-const parseColour = (c: string): [number, number, number, number] => {
-  const hex = /^#([0-9a-f]{6})$/i.exec(c);
-  if (hex) {
-    const n = parseInt(hex[1], 16);
-    return [n >> 16, (n >> 8) & 255, n & 255, 1];
-  }
-  const fn = /^rgba?\(([^)]+)\)$/.exec(c);
-  if (!fn) return [0, 0, 0, 1];
-  const [r, g, b, a = '1'] = fn[1].split(',').map((v) => v.trim());
-  return [+r, +g, +b, +a];
-};
-
-const flatten = (c: string, base: Rgb): Rgb => {
-  const [r, g, b, a] = parseColour(c);
-  return [r, g, b].map((v, i) => v * a + base[i] * (1 - a)) as Rgb;
-};
-
-const luminance = (c: Rgb) => {
-  const [r, g, b] = c.map((v) => {
-    const s = v / 255;
-    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-};
-
-const contrast = (a: Rgb, b: Rgb) => {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
 };
 
 const MAX_OPACITY = 0.06;

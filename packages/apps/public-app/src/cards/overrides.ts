@@ -1,3 +1,4 @@
+import { contrastOf } from './colour';
 import {
   BACKDROP_KINDS,
   BACKGROUNDS,
@@ -41,7 +42,8 @@ import {
  *               the ground is drawn as the gradient's start (glow: its edge), for the page's edges.
  *             "photo": { source "photo"|"header" (default photo), dim "light"|"medium"|"strong" (default medium) }
  *               The profile photo or the site's header image, centre-cropped, under a black dim, with white text,
- *               translucent white surfaces and a near-black ground (shown alone when that image is missing).
+ *               translucent white surfaces and a near-black ground (shown alone when that image is missing);
+ *               an accent under 3:1 on that ground is drawn as #7FD4E8.
  *             An unknown kind or an incomplete backdrop keeps the preset, as an older reader does for both.
  */
 export type CardOverrides = {
@@ -182,7 +184,8 @@ export const applyOverrides = (preset: CardDesign, overrides: unknown): CardDesi
   return backdrop ? withBackdrop(design, backdrop) : design;
 };
 
-// Dark glass over the dimmed photo; the accent stays the owner's (the editor picks a light one with the photo)
+// Dark glass over the dimmed photo; an accent too dark for it gives way to a light one
+const PHOTO_ACCENT = '#7FD4E8';
 const PHOTO_PALETTE = {
   ground: '#141414',
   ink: '#FFFFFF',
@@ -219,6 +222,10 @@ const withBackdrop = (design: CardDesign, backdrop: Backdrop): CardDesign => {
     ...design,
     backdrop,
     ground: { ...design.ground, art: undefined },
-    palette: { ...palette, ...PHOTO_PALETTE },
+    palette: {
+      ...palette,
+      ...PHOTO_PALETTE,
+      accent: contrastOf(palette.accent, PHOTO_PALETTE.ground) >= 3 ? palette.accent : PHOTO_ACCENT,
+    },
   };
 };

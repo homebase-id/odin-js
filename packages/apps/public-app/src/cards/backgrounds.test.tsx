@@ -193,4 +193,12 @@ describe('older and newer values', () => {
         })
       ).toEqual(CARD_PRESETS.links);
   });
+
+  it('photo keeps an accent that reads on its ground and swaps one that does not', () => {
+    const photo = (accent: string) =>
+      applyOverrides(CARD_PRESETS.links, { background: 'photo', palette: { accent } }).palette
+        .accent;
+    expect(photo('#F2B84B')).toBe('#F2B84B');
+    expect(photo('#1B1F24')).toBe('#7FD4E8');
+  });
 });
