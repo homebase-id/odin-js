@@ -9,7 +9,7 @@ import {
 export interface PermissionedDrive {
     drive: TargetDrive;
     permission: DrivePermissionType[];
-    /** A time-boxed read's own window, in seconds, narrower than the drive's; kept through an edit. */
+    /** A time-boxed read's own window, in seconds: kept through an edit, which the server would otherwise reset. */
     temporalReadWindowSeconds?: number | null;
 }
 

@@ -131,6 +131,7 @@ const DriveAppAccessDialog = ({
                               ),
                               {
                                 permissionedDrive: {
+                                  ...driveGrant?.permissionedDrive,
                                   drive: { ...targetDriveInfo },
                                   permission: newValue,
                                 },

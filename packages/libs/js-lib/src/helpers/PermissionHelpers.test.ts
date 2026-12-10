@@ -39,6 +39,11 @@ test('Get read write permissions', () => {
   ]);
 });
 
+test('A name it does not know is nothing, an inherited one included', () => {
+  expect(getDrivePermissionFromString('constructor')).toEqual([]);
+  expect(getDrivePermissionFromString('read, tostring')).toEqual([DrivePermissionType.Read]);
+});
+
 test('A time-boxed read is read as one, alone or with others', () => {
   // Unread, a circle edit would save the grant as 0
   expect(getDrivePermissionFromString('conditionalTemporalRead')).toEqual([

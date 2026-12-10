@@ -6,18 +6,15 @@ import {
 } from '@homebase-id/js-lib/core';
 import { DriveGrant } from '@homebase-id/js-lib/network';
 
-// The drive's ceiling as the server's long.TryParse takes it, above zero; anything else is the default there too
+const LONG_MAX = BigInt('9223372036854775807');
+
+// As the server's long.TryParse takes it (its whitespace, up to a long's maximum), above zero; else its default
 const ceilingSeconds = (value: string | undefined) => {
-  const seconds = /^\s*\+?\d+\s*$/.test(value ?? '') ? Number(value) : NaN;
-  return Number.isSafeInteger(seconds) && seconds > 0
-    ? seconds
-    : DEFAULT_TEMPORAL_READ_MAX_AGE_SECONDS;
+  const digits = /^[ \t\n\v\f\r]*\+?(\d+)[ \t\n\v\f\r]*$/.exec(value ?? '')?.[1];
+  const seconds = digits && BigInt(digits) <= LONG_MAX ? Number(digits) : 0;
+  return seconds > 0 ? seconds : DEFAULT_TEMPORAL_READ_MAX_AGE_SECONDS;
 };
 
-/**
- * The server's window (TemporalReadPolicy): the drive's ceiling, narrowed by the widest time-boxed grant's own.  A grant
- * with Read too isn't time-boxed: the server doesn't clamp it.
- */
 export const timeBoxedReadSeconds = (
   attributes: Record<string, string> | null | undefined,
   grantsOnDrive: DriveGrant[]
@@ -36,7 +33,11 @@ export const timeBoxedReadSeconds = (
       (grant) => grant.temporalReadWindowSeconds ?? DEFAULT_TEMPORAL_READ_MAX_AGE_SECONDS
     )
   );
-  return Math.min(ceilingSeconds(attributes?.[TEMPORAL_READ_MAX_AGE_ATTRIBUTE]), widestGrant);
+  const seconds = Math.min(
+    ceilingSeconds(attributes?.[TEMPORAL_READ_MAX_AGE_ATTRIBUTE]),
+    widestGrant
+  );
+  return seconds > 0 ? seconds : undefined; // a window of none reads nothing
 };
 
 const UNITS: [seconds: number, one: string, many: string][] = [
@@ -46,7 +47,6 @@ const UNITS: [seconds: number, one: string, many: string][] = [
   [1, 'second', 'seconds'],
 ];
 
-/** 604800 is "7 days", 5400 is "90 minutes". */
 export const timeBoxedReadLabel = (seconds: number) => {
   // The last unit, 1, divides every whole number of seconds
   const [unit, one, many] = UNITS.find(([unit]) => seconds % unit === 0)!;

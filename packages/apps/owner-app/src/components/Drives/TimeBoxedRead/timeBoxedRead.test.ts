@@ -44,6 +44,18 @@ describe('timeBoxedReadSeconds', () => {
       expect(timeBoxedReadSeconds({ temporalReadMaxAgeSeconds: ignored }, grants)).toBe(WEEK);
     }
     expect(timeBoxedReadSeconds({ temporalReadMaxAgeSeconds: ' 3600 ' }, grants)).toBe(3600);
+    expect(timeBoxedReadSeconds({ temporalReadMaxAgeSeconds: '\u00A03600' }, grants)).toBe(WEEK);
+    // A long above 2^53 is a ceiling there, so the grant's window applies
+    expect(
+      timeBoxedReadSeconds({ temporalReadMaxAgeSeconds: '9007199254740993' }, [
+        timeBoxed(30 * 86400),
+      ])
+    ).toBe(30 * 86400);
+  });
+
+  it('is nothing where a grant reads no time at all', () => {
+    expect(timeBoxedReadSeconds(undefined, [timeBoxed(-3600)])).toBeUndefined();
+    expect(timeBoxedReadSeconds(undefined, [timeBoxed(0)])).toBeUndefined();
   });
 
   it("is narrowed by the widest time-boxed grant's own window", () => {
