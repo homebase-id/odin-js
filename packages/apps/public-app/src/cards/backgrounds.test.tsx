@@ -7,7 +7,10 @@ import { HomebaseCard } from './HomebaseCard';
 import { CardPage } from './CardPage';
 import { toCardData } from './toCardData';
 import { BACKDROP_KINDS, BACKGROUNDS, cardVars, type LayoutId } from './CardDesign';
-import { contrastOf } from './colour';
+import { contrast, contrastOf, flatten } from './colour';
+import { readableDims, veiled, WALLPAPER_TEXT } from './parts/backdrop';
+import { WALLPAPERS } from './wallpapers';
+import { readFileSync, statSync } from 'node:fs';
 import backgroundsRaw from './__fixtures__/backgrounds.json?raw';
 
 /*
@@ -40,6 +43,7 @@ type Sample = {
 const fixture = JSON.parse(backgroundsRaw) as {
   variants: Record<LayoutId, string[]>;
   samples: Sample[];
+  wallpapers: { id: string; tone: string; average: string; extreme: string; dims: string[] }[];
 };
 
 const PHOTO = 'data:image/png;base64,UFJPRklMRQ==';
@@ -71,6 +75,7 @@ const draw = (layout: LayoutId, overrides: unknown, wide = false, card = data) =
 const gradients = fixture.samples.filter((s) => s.background === 'gradient');
 const photos = fixture.samples.filter((s) => s.background === 'photo');
 const patterns = fixture.samples.filter((s) => s.backdrop?.strength);
+const wallpapers = fixture.samples.filter((s) => s.background === 'wallpaper');
 
 describe('backgrounds chat-kmp offers', () => {
   it('every design offers only what the web draws, poster no backdrop', () => {
@@ -96,6 +101,7 @@ describe('backgrounds chat-kmp offers', () => {
     ]);
     expect(photos.map((s) => s.backdrop?.dim)).toEqual(['light', 'medium', 'strong']);
     expect(patterns.map((s) => s.backdrop?.strength)).toEqual(['medium', 'bold']);
+    expect(wallpapers.map((s) => s.backdrop?.dim)).toEqual(['light', 'medium', 'strong']);
   });
 });
 
@@ -164,9 +170,96 @@ describe('photo', () => {
   });
 });
 
+describe('wallpaper', () => {
+  const assets = new URL('../../public/cards/wallpapers/', import.meta.url);
+
+  it('ships what chat-kmp offers, with the dims chat-kmp offers', () => {
+    expect(
+      WALLPAPERS.map(({ id, tone, average, extreme }) => ({ id, tone, average, extreme }))
+    ).toEqual(
+      fixture.wallpapers.map(({ id, tone, average, extreme }) => ({ id, tone, average, extreme }))
+    );
+    for (const w of WALLPAPERS)
+      expect(readableDims(w), w.id).toEqual(fixture.wallpapers.find((f) => f.id === w.id)?.dims);
+  });
+
+  it('every image is served, at most 150 KB, and listed CC0 in the manifest', () => {
+    const manifest = JSON.parse(readFileSync(new URL('manifest.json', assets), 'utf8')) as {
+      id: string;
+      licence: string;
+      source: string;
+    }[];
+    expect(manifest.map((m) => m.id)).toEqual(WALLPAPERS.map((w) => w.id));
+    for (const w of WALLPAPERS) {
+      expect(statSync(new URL(`${w.id}.webp`, assets)).size, w.id).toBeLessThanOrEqual(150 * 1024);
+      expect(manifest.find((m) => m.id === w.id)).toMatchObject({ licence: 'CC0 1.0' });
+    }
+  });
+
+  it.each(WALLPAPERS.map((w) => [w.id, w] as const))(
+    '%s keeps ink and muted at 4.5:1 on its worst block and its ground, at every dim it shows',
+    (id, w) => {
+      expect(readableDims(w)).toContain('strong');
+      for (const dim of ['light', 'medium', 'strong']) {
+        const design = applyOverrides(CARD_PRESETS.links, {
+          background: 'wallpaper',
+          backdrop: { id, dim },
+        });
+        const { backdrop } = design;
+        if (backdrop?.kind !== 'wallpaper') throw new Error(`${id} ${dim}: no wallpaper`);
+        const shown = backdrop.dim;
+        expect(readableDims(w)).toContain(shown);
+        const { ink, muted } = design.palette;
+        expect({ ink, muted }).toEqual(WALLPAPER_TEXT[w.tone]);
+        for (const under of [
+          veiled(w, shown, w.extreme),
+          flatten(design.palette.ground, [0, 0, 0]),
+        ])
+          for (const text of [ink, muted])
+            expect(contrast(flatten(text, under), under)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  );
+
+  it('draws the image under its veil on card and page; a dim too light shows the next', () => {
+    const [light, medium] = wallpapers;
+    for (const wide of [false, true]) {
+      const html = draw('links', light, wide);
+      expect(html).toContain('/cards/wallpapers/pool.webp');
+      expect(html).toContain('object-cover');
+      expect(html).toContain('rgba(0,0,0,0.45)');
+      expect(html).toBe(draw('links', medium, wide));
+    }
+    expect(draw('links', { background: 'wallpaper', backdrop: { id: 'paper' } })).toContain(
+      'rgba(255,255,255,0.45)'
+    );
+  });
+
+  it('keeps the surfaces and an accent that reads, and drops the preset art', () => {
+    const design = applyOverrides(CARD_PRESETS.board, {
+      ...wallpapers[1],
+      palette: { surface: '#FFFFFF', surfaceInk: '#111111', accent: '#1B1F24' },
+    });
+    expect(design.palette).toMatchObject({ surface: '#FFFFFF', surfaceInk: '#111111' });
+    expect(design.palette.accent).toBe('#FFFFFF');
+    expect(design.ground.art).toBeUndefined();
+    expect(
+      applyOverrides(CARD_PRESETS.links, { ...wallpapers[1], palette: { accent: '#F2B84B' } })
+        .palette.accent
+    ).toBe('#F2B84B');
+  });
+
+  it('an unknown or missing id keeps the preset', () => {
+    for (const backdrop of [{ id: 'moon' }, { dim: 'strong' }, undefined])
+      expect(applyOverrides(CARD_PRESETS.links, { background: 'wallpaper', backdrop })).toEqual(
+        CARD_PRESETS.links
+      );
+  });
+});
+
 describe('poster', () => {
-  it('ignores gradient and photo: its ground is already a photo', () => {
-    for (const sample of [...gradients, ...photos])
+  it('ignores gradient, photo and wallpaper: its ground is already a photo', () => {
+    for (const sample of [...gradients, ...photos, ...wallpapers])
       expect(applyOverrides(CARD_PRESETS.poster, sample)).toEqual(CARD_PRESETS.poster);
   });
 });
@@ -226,7 +319,11 @@ describe('socials', () => {
   });
 
   it.each([
-    ['a gradient', 'links', { background: 'gradient', backdrop: { from: '#7B3FE4', to: '#F06292' } }],
+    [
+      'a gradient',
+      'links',
+      { background: 'gradient', backdrop: { from: '#7B3FE4', to: '#F06292' } },
+    ],
     ['a photo', 'links', photos[1]],
     ['a pattern', 'board', { palette: { ground: '#D8EE9A', ink: '#111111' }, background: 'dots' }],
   ] as const)('take the ink on %s the accent does not read on', (_, layout, overrides) => {
