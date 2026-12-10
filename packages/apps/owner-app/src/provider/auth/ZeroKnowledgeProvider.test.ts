@@ -169,18 +169,30 @@ describe('sealAppKeysForSignIn', () => {
 
     const results = await sealAppKeysForSignIn(
       client,
-      [`{${chat.appId}}`, 'FILESYNC', 'broken', 'not-installed', `{${filesync.appId}`],
+      [
+        `{${chat.appId}}`,
+        'FILESYNC',
+        `(${filesync.appId})`,
+        'broken',
+        'not-installed',
+        `{${filesync.appId}`,
+      ],
       'pk',
       masterKey
     );
 
     expect(fetched).toEqual(['/security/zk/app-keys']);
-    expect(results.slice(0, 2)).toEqual([
+    expect(results.slice(0, 3)).toEqual([
       { clientId: `{${chat.appId}}`, sealed: 'chat sealed to pk', locked: 'locked chat' },
       { clientId: 'FILESYNC', sealed: 'filesync sealed to pk', locked: 'locked filesync' },
+      {
+        clientId: `(${filesync.appId})`,
+        sealed: 'filesync sealed to pk',
+        locked: 'locked filesync',
+      },
     ]);
     // An unbalanced brace isn't an id to the server, nor a slug of any app
-    expect(results.slice(2).map((result) => [result.clientId, 'error' in result])).toEqual([
+    expect(results.slice(3).map((result) => [result.clientId, 'error' in result])).toEqual([
       ['broken', true],
       ['not-installed', true],
       [`{${filesync.appId}`, true],
