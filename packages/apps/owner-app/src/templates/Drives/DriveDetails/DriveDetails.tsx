@@ -23,6 +23,7 @@ import {ReassignOwningAppDialog} from '../../../components/Apps/SetOwningAppDial
 import FileBrowser from '../../../components/Drives/FileBrowser/FileBrowser';
 import {DrivePurgeStatus} from '../../../components/Drives/DrivePurgeStatus/DrivePurgeStatus';
 import {sharingModelLabel} from '../../../components/Drives/SharingModelLabel/sharingModelLabel';
+import {timeBoxedReadLabel, timeBoxedReadSeconds} from '../../../components/Drives/TimeBoxedRead/timeBoxedRead';
 import {
     ActionButton,
     ActionGroup,
@@ -81,6 +82,21 @@ const DriveDetails = () => {
         app.grant.driveGrants.some((grant) =>
             drivesEqual(grant.permissionedDrive.drive, targetDriveInfo)
         )
+    );
+
+    // An app's circle-member grants count too: the server adds them to the circle's members' own
+    const timeBoxedRead = timeBoxedReadSeconds(
+        driveDef.attributes,
+        (circles ?? [])
+            .filter((circle) => !circle.disabled)
+            .map((circle) =>
+                [
+                    ...(circle.driveGrants ?? []),
+                    ...(apps ?? [])
+                        .filter((app) => app.authorizedCircles?.some((id) => stringGuidsEqual(id, circle.id)))
+                        .flatMap((app) => app.circleMemberPermissionSetGrantRequest?.drives ?? []),
+                ].filter((grant) => drivesEqual(grant.permissionedDrive.drive, targetDriveInfo))
+            )
     );
 
     // Ownership, not access: the app this drive belongs to, which is what supplies the first half
@@ -206,6 +222,11 @@ const DriveDetails = () => {
                     {driveDef.isArchived ? <li>{t('Drive is Archived')}</li> : null}
                     {driveDef.ownerOnly ? <li>{t('Owner only')}</li> : null}
                     {modelLabel ? <li>{modelLabel}</li> : null}
+                    {timeBoxedRead ? (
+                        <li>
+                            {t('Time-boxed reads')}: {t('up to')} {timeBoxedReadLabel(timeBoxedRead)}
+                        </li>
+                    ) : null}
                     {driveDef?.attributes ? (
                         <>
                             {Object.keys(driveDef.attributes).map((attrKey) => (

@@ -108,7 +108,7 @@ export const GetAppRegistration = async (
       driveGrants: appreg.grant.driveGrants?.map((driveGrant) => {
         return {
           permissionedDrive: {
-            drive: driveGrant.permissionedDrive.drive,
+            ...driveGrant.permissionedDrive,
             permission: getDrivePermissionFromString(driveGrant.permissionedDrive.permission),
           },
         };
@@ -119,7 +119,7 @@ export const GetAppRegistration = async (
       drives: appreg.circleMemberPermissionSetGrantRequest?.drives?.map((driveGrant) => {
         return {
           permissionedDrive: {
-            drive: driveGrant.permissionedDrive.drive,
+            ...driveGrant.permissionedDrive,
             permission: getDrivePermissionFromString(driveGrant.permissionedDrive.permission),
           },
         };
@@ -142,7 +142,7 @@ export const GetAppRegistrations = async (
         driveGrants: appreg.grant.driveGrants?.map((driveGrant) => {
           return {
             permissionedDrive: {
-              drive: driveGrant.permissionedDrive.drive,
+              ...driveGrant.permissionedDrive,
               permission: getDrivePermissionFromString(driveGrant.permissionedDrive.permission),
             },
           };
@@ -153,7 +153,7 @@ export const GetAppRegistrations = async (
         drives: appreg.circleMemberPermissionSetGrantRequest.drives?.map((driveGrant) => {
           return {
             permissionedDrive: {
-              drive: driveGrant.permissionedDrive.drive,
+              ...driveGrant.permissionedDrive,
               permission: getDrivePermissionFromString(driveGrant.permissionedDrive.permission),
             },
           };

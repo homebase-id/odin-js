@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { DriveDefinition } from '@homebase-id/js-lib/core';
 import { t, Label } from '@homebase-id/common-app';
 import { HardDrive } from '@homebase-id/common-app/icons';
 import DrivePermissionFlagEditor from './DrivePermissionFlagEditor';
 import { DriveGrant } from '@homebase-id/js-lib/network';
+import { drivesEqual } from '@homebase-id/js-lib/helpers';
 
 const DrivePermissionSelector = ({
   drives,
@@ -15,6 +17,8 @@ const DrivePermissionSelector = ({
   allowOwnerOnlyDrives?: boolean;
   onChange: (val: DriveGrant[]) => void;
 }) => {
+  // The grants as the dialog opened, so a grant taken away and given back keeps its own window
+  const [openedWith] = useState(driveGrants);
   return (
     <>
       {drives?.length ? (
@@ -68,6 +72,9 @@ const DrivePermissionSelector = ({
                           ) || []),
                           {
                             permissionedDrive: {
+                              ...[...(driveGrants ?? []), ...(openedWith ?? [])].find((driveGrant) =>
+                                drivesEqual(driveGrant.permissionedDrive.drive, drive.targetDriveInfo)
+                              )?.permissionedDrive,
                               drive: drive.targetDriveInfo,
                               permission: value,
                             },
