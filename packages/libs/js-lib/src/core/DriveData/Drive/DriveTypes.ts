@@ -16,7 +16,15 @@ export enum DrivePermissionType {
     Write = 2,
     React = 4,
     Comment = 8,
+    /** Reads only recently changed files, and only through the peer temporal API: an emergency read. */
+    ConditionalTemporalRead = 16,
 }
+
+/** The drive attribute that says how far back a time-boxed read reaches, in seconds (server: TemporalRead). */
+export const TEMPORAL_READ_MAX_AGE_ATTRIBUTE = 'temporalReadMaxAgeSeconds';
+
+/** How far back a time-boxed read reaches on a drive without that attribute (server: TemporalRead.DefaultWindowSeconds). */
+export const DEFAULT_TEMPORAL_READ_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
 
 export interface PermissionSet {
     keys: number[];

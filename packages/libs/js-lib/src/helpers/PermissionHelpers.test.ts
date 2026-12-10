@@ -39,6 +39,23 @@ test('Get read write permissions', () => {
   ]);
 });
 
+test('A time-boxed read is read as one, alone or with others', () => {
+  // As the server writes the flag; read as nothing, a circle edit would save it as 0 and drop the grant
+  expect(getDrivePermissionFromString('conditionalTemporalRead')).toEqual([
+    DrivePermissionType.ConditionalTemporalRead,
+  ]);
+  expect(getDrivePermissionFromString('read, conditionalTemporalRead')).toEqual([
+    DrivePermissionType.Read,
+    DrivePermissionType.ConditionalTemporalRead,
+  ]);
+  expect(
+    getPermissionNumberFromDrivePermission({
+      drive: { alias: 'a', type: 't' },
+      permission: getDrivePermissionFromString('conditionalTemporalRead'),
+    }).permission
+  ).toBe(16);
+});
+
 test('Drive permission flags combine into one number', () => {
   const drive = { alias: 'a', type: 't' };
   const toNumber = (permission: number[]) =>

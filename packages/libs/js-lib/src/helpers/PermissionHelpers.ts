@@ -85,7 +85,9 @@ export const getDrivePermissionFromString = (permission: unknown): DrivePermissi
             ? DrivePermissionType.React
             : permission === 'comment'
               ? DrivePermissionType.Comment
-              : undefined;
+              : permission === 'conditionaltemporalread'
+                ? DrivePermissionType.ConditionalTemporalRead
+                : undefined;
     })
     .filter(Boolean) as DrivePermissionType[];
 

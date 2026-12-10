@@ -25,6 +25,7 @@ import {ReassignOwningAppDialog} from '../../../components/Apps/SetOwningAppDial
 import FileBrowser from '../../../components/Drives/FileBrowser/FileBrowser';
 import {DrivePurgeStatus} from '../../../components/Drives/DrivePurgeStatus/DrivePurgeStatus';
 import {sharingModelLabel} from '../../../components/Drives/SharingModelLabel/sharingModelLabel';
+import {timeBoxedReadLabel, timeBoxedReadSeconds} from '../../../components/Drives/TimeBoxedRead/timeBoxedRead';
 import {
     ActionButton,
     ActionGroup,
@@ -86,6 +87,12 @@ const DriveDetails = () => {
             drivesEqual(grant.permissionedDrive.drive, targetDriveInfo)
         )
     );
+
+    // How far back an emergency read reaches, shown when a circle or an app may make one
+    const timeBoxedRead = timeBoxedReadSeconds(driveDef.attributes, [
+        ...(circlesWithAGrantOnThis ?? []).flatMap((circle) => circle.driveGrants ?? []),
+        ...(appsWithAGrantOnThis ?? []).flatMap((app) => app.grant.driveGrants),
+    ].filter((grant) => drivesEqual(grant.permissionedDrive.drive, targetDriveInfo)));
 
     // Ownership, not access: the app this drive belongs to, which is what supplies the first half
     // of its wire address. An app can hold a grant on a drive it does not own, and vice versa.
@@ -210,6 +217,11 @@ const DriveDetails = () => {
                     {driveDef.isArchived ? <li>{t('Drive is Archived')}</li> : null}
                     {driveDef.ownerOnly ? <li>{t('Owner only')}</li> : null}
                     {modelLabel ? <li>{modelLabel}</li> : null}
+                    {timeBoxedRead ? (
+                        <li>
+                            {t('Time-boxed reads')}: {t('up to')} {timeBoxedReadLabel(timeBoxedRead)}
+                        </li>
+                    ) : null}
                     {driveDef?.attributes ? (
                         <>
                             {Object.keys(driveDef.attributes).map((attrKey) => (
