@@ -90,8 +90,8 @@ const DriveDetails = () => {
 
     // How far back an emergency read reaches, shown when a circle or an app may make one
     const timeBoxedRead = timeBoxedReadSeconds(driveDef.attributes, [
-        ...(circlesWithAGrantOnThis ?? []).flatMap((circle) => circle.driveGrants ?? []),
-        ...(appsWithAGrantOnThis ?? []).flatMap((app) => app.grant.driveGrants),
+        ...(circles ?? []).flatMap((circle) => circle.driveGrants ?? []),
+        ...(apps ?? []).flatMap((app) => app.grant.driveGrants),
     ].filter((grant) => drivesEqual(grant.permissionedDrive.drive, targetDriveInfo)));
 
     // Ownership, not access: the app this drive belongs to, which is what supplies the first half
