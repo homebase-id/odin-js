@@ -456,7 +456,8 @@ const backfillAppKey = async (dotYouClient: DotYouClient, app: ZkAppKeys, master
 
 /** Whether a listed app is the one a client id names: its id or its slug. */
 const isApp = (clientId: string) => (app: ZkAppKeys) =>
-  stringGuidsEqual(app.appId, clientId) || app.appSlug.toLowerCase() === clientId.toLowerCase();
+  stringGuidsEqual(app.appId, clientId.replace(/[{}]/g, '')) ||
+  app.appSlug.toLowerCase() === clientId.toLowerCase();
 
 /**
  * The login's backfill, for every app missing a copy, or for the one `appId` names (after it was granted a drive created
@@ -471,11 +472,7 @@ export const backfillAppKeys = async (dotYouClient: DotYouClient, masterKey: Uin
   }
 };
 
-/**
- * The consent page's part of a sign-in that asks for its apps' zero-knowledge keys (`zk_app_key=1`): for each app,
- * named by its client id (its id or its slug), what it is missing, backfilled, and its key sealed to the sign-in's public
- * key (`public_key`), for the consent form to post with the locked copy it came from. One app's failure is its own.
- */
+// One app's failure is its own, so the other apps in the sign-in still get their keys
 export const sealAppKeysForSignIn = async (
   dotYouClient: DotYouClient,
   clientIds: string[],

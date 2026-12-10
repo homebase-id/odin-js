@@ -42,7 +42,6 @@ const PUBLIC_KEY_PARAM = 'public_key';
 const ZK_APP_KEY_PARAM = 'zk_app_key';
 const SEALED_ZK_APP_KEY_FIELD = 'zk_app_key_sealed';
 const LOCKED_ZK_APP_KEY_FIELD = 'zk_app_key_locked';
-// Other apps the same device signs in as, each by its id or slug; the form posts their keys keyed as named here
 const ALSO_APPS_PARAM = 'also_apps';
 const ALSO_APPS_ZK_APP_KEYS_FIELD = 'also_apps_zk_app_keys';
 
@@ -61,8 +60,7 @@ const sealings = new Map<string, ReturnType<typeof sealAppKeysForSignIn>>();
 
 /**
  * The apps' zero-knowledge keys sealed to this sign-in, when the app asked for them: with the zero-knowledge master key
- * this session holds since its password login, or, without one, a login to get it ('needsPassword'). Another app whose
- * key can't be given is left out, and signs in without it.
+ * this session holds since its password login, or, without one, a login to get it ('needsPassword').
  */
 const useSealedAppKey = (
   clientId: string | null,
@@ -106,8 +104,10 @@ const useSealedAppKey = (
       if ('error' in own) throw own.error;
       const alsoAppsSealed: Record<string, AppKey> = {};
       for (const other of others) {
-        if ('error' in other) console.error(other.error);
-        else alsoAppsSealed[other.clientId] = { sealed: other.sealed, locked: other.locked };
+        if ('error' in other) {
+          console.error(other.error);
+          sealings.delete(publicKey);
+        } else alsoAppsSealed[other.clientId] = { sealed: other.sealed, locked: other.locked };
       }
       settle({ state: 'sealed', sealed: own.sealed, locked: own.locked, alsoApps: alsoAppsSealed });
     })().catch((error) => {
@@ -219,7 +219,10 @@ const YouAuthConsentForm = ({ returnUrl }: { returnUrl: string }) => {
       (returnUrlParams.get(ALSO_APPS_PARAM) ?? '')
         .split(',')
         .map((app) => app.trim())
-        .filter(Boolean),
+        .filter(
+          (app, i, all) =>
+            app && all.findIndex((other) => other.toLowerCase() === app.toLowerCase()) === i
+        ),
     [returnUrl]
   );
   const sealedAppKey = useSealedAppKey(
@@ -439,15 +442,16 @@ const dateFormat: Intl.DateTimeFormatOptions = {
 const GUID = /^\{?[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}\}?$/i;
 
 const useAppByClientId = (clientId?: string) => {
-  const { data: apps, isLoading } = useApps({ enabled: !!clientId }).fetchRegistered;
+  const { data: apps, isSuccess, isFetching } = useApps({ enabled: !!clientId }).fetchRegistered;
 
   return {
     app: apps?.find((app) =>
       clientId && GUID.test(clientId)
-        ? stringGuidsEqual(app.appId, clientId)
+        ? stringGuidsEqual(app.appId, clientId.replace(/[{}]/g, ''))
         : app.appSlug?.toLowerCase() === clientId?.toLowerCase()
     ),
-    isLoading,
+    // A failed or refreshing list doesn't say an app is missing
+    isCurrent: isSuccess && !isFetching,
   };
 };
 
@@ -554,21 +558,29 @@ const AlsoAppsDetails = ({ alsoApps, keyFailed }: { alsoApps: string[]; keyFaile
 );
 
 const AlsoAppDetails = ({ clientId, keyFailed }: { clientId: string; keyFailed: boolean }) => {
-  const { app: appRegistration, isLoading } = useAppByClientId(clientId);
+  const { app: appRegistration, isCurrent } = useAppByClientId(clientId);
 
   return (
     <div className="rounded-lg border p-3">
       <p className="font-bold">&quot;{appRegistration?.name ?? clientId}&quot;</p>
-      {isLoading ? null : !appRegistration ? (
+      {!appRegistration ? (
+        isCurrent ? (
+          <p className="text-sm text-muted-foreground">
+            {t("This app isn't installed on your identity; it won't log in")}
+          </p>
+        ) : null
+      ) : appRegistration.isRevoked ? (
         <p className="text-sm text-muted-foreground">
-          {t("This app isn't installed on your identity; it won't log in")}
+          {t("You revoked this app's access; it won't log in")}
         </p>
       ) : keyFailed ? (
         <p className="text-sm text-destructive">
           {t("This app's private drives can't be opened right now; it won't log in")}
         </p>
       ) : null}
-      {appRegistration ? <AppGrantDetails appRegistration={appRegistration} /> : null}
+      {appRegistration && !appRegistration.isRevoked ? (
+        <AppGrantDetails appRegistration={appRegistration} />
+      ) : null}
     </div>
   );
 };

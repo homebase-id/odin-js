@@ -5,6 +5,7 @@ import {
   ensureZeroKnowledgeKeys,
   getZkMasterKey,
   openZkMasterKeyWithPassword,
+  sealAppKeysForSignIn,
 } from './ZeroKnowledgeProvider';
 
 // common-app's index reads `window` on import.
@@ -21,6 +22,13 @@ vi.mock('@homebase-id/js-lib/auth', async (importOriginal) => ({
     return masterKey;
   },
   makeZkDriveKeys: async () => ({ request: {} }),
+  // An app's key is its slug; the app slugged 'broken' can't have one
+  makeAppKeyBackfill: async (app: { appSlug: string }) => {
+    if (app.appSlug === 'broken') throw new Error('no key');
+    return { appKey: app.appSlug, locked: `locked ${app.appSlug}` };
+  },
+  sealAppKeyToSignIn: async (appKey: string, publicKey: string) =>
+    `${appKey} sealed to ${publicKey}`,
 }));
 
 vi.mock('@homebase-id/js-lib/core', async (importOriginal) => ({
@@ -143,5 +151,37 @@ describe('getZkMasterKey', () => {
     storage.set('zk', after.join());
 
     await expect(getZkMasterKey(client)).resolves.toBe(masterKey);
+  });
+});
+
+describe('sealAppKeysForSignIn', () => {
+  const chat = { appId: '11111111-1111-1111-1111-111111111111', appSlug: 'chat' };
+  const filesync = { appId: '22222222-2222-2222-2222-222222222222', appSlug: 'filesync' };
+  const broken = { appId: '33333333-3333-3333-3333-333333333333', appSlug: 'broken' };
+
+  it('seals each app named by id (braced or not) or slug from one fetch, and one app failing fails only that app', async () => {
+    const fetched: string[] = [];
+    const get = async (url: string) => {
+      fetched.push(url);
+      return { data: [chat, filesync, broken] };
+    };
+    const client = { createAxiosClient: () => ({ get }) } as unknown as DotYouClient;
+
+    const results = await sealAppKeysForSignIn(
+      client,
+      [`{${chat.appId}}`, 'FILESYNC', 'broken', 'not-installed'],
+      'pk',
+      masterKey
+    );
+
+    expect(fetched).toEqual(['/security/zk/app-keys']);
+    expect(results.slice(0, 2)).toEqual([
+      { clientId: `{${chat.appId}}`, sealed: 'chat sealed to pk', locked: 'locked chat' },
+      { clientId: 'FILESYNC', sealed: 'filesync sealed to pk', locked: 'locked filesync' },
+    ]);
+    expect(results.slice(2).map((result) => [result.clientId, 'error' in result])).toEqual([
+      ['broken', true],
+      ['not-installed', true],
+    ]);
   });
 });
