@@ -24,7 +24,10 @@ export const FONT_STACKS: Record<FontId, string> = {
 
 export type LayoutId = 'poster' | 'board' | 'collage' | 'dossier' | 'links';
 export const BLOCK_KINDS = ['links', 'moments', 'posts'] as const;
-export const PRESENTATIONS = ['bare', 'boxed', 'row', 'button'] as const;
+export const PRESENTATIONS = ['bare', 'boxed', 'row', 'button', 'label'] as const;
+export const BUTTON_FILLS = ['solid', 'glass', 'outline'] as const;
+export const BUTTON_CORNERS = ['square', 'slight', 'rounded', 'pill'] as const;
+export const BUTTON_SHADOWS = ['none', 'soft', 'strong', 'hard'] as const;
 export const SOCIALS = ['glyphs', 'bar', 'wordmark', 'handles'] as const;
 export const SHAPES = ['circle', 'square', 'rounded', 'ellipse'] as const;
 export const BACKGROUNDS = [
@@ -64,6 +67,11 @@ export type Backdrop =
 export type BlockKind = (typeof BLOCK_KINDS)[number];
 export type Presentation = (typeof PRESENTATIONS)[number];
 export type SocialsVariant = (typeof SOCIALS)[number];
+export type CardButtons = {
+  fill?: (typeof BUTTON_FILLS)[number];
+  corners?: (typeof BUTTON_CORNERS)[number];
+  shadow?: (typeof BUTTON_SHADOWS)[number];
+};
 
 export const PORTRAIT_SIZES = ['small', 'medium', 'large'] as const;
 export type PortraitSize = (typeof PORTRAIT_SIZES)[number];
@@ -105,12 +113,72 @@ export type CardDesign = {
   background?: BackgroundId;
   patternStrength?: (typeof PATTERN_STRENGTHS)[number];
   backdrop?: Backdrop;
+  buttons?: CardButtons;
 };
 
 export type LayoutProps = { design: CardDesign; data: CardData };
 
-export const cardVars = ({ palette, type }: CardDesign) =>
+export const isDark = (hex: string) => {
+  const value = parseInt(hex.replace('#', ''), 16);
+  if (Number.isNaN(value)) return false;
+  const [r, g, b] = [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 110;
+};
+
+const SOLID = {
+  '--card-button-bg': 'var(--card-surface)',
+  '--card-button-ink': 'var(--card-surface-ink)',
+  '--card-button-ring': '0 0 #0000',
+};
+// Glass and outline sit on the ground, so they take its ink
+const OUTLINE = {
+  '--card-button-bg': 'transparent',
+  '--card-button-ink': 'var(--card-ink)',
+  '--card-button-ring': 'inset 0 0 0 1.5px var(--card-ink)',
+  '--card-button-hover': 'color-mix(in srgb, var(--card-ink) 8%, transparent)',
+  '--card-button-edge': 'var(--card-ink)',
+};
+// Frosted white reads on any ground; a light ground needs more of it to show
+const glass = (ground: string) => {
+  const dark = isDark(ground);
+  return {
+    '--card-button-bg': dark ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.55)',
+    '--card-button-ink': 'var(--card-ink)',
+    '--card-button-ring': dark
+      ? 'inset 0 0 0 1px rgba(255,255,255,0.22)'
+      : 'inset 0 0 0 1px color-mix(in srgb, var(--card-ink) 12%, transparent)',
+    '--card-button-hover': dark ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.75)',
+    '--card-button-blur': 'blur(12px)',
+    '--card-button-edge': 'var(--card-ink)',
+  };
+};
+const fillVars = (fill: NonNullable<CardButtons['fill']>, ground: string) =>
+  fill === 'glass' ? glass(ground) : fill === 'outline' ? OUTLINE : SOLID;
+
+const CORNER_RADII: Record<NonNullable<CardButtons['corners']>, string> = {
+  square: '0px',
+  slight: '8px',
+  rounded: '16px',
+  pill: '9999px',
+};
+// hard is a solid offset in a colour that differs from the button's own fill
+const SHADOWS: Record<NonNullable<CardButtons['shadow']>, string> = {
+  none: '0 0 #0000',
+  soft: '0 1px 2px rgba(0,0,0,0.06), 0 3px 10px rgba(0,0,0,0.10)',
+  strong: '0 2px 6px rgba(0,0,0,0.14), 0 12px 28px -6px rgba(0,0,0,0.38)',
+  hard: '4px 4px 0 0 var(--card-button-edge, var(--card-surface-ink))',
+};
+
+// Only the chosen parts are set: every button falls back to its own look for the rest
+const buttonVars = (buttons: CardButtons = {}, ground: string) => ({
+  ...(buttons.fill ? fillVars(buttons.fill, ground) : {}),
+  ...(buttons.corners ? { '--card-button-radius': CORNER_RADII[buttons.corners] } : {}),
+  ...(buttons.shadow ? { '--card-button-shadow': SHADOWS[buttons.shadow] } : {}),
+});
+
+export const cardVars = ({ palette, type, buttons }: CardDesign) =>
   ({
+    ...buttonVars(buttons, palette.ground),
     '--card-ground': palette.ground,
     '--card-ink': palette.ink,
     '--card-muted': palette.muted,
