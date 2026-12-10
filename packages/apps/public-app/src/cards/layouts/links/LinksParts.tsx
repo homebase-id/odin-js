@@ -14,6 +14,7 @@ import { LOADED_POSTS, POSTS_HREF } from '../../parts/posts';
 import { CardBlock, displayUrl, hasBlockContent } from '../../parts/Blocks';
 import { CardPortrait, portraitImage } from '../../parts/Portrait';
 import { BreakAtDots, CardName } from '../../parts/Type';
+import { CardBanner, CardBio, CardHero, headerImage, nameStep } from '../../parts/Header';
 
 const linkHost = (target: string) => {
   try {
@@ -464,7 +465,9 @@ const LinksBlock = ({
         internal
       />
     );
-  const links = data.links.filter(isLinkable).map((link) => ({ ...link, text: describe(link).title }));
+  const links = data.links
+    .filter(isLinkable)
+    .map((link) => ({ ...link, text: describe(link).title }));
   return <CardBlock block={block} data={{ ...data, links }} />;
 };
 
@@ -539,56 +542,76 @@ const SIZES = {
   card: {
     portrait: 'h-[96px] w-[96px]',
     name: 'text-[26px]',
+    heroName: ['text-[30px]', 'text-[26px]', 'text-[22px]'],
     host: 'text-[13px]',
+    hero: 'h-[400px]',
+    heroText: '-mt-[120px] min-h-[120px]',
+    banner: 'h-[148px]',
+    overlap: '-mt-12 mb-4',
   },
   page: {
     portrait: 'h-[128px] w-[128px]',
     name: 'text-[32px]',
+    heroName: ['text-[34px]', 'text-[30px]', 'text-[24px]'],
     host: 'text-[14px]',
+    hero: 'h-[400px] rounded-[var(--links-hero-radius)]',
+    heroText: '-mt-[120px] min-h-[120px] px-6',
+    banner: 'h-[150px] rounded-[var(--links-hero-radius)]',
+    overlap: '-mt-16 mb-4 lg:ms-6',
   },
 } as const;
 
 type Size = keyof typeof SIZES;
 
+// `bleed` takes a hero or banner out to the card's edges
 export const LinksIdentity = ({
   design,
   data,
   size,
   split,
-}: LayoutProps & { size: Size; split?: boolean }) => {
+  bleed = '',
+}: LayoutProps & { size: Size; split?: boolean; bleed?: string }) => {
   const sizes = SIZES[size];
   const [portrait] = design.portraits;
   const image = portrait ? portraitImage(portrait, data) : undefined;
+  const cover = headerImage(design, data);
+  const layout = cover ? design.header?.layout : undefined;
   const align = split
     ? 'items-center text-center lg:items-start lg:text-start'
     : 'items-center text-center';
-  return (
-    <div className={`relative flex w-full flex-col ${align}`}>
-      <div aria-hidden className={WASH} />
-      {portrait && image ? (
-        <CardPortrait
-          portrait={portrait}
-          image={image}
-          alt={ownerName(data)}
-          className={`mb-4 flex-shrink-0 ${sizes.portrait}`}
-        />
-      ) : null}
+  const text = (
+    <>
       <CardName
         design={design}
         data={data}
         inline
-        className={`max-w-full text-balance font-semibold leading-tight ${sizes.name}`}
+        className={`max-w-full text-balance font-semibold leading-tight ${
+          layout === 'hero'
+            ? `line-clamp-3 ${nameStep(ownerName(data), sizes.heroName)}`
+            : sizes.name
+        }`}
       />
       {data.headline ? (
         <p
           dir="auto"
-          className="mt-2 line-clamp-3 max-w-full text-[14px] leading-5 text-[color:var(--card-muted)] [overflow-wrap:anywhere]"
+          className={`mt-2 line-clamp-3 max-w-full text-[14px] leading-5 [overflow-wrap:anywhere] ${
+            layout === 'hero' ? '' : 'text-[color:var(--card-muted)]'
+          }`}
         >
           {data.headline}
         </p>
       ) : null}
+      <CardBio
+        data={data}
+        className={`mt-2 text-[14px] leading-5 ${layout === 'hero' ? '' : 'text-[color:var(--card-muted)]'}`}
+      />
       {ownerName(data) !== data.odinId ? (
-        <p dir="ltr" className={`mt-1 max-w-full text-[color:var(--card-muted)] ${sizes.host}`}>
+        <p
+          dir="ltr"
+          className={`mt-1 max-w-full ${sizes.host} ${
+            layout === 'hero' ? 'opacity-80' : 'text-[color:var(--card-muted)]'
+          }`}
+        >
           <BreakAtDots text={data.odinId} />
         </p>
       ) : null}
@@ -597,6 +620,41 @@ export const LinksIdentity = ({
         data={data}
         className={`mt-4 justify-center ${split ? 'lg:justify-start' : ''}`}
       />
+    </>
+  );
+  if (cover && layout === 'hero')
+    return (
+      <CardHero
+        image={cover}
+        photoClassName={`${sizes.hero} ${bleed}`}
+        overlap={`${sizes.heroText} ${align}`}
+        className="w-full"
+      >
+        {text}
+      </CardHero>
+    );
+  return (
+    <div className={`relative flex w-full flex-col ${align}`}>
+      {layout === 'banner' && cover ? (
+        <CardBanner
+          image={cover}
+          blur={design.header?.source === 'photo'}
+          className={`self-stretch ${sizes.banner} ${bleed}`}
+        />
+      ) : (
+        <div aria-hidden className={WASH} />
+      )}
+      {portrait && image ? (
+        <CardPortrait
+          portrait={portrait}
+          image={image}
+          alt={ownerName(data)}
+          className={`relative flex-shrink-0 ${sizes.portrait} ${layout === 'banner' ? sizes.overlap : 'mb-4'}`}
+        />
+      ) : layout === 'banner' ? (
+        <div className="h-5" />
+      ) : null}
+      {text}
     </div>
   );
 };

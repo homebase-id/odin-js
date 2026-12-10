@@ -8,6 +8,9 @@ import {
   BUTTON_SHADOWS,
   FONT_STACKS,
   GRADIENT_DIRECTIONS,
+  HEADER_DESIGNS,
+  HEADER_LAYOUTS,
+  HEADER_SOURCES,
   PATTERN_STRENGTHS,
   PHOTO_DIMS,
   PHOTO_SOURCES,
@@ -20,6 +23,7 @@ import {
   type BlockKind,
   type CardButtons,
   type CardDesign,
+  type CardHeader,
   type FontId,
   type Portrait,
   type Presentation,
@@ -54,6 +58,12 @@ import {
  *               shadow "none"|"soft"|"strong"|"hard" }
  *             the look of boxed, button and label blocks (not bare or row, not socials); a missing part keeps
  *             that block's own look. solid is palette.surface with surfaceInk; glass and outline use ink
+ *   header    { layout "classic"|"hero"|"banner" (default classic), source "photo"|"header" (default photo) }
+ *             hero: the image large across the top, fading into the ground, with the name and bio on its faded end.
+ *             banner: the image as a strip across the top, the first portrait overlapping its lower edge.
+ *             source picks the profile photo or the site's header image; a banner of the profile photo blurs it.
+ *             Only links and board draw them (HEADER_DESIGNS); the other designs, a missing image and an unknown
+ *             layout draw the classic header, as an older reader does.
  */
 export type CardOverrides = {
   palette?: Partial<CardDesign['palette']>;
@@ -71,6 +81,7 @@ export type CardOverrides = {
     dim: string;
   }>;
   buttons?: CardButtons;
+  header?: { layout?: string; source?: string };
 };
 
 const DISPLAY_CASES = ['none', 'upper', 'italic-2nd-line'] as const;
@@ -187,6 +198,9 @@ export const applyOverrides = (preset: CardDesign, overrides: unknown): CardDesi
       : undefined;
   if (strength) design.patternStrength = strength;
 
+  const header = readHeader(preset, overrides.header);
+  if (header) design.header = header;
+
   if (isRecord(overrides.buttons)) {
     const b = overrides.buttons;
     const buttons = defined({
@@ -248,4 +262,11 @@ const withBackdrop = (design: CardDesign, backdrop: Backdrop): CardDesign => {
       accent: contrastOf(palette.accent, PHOTO_PALETTE.ground) >= 3 ? palette.accent : PHOTO_ACCENT,
     },
   };
+};
+
+const readHeader = (preset: CardDesign, raw: unknown): CardHeader | undefined => {
+  if (!isRecord(raw) || !HEADER_DESIGNS.includes(preset.layout)) return undefined;
+  const layout = oneOf(HEADER_LAYOUTS, raw.layout);
+  if (!layout || layout === 'classic') return undefined;
+  return { layout, source: oneOf(HEADER_SOURCES, raw.source) ?? 'photo' };
 };
