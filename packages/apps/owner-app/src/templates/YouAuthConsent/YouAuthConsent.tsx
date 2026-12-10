@@ -285,19 +285,7 @@ const YouAuthConsentForm = ({ returnUrl }: { returnUrl: string }) => {
           <div className="container mx-auto p-5">
             <div className="max-w-[35rem]">
               {clientType === 'app' ? (
-                <>
-                  <AppDetails clientId={clientId || undefined} targetDomain={targetDomain} />
-                  {alsoApps.length ? (
-                    <AlsoAppsDetails
-                      alsoApps={alsoApps}
-                      keyFailed={
-                        sealedAppKey.state === 'sealed'
-                          ? alsoApps.filter((app) => !sealedAppKey.alsoApps[app])
-                          : []
-                      }
-                    />
-                  ) : null}
-                </>
+                <AppDetails clientId={clientId || undefined} targetDomain={targetDomain} />
               ) : (
                 <ServiceDetails targetDomain={targetDomain} clientName={clientName} />
               )}
@@ -386,6 +374,18 @@ const YouAuthConsentForm = ({ returnUrl }: { returnUrl: string }) => {
                   {t('Cancel')}
                 </ActionButton>
               </div>
+
+              {/* Below the buttons, so a long list never pushes Login out of view */}
+              {clientType === 'app' && alsoApps.length ? (
+                <AlsoAppsDetails
+                  alsoApps={alsoApps}
+                  keyFailed={
+                    sealedAppKey.state === 'sealed'
+                      ? alsoApps.filter((app) => !sealedAppKey.alsoApps[app])
+                      : []
+                  }
+                />
+              ) : null}
             </div>
           </div>
         </section>
@@ -539,8 +539,8 @@ const AppGrantDetails = ({ appRegistration }: { appRegistration: RedactedAppRegi
 };
 
 const AlsoAppsDetails = ({ alsoApps, keyFailed }: { alsoApps: string[]; keyFailed: string[] }) => (
-  <div className="mt-5">
-    <p>{t('It also logs in as these apps, each with its own access:')}</p>
+  <div className="mt-8">
+    <p>{t('Login also covers these apps, each with its own access:')}</p>
     <div className="mt-2 flex flex-col gap-2">
       {alsoApps.map((clientId) => (
         <AlsoAppDetails
