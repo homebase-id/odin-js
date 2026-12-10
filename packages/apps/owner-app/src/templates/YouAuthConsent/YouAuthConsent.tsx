@@ -1,11 +1,11 @@
 import { useSearchParams } from 'react-router-dom';
 import { REDEAL_APP_KEY, RETURN_URL_PARAM, loginHref } from '../../hooks/auth/useAuth';
-import { getDomainFromUrl } from '@homebase-id/js-lib/helpers';
+import { getDomainFromUrl, stringGuidsEqual } from '@homebase-id/js-lib/helpers';
 import { getKnownOdinErrorMessages } from '@homebase-id/js-lib/core';
 import { Helmet } from 'react-helmet-async';
 import { MinimalLayout } from '../../components/ui/Layout/Layout';
-import { useApp } from '../../hooks/apps/useApp';
 import { useApps } from '../../hooks/apps/useApps';
+import { RedactedAppRegistration } from '../../provider/app/AppManagementProviderTypes';
 import { CompanyImage } from '../../components/Connection/CompanyImage/CompanyImage';
 import { useEffect, useMemo, useState } from 'react';
 import DrivePermissionView from '../../components/PermissionViews/DrivePermissionView/DrivePermissionView';
@@ -51,13 +51,7 @@ type AppKey = { sealed: string; locked: string };
 type SealedAppKey =
   | { state: 'none' }
   | { state: 'sealing' }
-  | {
-      state: 'sealed';
-      sealed: string;
-      locked: string;
-      alsoApps: Record<string, AppKey>;
-      alsoAppsFailed: string[];
-    }
+  | ({ state: 'sealed'; alsoApps: Record<string, AppKey> } & AppKey)
   | { state: 'needsPassword' }
   | { state: 'failed'; message: string };
 
@@ -80,7 +74,6 @@ const useSealedAppKey = (
   const [result, setResult] = useState<SealedAppKey>(
     wanted ? { state: 'sealing' } : { state: 'none' }
   );
-  const alsoAppsParam = alsoApps.join(',');
 
   useEffect(() => {
     if (!wanted) return;
@@ -98,36 +91,25 @@ const useSealedAppKey = (
       // A failed one is forgotten, so the effect running again (or a reload) tries again
       const sealing =
         sealings.get(publicKey) ??
-        sealAppKeysForSignIn(dotYouClient, [clientId, ...alsoApps], publicKey, masterKey).catch(
-          (error) => {
+        sealAppKeysForSignIn(dotYouClient, [clientId, ...alsoApps], publicKey, masterKey)
+          .then((results) => {
+            if ('error' in results[0]) throw results[0].error;
+            return results;
+          })
+          .catch((error) => {
             sealings.delete(publicKey);
             throw error;
-          }
-        );
+          });
       sealings.set(publicKey, sealing);
 
       const [own, ...others] = await sealing;
-      if ('error' in own) {
-        sealings.delete(publicKey);
-        throw own.error;
-      }
+      if ('error' in own) throw own.error;
       const alsoAppsSealed: Record<string, AppKey> = {};
-      const alsoAppsFailed: string[] = [];
       for (const other of others) {
-        if ('error' in other) {
-          console.error(other.error);
-          alsoAppsFailed.push(other.clientId);
-        } else {
-          alsoAppsSealed[other.clientId] = { sealed: other.sealed, locked: other.locked };
-        }
+        if ('error' in other) console.error(other.error);
+        else alsoAppsSealed[other.clientId] = { sealed: other.sealed, locked: other.locked };
       }
-      settle({
-        state: 'sealed',
-        sealed: own.sealed,
-        locked: own.locked,
-        alsoApps: alsoAppsSealed,
-        alsoAppsFailed,
-      });
+      settle({ state: 'sealed', sealed: own.sealed, locked: own.locked, alsoApps: alsoAppsSealed });
     })().catch((error) => {
       console.error(error);
       settle({
@@ -141,7 +123,7 @@ const useSealedAppKey = (
     return () => {
       cancelled = true;
     };
-  }, [clientId, alsoAppsParam, publicKey, wanted]);
+  }, [clientId, alsoApps, publicKey, wanted]);
 
   return result;
 };
@@ -301,7 +283,11 @@ const YouAuthConsentForm = ({ returnUrl }: { returnUrl: string }) => {
                   {alsoApps.length ? (
                     <AlsoAppsDetails
                       alsoApps={alsoApps}
-                      keyFailed={sealedAppKey.state === 'sealed' ? sealedAppKey.alsoAppsFailed : []}
+                      keyFailed={
+                        sealedAppKey.state === 'sealed'
+                          ? alsoApps.filter((app) => !sealedAppKey.alsoApps[app])
+                          : []
+                      }
                     />
                   ) : null}
                 </>
@@ -453,15 +439,15 @@ const dateFormat: Intl.DateTimeFormatOptions = {
 const GUID = /^\{?[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}\}?$/i;
 
 const useAppByClientId = (clientId?: string) => {
-  const isAppId = !!clientId && GUID.test(clientId);
-  const byId = useApp({ appId: isAppId ? clientId : undefined }).fetch;
-  const registered = useApps({ enabled: !!clientId && !isAppId }).fetchRegistered;
+  const { data: apps, isLoading } = useApps({ enabled: !!clientId }).fetchRegistered;
 
   return {
-    app: isAppId
-      ? byId.data
-      : registered.data?.find((app) => app.appSlug?.toLowerCase() === clientId?.toLowerCase()),
-    isLoading: isAppId ? byId.isLoading : registered.isLoading,
+    app: apps?.find((app) =>
+      clientId && GUID.test(clientId)
+        ? stringGuidsEqual(app.appId, clientId)
+        : app.appSlug?.toLowerCase() === clientId?.toLowerCase()
+    ),
+    isLoading,
   };
 };
 
@@ -502,9 +488,7 @@ const AppDetails = ({ clientId, targetDomain }: { clientId?: string; targetDomai
   );
 };
 
-type AppRegistration = NonNullable<ReturnType<typeof useAppByClientId>['app']>;
-
-const AppGrantDetails = ({ appRegistration }: { appRegistration: AppRegistration }) => {
+const AppGrantDetails = ({ appRegistration }: { appRegistration: RedactedAppRegistration }) => {
   const [isDetails, setIsDetails] = useState(false);
 
   return (

@@ -502,7 +502,7 @@ export const sealAppKeysForSignIn = async (
   return results;
 };
 
-export type SealedAppKeyForSignIn =
+type SealedAppKeyForSignIn =
   | { clientId: string; sealed: string; locked: string }
   | { clientId: string; error: unknown };
 
