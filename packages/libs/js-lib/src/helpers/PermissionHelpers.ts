@@ -56,7 +56,6 @@ export const getAppPermissionFromNumber = (value: number) => {
   return 'none';
 };
 
-/// Convert text based permission levels to the numbered type
 const DRIVE_PERMISSION_NAMES: Record<string, DrivePermissionType | undefined> = {
   read: DrivePermissionType.Read,
   write: DrivePermissionType.Write,
@@ -65,6 +64,7 @@ const DRIVE_PERMISSION_NAMES: Record<string, DrivePermissionType | undefined> = 
   conditionaltemporalread: DrivePermissionType.ConditionalTemporalRead,
 };
 
+/// Convert text based permission levels to the numbered type
 // Reflects DrivePermission enum in services/Odin.Core.Services/Drives/DrivePermission.cs
 export const getDrivePermissionFromString = (permission: unknown): DrivePermissionType[] => {
   if (typeof permission !== 'string') {

@@ -113,6 +113,7 @@ const DriveCircleAccessDialog = ({
                               []),
                               {
                                 permissionedDrive: {
+                                  ...driveGrant?.permissionedDrive,
                                   drive: { ...targetDriveInfo },
                                   permission: newValue,
                                 },

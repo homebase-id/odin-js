@@ -3,6 +3,7 @@ import { t, Label } from '@homebase-id/common-app';
 import { HardDrive } from '@homebase-id/common-app/icons';
 import DrivePermissionFlagEditor from './DrivePermissionFlagEditor';
 import { DriveGrant } from '@homebase-id/js-lib/network';
+import { drivesEqual } from '@homebase-id/js-lib/helpers';
 
 const DrivePermissionSelector = ({
   drives,
@@ -68,6 +69,9 @@ const DrivePermissionSelector = ({
                           ) || []),
                           {
                             permissionedDrive: {
+                              ...driveGrants?.find((driveGrant) =>
+                                drivesEqual(driveGrant.permissionedDrive.drive, drive.targetDriveInfo)
+                              )?.permissionedDrive,
                               drive: drive.targetDriveInfo,
                               permission: value,
                             },

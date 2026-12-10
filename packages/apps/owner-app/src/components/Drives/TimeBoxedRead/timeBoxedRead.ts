@@ -6,20 +6,37 @@ import {
 } from '@homebase-id/js-lib/core';
 import { DriveGrant } from '@homebase-id/js-lib/network';
 
-/** How far back a time-boxed (emergency) read reaches on the drive, in seconds; undefined when no grant allows one. */
+// The drive's ceiling as the server's long.TryParse takes it, above zero; anything else is the default there too
+const ceilingSeconds = (value: string | undefined) => {
+  const seconds = /^\s*\+?\d+\s*$/.test(value ?? '') ? Number(value) : NaN;
+  return Number.isSafeInteger(seconds) && seconds > 0
+    ? seconds
+    : DEFAULT_TEMPORAL_READ_MAX_AGE_SECONDS;
+};
+
+/**
+ * The server's window (TemporalReadPolicy): the drive's ceiling, narrowed by the widest time-boxed grant's own.  A grant
+ * with Read too isn't time-boxed: the server doesn't clamp it.
+ */
 export const timeBoxedReadSeconds = (
   attributes: Record<string, string> | null | undefined,
   grantsOnDrive: DriveGrant[]
 ) => {
-  if (
-    !grantsOnDrive.some((grant) =>
-      grant.permissionedDrive.permission.includes(DrivePermissionType.ConditionalTemporalRead)
-    )
-  )
-    return undefined;
+  const timeBoxed = grantsOnDrive
+    .map((grant) => grant.permissionedDrive)
+    .filter(
+      (grant) =>
+        grant.permission.includes(DrivePermissionType.ConditionalTemporalRead) &&
+        !grant.permission.includes(DrivePermissionType.Read)
+    );
+  if (!timeBoxed.length) return undefined;
 
-  const own = Number(attributes?.[TEMPORAL_READ_MAX_AGE_ATTRIBUTE]);
-  return Number.isInteger(own) && own > 0 ? own : DEFAULT_TEMPORAL_READ_MAX_AGE_SECONDS;
+  const widestGrant = Math.max(
+    ...timeBoxed.map(
+      (grant) => grant.temporalReadWindowSeconds ?? DEFAULT_TEMPORAL_READ_MAX_AGE_SECONDS
+    )
+  );
+  return Math.min(ceilingSeconds(attributes?.[TEMPORAL_READ_MAX_AGE_ATTRIBUTE]), widestGrant);
 };
 
 const UNITS: [seconds: number, one: string, many: string][] = [
@@ -29,7 +46,7 @@ const UNITS: [seconds: number, one: string, many: string][] = [
   [1, 'second', 'seconds'],
 ];
 
-/** A window in the largest unit that divides it: 604800 is "7 days", 5400 is "90 minutes". */
+/** 604800 is "7 days", 5400 is "90 minutes". */
 export const timeBoxedReadLabel = (seconds: number) => {
   // The last unit, 1, divides every whole number of seconds
   const [unit, one, many] = UNITS.find(([unit]) => seconds % unit === 0)!;

@@ -18,9 +18,11 @@ const DrivePermissionFlagEditor = ({
   const wrapperRef = useRef(null);
   useOutsideTrigger(wrapperRef, () => setIsOpen(false));
 
-  // The time-boxed read is shown, not offered: a grant that holds it keeps it through an edit
+  // The time-boxed read is offered only to take it away: an app gives it, not the owner here
   const numericDrivePermissionLevels = Object.values(DrivePermissionType).filter(
-    (v) => typeof v === 'number' && v !== DrivePermissionType.ConditionalTemporalRead
+    (v) =>
+      typeof v === 'number' &&
+      (v !== DrivePermissionType.ConditionalTemporalRead || defaultValue.includes(v))
   ) as number[];
 
   const currentValue = getDrivePermissionFromNumber(defaultValue);

@@ -88,10 +88,10 @@ const DriveDetails = () => {
         )
     );
 
-    // How far back an emergency read reaches, shown when a circle or an app may make one
+    // What connections hold: enabled circles, and what apps give their circles' members
     const timeBoxedRead = timeBoxedReadSeconds(driveDef.attributes, [
-        ...(circles ?? []).flatMap((circle) => circle.driveGrants ?? []),
-        ...(apps ?? []).flatMap((app) => app.grant.driveGrants),
+        ...(circles ?? []).filter((circle) => !circle.disabled).flatMap((circle) => circle.driveGrants ?? []),
+        ...(apps ?? []).flatMap((app) => app.circleMemberPermissionSetGrantRequest?.drives ?? []),
     ].filter((grant) => drivesEqual(grant.permissionedDrive.drive, targetDriveInfo)));
 
     // Ownership, not access: the app this drive belongs to, which is what supplies the first half

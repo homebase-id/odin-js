@@ -13,6 +13,14 @@ const grant = (...permission: DrivePermissionType[]): DriveGrant => ({
   permissionedDrive: { drive: { alias: 'a', type: 't' }, permission },
 });
 
+const timeBoxed = (temporalReadWindowSeconds?: number): DriveGrant => ({
+  permissionedDrive: {
+    drive: { alias: 'a', type: 't' },
+    permission: [DrivePermissionType.ConditionalTemporalRead],
+    temporalReadWindowSeconds,
+  },
+});
+
 describe('timeBoxedReadSeconds', () => {
   it('is nothing while no grant on the drive allows a time-boxed read', () => {
     expect(timeBoxedReadSeconds(undefined, [])).toBeUndefined();
@@ -29,11 +37,27 @@ describe('timeBoxedReadSeconds', () => {
     ).toBe(3600);
   });
 
-  it("is the server's 7 days where the drive states none, or one the server ignores", () => {
-    const grants = [grant(DrivePermissionType.Read, DrivePermissionType.ConditionalTemporalRead)];
+  it("is the server's 7 days where the drive states none, or one the server's long.TryParse refuses", () => {
+    const grants = [timeBoxed()];
     expect(timeBoxedReadSeconds(undefined, grants)).toBe(WEEK);
-    expect(timeBoxedReadSeconds({ temporalReadMaxAgeSeconds: '0' }, grants)).toBe(WEEK);
-    expect(timeBoxedReadSeconds({ temporalReadMaxAgeSeconds: 'soon' }, grants)).toBe(WEEK);
+    for (const ignored of ['0', '-5', 'soon', '1e3', '3600.0', '0x10', '99999999999999999999']) {
+      expect(timeBoxedReadSeconds({ temporalReadMaxAgeSeconds: ignored }, grants)).toBe(WEEK);
+    }
+    expect(timeBoxedReadSeconds({ temporalReadMaxAgeSeconds: ' 3600 ' }, grants)).toBe(3600);
+  });
+
+  it("is narrowed by the widest time-boxed grant's own window", () => {
+    expect(timeBoxedReadSeconds(undefined, [timeBoxed(3600)])).toBe(3600);
+    expect(timeBoxedReadSeconds(undefined, [timeBoxed(3600), timeBoxed(7200)])).toBe(7200);
+    expect(timeBoxedReadSeconds({ temporalReadMaxAgeSeconds: '600' }, [timeBoxed(3600)])).toBe(600);
+  });
+
+  it('leaves out a grant that also reads: the server clamps nothing for it', () => {
+    expect(
+      timeBoxedReadSeconds(undefined, [
+        grant(DrivePermissionType.Read, DrivePermissionType.ConditionalTemporalRead),
+      ])
+    ).toBeUndefined();
   });
 });
 

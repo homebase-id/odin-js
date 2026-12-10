@@ -9,6 +9,8 @@ import {
 export interface PermissionedDrive {
     drive: TargetDrive;
     permission: DrivePermissionType[];
+    /** A time-boxed read's own window, in seconds, narrower than the drive's; kept through an edit. */
+    temporalReadWindowSeconds?: number | null;
 }
 
 export enum DrivePermissionType {
