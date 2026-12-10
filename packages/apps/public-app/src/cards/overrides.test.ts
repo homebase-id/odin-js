@@ -238,11 +238,11 @@ describe('buttons', () => {
     expect(corners['--card-button-radius']).toBe('9999px');
     expect(corners['--card-button-bg']).toBeUndefined();
     expect(corners['--card-button-shadow']).toBeUndefined();
-    expect(vars({ fill: 'outline' })['--card-button-bg']).toBe('transparent');
+    expect(vars({ fill: 'outline' })['--card-button-bg']).toBe('var(--card-ground)');
     expect(vars({ shadow: 'hard' })['--card-button-shadow']).toContain('4px 4px 0 0');
   });
 
-  it('frosts glass more on a light ground than on a dark one', () => {
+  it('frosts glass on a light ground and fills it mostly with a dark ground, so nothing behind shows through the label', () => {
     const bg = (ground: string) =>
       (
         cardVars(
@@ -250,6 +250,6 @@ describe('buttons', () => {
         ) as Record<string, string>
       )['--card-button-bg'];
     expect(bg('#F1F3F6')).toBe('rgba(255,255,255,0.55)');
-    expect(bg('#14120F')).toBe('rgba(255,255,255,0.14)');
+    expect(bg('#14120F')).toBe('color-mix(in srgb, var(--card-ground) 60%, rgba(255,255,255,0.3))');
   });
 });
