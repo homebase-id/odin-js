@@ -4,8 +4,8 @@
 export type Wallpaper = { id: string; tone: 'dark' | 'light'; average: string; extreme: string };
 
 export const WALLPAPERS: readonly Wallpaper[] = [
-  { id: 'pool', tone: 'dark', average: '#837F94', extreme: '#B1B0A8' },
-  { id: 'ridge', tone: 'dark', average: '#988879', extreme: '#AEB0BF' },
+  { id: 'pool', tone: 'dark', average: '#709DA1', extreme: '#96B8B7' },
+  { id: 'ridge', tone: 'dark', average: '#96734F', extreme: '#AEB0BF' },
   { id: 'summit', tone: 'dark', average: '#787C85', extreme: '#AEB1BB' },
   { id: 'concrete', tone: 'dark', average: '#97969A', extreme: '#B0B0B5' },
   { id: 'skatepark', tone: 'dark', average: '#6D6156', extreme: '#B2B3AC' },

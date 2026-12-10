@@ -183,8 +183,8 @@
         {
             "id": "pool",
             "tone": "dark",
-            "average": "#837F94",
-            "extreme": "#B1B0A8",
+            "average": "#709DA1",
+            "extreme": "#96B8B7",
             "dims": [
                 "medium",
                 "strong"
@@ -193,7 +193,7 @@
         {
             "id": "ridge",
             "tone": "dark",
-            "average": "#988879",
+            "average": "#96734F",
             "extreme": "#AEB0BF",
             "dims": [
                 "medium",
