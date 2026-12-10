@@ -140,24 +140,30 @@ const SOLID = {
   '--card-button-ink': 'var(--card-surface-ink)',
   '--card-button-ring': '0 0 #0000',
 };
-// Glass and outline sit on the ground, so they take its ink
+// Glass and outline sit on the ground, so they take its ink; outline fills with the ground so no pattern runs
+// through its label
 const OUTLINE = {
-  '--card-button-bg': 'transparent',
+  '--card-button-bg': 'var(--card-ground)',
   '--card-button-ink': 'var(--card-ink)',
   '--card-button-ring': 'inset 0 0 0 1.5px var(--card-ink)',
-  '--card-button-hover': 'color-mix(in srgb, var(--card-ink) 8%, transparent)',
+  '--card-button-hover': 'color-mix(in srgb, var(--card-ink) 8%, var(--card-ground))',
   '--card-button-edge': 'var(--card-ink)',
 };
-// Frosted white reads on any ground; a light ground needs more of it to show
+// Frosted white reads on any ground; a light ground needs more of it to show. On a dark one it is mostly
+// ground, so light ink keeps AA over a bold pattern or a photo behind
 const glass = (ground: string) => {
   const dark = isDark(ground);
   return {
-    '--card-button-bg': dark ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.55)',
+    '--card-button-bg': dark
+      ? 'color-mix(in srgb, var(--card-ground) 60%, rgba(255,255,255,0.3))'
+      : 'rgba(255,255,255,0.55)',
     '--card-button-ink': 'var(--card-ink)',
     '--card-button-ring': dark
       ? 'inset 0 0 0 1px rgba(255,255,255,0.22)'
       : 'inset 0 0 0 1px color-mix(in srgb, var(--card-ink) 12%, transparent)',
-    '--card-button-hover': dark ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.75)',
+    '--card-button-hover': dark
+      ? 'color-mix(in srgb, var(--card-ground) 50%, rgba(255,255,255,0.4))'
+      : 'rgba(255,255,255,0.75)',
     '--card-button-blur': 'blur(12px)',
     '--card-button-edge': 'var(--card-ink)',
   };
