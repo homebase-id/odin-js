@@ -454,9 +454,22 @@ const backfillAppKey = async (dotYouClient: DotYouClient, app: ZkAppKeys, master
   return backfill;
 };
 
-/** Whether a listed app is the one a client id names: its id or its slug. */
-const isApp = (clientId: string) => (app: ZkAppKeys) =>
-  stringGuidsEqual(app.appId, clientId) || app.appSlug.toLowerCase() === clientId.toLowerCase();
+const GUID_FORMS = [
+  /^[0-9a-f]{32}$/i,
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+  /^\{[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\}$/i,
+  /^\([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\)$/i,
+];
+
+// The server takes a client id that parses as a Guid for an app id, and anything else for a slug (case aside)
+export const isClientIdOf =
+  (clientId: string) => (app: { appId: string; appSlug?: string | null }) => {
+    const id = clientId.trim();
+    return GUID_FORMS.some((form) => form.test(id))
+      ? stringGuidsEqual(app.appId, id.replace(/[{}()]/g, ''))
+      : app.appSlug?.toLowerCase() === clientId.toLowerCase();
+  };
+
 
 /**
  * The login's backfill, for every app missing a copy, or for the one `appId` names (after it was granted a drive created
@@ -464,30 +477,45 @@ const isApp = (clientId: string) => (app: ZkAppKeys) =>
  */
 export const backfillAppKeys = async (dotYouClient: DotYouClient, masterKey: Uint8Array, appId?: string) => {
   const apps = await getZkAppKeys(dotYouClient);
-  for (const app of apps.filter((a) => (!appId || isApp(appId)(a)) && missingAppCopies(a).length)) {
+  for (const app of apps.filter(
+    (a) => (!appId || isClientIdOf(appId)(a)) && missingAppCopies(a).length
+  )) {
     await backfillAppKey(dotYouClient, app, masterKey).catch((error) =>
       console.warn(`The zero-knowledge keys of app ${app.appSlug} could not be completed`, error)
     );
   }
 };
 
-/**
- * The consent page's part of an app's sign-in that asks for its zero-knowledge key (`zk_app_key=1`): what the app is
- * missing, backfilled, and its key sealed to the sign-in's public key (`public_key`), for the consent form to post with
- * the locked copy it came from. The app is named by its client id: its id or its slug.
- */
-export const sealAppKeyForSignIn = async (
+// One app's failure is its own, so the other apps in the sign-in still get their keys
+export const sealAppKeysForSignIn = async (
   dotYouClient: DotYouClient,
-  clientId: string,
+  clientIds: string[],
   publicKeyJwkBase64Url: string,
   masterKey: Uint8Array
 ) => {
-  const app = (await getZkAppKeys(dotYouClient)).find(isApp(clientId));
-  if (!app) throw new Error(t('This app is not registered on your identity'));
+  const apps = await getZkAppKeys(dotYouClient);
+  const results: SealedAppKeyForSignIn[] = [];
+  for (const clientId of clientIds) {
+    try {
+      const app = apps.find(isClientIdOf(clientId));
+      if (!app) throw new Error(t('This app is not registered on your identity'));
 
-  const { appKey, locked } = await backfillAppKey(dotYouClient, app, masterKey);
-  return { sealed: await sealAppKeyToSignIn(appKey, publicKeyJwkBase64Url), locked };
+      const { appKey, locked } = await backfillAppKey(dotYouClient, app, masterKey);
+      results.push({
+        clientId,
+        sealed: await sealAppKeyToSignIn(appKey, publicKeyJwkBase64Url),
+        locked,
+      });
+    } catch (error) {
+      results.push({ clientId, error });
+    }
+  }
+  return results;
 };
+
+type SealedAppKeyForSignIn =
+  | { clientId: string; sealed: string; locked: string }
+  | { clientId: string; error: unknown };
 
 /** Whether a drive is already zero knowledge (Private or Selective Share). */
 export const isDriveZeroKnowledge = async (dotYouClient: DotYouClient, drive: TargetDrive) =>
