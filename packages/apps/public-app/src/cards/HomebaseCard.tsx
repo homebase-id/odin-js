@@ -23,7 +23,7 @@ export const HomebaseCard = ({ design, data, className }: LayoutProps & { classN
       style={cardVars(design)}
       className={`relative isolate overflow-hidden ${className ?? ''}`}
     >
-      <CardBackground design={design} />
+      <CardBackground design={design} data={data} />
       <Layout design={design} data={data} />
     </article>
   );

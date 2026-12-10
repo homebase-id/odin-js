@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
-import type { BackgroundId, CardDesign } from '../CardDesign';
+import type { Backdrop, BackgroundId, CardDesign } from '../CardDesign';
+import type { CardData } from '../useCardData';
+import { CardImg } from './CardImg';
 
 const W = 100;
 const H = 160;
@@ -222,6 +224,8 @@ const contrast = (a: Rgb, b: Rgb) => {
 };
 
 const MAX_OPACITY = 0.06;
+// Subtle keeps text at AA over the pattern; medium and bold trade some of that for line art the owner asked for
+const STRENGTH: Record<string, number | undefined> = { medium: 0.16, bold: 0.4 };
 const AA = 4.5;
 
 // Strongest pattern opacity under which ink and muted text keep AA over it (when they pass AA bare).
@@ -240,10 +244,36 @@ const patternOpacity = ({ palette }: CardDesign) => {
   return Math.max(op, 0);
 };
 
-export const CardBackground = ({ design }: { design: CardDesign }) => {
+const LAYER = 'pointer-events-none absolute inset-0 -z-10 overflow-hidden';
+const DIM = { light: 0.25, medium: 0.45, strong: 0.65 };
+const LINEAR = { down: 'to bottom', diagonal: '135deg', across: 'to right' };
+
+const gradient = ({ from, to, direction }: Extract<Backdrop, { kind: 'gradient' }>) =>
+  direction === 'glow'
+    ? `radial-gradient(130% 90% at 50% 0%, ${from}, ${to})`
+    : `linear-gradient(${LINEAR[direction]}, ${from}, ${to})`;
+
+const BackdropLayer = ({ backdrop, data }: { backdrop: Backdrop; data?: CardData }) => {
+  if (backdrop.kind === 'gradient')
+    return <div aria-hidden className={LAYER} style={{ backgroundImage: gradient(backdrop) }} />;
+  const image = data?.[backdrop.source];
+  if (!image) return null;
+  return (
+    <div aria-hidden className={LAYER}>
+      <CardImg image={image} alt="" className="absolute inset-0 h-full w-full" />
+      <div
+        className="absolute inset-0"
+        style={{ backgroundColor: `rgba(0,0,0,${DIM[backdrop.dim]})` }}
+      />
+    </div>
+  );
+};
+
+export const CardBackground = ({ design, data }: { design: CardDesign; data?: CardData }) => {
+  if (design.backdrop) return <BackdropLayer backdrop={design.backdrop} data={data} />;
   const shapes = design.background ? SHAPES[design.background] : undefined;
   if (!shapes) return null;
-  const opacity = patternOpacity(design);
+  const opacity = STRENGTH[design.patternStrength ?? 'subtle'] ?? patternOpacity(design);
   return (
     <svg
       aria-hidden

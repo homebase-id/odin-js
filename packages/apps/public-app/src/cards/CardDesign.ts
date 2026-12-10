@@ -44,6 +44,23 @@ export const BACKGROUNDS = [
   'sparkles',
 ] as const;
 export type BackgroundId = (typeof BACKGROUNDS)[number];
+export const BACKDROP_KINDS = ['gradient', 'photo'] as const;
+export const GRADIENT_DIRECTIONS = ['down', 'diagonal', 'across', 'glow'] as const;
+export const PHOTO_SOURCES = ['photo', 'header'] as const;
+export const PHOTO_DIMS = ['light', 'medium', 'strong'] as const;
+export const PATTERN_STRENGTHS = ['subtle', 'medium', 'bold'] as const;
+export type Backdrop =
+  | {
+      kind: 'gradient';
+      from: string;
+      to: string;
+      direction: (typeof GRADIENT_DIRECTIONS)[number];
+    }
+  | {
+      kind: 'photo';
+      source: (typeof PHOTO_SOURCES)[number];
+      dim: (typeof PHOTO_DIMS)[number];
+    };
 export type BlockKind = (typeof BLOCK_KINDS)[number];
 export type Presentation = (typeof PRESENTATIONS)[number];
 export type SocialsVariant = (typeof SOCIALS)[number];
@@ -86,6 +103,8 @@ export type CardDesign = {
   blocks: { kind: BlockKind; presentation: Presentation }[];
   socials: SocialsVariant;
   background?: BackgroundId;
+  patternStrength?: (typeof PATTERN_STRENGTHS)[number];
+  backdrop?: Backdrop;
 };
 
 export type LayoutProps = { design: CardDesign; data: CardData };

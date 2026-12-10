@@ -653,7 +653,7 @@ describe('background keeps the design colour', () => {
     );
   };
 
-  it.each(['poster', 'board', 'collage', 'dossier', 'links'] as const)(
+  it.each(['poster', 'dossier', 'links'] as const)(
     '%s: none renders the same as no override, card and page',
     (layout) => {
       for (const wide of [false, true]) {
@@ -663,6 +663,18 @@ describe('background keeps the design colour', () => {
       }
     }
   );
+
+  it.each([
+    ['board', '<circle cx="-20" cy="150"', '<circle cx="120" cy="170"'],
+    ['collage', 'card-speckle', 'card-speckle'],
+  ] as const)('%s: none drops the preset art, default keeps it', (layout, cardArt, pageArt) => {
+    for (const wide of [false, true]) {
+      const art = wide ? pageArt : cardArt;
+      expect(draw(layout, {}, wide)).toContain(art);
+      expect(draw(layout, { background: 'default' }, wide)).toContain(art);
+      expect(draw(layout, { background: 'none' }, wide)).not.toContain(art);
+    }
+  });
 
   it('a pattern layers over the links wash and the ground art', () => {
     const wash = 'radial-gradient(closest-side,color-mix(in_srgb,var(--card-accent)_17%';
