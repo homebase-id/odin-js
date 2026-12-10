@@ -472,22 +472,39 @@ export const backfillAppKeys = async (dotYouClient: DotYouClient, masterKey: Uin
 };
 
 /**
- * The consent page's part of an app's sign-in that asks for its zero-knowledge key (`zk_app_key=1`): what the app is
- * missing, backfilled, and its key sealed to the sign-in's public key (`public_key`), for the consent form to post with
- * the locked copy it came from. The app is named by its client id: its id or its slug.
+ * The consent page's part of a sign-in that asks for its apps' zero-knowledge keys (`zk_app_key=1`): for each app,
+ * named by its client id (its id or its slug), what it is missing, backfilled, and its key sealed to the sign-in's public
+ * key (`public_key`), for the consent form to post with the locked copy it came from. One app's failure is its own.
  */
-export const sealAppKeyForSignIn = async (
+export const sealAppKeysForSignIn = async (
   dotYouClient: DotYouClient,
-  clientId: string,
+  clientIds: string[],
   publicKeyJwkBase64Url: string,
   masterKey: Uint8Array
 ) => {
-  const app = (await getZkAppKeys(dotYouClient)).find(isApp(clientId));
-  if (!app) throw new Error(t('This app is not registered on your identity'));
+  const apps = await getZkAppKeys(dotYouClient);
+  const results: SealedAppKeyForSignIn[] = [];
+  for (const clientId of clientIds) {
+    try {
+      const app = apps.find(isApp(clientId));
+      if (!app) throw new Error(t('This app is not registered on your identity'));
 
-  const { appKey, locked } = await backfillAppKey(dotYouClient, app, masterKey);
-  return { sealed: await sealAppKeyToSignIn(appKey, publicKeyJwkBase64Url), locked };
+      const { appKey, locked } = await backfillAppKey(dotYouClient, app, masterKey);
+      results.push({
+        clientId,
+        sealed: await sealAppKeyToSignIn(appKey, publicKeyJwkBase64Url),
+        locked,
+      });
+    } catch (error) {
+      results.push({ clientId, error });
+    }
+  }
+  return results;
 };
+
+export type SealedAppKeyForSignIn =
+  | { clientId: string; sealed: string; locked: string }
+  | { clientId: string; error: unknown };
 
 /** Whether a drive is already zero knowledge (Private or Selective Share). */
 export const isDriveZeroKnowledge = async (dotYouClient: DotYouClient, drive: TargetDrive) =>
