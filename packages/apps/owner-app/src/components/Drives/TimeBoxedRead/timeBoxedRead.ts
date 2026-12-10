@@ -15,27 +15,26 @@ const ceilingSeconds = (value: string | undefined) => {
   return seconds > 0 ? seconds : DEFAULT_TEMPORAL_READ_MAX_AGE_SECONDS;
 };
 
+// As the server's TemporalReadPolicy, per member: Read from any of their grants is never clamped
 export const timeBoxedReadSeconds = (
   attributes: Record<string, string> | null | undefined,
-  grantsOnDrive: DriveGrant[]
+  grantsPerMember: DriveGrant[][]
 ) => {
-  const timeBoxed = grantsOnDrive
-    .map((grant) => grant.permissionedDrive)
+  const windows = grantsPerMember
+    .map((grants) => grants.map((grant) => grant.permissionedDrive))
     .filter(
-      (grant) =>
-        grant.permission.includes(DrivePermissionType.ConditionalTemporalRead) &&
-        !grant.permission.includes(DrivePermissionType.Read)
-    );
-  if (!timeBoxed.length) return undefined;
-
-  const widestGrant = Math.max(
-    ...timeBoxed.map(
-      (grant) => grant.temporalReadWindowSeconds ?? DEFAULT_TEMPORAL_READ_MAX_AGE_SECONDS
+      (grants) => !grants.some((grant) => grant.permission.includes(DrivePermissionType.Read))
     )
-  );
+    .flatMap((grants) =>
+      grants
+        .filter((grant) => grant.permission.includes(DrivePermissionType.ConditionalTemporalRead))
+        .map((grant) => grant.temporalReadWindowSeconds ?? DEFAULT_TEMPORAL_READ_MAX_AGE_SECONDS)
+    );
+  if (!windows.length) return undefined;
+
   const seconds = Math.min(
     ceilingSeconds(attributes?.[TEMPORAL_READ_MAX_AGE_ATTRIBUTE]),
-    widestGrant
+    Math.max(...windows)
   );
   return seconds > 0 ? seconds : undefined; // a window of none reads nothing
 };

@@ -88,14 +88,20 @@ const DriveDetails = () => {
         )
     );
 
-    // What connections hold: enabled circles, and what apps give the members of their enabled circles
-    const enabledCircles = (circles ?? []).filter((circle) => !circle.disabled);
-    const timeBoxedRead = timeBoxedReadSeconds(driveDef.attributes, [
-        ...enabledCircles.flatMap((circle) => circle.driveGrants ?? []),
-        ...(apps ?? [])
-            .filter((app) => app.authorizedCircles?.some((id) => enabledCircles.some((c) => stringGuidsEqual(c.id, id))))
-            .flatMap((app) => app.circleMemberPermissionSetGrantRequest?.drives ?? []),
-    ].filter((grant) => drivesEqual(grant.permissionedDrive.drive, targetDriveInfo)));
+    // What each enabled circle's members hold here: the circle's grants, and what its apps give its members
+    const timeBoxedRead = timeBoxedReadSeconds(
+        driveDef.attributes,
+        (circles ?? [])
+            .filter((circle) => !circle.disabled)
+            .map((circle) =>
+                [
+                    ...(circle.driveGrants ?? []),
+                    ...(apps ?? [])
+                        .filter((app) => app.authorizedCircles?.some((id) => stringGuidsEqual(id, circle.id)))
+                        .flatMap((app) => app.circleMemberPermissionSetGrantRequest?.drives ?? []),
+                ].filter((grant) => drivesEqual(grant.permissionedDrive.drive, targetDriveInfo))
+            )
+    );
 
     // Ownership, not access: the app this drive belongs to, which is what supplies the first half
     // of its wire address. An app can hold a grant on a drive it does not own, and vice versa.
