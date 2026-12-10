@@ -12,6 +12,9 @@ export const parseColour = (c: string): [number, number, number, number] => {
   return [+r, +g, +b, +a];
 };
 
+export const toHex = (c: Rgb) =>
+  '#' + c.map((v) => Math.round(v).toString(16).padStart(2, '0').toUpperCase()).join('');
+
 export const flatten = (c: string, base: Rgb): Rgb => {
   const [r, g, b, a] = parseColour(c);
   return [r, g, b].map((v, i) => v * a + base[i] * (1 - a)) as Rgb;

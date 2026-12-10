@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import type { Backdrop, BackgroundId, CardDesign } from '../CardDesign';
 import type { CardData } from '../useCardData';
 import { CardImg } from './CardImg';
-import { DIM, opacityOf, STRENGTH } from './backdrop';
+import { DIM, opacityOf, STRENGTH, VEIL } from './backdrop';
+import { wallpaperUrl } from '../wallpapers';
 
 const W = 100;
 const H = 160;
@@ -205,6 +206,23 @@ const gradient = ({ from, to, direction }: Extract<Backdrop, { kind: 'gradient' 
 const BackdropLayer = ({ backdrop, data }: { backdrop: Backdrop; data?: CardData }) => {
   if (backdrop.kind === 'gradient')
     return <div aria-hidden className={LAYER} style={{ backgroundImage: gradient(backdrop) }} />;
+  if (backdrop.kind === 'wallpaper') {
+    const { wallpaper, dim } = backdrop;
+    return (
+      <div aria-hidden className={LAYER}>
+        <img
+          src={wallpaperUrl(wallpaper.id)}
+          alt=""
+          decoding="async"
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+        <div
+          className="absolute inset-0"
+          style={{ backgroundColor: `rgba(${VEIL[wallpaper.tone].join(',')},${DIM[dim]})` }}
+        />
+      </div>
+    );
+  }
   const image = data?.[backdrop.source];
   if (!image) return null;
   return (
@@ -230,9 +248,7 @@ export const CardBackground = ({ design, data }: { design: CardDesign; data?: Ca
       viewBox={`0 0 ${W} ${H}`}
       preserveAspectRatio="xMidYMid slice"
       className="pointer-events-none absolute inset-0 -z-10 h-full w-full text-[color:var(--card-accent)]"
-      style={
-        fade ? { opacity, maskImage: HEADER_FADE, WebkitMaskImage: HEADER_FADE } : { opacity }
-      }
+      style={fade ? { opacity, maskImage: HEADER_FADE, WebkitMaskImage: HEADER_FADE } : { opacity }}
     >
       {shapes}
     </svg>

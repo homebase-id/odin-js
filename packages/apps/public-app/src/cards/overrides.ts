@@ -1,4 +1,6 @@
-import { contrastOf } from './colour';
+import { contrastOf, toHex } from './colour';
+import { shownDim, veiled, WALLPAPER_TEXT } from './parts/backdrop';
+import { WALLPAPERS } from './wallpapers';
 import {
   BACKDROP_KINDS,
   BACKGROUNDS,
@@ -44,6 +46,11 @@ import {
  *               The profile photo or the site's header image, centre-cropped, under a black dim, with white text,
  *               translucent white surfaces and a near-black ground (shown alone when that image is missing);
  *               an accent under 3:1 on that ground is drawn as #7FD4E8.
+ *             "wallpaper": { id a WALLPAPERS id, dim "light"|"medium"|"strong" (default medium) }
+ *               A curated image from /cards/wallpapers, centre-cropped under a veil of its tone: black with white text
+ *               on a dark one, white with near-black text on a light one. A dim under which the text would drop below
+ *               4.5:1 is drawn as the next stronger one. Ground, ink and muted follow the tone; surfaces keep the
+ *               palette, and an accent under 3:1 on the ground is drawn in the ink. An unknown id keeps the preset.
  *             An unknown kind or an incomplete backdrop keeps the preset, as an older reader does for both.
  */
 export type CardOverrides = {
@@ -60,6 +67,7 @@ export type CardOverrides = {
     direction: string;
     source: string;
     dim: string;
+    id: string;
   }>;
 };
 
@@ -208,6 +216,12 @@ const readBackdrop = (kind: Backdrop['kind'] | undefined, raw: unknown): Backdro
       source: oneOf(PHOTO_SOURCES, b.source) ?? 'photo',
       dim: oneOf(PHOTO_DIMS, b.dim) ?? 'medium',
     };
+  if (kind === 'wallpaper') {
+    const wallpaper = WALLPAPERS.find((w) => w.id === b.id);
+    return wallpaper
+      ? { kind, wallpaper, dim: shownDim(wallpaper, oneOf(PHOTO_DIMS, b.dim) ?? 'medium') }
+      : undefined;
+  }
   return undefined;
 };
 
@@ -221,6 +235,22 @@ const withBackdrop = (design: CardDesign, backdrop: Backdrop): CardDesign => {
       backdrop,
       ground: { ...design.ground, art: undefined },
       palette: { ...palette, ground },
+    };
+  }
+  if (backdrop.kind === 'wallpaper') {
+    const { wallpaper, dim } = backdrop;
+    const text = WALLPAPER_TEXT[wallpaper.tone];
+    const ground = toHex(veiled(wallpaper, dim, wallpaper.average));
+    return {
+      ...design,
+      backdrop,
+      ground: { ...design.ground, art: undefined },
+      palette: {
+        ...palette,
+        ...text,
+        ground,
+        accent: contrastOf(palette.accent, ground) >= 3 ? palette.accent : text.ink,
+      },
     };
   }
   return {
