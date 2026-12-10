@@ -50,7 +50,7 @@ export const CollageCard = ({ design, data }: LayoutProps) => {
         design={design}
         data={data}
         kinds={['links', 'moments']}
-        className="mt-7 !gap-2.5 [&>a:nth-child(even)]:rotate-[0.75deg] [&>a:nth-child(odd)]:rotate-[-0.75deg] [&>a]:shadow-[0_3px_10px_-4px_rgba(0,0,0,0.3)]"
+        className="mt-7 !gap-2.5 [&>a:nth-child(even)]:rotate-[0.75deg] [&>a:nth-child(odd)]:rotate-[-0.75deg] [&>a]:[box-shadow:var(--card-button-ring,0_0_#0000),var(--card-button-shadow,0_3px_10px_-4px_rgba(0,0,0,0.3))]"
       />
 
       <div className="mt-auto flex items-center gap-2.5 pt-6">

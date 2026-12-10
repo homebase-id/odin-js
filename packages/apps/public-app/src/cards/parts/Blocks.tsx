@@ -5,6 +5,7 @@ import { Chevron, Globe, ImageIcon, IconProps } from '@homebase-id/common-app/ic
 import {
   CARD_FOCUS as focus,
   type BlockKind,
+  type CardDesign,
   type LayoutProps,
   type Presentation,
 } from '../CardDesign';
@@ -54,8 +55,26 @@ const Item = ({
     );
   }
 
+  if (presentation === 'label') {
+    const className = `flex min-h-[52px] items-center justify-center rounded-[var(--card-button-radius,16px)] bg-[var(--card-button-bg,var(--card-surface))] px-5 py-3 text-center font-semibold text-[color:var(--card-button-ink,var(--card-surface-ink))] transition-colors duration-150 [backdrop-filter:var(--card-button-blur,none)] [box-shadow:var(--card-button-ring,0_0_#0000),var(--card-button-shadow,0_1px_2px_rgba(0,0,0,0.06),0_3px_10px_rgba(0,0,0,0.10))] hover:bg-[var(--card-button-hover,color-mix(in_srgb,var(--card-surface-ink)_6%,var(--card-surface)))] ${focus}`;
+    const content = (
+      <span dir="auto" className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">
+        {label}
+      </span>
+    );
+    return internal ? (
+      <Link to={href} className={className}>
+        {content}
+      </Link>
+    ) : (
+      <a href={href} {...linkProps} className={className}>
+        {content}
+      </a>
+    );
+  }
+
   if (presentation === 'button') {
-    const className = `inline-flex items-center gap-2 rounded-full bg-[var(--card-ink)] px-5 py-3 font-semibold text-[color:var(--card-ground)] ${focus}`;
+    const className = `inline-flex items-center gap-2 rounded-[var(--card-button-radius,9999px)] bg-[var(--card-button-bg,var(--card-ink))] px-5 py-3 font-semibold text-[color:var(--card-button-ink,var(--card-ground))] [backdrop-filter:var(--card-button-blur,none)] [box-shadow:var(--card-button-ring,0_0_#0000),var(--card-button-shadow,0_0_#0000)] ${focus}`;
     const content = (
       <>
         <Icon aria-hidden className="h-5 w-5" />
@@ -100,13 +119,16 @@ const Item = ({
   }
 
   // boxed
-  const className = `flex items-center gap-3 rounded-xl bg-[var(--card-surface)] px-3 py-2.5 font-semibold text-[color:var(--card-surface-ink)] shadow-[0_4px_0_rgba(0,0,0,0.2)] ${focus}`;
+  const className = `flex items-center gap-3 rounded-[var(--card-button-radius,0.75rem)] bg-[var(--card-button-bg,var(--card-surface))] px-3 py-2.5 font-semibold text-[color:var(--card-button-ink,var(--card-surface-ink))] [backdrop-filter:var(--card-button-blur,none)] [box-shadow:var(--card-button-ring,0_0_#0000),var(--card-button-shadow,0_4px_0_rgba(0,0,0,0.2))] ${focus}`;
   const content = (
     <>
       <span
         aria-hidden
         className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg"
-        style={{ backgroundColor: 'color-mix(in srgb, var(--card-surface-ink) 10%, transparent)' }}
+        style={{
+          backgroundColor:
+            'color-mix(in srgb, var(--card-button-ink, var(--card-surface-ink)) 10%, transparent)',
+        }}
       >
         <Icon className="h-4 w-4" />
       </span>
@@ -155,6 +177,11 @@ export const hasBlockContent = (kind: BlockKind, data: CardData) => {
   if (kind === 'links') return data.links.some(isUsableLink);
   return false; // posts are rendered by desktop pages
 };
+
+// Bare and row blocks are hairline-ruled lists that layouts pack tight; the other presentations are buttons
+// eslint-disable-next-line react-refresh/only-export-components
+export const hairlineBlocks = (design: CardDesign) =>
+  design.blocks.every((b) => b.presentation === 'bare' || b.presentation === 'row');
 
 export const CardBlock = ({
   block,
