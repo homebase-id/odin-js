@@ -216,7 +216,12 @@ const withBackdrop = (design: CardDesign, backdrop: Backdrop): CardDesign => {
   const { palette } = design;
   if (backdrop.kind === 'gradient') {
     const ground = backdrop.direction === 'glow' ? backdrop.to : backdrop.from;
-    return { ...design, backdrop, palette: { ...palette, ground } };
+    return {
+      ...design,
+      backdrop,
+      ground: { ...design.ground, art: undefined },
+      palette: { ...palette, ground },
+    };
   }
   return {
     ...design,
