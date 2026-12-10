@@ -1,0 +1,62 @@
+import type { CardDesign } from '../CardDesign';
+import { contrast, contrastOf, flatten, parseColour, type Rgb } from '../colour';
+
+const MAX_OPACITY = 0.06;
+// Subtle keeps text at AA over the pattern; medium and bold trade some of that for line art the owner asked for
+export const STRENGTH: Record<string, number | undefined> = { medium: 0.16, bold: 0.4 };
+const AA = 4.5;
+
+// Strongest pattern opacity under which ink and muted text keep AA over it (when they pass AA bare).
+const patternOpacity = ({ palette }: CardDesign) => {
+  const ground = parseColour(palette.ground).slice(0, 3) as Rgb;
+  const accent = flatten(palette.accent, ground);
+  const text = [palette.ink, palette.muted].filter(
+    (t) => contrast(flatten(t, ground), ground) >= AA
+  );
+  const passes = (op: number) => {
+    const under = ground.map((g, i) => g * (1 - op) + accent[i] * op) as Rgb;
+    return text.every((t) => contrast(flatten(t, under), under) >= AA);
+  };
+  let op = MAX_OPACITY;
+  while (op > 0 && !passes(op)) op = Math.round((op - 0.0005) * 10000) / 10000;
+  return Math.max(op, 0);
+};
+
+export const opacityOf = (design: CardDesign) =>
+  STRENGTH[design.patternStrength ?? 'subtle'] ?? patternOpacity(design);
+
+export const DIM = { light: 0.25, medium: 0.45, strong: 0.65 };
+
+const mix = (a: Rgb, b: Rgb, t: number) => a.map((v, i) => v * (1 - t) + b[i] * t) as Rgb;
+const SOCIALS_PLATE = 0.14;
+
+// What socials can sit on: the ground and its pattern, both gradient stops, or the dimmed photo, black to white
+const behind = (design: CardDesign): Rgb[] => {
+  const ground = parseColour(design.palette.ground).slice(0, 3) as Rgb;
+  const { backdrop } = design;
+  if (backdrop?.kind === 'gradient')
+    return [backdrop.from, backdrop.to].map((c) => flatten(c, ground));
+  if (backdrop?.kind === 'photo') {
+    const lit = 255 * (1 - DIM[backdrop.dim]);
+    return [
+      [0, 0, 0],
+      [lit, lit, lit],
+    ];
+  }
+  if (!design.background || design.background === 'none') return [ground];
+  return [ground, mix(ground, flatten(design.palette.accent, ground), opacityOf(design))];
+};
+
+// Social icons keep 3:1 on all of it, their tinted plate included: in the accent when it does, otherwise in ink
+// on a plate that darkens or lightens away from the ink
+export const socialsVars = (design: CardDesign) => {
+  const { accent, ink } = design.palette;
+  const grounds = behind(design);
+  const reads = grounds.every((bg) => {
+    const fg = flatten(accent, bg);
+    return contrast(fg, mix(bg, fg, SOCIALS_PLATE)) >= 3;
+  });
+  if (reads) return { '--card-socials': accent, '--card-socials-plate': accent };
+  const plate = contrastOf(ink, '#000000') > contrastOf(ink, '#FFFFFF') ? '#000000' : '#FFFFFF';
+  return { '--card-socials': ink, '--card-socials-plate': plate };
+};

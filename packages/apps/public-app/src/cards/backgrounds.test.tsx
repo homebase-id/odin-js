@@ -6,7 +6,8 @@ import { CARD_PRESETS } from './presets';
 import { HomebaseCard } from './HomebaseCard';
 import { CardPage } from './CardPage';
 import { toCardData } from './toCardData';
-import { BACKDROP_KINDS, BACKGROUNDS, type LayoutId } from './CardDesign';
+import { BACKDROP_KINDS, BACKGROUNDS, cardVars, type LayoutId } from './CardDesign';
+import { contrastOf } from './colour';
 import backgroundsRaw from './__fixtures__/backgrounds.json?raw';
 
 /*
@@ -155,6 +156,12 @@ describe('photo', () => {
   it('drops the preset art, so the photo is all there is behind', () => {
     expect(applyOverrides(CARD_PRESETS.board, photos[0]).ground.art).toBeUndefined();
   });
+
+  it('a gradient drops the preset art too', () => {
+    expect(applyOverrides(CARD_PRESETS.board, gradients[0]).ground.art).toBeUndefined();
+    expect(draw('board', gradients[0])).not.toContain('<circle cx="-20" cy="150"');
+    expect(draw('board', gradients[0], true)).not.toContain('<circle cx="120" cy="170"');
+  });
 });
 
 describe('poster', () => {
@@ -174,6 +181,11 @@ describe('pattern strength', () => {
     const [medium, bold] = patterns.map(opacity);
     expect(medium).toBeGreaterThan(subtle);
     expect(bold).toBeGreaterThan(medium);
+  });
+
+  it('medium and bold fade out behind the header; subtle needs no fade', () => {
+    expect(draw('links', { background: 'dots' })).not.toContain('mask-image');
+    for (const sample of patterns) expect(draw('links', sample)).toContain('mask-image');
   });
 
   it('a strength on no pattern does nothing', () => {
@@ -200,5 +212,39 @@ describe('older and newer values', () => {
         .accent;
     expect(photo('#F2B84B')).toBe('#F2B84B');
     expect(photo('#1B1F24')).toBe('#7FD4E8');
+  });
+});
+
+describe('socials', () => {
+  const socials = (layout: LayoutId, overrides: unknown) =>
+    cardVars(applyOverrides(CARD_PRESETS[layout], overrides)) as Record<string, string>;
+
+  it('keep the accent where it reads on the ground', () => {
+    const vars = socials('dossier', {});
+    expect(vars['--card-socials']).toBe(CARD_PRESETS.dossier.palette.accent);
+    expect(vars['--card-socials-plate']).toBe(CARD_PRESETS.dossier.palette.accent);
+  });
+
+  it.each([
+    ['a gradient', 'links', { background: 'gradient', backdrop: { from: '#7B3FE4', to: '#F06292' } }],
+    ['a photo', 'links', photos[1]],
+    ['a pattern', 'board', { palette: { ground: '#D8EE9A', ink: '#111111' }, background: 'dots' }],
+  ] as const)('take the ink on %s the accent does not read on', (_, layout, overrides) => {
+    const design = applyOverrides(CARD_PRESETS[layout], overrides);
+    const vars = socials(layout, overrides);
+    expect(vars['--card-socials']).toBe(design.palette.ink);
+    // the plate goes away from the ink, so it only adds contrast
+    expect(contrastOf(vars['--card-socials-plate'], design.palette.ink)).toBeGreaterThan(10);
+  });
+
+  it('draw in the chosen colour, not the accent', () => {
+    const html = draw('links', { ...photos[1], socials: 'glyphs' }, false, {
+      ...data,
+      socials: toCardData(
+        { odinId: 'frodo.dotyou.cloud', socials: [{ type: 'twitter', username: 'frodo' }] },
+        () => undefined
+      ).socials,
+    });
+    expect(html).toContain('text-[color:var(--card-socials)]');
   });
 });

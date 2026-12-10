@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { Backdrop, BackgroundId, CardDesign } from '../CardDesign';
 import type { CardData } from '../useCardData';
 import { CardImg } from './CardImg';
-import { contrast, flatten, parseColour, type Rgb } from '../colour';
+import { DIM, opacityOf, STRENGTH } from './backdrop';
 
 const W = 100;
 const H = 160;
@@ -192,29 +192,9 @@ const SHAPES: Partial<Record<BackgroundId, ReactNode>> = {
   ),
 };
 
-const MAX_OPACITY = 0.06;
-// Subtle keeps text at AA over the pattern; medium and bold trade some of that for line art the owner asked for
-const STRENGTH: Record<string, number | undefined> = { medium: 0.16, bold: 0.4 };
-const AA = 4.5;
-
-// Strongest pattern opacity under which ink and muted text keep AA over it (when they pass AA bare).
-const patternOpacity = ({ palette }: CardDesign) => {
-  const ground = parseColour(palette.ground).slice(0, 3) as Rgb;
-  const accent = flatten(palette.accent, ground);
-  const text = [palette.ink, palette.muted].filter(
-    (t) => contrast(flatten(t, ground), ground) >= AA
-  );
-  const passes = (op: number) => {
-    const under = ground.map((g, i) => g * (1 - op) + accent[i] * op) as Rgb;
-    return text.every((t) => contrast(flatten(t, under), under) >= AA);
-  };
-  let op = MAX_OPACITY;
-  while (op > 0 && !passes(op)) op = Math.round((op - 0.0005) * 10000) / 10000;
-  return Math.max(op, 0);
-};
-
 const LAYER = 'pointer-events-none absolute inset-0 -z-10 overflow-hidden';
-const DIM = { light: 0.25, medium: 0.45, strong: 0.65 };
+// Medium and bold fade out behind the header, so the name and bio read over them
+const HEADER_FADE = 'linear-gradient(to bottom, transparent 300px, #000 440px)';
 const LINEAR = { down: 'to bottom', diagonal: '135deg', across: 'to right' };
 
 const gradient = ({ from, to, direction }: Extract<Backdrop, { kind: 'gradient' }>) =>
@@ -242,14 +222,17 @@ export const CardBackground = ({ design, data }: { design: CardDesign; data?: Ca
   if (design.backdrop) return <BackdropLayer backdrop={design.backdrop} data={data} />;
   const shapes = design.background ? SHAPES[design.background] : undefined;
   if (!shapes) return null;
-  const opacity = STRENGTH[design.patternStrength ?? 'subtle'] ?? patternOpacity(design);
+  const opacity = opacityOf(design);
+  const fade = STRENGTH[design.patternStrength ?? 'subtle'] !== undefined;
   return (
     <svg
       aria-hidden
       viewBox={`0 0 ${W} ${H}`}
       preserveAspectRatio="xMidYMid slice"
       className="pointer-events-none absolute inset-0 -z-10 h-full w-full text-[color:var(--card-accent)]"
-      style={{ opacity }}
+      style={
+        fade ? { opacity, maskImage: HEADER_FADE, WebkitMaskImage: HEADER_FADE } : { opacity }
+      }
     >
       {shapes}
     </svg>

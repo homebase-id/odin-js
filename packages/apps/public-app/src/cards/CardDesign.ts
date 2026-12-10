@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { CardData } from './useCardData';
+import { socialsVars } from './parts/backdrop';
 
 export type FontId =
   | 'montserrat'
@@ -185,9 +186,11 @@ const buttonVars = (buttons: CardButtons = {}, ground: string) => ({
   ...(buttons.shadow ? { '--card-button-shadow': SHADOWS[buttons.shadow] } : {}),
 });
 
-export const cardVars = ({ palette, type, buttons }: CardDesign) =>
-  ({
+export const cardVars = (design: CardDesign) => {
+  const { palette, type, buttons } = design;
+  return {
     ...buttonVars(buttons, palette.ground),
+    ...socialsVars(design),
     '--card-ground': palette.ground,
     '--card-ink': palette.ink,
     '--card-muted': palette.muted,
@@ -200,7 +203,8 @@ export const cardVars = ({ palette, type, buttons }: CardDesign) =>
     backgroundColor: palette.ground,
     color: palette.ink,
     fontFamily: FONT_STACKS[type.text],
-  }) as CSSProperties;
+  } as CSSProperties;
+};
 
 // The one keyboard focus ring every card link and button draws
 export const CARD_FOCUS =
