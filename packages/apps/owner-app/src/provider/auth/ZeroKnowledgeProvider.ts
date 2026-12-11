@@ -2,6 +2,7 @@ import {
   DotYouClient,
   TargetDrive,
   ZeroKnowledgeSharingModel,
+  getDrives,
   getDrivesByType,
   getKnownOdinErrorMessages,
 } from '@homebase-id/js-lib/core';
@@ -517,9 +518,11 @@ type SealedAppKeyForSignIn =
   | { clientId: string; sealed: string; locked: string }
   | { clientId: string; error: unknown };
 
-/** Whether a drive is already zero knowledge (Private or Selective Share). */
-export const isDriveZeroKnowledge = async (dotYouClient: DotYouClient, drive: TargetDrive) =>
-  !!(await getOwnDrive(dotYouClient, drive))?.zkMasterKeyEncryptedStorageKey;
+/** Whether the drive with `alias` is already zero knowledge (Private or Selective Share). */
+export const isDriveZeroKnowledge = async (dotYouClient: DotYouClient, alias: string) =>
+  !!(await getDrives(dotYouClient, { pageNumber: 1, pageSize: 1000 })).results.find((drive) =>
+    stringGuidsEqual(drive.targetDriveInfo.alias, alias)
+  )?.zkMasterKeyEncryptedStorageKey;
 
 /** The password the owner typed doesn't open the zero-knowledge master key. */
 export class WrongPasswordError extends Error {
@@ -549,10 +552,13 @@ export const openZkMasterKeyWithPassword = async (dotYouClient: DotYouClient, pa
   return masterKey;
 };
 
-/** An existing drive an app asks to upgrade to zero knowledge, and the model it asks for. */
+/**
+ * An existing drive an app asks to upgrade to zero knowledge, by its alias, and the model it asks for. `name`: what the
+ * page calls it, for a drive apps commonly ask about (ZK_DRIVE_NAMES); any other is "this drive".
+ */
 export interface DriveUpgrade {
-  drive: TargetDrive;
-  name: string;
+  alias: string;
+  name?: string;
   sharingModel: ZeroKnowledgeSharingModel;
 }
 
@@ -566,14 +572,14 @@ export interface DriveUpgrade {
 export const makeDriveZeroKnowledge = async (
   dotYouClient: DotYouClient,
   password: string,
-  { drive, name, sharingModel }: DriveUpgrade
+  { alias, name, sharingModel }: DriveUpgrade
 ) => {
-  const driveId = formatGuidId(drive.alias); // the server reads a Guid from JSON only with dashes
+  const driveId = formatGuidId(alias); // the server reads a Guid from JSON only with dashes
   const client = dotYouClient.createAxiosClient();
   const failed = (error: unknown) => {
     console.warn(error);
     throw new Error(
-      getKnownOdinErrorMessages(error) ?? t('{0} could not be made private', name)
+      getKnownOdinErrorMessages(error) ?? t('{0} could not be made private', name ?? t('this drive'))
     );
   };
 
@@ -610,9 +616,9 @@ export interface DeviceWithoutAppKey {
  */
 export const getDevicesWithoutAppKey = async (
   dotYouClient: DotYouClient,
-  drive: TargetDrive
+  alias: string
 ): Promise<DeviceWithoutAppKey[]> => {
-  const apps = appsGrantedDrive(await getZkAppKeys(dotYouClient), drive.alias);
+  const apps = appsGrantedDrive(await getZkAppKeys(dotYouClient), alias);
   const devices = await Promise.all(
     apps.map(async (app) =>
       (await GetAppClients(dotYouClient, app.appId))

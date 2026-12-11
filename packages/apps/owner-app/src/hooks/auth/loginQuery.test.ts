@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+import { DRIVE_PARAM, MODEL_PARAM, REDEAL_DRIVE_PRIVATE, REDEAL_PARAM, driveUpgradeOf } from './loginQuery';
+import { LOCATION_DRIVE } from '../../provider/app/wellKnownDrives';
+
+const upgradeLogin = (drive: string | null, model: string | null) => {
+  const params = new URLSearchParams({ [REDEAL_PARAM]: REDEAL_DRIVE_PRIVATE });
+  if (drive !== null) params.set(DRIVE_PARAM, drive);
+  if (model !== null) params.set(MODEL_PARAM, model);
+  return params;
+};
+
+describe('driveUpgradeOf: the request wins', () => {
+  it('upgrades the Location drive, named', () => {
+    expect(driveUpgradeOf(upgradeLogin(LOCATION_DRIVE.alias, 'selectiveShare'))).toEqual({
+      alias: LOCATION_DRIVE.alias,
+      name: 'Location',
+      sharingModel: 'selectiveShare',
+    });
+  });
+
+  it('upgrades any drive an app names, without or with dashes', () => {
+    for (const alias of ['0123456789abcdef0123456789abcdef', '01234567-89ab-cdef-0123-456789abcdef']) {
+      const upgrade = driveUpgradeOf(upgradeLogin(alias, 'private'));
+      expect(upgrade?.alias).toBe(alias);
+      expect(upgrade?.sharingModel).toBe('private');
+      expect(upgrade?.name).toBeUndefined(); // the page calls it "this drive"
+    }
+  });
+
+  it('refuses a request without a drive alias or a zero-knowledge model', () => {
+    expect(driveUpgradeOf(upgradeLogin(null, 'private'))).toBeUndefined();
+    expect(driveUpgradeOf(upgradeLogin('not-a-drive', 'private'))).toBeUndefined();
+    expect(driveUpgradeOf(upgradeLogin(LOCATION_DRIVE.alias, null))).toBeUndefined();
+    expect(driveUpgradeOf(upgradeLogin(LOCATION_DRIVE.alias, 'collaborative'))).toBeUndefined();
+  });
+});

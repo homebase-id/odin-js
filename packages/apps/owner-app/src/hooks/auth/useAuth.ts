@@ -8,17 +8,15 @@ import {
   resetPassword as resetOwnerPassword,
   changePassword as setNewOwnerPassword, canUseAutoRecovery,
 } from '../../provider/auth/AuthenticationProvider';
-import { stringGuidsEqual, uint8ArrayToBase64 } from '@homebase-id/js-lib/helpers';
-import { ApiType, isZeroKnowledgeSharingModel } from '@homebase-id/js-lib/core';
+import { uint8ArrayToBase64 } from '@homebase-id/js-lib/helpers';
+import { ApiType } from '@homebase-id/js-lib/core';
 import {
   DeviceWithoutAppKey,
-  DriveUpgrade,
   ensureZeroKnowledgeKeys,
   getDevicesWithoutAppKey,
   isDriveZeroKnowledge,
   makeDriveZeroKnowledge,
 } from '../../provider/auth/ZeroKnowledgeProvider';
-import { VAULT_DRIVE, ZK_UPGRADABLE_DRIVES } from '../../provider/app/wellKnownDrives';
 import {
   HOME_SHARED_SECRET,
   OwnerClient,
@@ -43,48 +41,10 @@ export const SHAMIR_RECOVERY_PATH = '/owner/shamir-account-recovery';
 
 
 export const RETURN_URL_PARAM = 'returnUrl';
-/**
- * Set by the server's verify link after a recovery email change (odin-core
- * SecurityVerificationController.VerifyRecoveryEmail): the login deals the recovery again.
- */
-export const REDEAL_PARAM = 'redeal';
 export const HOME_PATH = '/owner';
-
-/**
- * Why the login was asked for again (REDEAL_PARAM): '1' after a recovery email change; 'app-key' for an app's
- * sign-in; 'drive-private' when an app sends the owner to upgrade one of its drives to zero knowledge
- * (`drive=<alias>&model=<private|selectiveShare>`), which needs the password; 'vault-private', the Vault app's
- * older form of it, makes Vault Private.
- */
-export const REDEAL_APP_KEY = 'app-key';
-export const REDEAL_VAULT_PRIVATE = 'vault-private';
-export const REDEAL_DRIVE_PRIVATE = 'drive-private';
-const REDEAL_REASONS = ['1', REDEAL_APP_KEY, REDEAL_VAULT_PRIVATE, REDEAL_DRIVE_PRIVATE] as const;
-export type RedealReason = (typeof REDEAL_REASONS)[number];
-export const DRIVE_PARAM = 'drive';
-export const MODEL_PARAM = 'model';
-
-/** The reason the login page was asked for again, when the query names a known one. */
-export const redealReasonOf = (params: URLSearchParams): RedealReason | undefined =>
-  REDEAL_REASONS.find((reason) => reason === params.get(REDEAL_PARAM));
-
-/**
- * The drive an upgrade login asks to make zero knowledge, and as what: one of the drives that upgrade this way
- * (ZK_UPGRADABLE_DRIVES). Undefined for any other login, and for a request naming another drive or model, which the
- * page refuses rather than guessing.
- */
-export const driveUpgradeOf = (params: URLSearchParams): DriveUpgrade | undefined => {
-  const reason = redealReasonOf(params);
-  const [alias, model] =
-    reason === REDEAL_VAULT_PRIVATE
-      ? [VAULT_DRIVE.alias, 'private']
-      : reason === REDEAL_DRIVE_PRIVATE
-        ? [params.get(DRIVE_PARAM), params.get(MODEL_PARAM)]
-        : [];
-  const upgradable = ZK_UPGRADABLE_DRIVES.find((d) => stringGuidsEqual(d.drive.alias, alias ?? ''));
-  if (!upgradable || !isZeroKnowledgeSharingModel(model)) return undefined;
-  return { ...upgradable, sharingModel: model };
-};
+// The login's query: why it was asked for again, and the drive an upgrade login makes private
+export * from './loginQuery';
+import { REDEAL_APP_KEY, REDEAL_PARAM, driveUpgradeOf, redealReasonOf } from './loginQuery';
 
 /**
  * The login page, coming back to `returnUrl` after login when there is one. `redeal`: shown even to an
@@ -253,10 +213,10 @@ export const useAuth = () => {
     // limit. A failure throws, so the page shows it; the owner is logged in by now and can enter the password again.
     if (driveUpgrade) {
       await keys.catch(() => undefined);
-      if (!(await isDriveZeroKnowledge(ownerClient, driveUpgrade.drive))) {
+      if (!(await isDriveZeroKnowledge(ownerClient, driveUpgrade.alias))) {
         // A warning, not a block: devices that would see the drive empty until they sign in again (plan 4.3). A list
         // that can't be read warns about nothing.
-        const devices = await getDevicesWithoutAppKey(ownerClient, driveUpgrade.drive).catch(
+        const devices = await getDevicesWithoutAppKey(ownerClient, driveUpgrade.alias).catch(
           (error) => {
             console.warn('The devices without their app key could not be listed', error);
             return [];
