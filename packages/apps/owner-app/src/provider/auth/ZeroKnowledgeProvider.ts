@@ -2,6 +2,7 @@ import {
   DotYouClient,
   TargetDrive,
   ZeroKnowledgeSharingModel,
+  getDrives,
   getDrivesByType,
   getKnownOdinErrorMessages,
 } from '@homebase-id/js-lib/core';
@@ -517,9 +518,15 @@ type SealedAppKeyForSignIn =
   | { clientId: string; sealed: string; locked: string }
   | { clientId: string; error: unknown };
 
-/** Whether a drive is already zero knowledge (Private or Selective Share). */
-export const isDriveZeroKnowledge = async (dotYouClient: DotYouClient, drive: TargetDrive) =>
-  !!(await getOwnDrive(dotYouClient, drive))?.zkMasterKeyEncryptedStorageKey;
+// By alias alone: an upgrade link names no type
+export const getOwnDriveByAlias = async (dotYouClient: DotYouClient, alias: string) => {
+  // By the page count: js-lib leaves the transient drive out of a page, so a full page can look short
+  for (let pageNumber = 1; ; pageNumber++) {
+    const { results, totalPages } = await getDrives(dotYouClient, { pageNumber, pageSize: 1000 });
+    const drive = results.find((d) => stringGuidsEqual(d.targetDriveInfo.alias, alias));
+    if (drive || pageNumber >= totalPages) return drive;
+  }
+};
 
 /** The password the owner typed doesn't open the zero-knowledge master key. */
 export class WrongPasswordError extends Error {
@@ -549,12 +556,14 @@ export const openZkMasterKeyWithPassword = async (dotYouClient: DotYouClient, pa
   return masterKey;
 };
 
-/** An existing drive an app asks to upgrade to zero knowledge, and the model it asks for. */
 export interface DriveUpgrade {
-  drive: TargetDrive;
-  name: string;
+  alias: string;
+  name?: string;
   sharingModel: ZeroKnowledgeSharingModel;
+  ticket?: string;
 }
+
+export const driveUpgradeName = (upgrade: DriveUpgrade) => upgrade.name || t('this drive');
 
 /**
  * Upgrades a drive that already exists to zero knowledge, keeping its key (odin-core
@@ -566,14 +575,15 @@ export interface DriveUpgrade {
 export const makeDriveZeroKnowledge = async (
   dotYouClient: DotYouClient,
   password: string,
-  { drive, name, sharingModel }: DriveUpgrade
+  upgrade: DriveUpgrade
 ) => {
-  const driveId = formatGuidId(drive.alias); // the server reads a Guid from JSON only with dashes
+  const { alias, sharingModel } = upgrade;
+  const driveId = formatGuidId(alias); // the server reads a Guid from JSON only with dashes
   const client = dotYouClient.createAxiosClient();
   const failed = (error: unknown) => {
     console.warn(error);
     throw new Error(
-      getKnownOdinErrorMessages(error) ?? t('{0} could not be made private', name)
+      getKnownOdinErrorMessages(error) ?? t('{0} could not be made private', driveUpgradeName(upgrade))
     );
   };
 
@@ -584,7 +594,9 @@ export const makeDriveZeroKnowledge = async (
 
   const [driveKey, apps] = await Promise.all([
     client
-      .get<{ storageKey64: string }>(`/security/zk/drives/${driveId}/key-for-conversion`)
+      .get<{ storageKey64: string }>(`/security/zk/drives/${driveId}/key-for-conversion`, {
+        params: { ticket: upgrade.ticket },
+      })
       .then((response) => base64ToUint8Array(response.data.storageKey64)),
     getZkAppKeys(dotYouClient),
   ]).catch(failed);
@@ -595,8 +607,16 @@ export const makeDriveZeroKnowledge = async (
     masterKey,
     apps
   ).catch(failed);
-  await client.post('/security/zk/convert-drive', { ...request, sharingModel }).catch(failed);
+  await client
+    .post('/security/zk/convert-drive', { ...request, sharingModel, ticket: upgrade.ticket })
+    .catch(failed);
 };
+
+export interface UpgradeConfirm {
+  devices: DeviceWithoutAppKey[];
+  losesAnonymousReads: boolean;
+  losesFollowers: boolean;
+}
 
 export interface DeviceWithoutAppKey {
   appSlug: string;
@@ -610,9 +630,9 @@ export interface DeviceWithoutAppKey {
  */
 export const getDevicesWithoutAppKey = async (
   dotYouClient: DotYouClient,
-  drive: TargetDrive
+  alias: string
 ): Promise<DeviceWithoutAppKey[]> => {
-  const apps = appsGrantedDrive(await getZkAppKeys(dotYouClient), drive.alias);
+  const apps = appsGrantedDrive(await getZkAppKeys(dotYouClient), alias);
   const devices = await Promise.all(
     apps.map(async (app) =>
       (await GetAppClients(dotYouClient, app.appId))
