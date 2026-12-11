@@ -38,6 +38,9 @@ export const driveUpgradeOf = (params: URLSearchParams): DriveUpgrade | undefine
         : [];
   if (!alias || !isAGuidId(alias) || !isZeroKnowledgeSharingModel(model)) return undefined;
   const name = ZK_DRIVE_NAMES.find((d) => stringGuidsEqual(d.alias, alias))?.name;
-  const ticket = params.get(TICKET_PARAM);
-  return { alias, name, sharingModel: model, ticket: ticket && isAGuidId(ticket) ? ticket : undefined };
+  const param = params.get(TICKET_PARAM);
+  const ticket = param && isAGuidId(param) ? param : undefined;
+  // Without a ticket the server converts only these: refused here, before the owner confirms one it won't
+  if (!ticket && !name) return undefined;
+  return { alias, name, sharingModel: model, ticket };
 };

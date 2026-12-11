@@ -18,22 +18,25 @@ describe('driveUpgradeOf: the request wins', () => {
     });
   });
 
-  it('upgrades any drive an app names, without or with dashes', () => {
+  it("upgrades any drive an app names with its ticket, without or with dashes", () => {
     for (const alias of ['0123456789abcdef0123456789abcdef', '01234567-89ab-cdef-0123-456789abcdef']) {
-      const upgrade = driveUpgradeOf(upgradeLogin(alias, 'private'));
+      const params = upgradeLogin(alias, 'private');
+      params.set(TICKET_PARAM, 'fedcba9876543210fedcba9876543210');
+      const upgrade = driveUpgradeOf(params);
       expect(upgrade?.alias).toBe(alias);
       expect(upgrade?.sharingModel).toBe('private');
       expect(upgrade?.name).toBeUndefined(); // the page calls it "this drive"
     }
   });
 
-  it("carries the ticket the drive's own app got, and drops one that isn't a ticket", () => {
+  it("carries the ticket the drive's own app got; without one, only a built-in private drive", () => {
     const ticket = '0123456789abcdef0123456789abcdef';
     const params = upgradeLogin('11111111111111111111111111111111', 'private');
     params.set(TICKET_PARAM, ticket);
     expect(driveUpgradeOf(params)?.ticket).toBe(ticket);
     params.set(TICKET_PARAM, 'not-a-ticket');
-    expect(driveUpgradeOf(params)?.ticket).toBeUndefined();
+    expect(driveUpgradeOf(params)).toBeUndefined();
+    expect(driveUpgradeOf(upgradeLogin(LOCATION_DRIVE.alias, 'selectiveShare'))?.ticket).toBeUndefined();
   });
 
   it("makes Vault private for the Vault app's older link", () => {

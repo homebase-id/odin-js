@@ -520,11 +520,11 @@ type SealedAppKeyForSignIn =
 
 // By alias alone: an upgrade link names no type
 export const getOwnDriveByAlias = async (dotYouClient: DotYouClient, alias: string) => {
-  const pageSize = 1000;
+  // By the page count: js-lib leaves the transient drive out of a page, so a full page can look short
   for (let pageNumber = 1; ; pageNumber++) {
-    const { results } = await getDrives(dotYouClient, { pageNumber, pageSize });
+    const { results, totalPages } = await getDrives(dotYouClient, { pageNumber, pageSize: 1000 });
     const drive = results.find((d) => stringGuidsEqual(d.targetDriveInfo.alias, alias));
-    if (drive || results.length < pageSize) return drive;
+    if (drive || pageNumber >= totalPages) return drive;
   }
 };
 
