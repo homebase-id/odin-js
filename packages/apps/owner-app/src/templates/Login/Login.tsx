@@ -1,16 +1,14 @@
 import { FormEventHandler, useEffect, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
+import { RETURN_URL_PARAM, useAuth, useValidateAuthorization } from '../../hooks/auth/useAuth';
 import {
   REDEAL_APP_KEY,
   REDEAL_DRIVE_PRIVATE,
   REDEAL_VAULT_PRIVATE,
-  RETURN_URL_PARAM,
   RedealReason,
   redealReasonOf,
-  useAuth,
-  useValidateAuthorization,
-} from '../../hooks/auth/useAuth';
-import { DeviceWithoutAppKey, DriveUpgrade } from '../../provider/auth/ZeroKnowledgeProvider';
+} from '../../hooks/auth/loginQuery';
+import { DeviceWithoutAppKey, DriveUpgrade, driveUpgradeName } from '../../provider/auth/ZeroKnowledgeProvider';
 import { sharingModelLabel } from '../../components/Drives/SharingModelLabel/sharingModelLabel';
 import { useVerifyToken } from '../../hooks/auth/useVerifyToken';
 import { MinimalLayout } from '../../components/ui/Layout/Layout';
@@ -40,7 +38,7 @@ const REDEAL_MESSAGES: Record<RedealReason, string> = {
 
 /** The drive an upgrade names, and the model it makes it in the console's words: "Private (zero knowledge)", say. */
 const upgradeArgs = (upgrade: DriveUpgrade) => [
-  upgrade.name ?? t('this drive'),
+  driveUpgradeName(upgrade),
   sharingModelLabel(upgrade.sharingModel) ?? '',
 ];
 
@@ -80,7 +78,7 @@ const DevicesWithoutAppKeyWarning = ({
       <ErrorNotification error={error} />
       <div className="mb-4 rounded-md border border-warning bg-warning-container p-3 text-sm text-warning-container-contrast">
         <p className="mb-1">
-          {t('These devices will see {0} as empty until they sign in again:', upgradeArgs(upgrade)[0])}
+          {t('These devices will see {0} as empty until they sign in again:', driveUpgradeName(upgrade))}
         </p>
         <ul className="list-disc pl-5">
           {devices.map((device, i) => (

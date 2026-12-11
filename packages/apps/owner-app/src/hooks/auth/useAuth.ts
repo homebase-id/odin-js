@@ -28,6 +28,7 @@ import {
   useDotYouClient,
 } from '@homebase-id/common-app';
 import { useQueryClient } from '@tanstack/react-query';
+import { REDEAL_APP_KEY, REDEAL_PARAM, driveUpgradeOf, redealReasonOf } from './loginQuery';
 import { forgetRecoveryKey } from '../../provider/auth/SecurityRecoveryProvider';
 
 const ZERO_KNOWLEDGE_KEYS_TIMEOUT_MS = 10_000;
@@ -42,10 +43,6 @@ export const SHAMIR_RECOVERY_PATH = '/owner/shamir-account-recovery';
 
 export const RETURN_URL_PARAM = 'returnUrl';
 export const HOME_PATH = '/owner';
-// The login's query: why it was asked for again, and the drive an upgrade login makes private
-export * from './loginQuery';
-import { REDEAL_APP_KEY, REDEAL_PARAM, driveUpgradeOf, redealReasonOf } from './loginQuery';
-
 /**
  * The login page, coming back to `returnUrl` after login when there is one. `redeal`: shown even to an
  * owner who is logged in (REDEAL_PARAM).

@@ -1,5 +1,5 @@
 import { isZeroKnowledgeSharingModel } from '@homebase-id/js-lib/core';
-import { stringGuidsEqual } from '@homebase-id/js-lib/helpers';
+import { isAGuidId, stringGuidsEqual } from '@homebase-id/js-lib/helpers';
 import { VAULT_DRIVE, ZK_DRIVE_NAMES } from '../../provider/app/wellKnownDrives';
 import type { DriveUpgrade } from '../../provider/auth/ZeroKnowledgeProvider';
 
@@ -26,10 +26,6 @@ export const MODEL_PARAM = 'model';
 export const redealReasonOf = (params: URLSearchParams): RedealReason | undefined =>
   REDEAL_REASONS.find((reason) => reason === params.get(REDEAL_PARAM));
 
-// A drive's alias, with or without dashes
-const isDriveAlias = (alias: string | null | undefined): alias is string =>
-  !!alias && /^[0-9a-f]{32}$/i.test(alias.replace(/-/g, '')) && (alias.length === 32 || alias.length === 36);
-
 /**
  * The drive an upgrade login asks to make zero knowledge, and as what: whichever drive the app names, as the request
  * wins (odin-core converts any drive it is asked to). Undefined for any other login, and for a request without a
@@ -43,7 +39,7 @@ export const driveUpgradeOf = (params: URLSearchParams): DriveUpgrade | undefine
       : reason === REDEAL_DRIVE_PRIVATE
         ? [params.get(DRIVE_PARAM), params.get(MODEL_PARAM)]
         : [];
-  if (!isDriveAlias(alias) || !isZeroKnowledgeSharingModel(model)) return undefined;
-  const name = ZK_DRIVE_NAMES.find((d) => stringGuidsEqual(d.drive.alias, alias))?.name;
+  if (!alias || !isAGuidId(alias) || !isZeroKnowledgeSharingModel(model)) return undefined;
+  const name = ZK_DRIVE_NAMES.find((d) => stringGuidsEqual(d.alias, alias))?.name;
   return { alias, name, sharingModel: model };
 };

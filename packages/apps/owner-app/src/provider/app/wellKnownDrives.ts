@@ -33,13 +33,13 @@ export const LOCATION_DRIVE: TargetDrive = {
 
 /**
  * What the upgrade login calls the drives apps commonly ask to make private: a label only. Any drive an app asks for is
- * upgraded, as the server converts any drive it is asked to (the request wins); one not named here is "this drive".
+ * upgraded, as the server converts any drive it is asked to (the request wins).
  */
-export const ZK_DRIVE_NAMES: { drive: TargetDrive; name: string }[] = [
-  { drive: VAULT_DRIVE, name: 'Vault' },
-  { drive: FILESYNC_DRIVE, name: 'Filesync' },
-  { drive: EMAIL_DRIVE, name: 'Email' },
-  { drive: LOCATION_DRIVE, name: 'Location' },
+export const ZK_DRIVE_NAMES: { alias: string; name: string }[] = [
+  { alias: VAULT_DRIVE.alias, name: 'Vault' },
+  { alias: FILESYNC_DRIVE.alias, name: 'Filesync' },
+  { alias: EMAIL_DRIVE.alias, name: 'Email' },
+  { alias: LOCATION_DRIVE.alias, name: 'Location' },
 ];
 
 /**
@@ -110,10 +110,7 @@ const WELL_KNOWN_DRIVE_OWNERS: { drive: TargetDrive; appId: string }[] = [
 
   // --- Location ---
   {
-    drive: {
-      alias: '2e191a14-8640-4ebc-b0c8-aaac913f6fa8',
-      type: '9dbc3bf5-ca24-4d7d-98ca-6933af0ad491',
-    },
+    drive: LOCATION_DRIVE,
     appId: '177d78f6-4084-45f3-b6d1-1f4735936fac',
   },
 

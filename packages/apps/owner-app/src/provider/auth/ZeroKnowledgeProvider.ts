@@ -3,7 +3,6 @@ import {
   TargetDrive,
   ZeroKnowledgeSharingModel,
   getDrives,
-  getDrivesByType,
   getKnownOdinErrorMessages,
 } from '@homebase-id/js-lib/core';
 import {
@@ -316,13 +315,14 @@ export const dealAutomatedRecovery = async (dotYouClient: DotYouClient, masterKe
 };
 
 /** One of this identity's drives, with its zero-knowledge keys (owner only). */
-const getOwnDrive = async (dotYouClient: DotYouClient, target: TargetDrive) =>
-  (await getDrivesByType(dotYouClient, target.type, 1, 10)).results.find((drive) =>
-    stringGuidsEqual(drive.targetDriveInfo.alias, target.alias)
+/** The owner's drive with `alias`, whatever its type (owner only). */
+const getOwnDrive = async (dotYouClient: DotYouClient, alias: string) =>
+  (await getDrives(dotYouClient, { pageNumber: 1, pageSize: 1000 })).results.find((drive) =>
+    stringGuidsEqual(drive.targetDriveInfo.alias, alias)
   );
 
 /** This identity's Shard Recovery drive, with its zero-knowledge keys (owner only). */
-export const getShardRecoveryDrive = (dotYouClient: DotYouClient) => getOwnDrive(dotYouClient, SHARD_RECOVERY_DRIVE);
+export const getShardRecoveryDrive = (dotYouClient: DotYouClient) => getOwnDrive(dotYouClient, SHARD_RECOVERY_DRIVE.alias);
 
 const getShardRecoveryDriveKey = async (dotYouClient: DotYouClient) =>
   (await getShardRecoveryDrive(dotYouClient))?.zkMasterKeyEncryptedStorageKey;
@@ -520,9 +520,7 @@ type SealedAppKeyForSignIn =
 
 /** Whether the drive with `alias` is already zero knowledge (Private or Selective Share). */
 export const isDriveZeroKnowledge = async (dotYouClient: DotYouClient, alias: string) =>
-  !!(await getDrives(dotYouClient, { pageNumber: 1, pageSize: 1000 })).results.find((drive) =>
-    stringGuidsEqual(drive.targetDriveInfo.alias, alias)
-  )?.zkMasterKeyEncryptedStorageKey;
+  !!(await getOwnDrive(dotYouClient, alias))?.zkMasterKeyEncryptedStorageKey;
 
 /** The password the owner typed doesn't open the zero-knowledge master key. */
 export class WrongPasswordError extends Error {
@@ -554,13 +552,16 @@ export const openZkMasterKeyWithPassword = async (dotYouClient: DotYouClient, pa
 
 /**
  * An existing drive an app asks to upgrade to zero knowledge, by its alias, and the model it asks for. `name`: what the
- * page calls it, for a drive apps commonly ask about (ZK_DRIVE_NAMES); any other is "this drive".
+ * page calls it, for a drive apps commonly ask about (ZK_DRIVE_NAMES); see driveUpgradeName.
  */
 export interface DriveUpgrade {
   alias: string;
   name?: string;
   sharingModel: ZeroKnowledgeSharingModel;
 }
+
+/** What the page calls an upgrade's drive: its name when it has one, else "this drive". */
+export const driveUpgradeName = (upgrade: DriveUpgrade) => upgrade.name ?? t('this drive');
 
 /**
  * Upgrades a drive that already exists to zero knowledge, keeping its key (odin-core
@@ -572,14 +573,15 @@ export interface DriveUpgrade {
 export const makeDriveZeroKnowledge = async (
   dotYouClient: DotYouClient,
   password: string,
-  { alias, name, sharingModel }: DriveUpgrade
+  upgrade: DriveUpgrade
 ) => {
+  const { alias, sharingModel } = upgrade;
   const driveId = formatGuidId(alias); // the server reads a Guid from JSON only with dashes
   const client = dotYouClient.createAxiosClient();
   const failed = (error: unknown) => {
     console.warn(error);
     throw new Error(
-      getKnownOdinErrorMessages(error) ?? t('{0} could not be made private', name ?? t('this drive'))
+      getKnownOdinErrorMessages(error) ?? t('{0} could not be made private', driveUpgradeName(upgrade))
     );
   };
 
