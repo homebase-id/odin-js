@@ -40,7 +40,7 @@ const REDEAL_MESSAGES: Record<RedealReason, string> = {
 
 /** The drive an upgrade names, and the model it makes it in the console's words: "Private (zero knowledge)", say. */
 const upgradeArgs = (upgrade: DriveUpgrade) => [
-  upgrade.name,
+  upgrade.name ?? t('this drive'),
   sharingModelLabel(upgrade.sharingModel) ?? '',
 ];
 
@@ -80,7 +80,7 @@ const DevicesWithoutAppKeyWarning = ({
       <ErrorNotification error={error} />
       <div className="mb-4 rounded-md border border-warning bg-warning-container p-3 text-sm text-warning-container-contrast">
         <p className="mb-1">
-          {t('These devices will see {0} as empty until they sign in again:', upgrade.name)}
+          {t('These devices will see {0} as empty until they sign in again:', upgradeArgs(upgrade)[0])}
         </p>
         <ul className="list-disc pl-5">
           {devices.map((device, i) => (

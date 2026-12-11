@@ -25,14 +25,21 @@ export const EMAIL_DRIVE: TargetDrive = {
   type: '37e3480a4cd74a41a421ed49866bf07e',
 };
 
+/** odin-core `LocationApp.LocationDrive`: the Location app's drive. */
+export const LOCATION_DRIVE: TargetDrive = {
+  alias: '2e191a14-8640-4ebc-b0c8-aaac913f6fa8',
+  type: '9dbc3bf5-ca24-4d7d-98ca-6933af0ad491',
+};
+
 /**
- * The drives that existed before they could be made zero knowledge and are upgraded keeping their key, for now:
- * odin-core `ZkDriveConversionService.ConvertibleDrives`. A new drive is created zero knowledge instead.
+ * What the upgrade login calls the drives apps commonly ask to make private: a label only. Any drive an app asks for is
+ * upgraded, as the server converts any drive it is asked to (the request wins); one not named here is "this drive".
  */
-export const ZK_UPGRADABLE_DRIVES: { drive: TargetDrive; name: string }[] = [
+export const ZK_DRIVE_NAMES: { drive: TargetDrive; name: string }[] = [
   { drive: VAULT_DRIVE, name: 'Vault' },
   { drive: FILESYNC_DRIVE, name: 'Filesync' },
   { drive: EMAIL_DRIVE, name: 'Email' },
+  { drive: LOCATION_DRIVE, name: 'Location' },
 ];
 
 /**
