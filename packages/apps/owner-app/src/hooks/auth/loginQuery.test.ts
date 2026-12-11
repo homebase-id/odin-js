@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DRIVE_PARAM, MODEL_PARAM, REDEAL_DRIVE_PRIVATE, REDEAL_PARAM, driveUpgradeOf } from './loginQuery';
-import { LOCATION_DRIVE } from '../../provider/app/wellKnownDrives';
+import { DRIVE_PARAM, MODEL_PARAM, REDEAL_DRIVE_PRIVATE, REDEAL_PARAM, REDEAL_VAULT_PRIVATE, driveUpgradeOf } from './loginQuery';
+import { LOCATION_DRIVE, VAULT_DRIVE } from '../../provider/app/wellKnownDrives';
 
 const upgradeLogin = (drive: string | null, model: string | null) => {
   const params = new URLSearchParams({ [REDEAL_PARAM]: REDEAL_DRIVE_PRIVATE });
@@ -25,6 +25,11 @@ describe('driveUpgradeOf: the request wins', () => {
       expect(upgrade?.sharingModel).toBe('private');
       expect(upgrade?.name).toBeUndefined(); // the page calls it "this drive"
     }
+  });
+
+  it("makes Vault private for the Vault app's older link", () => {
+    const params = new URLSearchParams({ [REDEAL_PARAM]: REDEAL_VAULT_PRIVATE });
+    expect(driveUpgradeOf(params)).toEqual({ alias: VAULT_DRIVE.alias, name: 'Vault', sharingModel: 'private' });
   });
 
   it('refuses a request without a drive alias or a zero-knowledge model', () => {

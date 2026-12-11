@@ -8,7 +8,7 @@ import {
   RedealReason,
   redealReasonOf,
 } from '../../hooks/auth/loginQuery';
-import { DeviceWithoutAppKey, DriveUpgrade, driveUpgradeName } from '../../provider/auth/ZeroKnowledgeProvider';
+import { DriveUpgrade, UpgradeConfirm, driveUpgradeName } from '../../provider/auth/ZeroKnowledgeProvider';
 import { sharingModelLabel } from '../../components/Drives/SharingModelLabel/sharingModelLabel';
 import { useVerifyToken } from '../../hooks/auth/useVerifyToken';
 import { MinimalLayout } from '../../components/ui/Layout/Layout';
@@ -45,18 +45,15 @@ const upgradeArgs = (upgrade: DriveUpgrade) => [
 /** The upgrade's button: "Make Filesync Selective Share (zero knowledge)". */
 const upgradeButtonLabel = (upgrade: DriveUpgrade) => t('Make {0} {1}', ...upgradeArgs(upgrade));
 
-/**
- * After the password: the devices that would see the drive as empty until they sign in again. A warning, not a
- * block (plan 4.3): the owner continues, or goes back without the upgrade.
- */
-const DevicesWithoutAppKeyWarning = ({
+// After the password: the drive by its own name, and what making it private costs; the owner continues or goes back
+const UpgradeConfirmStep = ({
   upgrade,
-  devices,
+  confirm,
   onContinue,
   onCancel,
 }: {
   upgrade: DriveUpgrade;
-  devices: DeviceWithoutAppKey[];
+  confirm: UpgradeConfirm;
   onContinue: () => Promise<void>;
   onCancel: () => void;
 }) => {
@@ -76,18 +73,26 @@ const DevicesWithoutAppKeyWarning = ({
   return (
     <>
       <ErrorNotification error={error} />
-      <div className="mb-4 rounded-md border border-warning bg-warning-container p-3 text-sm text-warning-container-contrast">
-        <p className="mb-1">
-          {t('These devices will see {0} as empty until they sign in again:', driveUpgradeName(upgrade))}
-        </p>
-        <ul className="list-disc pl-5">
-          {devices.map((device, i) => (
-            <li key={i}>
-              {device.friendlyName} ({device.appSlug})
-            </li>
-          ))}
-        </ul>
-      </div>
+      <p className="mb-4">{t('{0}? There is no way back.', upgradeButtonLabel(upgrade))}</p>
+      {confirm.losesPublicAccess ? (
+        <div className="mb-4 rounded-md border border-warning bg-warning-container p-3 text-sm text-warning-container-contrast">
+          {t('Anyone may read {0} now, and its followers get its posts. Once it is private, they no longer do.', driveUpgradeName(upgrade))}
+        </div>
+      ) : null}
+      {confirm.devices.length ? (
+        <div className="mb-4 rounded-md border border-warning bg-warning-container p-3 text-sm text-warning-container-contrast">
+          <p className="mb-1">
+            {t('These devices will see {0} as empty until they sign in again:', driveUpgradeName(upgrade))}
+          </p>
+          <ul className="list-disc pl-5">
+            {confirm.devices.map((device, i) => (
+              <li key={i}>
+                {device.friendlyName} ({device.appSlug})
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       <ActionButton
         className="mt-6 w-full px-5 py-3"
         type="primary"
@@ -119,7 +124,7 @@ const Login = () => {
   const {
     authenticate,
     driveUpgrade,
-    devicesWithoutAppKey,
+    upgradeConfirm,
     continueUpgrade,
     cancelUpgrade,
     setFirstPassword,
@@ -201,10 +206,10 @@ const Login = () => {
         <section className="body-font flex h-full pt-24">
           <div className="container m-auto h-full max-w-[35rem] p-5">
             <div className="">
-              {driveUpgrade && devicesWithoutAppKey?.length ? (
-                <DevicesWithoutAppKeyWarning
+              {driveUpgrade && upgradeConfirm ? (
+                <UpgradeConfirmStep
                   upgrade={driveUpgrade}
-                  devices={devicesWithoutAppKey}
+                  confirm={upgradeConfirm}
                   onContinue={continueUpgrade}
                   onCancel={cancelUpgrade}
                 />
@@ -259,6 +264,17 @@ const Login = () => {
                   >
                     {t('Forgot your password?')}
                   </Link>
+                  {/* Logged in, but the upgrade failed: back to the app without it */}
+                  {driveUpgrade && isAuthenticated && error ? (
+                    <ActionButton
+                      className="mt-3 w-full px-5 py-3"
+                      type="secondary"
+                      size="none"
+                      onClick={cancelUpgrade}
+                    >
+                      {t('Back without making it private')}
+                    </ActionButton>
+                  ) : null}
                 </form>
               )}
             </div>

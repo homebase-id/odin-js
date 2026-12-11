@@ -11,8 +11,8 @@ import {
 import { uint8ArrayToBase64 } from '@homebase-id/js-lib/helpers';
 import { ApiType } from '@homebase-id/js-lib/core';
 import {
-  DeviceWithoutAppKey,
   DriveUpgrade,
+  UpgradeConfirm,
   ensureZeroKnowledgeKeys,
   getDevicesWithoutAppKey,
   getOwnDriveByAlias,
@@ -164,10 +164,10 @@ export const useAuth = () => {
   const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const driveUpgrade = driveUpgradeOf(searchParams);
-  // The upgrade with the drive's own name, once the login has read the drive
+  // The drive's own name, read after the login, for a drive the link alone doesn't name
   const [namedUpgrade, setNamedUpgrade] = useState<DriveUpgrade>();
   // An upgrade waits after the login while devices would lose the drive: the owner reads which, then continues
-  const [devicesWithoutAppKey, setDevicesWithoutAppKey] = useState<DeviceWithoutAppKey[]>();
+  const [upgradeConfirm, setUpgradeConfirm] = useState<UpgradeConfirm>();
   // Kept only while the owner reads that warning: the upgrade still needs the password
   const pendingUpgrade = useRef<{ ownerClient: OwnerClient; password: string }>(undefined);
 
@@ -215,22 +215,23 @@ export const useAuth = () => {
     if (driveUpgrade) {
       await keys.catch(() => undefined);
       const drive = await getOwnDriveByAlias(ownerClient, driveUpgrade.alias);
-      // Refused before the password unlocks anything: a link may name any alias
+      // Refused before the drive's key is asked for: a link may name any alias
       if (!drive) throw new Error(t('This app asked to make a drive private that does not exist'));
-      const named = { ...driveUpgrade, name: drive.name };
+      const named = { ...driveUpgrade, name: driveUpgrade.name || drive.name };
       setNamedUpgrade(named);
       if (!drive.zkMasterKeyEncryptedStorageKey) {
-        // A warning, not a block: devices that would see the drive empty until they sign in again (plan 4.3). A list
-        // that can't be read warns about nothing.
+        // A list that can't be read warns about nothing
         const devices = await getDevicesWithoutAppKey(ownerClient, driveUpgrade.alias).catch(
           (error) => {
             console.warn('The devices without their app key could not be listed', error);
             return [];
           }
         );
-        if (devices.length) {
+        const losesPublicAccess = drive.allowAnonymousReads || !!drive.allowSubscriptions;
+        // The owner confirms by the drive's name when the link didn't name it, and reads what it costs (plan 4.3)
+        if (!driveUpgrade.name || devices.length || losesPublicAccess) {
           pendingUpgrade.current = { ownerClient, password };
-          setDevicesWithoutAppKey(devices);
+          setUpgradeConfirm({ devices, losesPublicAccess });
           return true;
         }
         await makeDriveZeroKnowledge(ownerClient, password, named);
@@ -276,7 +277,7 @@ export const useAuth = () => {
   return {
     authenticate,
     driveUpgrade: namedUpgrade ?? driveUpgrade,
-    devicesWithoutAppKey,
+    upgradeConfirm,
     continueUpgrade,
     cancelUpgrade,
     checkRedirectToReturn,

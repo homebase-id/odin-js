@@ -559,7 +559,7 @@ export interface DriveUpgrade {
   sharingModel: ZeroKnowledgeSharingModel;
 }
 
-export const driveUpgradeName = (upgrade: DriveUpgrade) => upgrade.name ?? t('this drive');
+export const driveUpgradeName = (upgrade: DriveUpgrade) => upgrade.name || t('this drive');
 
 /**
  * Upgrades a drive that already exists to zero knowledge, keeping its key (odin-core
@@ -603,6 +603,12 @@ export const makeDriveZeroKnowledge = async (
   ).catch(failed);
   await client.post('/security/zk/convert-drive', { ...request, sharingModel }).catch(failed);
 };
+
+// What the owner reads before an upgrade: the devices that will see the drive empty, and whether anyone may read it now
+export interface UpgradeConfirm {
+  devices: DeviceWithoutAppKey[];
+  losesPublicAccess: boolean;
+}
 
 export interface DeviceWithoutAppKey {
   appSlug: string;

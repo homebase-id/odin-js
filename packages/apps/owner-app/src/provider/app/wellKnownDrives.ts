@@ -25,7 +25,6 @@ export const EMAIL_DRIVE: TargetDrive = {
   type: '37e3480a4cd74a41a421ed49866bf07e',
 };
 
-/** odin-core `LocationApp.LocationDrive`: the Location app's drive. */
 export const LOCATION_DRIVE: TargetDrive = {
   alias: '2e191a14-8640-4ebc-b0c8-aaac913f6fa8',
   type: '9dbc3bf5-ca24-4d7d-98ca-6933af0ad491',
@@ -37,6 +36,7 @@ export const ZK_DRIVE_NAMES: { alias: string; name: string }[] = [
   { alias: FILESYNC_DRIVE.alias, name: 'Filesync' },
   { alias: EMAIL_DRIVE.alias, name: 'Email' },
   { alias: LOCATION_DRIVE.alias, name: 'Location' },
+  { alias: 'e3e5d4ed-462a-4fc0-835c-2d3722820be8', name: 'Photos' },
 ];
 
 /**
