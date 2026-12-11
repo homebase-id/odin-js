@@ -27,7 +27,7 @@ export const TICKET_PARAM = 'ticket';
 export const redealReasonOf = (params: URLSearchParams): RedealReason | undefined =>
   REDEAL_REASONS.find((reason) => reason === params.get(REDEAL_PARAM));
 
-// The server decides which drive converts: the one whose own app asked for this ticket, or without one a built-in drive
+// The server decides: the drive whose own app asked for the ticket, or without one only a built-in private drive
 export const driveUpgradeOf = (params: URLSearchParams): DriveUpgrade | undefined => {
   const reason = redealReasonOf(params);
   const [alias, model] =
@@ -39,5 +39,5 @@ export const driveUpgradeOf = (params: URLSearchParams): DriveUpgrade | undefine
   if (!alias || !isAGuidId(alias) || !isZeroKnowledgeSharingModel(model)) return undefined;
   const name = ZK_DRIVE_NAMES.find((d) => stringGuidsEqual(d.alias, alias))?.name;
   const ticket = params.get(TICKET_PARAM);
-  return { alias, name, sharingModel: model, ...(ticket && isAGuidId(ticket) ? { ticket } : {}) };
+  return { alias, name, sharingModel: model, ticket: ticket && isAGuidId(ticket) ? ticket : undefined };
 };

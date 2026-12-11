@@ -25,8 +25,8 @@ export const EMAIL_DRIVE: TargetDrive = {
   type: '37e3480a4cd74a41a421ed49866bf07e',
 };
 
-// odin-core PhotosApp.PhotosDrive, Homebase Photos' (not the older Photo app's drive below)
-export const PHOTOS_DRIVE: TargetDrive = {
+// Homebase Photos' (odin-core PhotosApp.PhotosDrive), not the older Photo app's drive below
+const PHOTOS_DRIVE: TargetDrive = {
   alias: 'e3e5d4ed-462a-4fc0-835c-2d3722820be8',
   type: '764a8e3a-13b9-46e1-b53f-092679dc9953',
 };

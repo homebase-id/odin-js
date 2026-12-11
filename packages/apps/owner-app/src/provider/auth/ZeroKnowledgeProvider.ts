@@ -556,7 +556,6 @@ export interface DriveUpgrade {
   alias: string;
   name?: string;
   sharingModel: ZeroKnowledgeSharingModel;
-  // The drive's own app asked for it with its token (odin-core app-drive-management/conversion-request)
   ticket?: string;
 }
 
@@ -592,7 +591,7 @@ export const makeDriveZeroKnowledge = async (
   const [driveKey, apps] = await Promise.all([
     client
       .get<{ storageKey64: string }>(`/security/zk/drives/${driveId}/key-for-conversion`, {
-        params: upgrade.ticket ? { ticket: upgrade.ticket } : undefined,
+        params: { ticket: upgrade.ticket },
       })
       .then((response) => base64ToUint8Array(response.data.storageKey64)),
     getZkAppKeys(dotYouClient),
