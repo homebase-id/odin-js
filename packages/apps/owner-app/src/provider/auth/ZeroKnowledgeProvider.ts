@@ -519,10 +519,14 @@ type SealedAppKeyForSignIn =
   | { clientId: string; error: unknown };
 
 // By alias alone: an upgrade link names no type
-export const getOwnDriveByAlias = async (dotYouClient: DotYouClient, alias: string) =>
-  (await getDrives(dotYouClient, { pageNumber: 1, pageSize: 1000 })).results.find((drive) =>
-    stringGuidsEqual(drive.targetDriveInfo.alias, alias)
-  );
+export const getOwnDriveByAlias = async (dotYouClient: DotYouClient, alias: string) => {
+  const pageSize = 1000;
+  for (let pageNumber = 1; ; pageNumber++) {
+    const { results } = await getDrives(dotYouClient, { pageNumber, pageSize });
+    const drive = results.find((d) => stringGuidsEqual(d.targetDriveInfo.alias, alias));
+    if (drive || results.length < pageSize) return drive;
+  }
+};
 
 /** The password the owner typed doesn't open the zero-knowledge master key. */
 export class WrongPasswordError extends Error {
