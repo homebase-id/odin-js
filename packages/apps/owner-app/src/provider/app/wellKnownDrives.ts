@@ -25,14 +25,24 @@ export const EMAIL_DRIVE: TargetDrive = {
   type: '37e3480a4cd74a41a421ed49866bf07e',
 };
 
-/**
- * The drives that existed before they could be made zero knowledge and are upgraded keeping their key, for now:
- * odin-core `ZkDriveConversionService.ConvertibleDrives`. A new drive is created zero knowledge instead.
- */
-export const ZK_UPGRADABLE_DRIVES: { drive: TargetDrive; name: string }[] = [
-  { drive: VAULT_DRIVE, name: 'Vault' },
-  { drive: FILESYNC_DRIVE, name: 'Filesync' },
-  { drive: EMAIL_DRIVE, name: 'Email' },
+// Homebase Photos' (odin-core PhotosApp.PhotosDrive), not the older Photo app's drive below
+const PHOTOS_DRIVE: TargetDrive = {
+  alias: 'e3e5d4ed-462a-4fc0-835c-2d3722820be8',
+  type: '764a8e3a-13b9-46e1-b53f-092679dc9953',
+};
+
+export const LOCATION_DRIVE: TargetDrive = {
+  alias: '2e191a14-8640-4ebc-b0c8-aaac913f6fa8',
+  type: '9dbc3bf5-ca24-4d7d-98ca-6933af0ad491',
+};
+
+// A label before the login only: any drive an app asks for is upgraded
+export const ZK_DRIVE_NAMES: { alias: string; name: string }[] = [
+  { alias: VAULT_DRIVE.alias, name: 'Vault' },
+  { alias: FILESYNC_DRIVE.alias, name: 'Filesync' },
+  { alias: EMAIL_DRIVE.alias, name: 'Email' },
+  { alias: LOCATION_DRIVE.alias, name: 'Location' },
+  { alias: PHOTOS_DRIVE.alias, name: 'Photos' },
 ];
 
 /**
@@ -103,10 +113,7 @@ const WELL_KNOWN_DRIVE_OWNERS: { drive: TargetDrive; appId: string }[] = [
 
   // --- Location ---
   {
-    drive: {
-      alias: '2e191a14-8640-4ebc-b0c8-aaac913f6fa8',
-      type: '9dbc3bf5-ca24-4d7d-98ca-6933af0ad491',
-    },
+    drive: LOCATION_DRIVE,
     appId: '177d78f6-4084-45f3-b6d1-1f4735936fac',
   },
 

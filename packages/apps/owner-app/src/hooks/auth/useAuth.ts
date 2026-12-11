@@ -8,17 +8,16 @@ import {
   resetPassword as resetOwnerPassword,
   changePassword as setNewOwnerPassword, canUseAutoRecovery,
 } from '../../provider/auth/AuthenticationProvider';
-import { stringGuidsEqual, uint8ArrayToBase64 } from '@homebase-id/js-lib/helpers';
-import { ApiType, isZeroKnowledgeSharingModel } from '@homebase-id/js-lib/core';
+import { uint8ArrayToBase64 } from '@homebase-id/js-lib/helpers';
+import { ApiType } from '@homebase-id/js-lib/core';
 import {
-  DeviceWithoutAppKey,
   DriveUpgrade,
+  UpgradeConfirm,
   ensureZeroKnowledgeKeys,
   getDevicesWithoutAppKey,
-  isDriveZeroKnowledge,
+  getOwnDriveByAlias,
   makeDriveZeroKnowledge,
 } from '../../provider/auth/ZeroKnowledgeProvider';
-import { VAULT_DRIVE, ZK_UPGRADABLE_DRIVES } from '../../provider/app/wellKnownDrives';
 import {
   HOME_SHARED_SECRET,
   OwnerClient,
@@ -27,9 +26,11 @@ import {
   STORAGE_IDENTITY_KEY,
   logoutOwnerAndAllApps,
   logoutPublicSession,
+  t,
   useDotYouClient,
 } from '@homebase-id/common-app';
 import { useQueryClient } from '@tanstack/react-query';
+import { REDEAL_APP_KEY, REDEAL_PARAM, driveUpgradeOf, redealReasonOf } from './loginQuery';
 import { forgetRecoveryKey } from '../../provider/auth/SecurityRecoveryProvider';
 
 const ZERO_KNOWLEDGE_KEYS_TIMEOUT_MS = 10_000;
@@ -43,49 +44,7 @@ export const SHAMIR_RECOVERY_PATH = '/owner/shamir-account-recovery';
 
 
 export const RETURN_URL_PARAM = 'returnUrl';
-/**
- * Set by the server's verify link after a recovery email change (odin-core
- * SecurityVerificationController.VerifyRecoveryEmail): the login deals the recovery again.
- */
-export const REDEAL_PARAM = 'redeal';
 export const HOME_PATH = '/owner';
-
-/**
- * Why the login was asked for again (REDEAL_PARAM): '1' after a recovery email change; 'app-key' for an app's
- * sign-in; 'drive-private' when an app sends the owner to upgrade one of its drives to zero knowledge
- * (`drive=<alias>&model=<private|selectiveShare>`), which needs the password; 'vault-private', the Vault app's
- * older form of it, makes Vault Private.
- */
-export const REDEAL_APP_KEY = 'app-key';
-export const REDEAL_VAULT_PRIVATE = 'vault-private';
-export const REDEAL_DRIVE_PRIVATE = 'drive-private';
-const REDEAL_REASONS = ['1', REDEAL_APP_KEY, REDEAL_VAULT_PRIVATE, REDEAL_DRIVE_PRIVATE] as const;
-export type RedealReason = (typeof REDEAL_REASONS)[number];
-export const DRIVE_PARAM = 'drive';
-export const MODEL_PARAM = 'model';
-
-/** The reason the login page was asked for again, when the query names a known one. */
-export const redealReasonOf = (params: URLSearchParams): RedealReason | undefined =>
-  REDEAL_REASONS.find((reason) => reason === params.get(REDEAL_PARAM));
-
-/**
- * The drive an upgrade login asks to make zero knowledge, and as what: one of the drives that upgrade this way
- * (ZK_UPGRADABLE_DRIVES). Undefined for any other login, and for a request naming another drive or model, which the
- * page refuses rather than guessing.
- */
-export const driveUpgradeOf = (params: URLSearchParams): DriveUpgrade | undefined => {
-  const reason = redealReasonOf(params);
-  const [alias, model] =
-    reason === REDEAL_VAULT_PRIVATE
-      ? [VAULT_DRIVE.alias, 'private']
-      : reason === REDEAL_DRIVE_PRIVATE
-        ? [params.get(DRIVE_PARAM), params.get(MODEL_PARAM)]
-        : [];
-  const upgradable = ZK_UPGRADABLE_DRIVES.find((d) => stringGuidsEqual(d.drive.alias, alias ?? ''));
-  if (!upgradable || !isZeroKnowledgeSharingModel(model)) return undefined;
-  return { ...upgradable, sharingModel: model };
-};
-
 /**
  * The login page, coming back to `returnUrl` after login when there is one. `redeal`: shown even to an
  * owner who is logged in (REDEAL_PARAM).
@@ -205,8 +164,11 @@ export const useAuth = () => {
   const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const driveUpgrade = driveUpgradeOf(searchParams);
+  const [namedUpgrade, setNamedUpgrade] = useState<DriveUpgrade>();
+  // The context's client was made before this login, so it can't say whether the login went through
+  const [loggedInForUpgrade, setLoggedInForUpgrade] = useState(false);
   // An upgrade waits after the login while devices would lose the drive: the owner reads which, then continues
-  const [devicesWithoutAppKey, setDevicesWithoutAppKey] = useState<DeviceWithoutAppKey[]>();
+  const [upgradeConfirm, setUpgradeConfirm] = useState<UpgradeConfirm>();
   // Kept only while the owner reads that warning: the upgrade still needs the password
   const pendingUpgrade = useRef<{ ownerClient: OwnerClient; password: string }>(undefined);
 
@@ -252,22 +214,31 @@ export const useAuth = () => {
     // An app's password confirm for upgrading its drive: it needs the keys above, so it waits for them past the time
     // limit. A failure throws, so the page shows it; the owner is logged in by now and can enter the password again.
     if (driveUpgrade) {
+      setLoggedInForUpgrade(true);
       await keys.catch(() => undefined);
-      if (!(await isDriveZeroKnowledge(ownerClient, driveUpgrade.drive))) {
-        // A warning, not a block: devices that would see the drive empty until they sign in again (plan 4.3). A list
-        // that can't be read warns about nothing.
-        const devices = await getDevicesWithoutAppKey(ownerClient, driveUpgrade.drive).catch(
+      const drive = await getOwnDriveByAlias(ownerClient, driveUpgrade.alias);
+      // Refused before the drive's key is asked for: a link may name any alias
+      if (!drive) throw new Error(t('This app asked to make a drive private that does not exist'));
+      const named = { ...driveUpgrade, name: driveUpgrade.name || drive.name };
+      setNamedUpgrade(named);
+      if (!drive.zkMasterKeyEncryptedStorageKey) {
+        // A list that can't be read warns about nothing
+        const devices = await getDevicesWithoutAppKey(ownerClient, driveUpgrade.alias).catch(
           (error) => {
             console.warn('The devices without their app key could not be listed', error);
             return [];
           }
         );
-        if (devices.length) {
+        // The conversion turns these off (odin-core DriveSettings.FitForConversion)
+        const losesAnonymousReads = drive.allowAnonymousReads || !!drive.allowCdn;
+        const losesFollowers = !!drive.allowSubscriptions;
+        // Confirmed by the drive's own name when the link didn't name it, and with what it costs (plan 4.3)
+        if (!driveUpgrade.name || devices.length || losesAnonymousReads || losesFollowers) {
           pendingUpgrade.current = { ownerClient, password };
-          setDevicesWithoutAppKey(devices);
+          setUpgradeConfirm({ devices, losesAnonymousReads, losesFollowers });
           return true;
         }
-        await makeDriveZeroKnowledge(ownerClient, password, driveUpgrade);
+        await makeDriveZeroKnowledge(ownerClient, password, named);
       }
     }
 
@@ -278,8 +249,9 @@ export const useAuth = () => {
   /** The upgrade the owner continues after reading which devices would see the drive empty. */
   const continueUpgrade = async () => {
     const pending = pendingUpgrade.current;
-    if (!driveUpgrade || !pending) return;
-    await makeDriveZeroKnowledge(pending.ownerClient, pending.password, driveUpgrade);
+    const upgrade = namedUpgrade ?? driveUpgrade;
+    if (!upgrade || !pending) return;
+    await makeDriveZeroKnowledge(pending.ownerClient, pending.password, upgrade);
     pendingUpgrade.current = undefined;
     checkRedirectToReturn();
   };
@@ -308,8 +280,9 @@ export const useAuth = () => {
 
   return {
     authenticate,
-    driveUpgrade,
-    devicesWithoutAppKey,
+    driveUpgrade: namedUpgrade ?? driveUpgrade,
+    upgradeConfirm,
+    loggedInForUpgrade,
     continueUpgrade,
     cancelUpgrade,
     checkRedirectToReturn,
