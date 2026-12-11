@@ -4,8 +4,8 @@ import { getDomainFromUrl } from '@homebase-id/js-lib/helpers';
 import { getKnownOdinErrorMessages } from '@homebase-id/js-lib/core';
 import { Helmet } from 'react-helmet-async';
 import { MinimalLayout } from '../../components/ui/Layout/Layout';
-import { useApp } from '../../hooks/apps/useApp';
 import { useApps } from '../../hooks/apps/useApps';
+import { RedactedAppRegistration } from '../../provider/app/AppManagementProviderTypes';
 import { CompanyImage } from '../../components/Connection/CompanyImage/CompanyImage';
 import { useEffect, useMemo, useState } from 'react';
 import DrivePermissionView from '../../components/PermissionViews/DrivePermissionView/DrivePermissionView';
@@ -23,7 +23,11 @@ import {
 } from '@homebase-id/common-app';
 import { Arrow, Loader } from '@homebase-id/common-app/icons';
 import { getDataVersionInfo } from '../../provider/system/DataConversionProvider';
-import { getZkMasterKey, sealAppKeyForSignIn } from '../../provider/auth/ZeroKnowledgeProvider';
+import {
+  getZkMasterKey,
+  isClientIdOf,
+  sealAppKeysForSignIn,
+} from '../../provider/auth/ZeroKnowledgeProvider';
 
 type AuthDuration = 'always' | 'for-1-year' | 'for-1-month' | 'for-1-week' | 'for-1-day' | 'never';
 
@@ -42,24 +46,35 @@ const PUBLIC_KEY_PARAM = 'public_key';
 const ZK_APP_KEY_PARAM = 'zk_app_key';
 const SEALED_ZK_APP_KEY_FIELD = 'zk_app_key_sealed';
 const LOCKED_ZK_APP_KEY_FIELD = 'zk_app_key_locked';
+const ALSO_APPS_PARAM = 'also_apps';
+const ALSO_APPS_ZK_APP_KEYS_FIELD = 'also_apps_zk_app_keys';
+
+type AppKey = { sealed: string; locked: string };
 
 type SealedAppKey =
   | { state: 'none' }
   | { state: 'sealing' }
-  | { state: 'sealed'; sealed: string; locked: string }
+  | ({ state: 'sealed'; alsoApps: Record<string, AppKey> } & AppKey)
   | { state: 'needsPassword' }
   | { state: 'failed'; message: string };
 
+const sealForSignIn = (...args: Parameters<typeof sealAppKeysForSignIn>) =>
+  sealAppKeysForSignIn(...args).then(([own, ...others]) => {
+    if ('error' in own) throw own.error;
+    return { own, others };
+  });
+
 // One sealing per sign-in: React may run the effect twice, and two first-time keys made at once would race (the
 // server keeps one, and refuses consent naming the other)
-const sealings = new Map<string, ReturnType<typeof sealAppKeyForSignIn>>();
+const sealings = new Map<string, ReturnType<typeof sealForSignIn>>();
 
 /**
- * The app's zero-knowledge key sealed to this sign-in, when the app asked for it: with the zero-knowledge master key
+ * The apps' zero-knowledge keys sealed to this sign-in, when the app asked for them: with the zero-knowledge master key
  * this session holds since its password login, or, without one, a login to get it ('needsPassword').
  */
 const useSealedAppKey = (
   clientId: string | null,
+  alsoApps: string[],
   publicKey: string | null,
   wanted: boolean
 ): SealedAppKey => {
@@ -84,12 +99,21 @@ const useSealedAppKey = (
       // A failed one is forgotten, so the effect running again (or a reload) tries again
       const sealing =
         sealings.get(publicKey) ??
-        sealAppKeyForSignIn(dotYouClient, clientId, publicKey, masterKey).catch((error) => {
-          sealings.delete(publicKey);
-          throw error;
-        });
+        sealForSignIn(dotYouClient, [clientId, ...alsoApps], publicKey, masterKey).catch(
+          (error) => {
+            sealings.delete(publicKey);
+            throw error;
+          }
+        );
       sealings.set(publicKey, sealing);
-      settle({ state: 'sealed', ...(await sealing) });
+
+      const { own, others } = await sealing;
+      const alsoAppsSealed: Record<string, AppKey> = {};
+      for (const other of others) {
+        if ('error' in other) console.error(other.error);
+        else alsoAppsSealed[other.clientId] = { sealed: other.sealed, locked: other.locked };
+      }
+      settle({ state: 'sealed', sealed: own.sealed, locked: own.locked, alsoApps: alsoAppsSealed });
     })().catch((error) => {
       console.error(error);
       settle({
@@ -103,7 +127,7 @@ const useSealedAppKey = (
     return () => {
       cancelled = true;
     };
-  }, [clientId, publicKey, wanted]);
+  }, [clientId, alsoApps, publicKey, wanted]);
 
   return result;
 };
@@ -194,8 +218,20 @@ const YouAuthConsentForm = ({ returnUrl }: { returnUrl: string }) => {
   const targetDomain = getDomainFromUrl(targetReturnUrl || undefined) || '';
   const clientName = returnUrlParams.get(CLIENT_INFO_PARAM)?.trim() || undefined;
   const wantsZkAppKey = clientType === 'app' && returnUrlParams.get(ZK_APP_KEY_PARAM) === '1';
+  const alsoApps = useMemo(
+    () =>
+      (returnUrlParams.get(ALSO_APPS_PARAM) ?? '')
+        .split(',')
+        .map((app) => app.trim())
+        .filter(
+          (app, i, all) =>
+            app && all.findIndex((other) => other.toLowerCase() === app.toLowerCase()) === i
+        ),
+    [returnUrl]
+  );
   const sealedAppKey = useSealedAppKey(
     clientId,
+    alsoApps,
     returnUrlParams.get(PUBLIC_KEY_PARAM),
     wantsZkAppKey
   );
@@ -306,6 +342,13 @@ const YouAuthConsentForm = ({ returnUrl }: { returnUrl: string }) => {
                         name={LOCKED_ZK_APP_KEY_FIELD}
                         value={sealedAppKey.locked}
                       />
+                      {Object.keys(sealedAppKey.alsoApps).length ? (
+                        <input
+                          type="hidden"
+                          name={ALSO_APPS_ZK_APP_KEYS_FIELD}
+                          value={JSON.stringify(sealedAppKey.alsoApps)}
+                        />
+                      ) : null}
                     </>
                   ) : null}
                   {consentRequirements ? (
@@ -331,6 +374,18 @@ const YouAuthConsentForm = ({ returnUrl }: { returnUrl: string }) => {
                   {t('Cancel')}
                 </ActionButton>
               </div>
+
+              {/* Below the buttons, so a long list never pushes Login out of view */}
+              {clientType === 'app' && alsoApps.length ? (
+                <AlsoAppsDetails
+                  alsoApps={alsoApps}
+                  keyFailed={
+                    sealedAppKey.state === 'sealed'
+                      ? alsoApps.filter((app) => !sealedAppKey.alsoApps[app])
+                      : []
+                  }
+                />
+              ) : null}
             </div>
           </div>
         </section>
@@ -386,23 +441,18 @@ const dateFormat: Intl.DateTimeFormatOptions = {
   year: 'numeric',
 };
 
-// An app's client_id is its app id or, from a device that knows only the slug, its slug (odin-core #1933).
-// The server matches a slug regardless of case.
-const GUID = /^\{?[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}\}?$/i;
-
 const useAppByClientId = (clientId?: string) => {
-  const isAppId = !!clientId && GUID.test(clientId);
-  const { data: byId } = useApp({ appId: isAppId ? clientId : undefined }).fetch;
-  const { data: apps } = useApps({ enabled: !!clientId && !isAppId }).fetchRegistered;
+  const { data: apps, isSuccess, isFetching } = useApps({ enabled: !!clientId }).fetchRegistered;
 
-  return isAppId
-    ? byId
-    : apps?.find((app) => app.appSlug?.toLowerCase() === clientId?.toLowerCase());
+  return {
+    app: clientId ? apps?.find(isClientIdOf(clientId)) : undefined,
+    // A failed or refreshing list doesn't say an app is missing
+    isCurrent: isSuccess && !isFetching,
+  };
 };
 
 const AppDetails = ({ clientId, targetDomain }: { clientId?: string; targetDomain: string }) => {
-  const [isDetails, setIsDetails] = useState(false);
-  const appRegistration = useAppByClientId(clientId);
+  const { app: appRegistration } = useAppByClientId(clientId);
 
   return (
     <>
@@ -433,56 +483,101 @@ const AppDetails = ({ clientId, targetDomain }: { clientId?: string; targetDomai
           {t('to verify your identity and personalise your experience')}
         </p>
       </div>
-      {appRegistration ? (
-        <div className="py-5">
-          <button
-            onClick={() => setIsDetails(!isDetails)}
-            className={`flex flex-row items-center ${isDetails ? 'font-bold' : 'text-sm italic'}`}
-          >
-            {t('Details')}{' '}
-            <Arrow
-              className={`ml-2 h-5 w-5 transition-transform ${isDetails ? 'rotate-90' : ''}`}
-            />
-          </button>
-          {isDetails ? (
-            <>
-              <p className="mt-2">
-                &quot;{appRegistration.name}&quot; {t('is registered on your identity since')}{' '}
-                <span className="italic">
-                  {new Date(appRegistration.created).toLocaleDateString(undefined, dateFormat)}
-                </span>{' '}
-                {t('and has the following access on your identity')}:
-              </p>
-              {appRegistration.grant.permissionSet?.keys?.length ? (
-                <Section>
-                  <div className="flex flex-col gap-4">
-                    {appRegistration.grant.permissionSet.keys.map((permissionLevel) => {
-                      return (
-                        <PermissionView key={`${permissionLevel}`} permission={permissionLevel} />
-                      );
-                    })}
-                  </div>
-                </Section>
-              ) : null}
-              {appRegistration.grant?.driveGrants ? (
-                <Section>
-                  <div className="flex flex-col gap-4">
-                    {appRegistration.grant.driveGrants.map((grant) => {
-                      return (
-                        <DrivePermissionView
-                          key={`${grant.permissionedDrive.drive.alias}-${grant.permissionedDrive.drive.type}`}
-                          driveGrant={grant}
-                        />
-                      );
-                    })}
-                  </div>
-                </Section>
-              ) : null}
-            </>
-          ) : null}
-        </div>
-      ) : null}
+      {appRegistration ? <AppGrantDetails appRegistration={appRegistration} /> : null}
     </>
+  );
+};
+
+const AppGrantDetails = ({ appRegistration }: { appRegistration: RedactedAppRegistration }) => {
+  const [isDetails, setIsDetails] = useState(false);
+
+  return (
+    <div className="py-5">
+      <button
+        onClick={() => setIsDetails(!isDetails)}
+        className={`flex flex-row items-center ${isDetails ? 'font-bold' : 'text-sm italic'}`}
+      >
+        {t('Details')}{' '}
+        <Arrow className={`ml-2 h-5 w-5 transition-transform ${isDetails ? 'rotate-90' : ''}`} />
+      </button>
+      {isDetails ? (
+        <>
+          <p className="mt-2">
+            &quot;{appRegistration.name}&quot; {t('is registered on your identity since')}{' '}
+            <span className="italic">
+              {new Date(appRegistration.created).toLocaleDateString(undefined, dateFormat)}
+            </span>{' '}
+            {t('and has the following access on your identity')}:
+          </p>
+          {appRegistration.grant.permissionSet?.keys?.length ? (
+            <Section>
+              <div className="flex flex-col gap-4">
+                {appRegistration.grant.permissionSet.keys.map((permissionLevel) => {
+                  return <PermissionView key={`${permissionLevel}`} permission={permissionLevel} />;
+                })}
+              </div>
+            </Section>
+          ) : null}
+          {appRegistration.grant?.driveGrants ? (
+            <Section>
+              <div className="flex flex-col gap-4">
+                {appRegistration.grant.driveGrants.map((grant) => {
+                  return (
+                    <DrivePermissionView
+                      key={`${grant.permissionedDrive.drive.alias}-${grant.permissionedDrive.drive.type}`}
+                      driveGrant={grant}
+                    />
+                  );
+                })}
+              </div>
+            </Section>
+          ) : null}
+        </>
+      ) : null}
+    </div>
+  );
+};
+
+const AlsoAppsDetails = ({ alsoApps, keyFailed }: { alsoApps: string[]; keyFailed: string[] }) => (
+  <div className="mt-8">
+    <p>{t('Login also covers these apps, each with its own access:')}</p>
+    <div className="mt-2 flex flex-col gap-2">
+      {alsoApps.map((clientId) => (
+        <AlsoAppDetails
+          key={clientId}
+          clientId={clientId}
+          keyFailed={keyFailed.includes(clientId)}
+        />
+      ))}
+    </div>
+  </div>
+);
+
+const AlsoAppDetails = ({ clientId, keyFailed }: { clientId: string; keyFailed: boolean }) => {
+  const { app: appRegistration, isCurrent } = useAppByClientId(clientId);
+
+  return (
+    <div className="rounded-lg border p-3">
+      <p className="font-bold">&quot;{appRegistration?.name ?? clientId}&quot;</p>
+      {!appRegistration ? (
+        isCurrent ? (
+          <p className="text-sm text-muted-foreground">
+            {t("This app isn't installed on your identity; it won't log in")}
+          </p>
+        ) : null
+      ) : appRegistration.isRevoked ? (
+        <p className="text-sm text-muted-foreground">
+          {t("You revoked this app's access; it won't log in")}
+        </p>
+      ) : keyFailed ? (
+        <p className="text-sm text-destructive">
+          {t("This app's private drives can't be opened right now; it won't log in")}
+        </p>
+      ) : null}
+      {appRegistration && !appRegistration.isRevoked ? (
+        <AppGrantDetails appRegistration={appRegistration} />
+      ) : null}
+    </div>
   );
 };
 
