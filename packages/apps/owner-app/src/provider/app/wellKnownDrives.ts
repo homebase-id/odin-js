@@ -31,10 +31,7 @@ export const LOCATION_DRIVE: TargetDrive = {
   type: '9dbc3bf5-ca24-4d7d-98ca-6933af0ad491',
 };
 
-/**
- * What the upgrade login calls the drives apps commonly ask to make private: a label only. Any drive an app asks for is
- * upgraded, as the server converts any drive it is asked to (the request wins).
- */
+// A label before the login only: any drive an app asks for is upgraded
 export const ZK_DRIVE_NAMES: { alias: string; name: string }[] = [
   { alias: VAULT_DRIVE.alias, name: 'Vault' },
   { alias: FILESYNC_DRIVE.alias, name: 'Filesync' },

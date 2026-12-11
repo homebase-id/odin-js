@@ -12,9 +12,10 @@ import { uint8ArrayToBase64 } from '@homebase-id/js-lib/helpers';
 import { ApiType } from '@homebase-id/js-lib/core';
 import {
   DeviceWithoutAppKey,
+  DriveUpgrade,
   ensureZeroKnowledgeKeys,
   getDevicesWithoutAppKey,
-  isDriveZeroKnowledge,
+  getOwnDriveByAlias,
   makeDriveZeroKnowledge,
 } from '../../provider/auth/ZeroKnowledgeProvider';
 import {
@@ -25,6 +26,7 @@ import {
   STORAGE_IDENTITY_KEY,
   logoutOwnerAndAllApps,
   logoutPublicSession,
+  t,
   useDotYouClient,
 } from '@homebase-id/common-app';
 import { useQueryClient } from '@tanstack/react-query';
@@ -162,6 +164,8 @@ export const useAuth = () => {
   const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const driveUpgrade = driveUpgradeOf(searchParams);
+  // The upgrade with the drive's own name, once the login has read the drive
+  const [namedUpgrade, setNamedUpgrade] = useState<DriveUpgrade>();
   // An upgrade waits after the login while devices would lose the drive: the owner reads which, then continues
   const [devicesWithoutAppKey, setDevicesWithoutAppKey] = useState<DeviceWithoutAppKey[]>();
   // Kept only while the owner reads that warning: the upgrade still needs the password
@@ -210,7 +214,12 @@ export const useAuth = () => {
     // limit. A failure throws, so the page shows it; the owner is logged in by now and can enter the password again.
     if (driveUpgrade) {
       await keys.catch(() => undefined);
-      if (!(await isDriveZeroKnowledge(ownerClient, driveUpgrade.alias))) {
+      const drive = await getOwnDriveByAlias(ownerClient, driveUpgrade.alias);
+      // Refused before the password unlocks anything: a link may name any alias
+      if (!drive) throw new Error(t('This app asked to make a drive private that does not exist'));
+      const named = { ...driveUpgrade, name: drive.name };
+      setNamedUpgrade(named);
+      if (!drive.zkMasterKeyEncryptedStorageKey) {
         // A warning, not a block: devices that would see the drive empty until they sign in again (plan 4.3). A list
         // that can't be read warns about nothing.
         const devices = await getDevicesWithoutAppKey(ownerClient, driveUpgrade.alias).catch(
@@ -224,7 +233,7 @@ export const useAuth = () => {
           setDevicesWithoutAppKey(devices);
           return true;
         }
-        await makeDriveZeroKnowledge(ownerClient, password, driveUpgrade);
+        await makeDriveZeroKnowledge(ownerClient, password, named);
       }
     }
 
@@ -235,8 +244,9 @@ export const useAuth = () => {
   /** The upgrade the owner continues after reading which devices would see the drive empty. */
   const continueUpgrade = async () => {
     const pending = pendingUpgrade.current;
-    if (!driveUpgrade || !pending) return;
-    await makeDriveZeroKnowledge(pending.ownerClient, pending.password, driveUpgrade);
+    const upgrade = namedUpgrade ?? driveUpgrade;
+    if (!upgrade || !pending) return;
+    await makeDriveZeroKnowledge(pending.ownerClient, pending.password, upgrade);
     pendingUpgrade.current = undefined;
     checkRedirectToReturn();
   };
@@ -265,7 +275,7 @@ export const useAuth = () => {
 
   return {
     authenticate,
-    driveUpgrade,
+    driveUpgrade: namedUpgrade ?? driveUpgrade,
     devicesWithoutAppKey,
     continueUpgrade,
     cancelUpgrade,

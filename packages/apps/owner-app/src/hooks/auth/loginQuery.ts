@@ -26,11 +26,7 @@ export const MODEL_PARAM = 'model';
 export const redealReasonOf = (params: URLSearchParams): RedealReason | undefined =>
   REDEAL_REASONS.find((reason) => reason === params.get(REDEAL_PARAM));
 
-/**
- * The drive an upgrade login asks to make zero knowledge, and as what: whichever drive the app names, as the request
- * wins (odin-core converts any drive it is asked to). Undefined for any other login, and for a request without a
- * drive's alias or a zero-knowledge model, which the page refuses rather than guessing.
- */
+// Any drive the app names: the request wins (the server refuses only its system drives)
 export const driveUpgradeOf = (params: URLSearchParams): DriveUpgrade | undefined => {
   const reason = redealReasonOf(params);
   const [alias, model] =
