@@ -552,11 +552,12 @@ export const openZkMasterKeyWithPassword = async (dotYouClient: DotYouClient, pa
   return masterKey;
 };
 
-// `name`: known before the login only for the drives in ZK_DRIVE_NAMES; the drive's own once it is read
 export interface DriveUpgrade {
   alias: string;
   name?: string;
   sharingModel: ZeroKnowledgeSharingModel;
+  // The drive's own app asked for it with its token (odin-core app-drive-management/conversion-request)
+  ticket?: string;
 }
 
 export const driveUpgradeName = (upgrade: DriveUpgrade) => upgrade.name || t('this drive');
@@ -590,7 +591,9 @@ export const makeDriveZeroKnowledge = async (
 
   const [driveKey, apps] = await Promise.all([
     client
-      .get<{ storageKey64: string }>(`/security/zk/drives/${driveId}/key-for-conversion`)
+      .get<{ storageKey64: string }>(`/security/zk/drives/${driveId}/key-for-conversion`, {
+        params: upgrade.ticket ? { ticket: upgrade.ticket } : undefined,
+      })
       .then((response) => base64ToUint8Array(response.data.storageKey64)),
     getZkAppKeys(dotYouClient),
   ]).catch(failed);
@@ -601,13 +604,15 @@ export const makeDriveZeroKnowledge = async (
     masterKey,
     apps
   ).catch(failed);
-  await client.post('/security/zk/convert-drive', { ...request, sharingModel }).catch(failed);
+  await client
+    .post('/security/zk/convert-drive', { ...request, sharingModel, ticket: upgrade.ticket })
+    .catch(failed);
 };
 
-// What the owner reads before an upgrade: the devices that will see the drive empty, and whether anyone may read it now
 export interface UpgradeConfirm {
   devices: DeviceWithoutAppKey[];
-  losesPublicAccess: boolean;
+  losesAnonymousReads: boolean;
+  losesFollowers: boolean;
 }
 
 export interface DeviceWithoutAppKey {

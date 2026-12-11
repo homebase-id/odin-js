@@ -164,8 +164,9 @@ export const useAuth = () => {
   const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const driveUpgrade = driveUpgradeOf(searchParams);
-  // The drive's own name, read after the login, for a drive the link alone doesn't name
   const [namedUpgrade, setNamedUpgrade] = useState<DriveUpgrade>();
+  // The context's client was made before this login, so it can't say whether the login went through
+  const [loggedInForUpgrade, setLoggedInForUpgrade] = useState(false);
   // An upgrade waits after the login while devices would lose the drive: the owner reads which, then continues
   const [upgradeConfirm, setUpgradeConfirm] = useState<UpgradeConfirm>();
   // Kept only while the owner reads that warning: the upgrade still needs the password
@@ -213,6 +214,7 @@ export const useAuth = () => {
     // An app's password confirm for upgrading its drive: it needs the keys above, so it waits for them past the time
     // limit. A failure throws, so the page shows it; the owner is logged in by now and can enter the password again.
     if (driveUpgrade) {
+      setLoggedInForUpgrade(true);
       await keys.catch(() => undefined);
       const drive = await getOwnDriveByAlias(ownerClient, driveUpgrade.alias);
       // Refused before the drive's key is asked for: a link may name any alias
@@ -227,11 +229,13 @@ export const useAuth = () => {
             return [];
           }
         );
-        const losesPublicAccess = drive.allowAnonymousReads || !!drive.allowSubscriptions;
-        // The owner confirms by the drive's name when the link didn't name it, and reads what it costs (plan 4.3)
-        if (!driveUpgrade.name || devices.length || losesPublicAccess) {
+        // The conversion turns these off (odin-core DriveSettings.FitForConversion)
+        const losesAnonymousReads = drive.allowAnonymousReads || !!drive.allowCdn;
+        const losesFollowers = !!drive.allowSubscriptions;
+        // Confirmed by the drive's own name when the link didn't name it, and with what it costs (plan 4.3)
+        if (!driveUpgrade.name || devices.length || losesAnonymousReads || losesFollowers) {
           pendingUpgrade.current = { ownerClient, password };
-          setUpgradeConfirm({ devices, losesPublicAccess });
+          setUpgradeConfirm({ devices, losesAnonymousReads, losesFollowers });
           return true;
         }
         await makeDriveZeroKnowledge(ownerClient, password, named);
@@ -278,6 +282,7 @@ export const useAuth = () => {
     authenticate,
     driveUpgrade: namedUpgrade ?? driveUpgrade,
     upgradeConfirm,
+    loggedInForUpgrade,
     continueUpgrade,
     cancelUpgrade,
     checkRedirectToReturn,

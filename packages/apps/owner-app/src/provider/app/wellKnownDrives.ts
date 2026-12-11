@@ -25,6 +25,12 @@ export const EMAIL_DRIVE: TargetDrive = {
   type: '37e3480a4cd74a41a421ed49866bf07e',
 };
 
+// odin-core PhotosApp.PhotosDrive, Homebase Photos' (not the older Photo app's drive below)
+export const PHOTOS_DRIVE: TargetDrive = {
+  alias: 'e3e5d4ed-462a-4fc0-835c-2d3722820be8',
+  type: '764a8e3a-13b9-46e1-b53f-092679dc9953',
+};
+
 export const LOCATION_DRIVE: TargetDrive = {
   alias: '2e191a14-8640-4ebc-b0c8-aaac913f6fa8',
   type: '9dbc3bf5-ca24-4d7d-98ca-6933af0ad491',
@@ -36,7 +42,7 @@ export const ZK_DRIVE_NAMES: { alias: string; name: string }[] = [
   { alias: FILESYNC_DRIVE.alias, name: 'Filesync' },
   { alias: EMAIL_DRIVE.alias, name: 'Email' },
   { alias: LOCATION_DRIVE.alias, name: 'Location' },
-  { alias: 'e3e5d4ed-462a-4fc0-835c-2d3722820be8', name: 'Photos' },
+  { alias: PHOTOS_DRIVE.alias, name: 'Photos' },
 ];
 
 /**

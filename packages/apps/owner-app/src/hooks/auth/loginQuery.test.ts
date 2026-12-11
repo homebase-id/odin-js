@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DRIVE_PARAM, MODEL_PARAM, REDEAL_DRIVE_PRIVATE, REDEAL_PARAM, REDEAL_VAULT_PRIVATE, driveUpgradeOf } from './loginQuery';
+import { DRIVE_PARAM, MODEL_PARAM, REDEAL_DRIVE_PRIVATE, REDEAL_PARAM, REDEAL_VAULT_PRIVATE, TICKET_PARAM, driveUpgradeOf } from './loginQuery';
 import { LOCATION_DRIVE, VAULT_DRIVE } from '../../provider/app/wellKnownDrives';
 
 const upgradeLogin = (drive: string | null, model: string | null) => {
@@ -25,6 +25,15 @@ describe('driveUpgradeOf: the request wins', () => {
       expect(upgrade?.sharingModel).toBe('private');
       expect(upgrade?.name).toBeUndefined(); // the page calls it "this drive"
     }
+  });
+
+  it("carries the ticket the drive's own app got, and drops one that isn't a ticket", () => {
+    const ticket = '0123456789abcdef0123456789abcdef';
+    const params = upgradeLogin('11111111111111111111111111111111', 'private');
+    params.set(TICKET_PARAM, ticket);
+    expect(driveUpgradeOf(params)?.ticket).toBe(ticket);
+    params.set(TICKET_PARAM, 'not-a-ticket');
+    expect(driveUpgradeOf(params)?.ticket).toBeUndefined();
   });
 
   it("makes Vault private for the Vault app's older link", () => {

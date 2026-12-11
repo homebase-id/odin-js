@@ -21,12 +21,13 @@ const REDEAL_REASONS = ['1', REDEAL_APP_KEY, REDEAL_VAULT_PRIVATE, REDEAL_DRIVE_
 export type RedealReason = (typeof REDEAL_REASONS)[number];
 export const DRIVE_PARAM = 'drive';
 export const MODEL_PARAM = 'model';
+export const TICKET_PARAM = 'ticket';
 
 /** The reason the login page was asked for again, when the query names a known one. */
 export const redealReasonOf = (params: URLSearchParams): RedealReason | undefined =>
   REDEAL_REASONS.find((reason) => reason === params.get(REDEAL_PARAM));
 
-// Any drive the app names: the request wins (the server refuses only its system drives)
+// The server decides which drive converts: the one whose own app asked for this ticket, or without one a built-in drive
 export const driveUpgradeOf = (params: URLSearchParams): DriveUpgrade | undefined => {
   const reason = redealReasonOf(params);
   const [alias, model] =
@@ -37,5 +38,6 @@ export const driveUpgradeOf = (params: URLSearchParams): DriveUpgrade | undefine
         : [];
   if (!alias || !isAGuidId(alias) || !isZeroKnowledgeSharingModel(model)) return undefined;
   const name = ZK_DRIVE_NAMES.find((d) => stringGuidsEqual(d.alias, alias))?.name;
-  return { alias, name, sharingModel: model };
+  const ticket = params.get(TICKET_PARAM);
+  return { alias, name, sharingModel: model, ...(ticket && isAGuidId(ticket) ? { ticket } : {}) };
 };

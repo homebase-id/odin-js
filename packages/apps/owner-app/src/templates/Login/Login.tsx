@@ -45,7 +45,6 @@ const upgradeArgs = (upgrade: DriveUpgrade) => [
 /** The upgrade's button: "Make Filesync Selective Share (zero knowledge)". */
 const upgradeButtonLabel = (upgrade: DriveUpgrade) => t('Make {0} {1}', ...upgradeArgs(upgrade));
 
-// After the password: the drive by its own name, and what making it private costs; the owner continues or goes back
 const UpgradeConfirmStep = ({
   upgrade,
   confirm,
@@ -74,9 +73,14 @@ const UpgradeConfirmStep = ({
     <>
       <ErrorNotification error={error} />
       <p className="mb-4">{t('{0}? There is no way back.', upgradeButtonLabel(upgrade))}</p>
-      {confirm.losesPublicAccess ? (
+      {confirm.losesAnonymousReads ? (
         <div className="mb-4 rounded-md border border-warning bg-warning-container p-3 text-sm text-warning-container-contrast">
-          {t('Anyone may read {0} now, and its followers get its posts. Once it is private, they no longer do.', driveUpgradeName(upgrade))}
+          {t('Anyone may read {0} now. Once it is private, they no longer can.', driveUpgradeName(upgrade))}
+        </div>
+      ) : null}
+      {confirm.losesFollowers ? (
+        <div className="mb-4 rounded-md border border-warning bg-warning-container p-3 text-sm text-warning-container-contrast">
+          {t('Followers get the posts of {0} now. Once it is private, they no longer do.', driveUpgradeName(upgrade))}
         </div>
       ) : null}
       {confirm.devices.length ? (
@@ -125,6 +129,7 @@ const Login = () => {
     authenticate,
     driveUpgrade,
     upgradeConfirm,
+    loggedInForUpgrade,
     continueUpgrade,
     cancelUpgrade,
     setFirstPassword,
@@ -264,19 +269,19 @@ const Login = () => {
                   >
                     {t('Forgot your password?')}
                   </Link>
-                  {/* Logged in, but the upgrade failed: back to the app without it */}
-                  {driveUpgrade && isAuthenticated && error ? (
-                    <ActionButton
-                      className="mt-3 w-full px-5 py-3"
-                      type="secondary"
-                      size="none"
-                      onClick={cancelUpgrade}
-                    >
-                      {t('Back without making it private')}
-                    </ActionButton>
-                  ) : null}
                 </form>
               )}
+              {/* Outside the form: a button in it submits the login again */}
+              {driveUpgrade && loggedInForUpgrade && error && !upgradeConfirm ? (
+                <ActionButton
+                  className="mt-3 w-full px-5 py-3"
+                  type="secondary"
+                  size="none"
+                  onClick={cancelUpgrade}
+                >
+                  {t('Back without making it private')}
+                </ActionButton>
+              ) : null}
             </div>
           </div>
         </section>
