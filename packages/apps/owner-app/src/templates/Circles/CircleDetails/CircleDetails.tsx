@@ -106,8 +106,7 @@ const CircleDetails = () => {
     stringGuidsEqual(circleId, CONFIRMED_CONNECTIONS_CIRCLE_ID) ||
     stringGuidsEqual(circleId, AUTO_CONNECTIONS_CIRCLE_ID);
 
-  // The server says which circles the owner may delete: not a system app's declared one
-  const canDelete = !isSystemCircle && !!circle.ownerMayDelete;
+  const canDelete = !!circle.ownerMayDelete;
   const memberCount = members?.length ?? 0;
 
   return (
