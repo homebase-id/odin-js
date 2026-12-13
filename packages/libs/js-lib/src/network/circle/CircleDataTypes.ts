@@ -185,10 +185,7 @@ export interface CircleDefinition {
    */
   isTreeDeclared?: boolean;
 
-  /**
-   * Whether the owner may delete this circle (members aside): any but a system app's declared
-   * circle. Derived server-side and read-only.
-   */
+  /** Whether the owner console may delete it (not what an app may); server-derived, read-only. */
   ownerMayDelete?: boolean;
 
   /**
