@@ -79,9 +79,9 @@ export interface DriveDefinition {
     writeOnlyPublicKeyCrc32?: number | null;
 
     /**
-     * Who holds which key (odin-core docs/zero-knowledge-drives.md). Every drive is Collaborative
-     * until the browser converts it; only a converted drive is Private, so the label can be
-     * trusted. Served to the owner, and not by every identity host, so treat it as optional.
+     * Who holds which key (odin-core docs/zero-knowledge-drives.md). A drive is Server Share unless
+     * it was made or converted zero knowledge in the browser, so the label can be trusted. Served
+     * to the owner, and not by every identity host, so treat it as optional.
      */
     sharingModel?: DriveSharingModel | null;
 

@@ -33,12 +33,12 @@ describe('the sharing model an app asks a drive to be created as (sm)', () => {
     expect(drivesParamToDriveGrantRequest(drive({ sm: 'secret' }))).toBeUndefined();
   });
 
-  it('refuses a private drive that allows anonymous reads', () => {
+  it('refuses a zero-knowledge drive that allows anonymous reads', () => {
     expect(drivesParamProblems(drive({ sm: 'private', r: true }), 'd')).toHaveLength(1);
     expect(drivesParamProblems(drive({ sm: 'collaborative', r: true }), 'd')).toHaveLength(0);
   });
 
-  it('refuses a private drive that allows subscriptions', () => {
+  it('refuses a zero-knowledge drive that allows subscriptions', () => {
     expect(drivesParamProblems(drive({ sm: 'selectiveShare', s: true }), 'd')).toHaveLength(1);
     expect(drivesParamProblems(drive({ s: true }), 'd')).toHaveLength(0);
   });

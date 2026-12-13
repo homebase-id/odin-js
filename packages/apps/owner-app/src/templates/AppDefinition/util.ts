@@ -67,7 +67,7 @@ export const drivesParamProblems = (
       problems.push(`${which}: ${t('an owner-only drive (oo) cannot allow subscriptions (s)')}`);
     if (d?.ds && !isValidSlug(d.ds))
       problems.push(`${which}: ${t('drive slug (ds) is not a valid slug')} ("${d.ds}")`);
-    // Never quietly downgraded: a drive asked for private is private or isn't made
+    // Never quietly downgraded: a drive asked for zero knowledge is zero knowledge or isn't made
     if (d?.sm !== undefined && !(REQUESTABLE_SHARING_MODELS as readonly string[]).includes(d.sm))
       problems.push(
         `${which}: ${t('sharing model (sm) is not one of')} ${REQUESTABLE_SHARING_MODELS.join(', ')} ("${d.sm}")`

@@ -254,7 +254,7 @@ export const installApp = async (
 export const useApp = ({ appId }: { appId?: string }) => {
   const queryClient = useQueryClient();
   const dotYouClient = useDotYouClientContext();
-  // The owner's password, when creating a private drive needs it (ZkPasswordNeededError). Read by the mutations rather
+  // The owner's password, when creating a zero-knowledge drive needs it (ZkPasswordNeededError). Read by the mutations rather
   // than passed to them, so react-query's mutation cache never holds it.
   const zkPassword = useRef<string>(undefined);
 
@@ -335,7 +335,7 @@ export const useApp = ({ appId }: { appId?: string }) => {
       permissionSet,
       drives,
     });
-    // A private drive granted from the console's own editors: the app's copy of its key
+    // A zero-knowledge drive granted from the console's own editors: the app's copy of its key
     if (lockGrantedDrives) await lockGrantedDrivesForApp(dotYouClient, appId);
     return updated;
   };
