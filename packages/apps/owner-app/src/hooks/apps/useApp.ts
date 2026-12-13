@@ -69,7 +69,7 @@ export const useZkPasswordPrompt = () => {
 };
 
 /**
- * A drive the app asked for private or Selective Share is new, and this session holds no zero-knowledge master key:
+ * A drive the app asked for Private or Private Share is new, and this session holds no zero-knowledge master key:
  * the page asks for the password and tries again with it.
  */
 export class ZkPasswordNeededError extends Error {
@@ -104,7 +104,7 @@ export class ZkPasswordNeededError extends Error {
  * from the name, unique against the slugs the owning app's drives already hold; the server requires
  * a stated slug and derives nothing. Every other drive names its own.
  *
- * A drive asked for private or Selective Share (`sharingModel`) is created zero knowledge, never created and then
+ * A drive asked for Private or Private Share (`sharingModel`) is created zero knowledge, never created and then
  * converted (odin-core docs/zero-knowledge-drive-api-plan.md, step 4): its keys are made here, locked with the
  * zero-knowledge master key, from this session or opened with `password`. Without either it throws
  * ZkPasswordNeededError. Returns that key with the requests when a zero-knowledge drive is among them, so the app's

@@ -37,7 +37,7 @@ export type DriveSharingModel = 'collaborative' | 'private' | 'selectiveShare' |
 /** The models an app may ask a new drive to be: absent means collaborative. */
 export const REQUESTABLE_SHARING_MODELS = ['collaborative', 'private', 'selectiveShare'] as const;
 
-/** Private and Selective Share drives hold their key the same way: the server has no copy it can open. */
+/** Private and Private Share drives hold their key the same way: the server has no copy it can open. */
 export type ZeroKnowledgeSharingModel = 'private' | 'selectiveShare';
 
 export const isZeroKnowledgeSharingModel = (
