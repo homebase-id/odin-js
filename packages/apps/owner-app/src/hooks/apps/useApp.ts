@@ -5,7 +5,9 @@ import {
   DotYouClient,
   editDriveAllowSubscriptions,
   editDriveAttributes,
-  ensureDrive,
+  CreateDriveRequest,
+  createDrive,
+  getCreateDriveRequest,
   getDrives,
   getRequestedDriveChanges,
   isZeroKnowledgeSharingModel,
@@ -108,13 +110,13 @@ export class ZkPasswordNeededError extends Error {
  * ZkPasswordNeededError. Returns that key when a zero-knowledge drive was created, so the app's copy of its key can
  * be locked once the app is granted it.
  */
-const ensureAppOwnedDrives = async (
+const appOwnedDriveRequests = async (
   dotYouClient: DotYouClient,
   appId: string,
   drives?: (DriveGrantRequest | DriveGrant)[] | null,
   password?: string
-): Promise<Uint8Array | undefined> => {
-  if (!drives) return undefined;
+): Promise<{ requests: CreateDriveRequest[]; zkMasterKey?: Uint8Array }> => {
+  if (!drives) return { requests: [] };
 
   // Asked for only when a zero-knowledge drive is actually created, and once for all of them
   let zkMasterKey: Promise<Uint8Array> | undefined;
@@ -126,7 +128,7 @@ const ensureAppOwnedDrives = async (
       return await openZkMasterKeyWithPassword(dotYouClient, password);
     })());
 
-  await Promise.all(
+  const requests = await Promise.all(
     drives.map(async (driveGrant) => {
       // A DriveGrant already describes a drive that exists, so it carries no driveMeta and falls
       // straight through here.
@@ -143,7 +145,7 @@ const ensureAppOwnedDrives = async (
             `slug (ts); a drive cannot be created without one.`
         );
 
-      return await ensureDrive(
+      return await getCreateDriveRequest(
         dotYouClient,
         drive,
         driveMeta.name,
@@ -163,7 +165,22 @@ const ensureAppOwnedDrives = async (
     })
   );
 
-  return zkMasterKey && (await zkMasterKey);
+  return {
+    requests: requests.filter((request): request is CreateDriveRequest => !!request),
+    zkMasterKey: zkMasterKey && (await zkMasterKey),
+  };
+};
+
+/** Creates the app's own drives that `appOwnedDriveRequests` finds missing, for an app that is registered already. */
+const ensureAppOwnedDrives = async (
+  dotYouClient: DotYouClient,
+  appId: string,
+  drives?: (DriveGrantRequest | DriveGrant)[] | null,
+  password?: string
+): Promise<Uint8Array | undefined> => {
+  const { requests, zkMasterKey } = await appOwnedDriveRequests(dotYouClient, appId, drives, password);
+  await Promise.all(requests.map((request) => createDrive(dotYouClient, request)));
+  return zkMasterKey;
 };
 
 /**
@@ -219,27 +236,22 @@ export const applyRequestedDriveChanges = async (
 };
 
 /**
- * Installs an app: its drives, then its registration, which is only granted drives that exist. An app the owner
- * uninstalled is registered first: the server refuses its drives until then. It makes the app's server-made drives at
- * the registration; the private ones are created after it, from the app's request as at any install.
+ * Installs an app in one call: its registration, with the drives it owns that aren't there yet (a private one with
+ * its keys, made here), which the server makes before granting them, an app the owner uninstalled included.
  */
 export const installApp = async (
   dotYouClient: DotYouClient,
   appRegRequest: AppRegistrationRequest,
   password?: string
 ) => {
-  const ensureDrives = () =>
-    ensureAppOwnedDrives(dotYouClient, appRegRequest.appId, appRegRequest.drives, password);
+  const { requests: ownDrives, zkMasterKey } = await appOwnedDriveRequests(
+    dotYouClient,
+    appRegRequest.appId,
+    appRegRequest.drives,
+    password
+  );
 
-  let uninstalled = false;
-  let zkMasterKey = await ensureDrives().catch((error) => {
-    if (error?.response?.data?.errorCode !== 'owningAppUninstalled') throw error;
-    uninstalled = true;
-    return undefined;
-  });
-
-  await RegisterApp(dotYouClient, { ...appRegRequest, drives: appRegRequest.drives ?? [] });
-  if (uninstalled) zkMasterKey = await ensureDrives();
+  await RegisterApp(dotYouClient, { ...appRegRequest, drives: appRegRequest.drives ?? [], ownDrives });
   await lockGrantedDrivesForApp(dotYouClient, appRegRequest.appId, zkMasterKey);
 
   if (appRegRequest.drives)

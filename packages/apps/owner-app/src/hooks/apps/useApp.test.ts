@@ -10,33 +10,37 @@ vi.mock('./useApps', () => ({}));
 
 const masterKey = new Uint8Array([1, 2, 3]);
 const sent: string[] = [];
-// The server's answers to creating the drive, in order; none left means it is created.
-let driveRefusals: unknown[] = [];
+let registered: AppRegistrationRequest | undefined;
 let registerRefusals: unknown[] = [];
+// Whether the drive is there already, so there is nothing to create
+let driveIsThere = false;
 
 vi.mock('@homebase-id/js-lib/core', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@homebase-id/js-lib/core')>()),
   getDrives: async () => ({ results: [] }),
-  // As the real one: the key is opened before the drive is sent.
-  ensureDrive: async (...args: unknown[]) => {
+  // As the real one: the key is opened before the request is made, and only for a drive that isn't there.
+  getCreateDriveRequest: async (...args: unknown[]) => {
+    if (driveIsThere) return undefined;
     const zeroKnowledge = args[11] as { getZkMasterKey: () => Promise<Uint8Array> };
     await zeroKnowledge.getZkMasterKey();
-    const refusal = driveRefusals.shift();
-    sent.push(refusal ? 'drive refused' : 'drive');
-    if (refusal) throw refusal;
+    return { name: args[2], targetDrive: args[1], zkKeys: {} };
+  },
+  createDrive: async () => {
+    sent.push('drive created alone');
     return true;
   },
 }));
 
 vi.mock('../../provider/app/AppManagementProvider', () => ({
-  RegisterApp: async () => {
+  RegisterApp: async (_client: DotYouClient, request: AppRegistrationRequest) => {
     const refusal = registerRefusals.shift();
     sent.push(refusal ? 'register refused' : 'register');
     if (refusal) throw refusal;
+    registered = request;
   },
 }));
 
-// No key in the session: the app's copy is locked only with the key the drive's creation opened.
+// No key in the session: the app's copy is locked only with the key the drive's request opened.
 vi.mock('../../provider/auth/ZeroKnowledgeProvider', () => ({
   getZkMasterKey: async () => undefined,
   openZkMasterKeyWithPassword: async () => masterKey,
@@ -60,33 +64,28 @@ const photos = {
 describe('installApp', () => {
   beforeEach(() => {
     sent.length = 0;
-    driveRefusals = [];
+    registered = undefined;
     registerRefusals = [];
+    driveIsThere = false;
   });
 
-  it('creates the drives before it registers the app', async () => {
+  it('sends the drives it owns with its registration, in one call', async () => {
     await installApp(dotYouClient, photos, 'password');
-    expect(sent).toEqual(['drive', 'register', 'lock']);
+    expect(sent).toEqual(['register', 'lock']);
+    expect(registered?.ownDrives?.map((drive) => drive.name)).toEqual(['Photos']);
   });
 
-  it('registers an uninstalled app first, then creates its drives', async () => {
-    driveRefusals = [refusedWith('owningAppUninstalled')];
+  it('sends no drive that is there already', async () => {
+    driveIsThere = true;
     await installApp(dotYouClient, photos, 'password');
-    expect(sent).toEqual(['drive refused', 'register', 'drive', 'lock']);
+    expect(sent).toEqual(['register']);
+    expect(registered?.ownDrives).toEqual([]);
   });
 
-  it('stops when the registration is refused for any other reason', async () => {
+  it('creates nothing on its own when the registration is refused', async () => {
     const refusal = refusedWith('driveStillBeingDeleted');
-    driveRefusals = [refusedWith('owningAppUninstalled')];
     registerRefusals = [refusal];
     await expect(installApp(dotYouClient, photos, 'password')).rejects.toBe(refusal);
-    expect(sent).toEqual(['drive refused', 'register refused']);
-  });
-
-  it('registers nothing when a drive is refused for any other reason', async () => {
-    const refusal = refusedWith('driveStillBeingDeleted');
-    driveRefusals = [refusal];
-    await expect(installApp(dotYouClient, photos, 'password')).rejects.toBe(refusal);
-    expect(sent).toEqual(['drive refused']);
+    expect(sent).toEqual(['register refused']);
   });
 });

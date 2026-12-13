@@ -1,4 +1,9 @@
-import { DriveSharingModel, PermissionedDrive, PermissionSet } from '@homebase-id/js-lib/core';
+import {
+  CreateDriveRequest,
+  DriveSharingModel,
+  PermissionedDrive,
+  PermissionSet,
+} from '@homebase-id/js-lib/core';
 import { DriveGrant } from '@homebase-id/js-lib/network';
 
 export interface AppClientRegistration {
@@ -59,6 +64,13 @@ export interface AppRegistrationRequest {
    * install otherwise.
    */
   circles?: AppCircleDeclaration[];
+
+  /**
+   * The drives the app owns that aren't there yet, as it defines them: the server makes them with the app, in the
+   * same call, before granting them (odin-core `AppRegistrationRequest.OwnDrives`). A private one carries its keys,
+   * made here.
+   */
+  ownDrives?: CreateDriveRequest[];
 }
 
 /** One circle an app declared in its install request. Mirrors CreateAppCircleRequest in odin-core. */
