@@ -89,6 +89,8 @@ export interface DriveGrantRequest {
     allowAnonymousReads?: boolean;
     allowSubscriptions?: boolean;
     attributes?: { [key: string]: string };
+    blockEnumeration?: boolean;
+    ownerOnly?: boolean;
 
     /**
      * The drive half of `/apps/{appSlug}/drives/{driveSlug}`, declared by the app asking for the

@@ -191,6 +191,12 @@ export const getCreateDriveRequest = async (
   };
 };
 
+type DriveChanges = {
+  allowSubscriptions?: true;
+  attributes?: { [key: string]: string };
+  blockEnumeration?: true;
+};
+
 /**
  * What an app's requested drive settings would change on a drive that already exists.
  *
@@ -198,17 +204,23 @@ export const getCreateDriveRequest = async (
  * and a requested value wins over an existing one. `attributes` is the full merged set, because
  * `updateattributes` replaces the drive's attributes with whatever it is sent.
  *
- * Subscriptions are only ever turned on: a request that leaves `allowSubscriptions` out or false
- * says nothing about a drive that already allows them.
+ * Subscriptions and block listing are only ever turned on: a request that leaves one out or false
+ * says nothing about a drive that already has it.  Neither is offered where the other is on, which
+ * the server refuses together.
  *
  * Empty when nothing would change.
  */
 export const getRequestedDriveChanges = (
-  drive: Pick<DriveDefinition, 'allowSubscriptions' | 'attributes'>,
-  requested: { allowSubscriptions?: boolean; attributes?: { [key: string]: string } } | undefined
-): { allowSubscriptions?: true; attributes?: { [key: string]: string } } => {
-  const changes: { allowSubscriptions?: true; attributes?: { [key: string]: string } } = {};
-  if (requested?.allowSubscriptions && !drive.allowSubscriptions) changes.allowSubscriptions = true;
+  drive: Pick<DriveDefinition, 'allowSubscriptions' | 'attributes' | 'blockEnumeration'>,
+  requested:
+    | { allowSubscriptions?: boolean; attributes?: { [key: string]: string }; blockEnumeration?: boolean }
+    | undefined
+): DriveChanges => {
+  const changes: DriveChanges = {};
+  if (requested?.allowSubscriptions && !drive.allowSubscriptions && !drive.blockEnumeration)
+    changes.allowSubscriptions = true;
+  if (requested?.blockEnumeration && !drive.blockEnumeration && !drive.allowSubscriptions)
+    changes.blockEnumeration = true;
 
   const requestedAttributes = requested?.attributes || {};
   if (Object.entries(requestedAttributes).some(([key, value]) => drive.attributes?.[key] !== value))
@@ -409,8 +421,8 @@ export const editDriveAllowCdn = async (
 
 /**
  * Owner only. When on, only the owner, the owner's apps and the server may list the drive's files; anyone else reaches
- * a file only by an address they were given. The server refuses it on a system drive (403), and together with
- * allowSubscriptions (400, cannotAllowSubscriptionsOnDriveThatBlocksEnumeration).
+ * a file only by an address they were given. The server refuses it together with allowSubscriptions (400,
+ * cannotAllowSubscriptionsOnDriveThatBlocksEnumeration).
  */
 export const editDriveBlockEnumeration = async (
   dotYouClient: DotYouClient,

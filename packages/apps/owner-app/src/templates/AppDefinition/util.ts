@@ -55,6 +55,16 @@ export const drivesParamProblems = (
     if (!d?.ts) problems.push(`${which}: ${t('missing its drive type slug (ts)')}`);
     else if (!isValidSlug(d.ts))
       problems.push(`${which}: ${t('drive type slug (ts) is not a valid slug')} ("${d.ts}")`);
+    for (const [key, value] of [['be', d?.be], ['oo', d?.oo]] as const)
+      if (value !== undefined && typeof value !== 'boolean')
+        problems.push(`${which}: ${key} ${t('is not true or false')} ("${value}")`);
+    // The server refuses these pairs (DriveManager.CreateDriveAsync); refused here before approval
+    if (d?.be && d?.s)
+      problems.push(`${which}: ${t('a drive that blocks listing (be) cannot allow subscriptions (s)')}`);
+    if (d?.oo && d?.r)
+      problems.push(`${which}: ${t('an owner-only drive (oo) cannot allow anonymous reads (r)')}`);
+    if (d?.oo && d?.s)
+      problems.push(`${which}: ${t('an owner-only drive (oo) cannot allow subscriptions (s)')}`);
     if (d?.ds && !isValidSlug(d.ds))
       problems.push(`${which}: ${t('drive slug (ds) is not a valid slug')} ("${d.ds}")`);
     // Never quietly downgraded: a drive asked for private is private or isn't made
@@ -69,6 +79,9 @@ export const drivesParamProblems = (
         problems.push(`${which}: ${t('a private drive (sm) cannot allow anonymous reads (r)')}`);
       if (d.s)
         problems.push(`${which}: ${t('a private drive (sm) cannot allow subscriptions (s)')}`);
+      // None of its files could be shared (DriveSettings.AssertFit)
+      if (d.sm === 'selectiveShare' && d.oo)
+        problems.push(`${which}: ${t('a selective share drive (sm) cannot be owner-only (oo)')}`);
       // The console creates every channel drive CDN-readable
       if (stringGuidsEqual(d.t, BlogConfig.DriveType))
         problems.push(`${which}: ${t('a channel drive cannot be private (sm)')}`);
@@ -111,6 +124,8 @@ export const drivesParamToDriveGrantRequest = (
         driveSlug: d.ds || undefined,
         driveTypeSlug: d.ts,
         sharingModel: d.sm,
+        blockEnumeration: d.be,
+        ownerOnly: d.oo,
       },
     })
   );
