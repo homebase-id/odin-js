@@ -49,7 +49,6 @@ vi.mock('../../provider/auth/ZeroKnowledgeProvider', () => ({
 }));
 
 const dotYouClient = {} as DotYouClient;
-const refusedWith = (errorCode: string) => ({ response: { data: { errorCode } } });
 
 const photos = {
   appId: 'a',
@@ -83,7 +82,7 @@ describe('installApp', () => {
   });
 
   it('creates nothing on its own when the registration is refused', async () => {
-    const refusal = refusedWith('driveStillBeingDeleted');
+    const refusal = { response: { data: { errorCode: 'driveStillBeingDeleted' } } };
     registerRefusals = [refusal];
     await expect(installApp(dotYouClient, photos, 'password')).rejects.toBe(refusal);
     expect(sent).toEqual(['register refused']);

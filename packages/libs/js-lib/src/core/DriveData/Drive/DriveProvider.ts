@@ -70,8 +70,42 @@ export const getDrivesByType = async (
   }
 };
 
+/** Creates the drive if it does not already exist: see `getCreateDriveRequest` for what it sends. */
+export const ensureDrive = async (...args: Parameters<typeof getCreateDriveRequest>): Promise<boolean> => {
+  const request = await getCreateDriveRequest(...args);
+  return !request || (await createDrive(args[0], request));
+};
+
+/** Creates the drive `request` describes (see `getCreateDriveRequest`). */
+export const createDrive = (dotYouClient: DotYouClient, request: CreateDriveRequest) =>
+  dotYouClient
+    .createAxiosClient()
+    .post('/drive-management/create', request)
+    .then((response) => response.status === 200)
+    .catch((error) => {
+      console.error('[odin-js:createDrive]', error);
+      throw error;
+    });
+
+/** What creating a drive sends: the drive as its owning app defines it (see `getCreateDriveRequest`). */
+export interface CreateDriveRequest {
+  name: string;
+  targetDrive: TargetDrive;
+  metadata: string | undefined;
+  allowAnonymousReads: boolean;
+  allowSubscriptions: boolean;
+  allowCdn: boolean;
+  appId: string;
+  driveSlug: string;
+  driveTypeSlug: string;
+  attributes?: { [key: string]: string };
+  sharingModel?: ZeroKnowledgeSharingModel;
+  zkKeys?: ZkConvertDriveRequest;
+}
+
 /**
- * Creates the drive if it does not already exist.
+ * The request that creates the drive, or `undefined` when it exists: what `ensureDrive` sends, and what an app's
+ * install sends with its registration.
  *
  * `appId`, `driveSlug` and `driveTypeSlug` are the drive's address: every drive is owned by an app
  * and addressable as `/apps/{appSlug}/drives/{driveSlug}`. The server requires both slugs on create
@@ -93,71 +127,6 @@ export const getDrivesByType = async (
  * docs/zero-knowledge-drive-api-plan.md, step 4), with keys made here and locked with the zero-knowledge master
  * key, which is asked for only when the drive is new. The server never sees the drive key. A drive that exists
  * keeps its model.
- */
-export const ensureDrive = async (
-  dotYouClient: DotYouClient,
-  targetDrive: TargetDrive,
-  name: string,
-  metadata: string | undefined,
-  allowAnonymousReads: boolean,
-  allowSubscriptions: boolean,
-  allowCdn: boolean,
-  appId: string,
-  driveSlug: string | undefined,
-  driveTypeSlug: string,
-  attributes?: { [key: string]: string },
-  zeroKnowledge?: {
-    sharingModel: ZeroKnowledgeSharingModel;
-    getZkMasterKey: () => Promise<Uint8Array>;
-  }
-): Promise<boolean> => {
-  const request = await getCreateDriveRequest(
-    dotYouClient,
-    targetDrive,
-    name,
-    metadata,
-    allowAnonymousReads,
-    allowSubscriptions,
-    allowCdn,
-    appId,
-    driveSlug,
-    driveTypeSlug,
-    attributes,
-    zeroKnowledge
-  );
-  return !request || (await createDrive(dotYouClient, request));
-};
-
-/** Creates the drive `request` describes (see `getCreateDriveRequest`). */
-export const createDrive = (dotYouClient: DotYouClient, request: CreateDriveRequest) =>
-  dotYouClient
-    .createAxiosClient()
-    .post('/drive-management/create', request)
-    .then((response) => response.status === 200)
-    .catch((error) => {
-      console.error('[odin-js:createDrive]', error);
-      throw error;
-    });
-
-/** What creating a drive sends: the drive as its owning app defines it (see `ensureDrive`). */
-export interface CreateDriveRequest {
-  name: string;
-  targetDrive: TargetDrive;
-  metadata: string | undefined;
-  allowAnonymousReads: boolean;
-  allowSubscriptions: boolean;
-  allowCdn: boolean;
-  appId: string;
-  driveSlug: string;
-  driveTypeSlug: string;
-  attributes?: { [key: string]: string };
-  sharingModel?: ZeroKnowledgeSharingModel;
-  zkKeys?: ZkConvertDriveRequest;
-}
-
-/**
- * The request that creates the drive, as `ensureDrive` sends it, or `undefined` when the drive exists: for a caller that
- * sends it with something else, as an app's install sends its drives with its registration.
  */
 export const getCreateDriveRequest = async (
   dotYouClient: DotYouClient,
