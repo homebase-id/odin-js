@@ -50,3 +50,22 @@ describe('the sharing model an app asks a drive to be created as (sm)', () => {
     expect(drivesParamProblems(drive({ t: BlogConfig.DriveType }), 'd')).toHaveLength(0);
   });
 });
+
+describe('the listing and reach an app asks a new drive to have (be, oo)', () => {
+  it('carries block listing and owner-only into the drive request, absent stays absent', () => {
+    const meta = drivesParamToDriveGrantRequest(drive({ r: true, be: true, oo: false }))?.[0].driveMeta;
+    expect(meta?.blockEnumeration).toBe(true);
+    expect(meta?.ownerOnly).toBe(false);
+    expect(drivesParamToDriveGrantRequest(drive({}))?.[0].driveMeta?.blockEnumeration).toBeUndefined();
+  });
+
+  it('refuses a value that is not true or false', () => {
+    expect(drivesParamProblems(drive({ be: 'yes' }), 'd')).toHaveLength(1);
+    expect(drivesParamProblems(drive({ oo: 1 }), 'd')).toHaveLength(1);
+  });
+
+  it('refuses a drive that blocks listing and allows subscriptions, which the server refuses', () => {
+    expect(drivesParamProblems(drive({ be: true, s: true }), 'd')).toHaveLength(1);
+    expect(drivesParamProblems(drive({ be: true }), 'd')).toHaveLength(0);
+  });
+});

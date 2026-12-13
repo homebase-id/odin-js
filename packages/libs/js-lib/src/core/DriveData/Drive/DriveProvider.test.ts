@@ -125,3 +125,10 @@ test('getRequestedDriveChanges turns subscriptions on, never off', () => {
     )
   ).toEqual({});
 });
+
+test('getRequestedDriveChanges turns on block listing a drive lacks, and never turns it off', () => {
+  const drive = { allowSubscriptions: false, attributes: {}, blockEnumeration: false };
+  expect(getRequestedDriveChanges(drive, { blockEnumeration: true })).toEqual({ blockEnumeration: true });
+  expect(getRequestedDriveChanges({ ...drive, blockEnumeration: true }, { blockEnumeration: true })).toEqual({});
+  expect(getRequestedDriveChanges({ ...drive, blockEnumeration: true }, { blockEnumeration: false })).toEqual({});
+});

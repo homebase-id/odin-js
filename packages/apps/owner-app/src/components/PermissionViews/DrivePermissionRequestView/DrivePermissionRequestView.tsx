@@ -81,6 +81,9 @@ const DrivePermissionRequestView = ({
             {changes.allowSubscriptions ? (
               <p className="pt-2">{t('Allow notifications on this drive')}</p>
             ) : null}
+            {changes.blockEnumeration ? (
+              <p className="pt-2">{t('Only you and your apps can list its files')}</p>
+            ) : null}
             {changes.attributes ? (
               <p className="pt-2">
                 {t('Set attributes')}:{' '}

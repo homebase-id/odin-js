@@ -55,6 +55,12 @@ export const drivesParamProblems = (
     if (!d?.ts) problems.push(`${which}: ${t('missing its drive type slug (ts)')}`);
     else if (!isValidSlug(d.ts))
       problems.push(`${which}: ${t('drive type slug (ts) is not a valid slug')} ("${d.ts}")`);
+    for (const [key, value] of [['be', d?.be], ['oo', d?.oo]] as const)
+      if (value !== undefined && typeof value !== 'boolean')
+        problems.push(`${which}: ${key} ${t('is not true or false')} ("${value}")`);
+    // The server refuses the pair (DriveManager.AssertListingFits); refused here before approval
+    if (d?.be && d?.s)
+      problems.push(`${which}: ${t('a drive that blocks listing (be) cannot allow subscriptions (s)')}`);
     if (d?.ds && !isValidSlug(d.ds))
       problems.push(`${which}: ${t('drive slug (ds) is not a valid slug')} ("${d.ds}")`);
     // Never quietly downgraded: a drive asked for private is private or isn't made
@@ -111,6 +117,8 @@ export const drivesParamToDriveGrantRequest = (
         driveSlug: d.ds || undefined,
         driveTypeSlug: d.ts,
         sharingModel: d.sm,
+        blockEnumeration: d.be,
+        ownerOnly: d.oo,
       },
     })
   );

@@ -204,11 +204,15 @@ export const getCreateDriveRequest = async (
  * Empty when nothing would change.
  */
 export const getRequestedDriveChanges = (
-  drive: Pick<DriveDefinition, 'allowSubscriptions' | 'attributes'>,
-  requested: { allowSubscriptions?: boolean; attributes?: { [key: string]: string } } | undefined
-): { allowSubscriptions?: true; attributes?: { [key: string]: string } } => {
-  const changes: { allowSubscriptions?: true; attributes?: { [key: string]: string } } = {};
+  drive: Pick<DriveDefinition, 'allowSubscriptions' | 'attributes' | 'blockEnumeration'>,
+  requested:
+    | { allowSubscriptions?: boolean; attributes?: { [key: string]: string }; blockEnumeration?: boolean }
+    | undefined
+): { allowSubscriptions?: true; attributes?: { [key: string]: string }; blockEnumeration?: true } => {
+  const changes: { allowSubscriptions?: true; attributes?: { [key: string]: string }; blockEnumeration?: true } =
+    {};
   if (requested?.allowSubscriptions && !drive.allowSubscriptions) changes.allowSubscriptions = true;
+  if (requested?.blockEnumeration && !drive.blockEnumeration) changes.blockEnumeration = true;
 
   const requestedAttributes = requested?.attributes || {};
   if (Object.entries(requestedAttributes).some(([key, value]) => drive.attributes?.[key] !== value))
@@ -409,8 +413,8 @@ export const editDriveAllowCdn = async (
 
 /**
  * Owner only. When on, only the owner, the owner's apps and the server may list the drive's files; anyone else reaches
- * a file only by an address they were given. The server refuses it on a system drive (403), and together with
- * allowSubscriptions (400, cannotAllowSubscriptionsOnDriveThatBlocksEnumeration).
+ * a file only by an address they were given. The server refuses it together with allowSubscriptions (400,
+ * cannotAllowSubscriptionsOnDriveThatBlocksEnumeration).
  */
 export const editDriveBlockEnumeration = async (
   dotYouClient: DotYouClient,
