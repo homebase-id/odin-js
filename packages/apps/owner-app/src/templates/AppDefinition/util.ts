@@ -3,7 +3,7 @@ import {
   PermissionSet,
   REQUESTABLE_SHARING_MODELS,
 } from '@homebase-id/js-lib/core';
-import { isAGuidId, isValidSlug, stringGuidsEqual, tryJsonParse } from '@homebase-id/js-lib/helpers';
+import { isValidSlug, stringGuidsEqual, tryJsonParse } from '@homebase-id/js-lib/helpers';
 import { BlogConfig } from '@homebase-id/js-lib/public';
 import { CircleGrantOn } from '@homebase-id/js-lib/network';
 import {
@@ -139,6 +139,8 @@ export const circleParamToCircleIds = (queryParamVal: string | undefined): strin
  * Only the shape is checked here. Whether a circle grants more than the app is being granted is the
  * server's to decide, against the registration -- it refuses the whole install if so.
  */
+const GUID_FORMAT = /^([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+
 export const appCirclesParamProblems = (queryParamVal: string | undefined): string[] => {
   if (!queryParamVal) return [];
 
@@ -146,6 +148,7 @@ export const appCirclesParamProblems = (queryParamVal: string | undefined): stri
   if (!Array.isArray(parsed)) return [t('`ac` (declared circles) is not a valid JSON list')];
 
   const seen = new Set<string>();
+  const seenIds = new Set<string>();
   return parsed.flatMap((c, i) => {
     const which = `\`ac\` circle ${c?.n ? `"${c.n}"` : `#${i + 1}`}`;
     const problems: string[] = [];
@@ -156,8 +159,12 @@ export const appCirclesParamProblems = (queryParamVal: string | undefined): stri
     else if (seen.has(c.s))
       problems.push(`${which}: ${t('slug (s) is declared twice')} ("${c.s}")`);
     if (c?.s) seen.add(c.s);
-    if (c?.i !== undefined && !isAGuidId(c.i))
+    // As the server reads a guid: 32 hex digits, or with dashes in their places
+    if (c?.i !== undefined && !(typeof c.i === 'string' && GUID_FORMAT.test(c.i)))
       problems.push(`${which}: ${t('id (i) is not a valid id')} ("${c.i}")`);
+    else if (c?.i && seenIds.has(c.i.toLowerCase().replace(/-/g, '')))
+      problems.push(`${which}: ${t('id (i) is declared twice')} ("${c.i}")`);
+    if (typeof c?.i === 'string') seenIds.add(c.i.toLowerCase().replace(/-/g, ''));
     if (c?.o !== undefined && !Object.values(CircleGrantOn).includes(c.o))
       problems.push(`${which}: ${t('how members join (o) is not one there is')} ("${c.o}")`);
     (c?.g ?? []).forEach((g, j) => {

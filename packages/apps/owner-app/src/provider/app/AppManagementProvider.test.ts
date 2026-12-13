@@ -53,8 +53,15 @@ describe('toServerAppRegistrationRequest', () => {
     expect(body.circles?.[0].id).toBe(id);
   });
 
-  it('refuses an id that is not one', () => {
-    expect(appCirclesParamToDeclarations(JSON.stringify([{ s: 'x', n: 'X', i: 'not-a-guid' }]))).toBeUndefined();
+  it('refuses an id that is not one, in the form the server reads, or given twice', () => {
+    const bad = (i: unknown) => appCirclesParamToDeclarations(JSON.stringify([{ s: 'x', n: 'X', i }]));
+    expect(bad('not-a-guid')).toBeUndefined();
+    expect(bad(5)).toBeUndefined();
+    expect(bad('8b53-83a5-0000-4000-8000-000000000001')).toBeUndefined();
+    const id = '8b5383a5-0000-4000-8000-000000000001';
+    expect(
+      appCirclesParamToDeclarations(JSON.stringify([{ s: 'a', n: 'A', i: id }, { s: 'b', n: 'B', i: id }]))
+    ).toBeUndefined();
   });
 
   it('refuses a way of joining there is none of', () => {
