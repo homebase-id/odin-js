@@ -132,7 +132,7 @@ const RegisterApp = () => {
     error: registerAppError,
   } = registerNewApp;
 
-  // A drive the app asked for private needs the password when this session holds no zero-knowledge key
+  // A drive the app asked for Private or Private Share needs the password when this session holds no zero-knowledge key
   const passwordPrompt = useZkPasswordPrompt();
   const doRegisterApp = async (request: AppRegistrationRequest) => {
     try {

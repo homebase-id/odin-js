@@ -42,7 +42,7 @@ const upgradeArgs = (upgrade: DriveUpgrade) => [
   sharingModelLabel(upgrade.sharingModel) ?? '',
 ];
 
-/** The upgrade's button: "Make Filesync Selective Share (zero knowledge)". */
+/** The upgrade's button: "Make Filesync Private Share (zero knowledge)". */
 const upgradeButtonLabel = (upgrade: DriveUpgrade) => t('Make {0} {1}', ...upgradeArgs(upgrade));
 
 const UpgradeConfirmStep = ({
@@ -75,12 +75,12 @@ const UpgradeConfirmStep = ({
       <p className="mb-4">{t('{0}? There is no way back.', upgradeButtonLabel(upgrade))}</p>
       {confirm.losesAnonymousReads ? (
         <div className="mb-4 rounded-md border border-warning bg-warning-container p-3 text-sm text-warning-container-contrast">
-          {t('Anyone may read {0} now. Once it is private, they no longer can.', driveUpgradeName(upgrade))}
+          {t('Anyone may read {0} now. Once it is zero knowledge, they no longer can.', driveUpgradeName(upgrade))}
         </div>
       ) : null}
       {confirm.losesFollowers ? (
         <div className="mb-4 rounded-md border border-warning bg-warning-container p-3 text-sm text-warning-container-contrast">
-          {t('Followers get the posts of {0} now. Once it is private, they no longer do.', driveUpgradeName(upgrade))}
+          {t('Followers get the posts of {0} now. Once it is zero knowledge, they no longer do.', driveUpgradeName(upgrade))}
         </div>
       ) : null}
       {confirm.devices.length ? (
@@ -279,7 +279,7 @@ const Login = () => {
                   size="none"
                   onClick={cancelUpgrade}
                 >
-                  {t('Back without making it private')}
+                  {t('Back without making it zero knowledge')}
                 </ActionButton>
               ) : null}
             </div>

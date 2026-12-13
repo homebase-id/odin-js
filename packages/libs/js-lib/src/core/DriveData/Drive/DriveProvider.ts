@@ -126,7 +126,7 @@ export interface CreateDriveRequest {
  * `attributes` are stored on the drive when it is created (e.g. `IsCollaborativeChannel`). Like the
  * other settings, they are not applied to a drive that already exists.
  *
- * `zeroKnowledge`: the drive is created Private or Selective Share (odin-core
+ * `zeroKnowledge`: the drive is created Private or Private Share (odin-core
  * docs/zero-knowledge-drive-api-plan.md, step 4), with keys made here and locked with the zero-knowledge master
  * key, which is asked for only when the drive is new. The server never sees the drive key. A drive that exists
  * keeps its model.

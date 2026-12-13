@@ -70,12 +70,12 @@ export const useZkPasswordPrompt = () => {
 };
 
 /**
- * A drive the app asked for private or Selective Share is new, and this session holds no zero-knowledge master key:
+ * A drive the app asked for Private or Private Share is new, and this session holds no zero-knowledge master key:
  * the page asks for the password and tries again with it.
  */
 export class ZkPasswordNeededError extends Error {
   constructor() {
-    super(t('Enter your password to create the private drives this app asked for'));
+    super(t('Enter your password to create the zero-knowledge drives this app asked for'));
   }
 }
 
@@ -105,7 +105,7 @@ export class ZkPasswordNeededError extends Error {
  * from the name, unique against the slugs the owning app's drives already hold; the server requires
  * a stated slug and derives nothing. Every other drive names its own.
  *
- * A drive asked for private or Selective Share (`sharingModel`) is created zero knowledge, never created and then
+ * A drive asked for Private or Private Share (`sharingModel`) is created zero knowledge, never created and then
  * converted (odin-core docs/zero-knowledge-drive-api-plan.md, step 4): its keys are made here, locked with the
  * zero-knowledge master key, from this session or opened with `password`. Without either it throws
  * ZkPasswordNeededError. Returns that key with the requests when a zero-knowledge drive is among them, so the app's
@@ -254,7 +254,7 @@ export const installApp = async (
 export const useApp = ({ appId }: { appId?: string }) => {
   const queryClient = useQueryClient();
   const dotYouClient = useDotYouClientContext();
-  // The owner's password, when creating a private drive needs it (ZkPasswordNeededError). Read by the mutations rather
+  // The owner's password, when creating a zero-knowledge drive needs it (ZkPasswordNeededError). Read by the mutations rather
   // than passed to them, so react-query's mutation cache never holds it.
   const zkPassword = useRef<string>(undefined);
 
@@ -335,7 +335,7 @@ export const useApp = ({ appId }: { appId?: string }) => {
       permissionSet,
       drives,
     });
-    // A private drive granted from the console's own editors: the app's copy of its key
+    // A zero-knowledge drive granted from the console's own editors: the app's copy of its key
     if (lockGrantedDrives) await lockGrantedDrivesForApp(dotYouClient, appId);
     return updated;
   };

@@ -112,7 +112,7 @@ export interface DriveGrantRequest {
     /**
      * What the drive is created as when the owner doesn't have it yet (`sm`): 'private' or
      * 'selectiveShare' makes it zero knowledge from the start (odin-core
-     * docs/zero-knowledge-drive-api-plan.md, step 4). Absent means collaborative.
+     * docs/zero-knowledge-drive-api-plan.md, step 4). Absent means Server Share (`collaborative`).
      */
     sharingModel?: DriveSharingModel;
   };
