@@ -57,6 +57,7 @@ test('parseAppCircleRequest uses the short wire keys and sums the drive permissi
       ],
       permissionKeys: [10],
       grantOn: CircleGrantOn.Review,
+      id: '2942b454-2416-4f85-b378-42d5e25388ed',
     })
   ).toEqual({
     s: 'sync',
@@ -66,6 +67,7 @@ test('parseAppCircleRequest uses the short wire keys and sums the drive permissi
     g: [{ a: drive.alias, t: drive.type, p: 3 }],
     k: [10],
     o: CircleGrantOn.Review,
+    i: '2942b454-2416-4f85-b378-42d5e25388ed',
   });
 });
 

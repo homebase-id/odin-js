@@ -3,7 +3,7 @@ import {
   PermissionSet,
   REQUESTABLE_SHARING_MODELS,
 } from '@homebase-id/js-lib/core';
-import { isValidSlug, stringGuidsEqual, tryJsonParse } from '@homebase-id/js-lib/helpers';
+import { isAGuidId, isValidSlug, stringGuidsEqual, tryJsonParse } from '@homebase-id/js-lib/helpers';
 import { BlogConfig } from '@homebase-id/js-lib/public';
 import { CircleGrantOn } from '@homebase-id/js-lib/network';
 import {
@@ -156,6 +156,8 @@ export const appCirclesParamProblems = (queryParamVal: string | undefined): stri
     else if (seen.has(c.s))
       problems.push(`${which}: ${t('slug (s) is declared twice')} ("${c.s}")`);
     if (c?.s) seen.add(c.s);
+    if (c?.i !== undefined && !isAGuidId(c.i))
+      problems.push(`${which}: ${t('id (i) is not a valid id')} ("${c.i}")`);
     if (c?.o !== undefined && !Object.values(CircleGrantOn).includes(c.o))
       problems.push(`${which}: ${t('how members join (o) is not one there is')} ("${c.o}")`);
     (c?.g ?? []).forEach((g, j) => {
@@ -193,5 +195,6 @@ export const appCirclesParamToDeclarations = (
     })),
     permissions: { keys: (c.k ?? []).filter((key) => !!key) },
     grantOn: c.o,
+    id: c.i,
   }));
 };

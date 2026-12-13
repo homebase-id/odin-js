@@ -72,6 +72,8 @@ export interface AppCircleAuthorizationParams {
   k?: number[];
   /** how members join; absent is by hand */
   o?: CircleGrantOn;
+  /** the circle's id, kept on a reinstall; absent lets the server make one */
+  i?: string;
 }
 
 /**
@@ -92,6 +94,8 @@ export interface AppCircleRequest {
   driveGrants?: (TargetDrive & { permissions: DrivePermissionType[] })[];
   permissionKeys?: number[];
   grantOn?: CircleGrantOn;
+  /** Other identities may address it by id (an emergency contact's device), so it stays the same on a reinstall. */
+  id?: string;
 }
 
 export const parseAppCircleRequest = (circle: AppCircleRequest): AppCircleAuthorizationParams => ({
@@ -106,6 +110,7 @@ export const parseAppCircleRequest = (circle: AppCircleRequest): AppCircleAuthor
   })),
   k: circle.permissionKeys,
   o: circle.grantOn,
+  i: circle.id,
 });
 
 export interface AppDriveAuthorizationParams {

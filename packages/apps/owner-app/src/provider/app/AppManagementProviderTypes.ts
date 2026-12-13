@@ -78,6 +78,7 @@ export interface AppCircleDeclaration {
   driveGrants: DriveGrantRequest[];
   permissions: PermissionSet;
   grantOn?: CircleGrantOn;
+  id?: string;
 }
 
 export interface DriveGrantRequest {

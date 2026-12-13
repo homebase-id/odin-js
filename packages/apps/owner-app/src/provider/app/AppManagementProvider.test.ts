@@ -46,6 +46,17 @@ describe('toServerAppRegistrationRequest', () => {
     expect(body.circles?.[0].grantOn).toBe('review');
   });
 
+  it("sends a declared circle's id, parsed from `ac`", () => {
+    const id = '8b5383a5-0000-4000-8000-000000000001';
+    const circles = appCirclesParamToDeclarations(JSON.stringify([{ s: 'emergency', n: 'Emergency', i: id }]));
+    const body = toServerAppRegistrationRequest({ appId, name: 'Location', appSlug: 'location', circles });
+    expect(body.circles?.[0].id).toBe(id);
+  });
+
+  it('refuses an id that is not one', () => {
+    expect(appCirclesParamToDeclarations(JSON.stringify([{ s: 'x', n: 'X', i: 'not-a-guid' }]))).toBeUndefined();
+  });
+
   it('refuses a way of joining there is none of', () => {
     expect(appCirclesParamToDeclarations(JSON.stringify([{ s: 'x', n: 'X', o: 'whenever' }]))).toBeUndefined();
   });
