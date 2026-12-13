@@ -8,6 +8,7 @@ import {
   CONFIRMED_CONNECTIONS_CIRCLE_ID,
 } from '../../network/circle/CircleProvider';
 import { getBrowser, getOperatingSystem } from '../helpers/browserInfo';
+import { CircleGrantOn } from '../../network/circle/CircleDataTypes';
 import { exportEccPublicKey, getEccSharedSecret, importRemotePublicEccKey } from './EccKeyProvider';
 import { zkUnseal } from './ZeroKnowledgeKeys';
 
@@ -69,6 +70,10 @@ export interface AppCircleAuthorizationParams {
   g?: { a: string; t: string; p: number }[];
   /** permission keys */
   k?: number[];
+  /** how members join; absent is by hand */
+  o?: CircleGrantOn;
+  /** the circle's id, kept on a reinstall; absent lets the server make one */
+  i?: string;
 }
 
 /**
@@ -88,6 +93,9 @@ export interface AppCircleRequest {
   emoji?: string;
   driveGrants?: (TargetDrive & { permissions: DrivePermissionType[] })[];
   permissionKeys?: number[];
+  grantOn?: CircleGrantOn;
+  /** Other identities may address it by id (an emergency contact's device), so it stays the same on a reinstall. */
+  id?: string;
 }
 
 export const parseAppCircleRequest = (circle: AppCircleRequest): AppCircleAuthorizationParams => ({
@@ -101,6 +109,8 @@ export const parseAppCircleRequest = (circle: AppCircleRequest): AppCircleAuthor
     p: sumPermissions(grant.permissions),
   })),
   k: circle.permissionKeys,
+  o: circle.grantOn,
+  i: circle.id,
 });
 
 export interface AppDriveAuthorizationParams {

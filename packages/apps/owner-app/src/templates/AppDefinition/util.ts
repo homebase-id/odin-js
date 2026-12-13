@@ -5,6 +5,7 @@ import {
 } from '@homebase-id/js-lib/core';
 import { isValidSlug, stringGuidsEqual, tryJsonParse } from '@homebase-id/js-lib/helpers';
 import { BlogConfig } from '@homebase-id/js-lib/public';
+import { CircleGrantOn } from '@homebase-id/js-lib/network';
 import {
   AppCircleDeclaration,
   DriveGrantRequest,
@@ -106,7 +107,7 @@ export const drivesParamToDriveGrantRequest = (
         allowAnonymousReads: d.r || false,
         allowSubscriptions: d.s || false,
         attributes: (d.at && tryJsonParse(d.at)) || undefined,
-        // Left undefined, ensureDrive derives the slug; see TargetDriveAccessRequest.driveSlug.
+        // Left undefined, getCreateDriveRequest derives the slug; see TargetDriveAccessRequest.driveSlug.
         driveSlug: d.ds || undefined,
         driveTypeSlug: d.ts,
         sharingModel: d.sm,
@@ -127,6 +128,9 @@ export const permissionParamToPermissionSet = (
   };
 };
 
+// Stricter than the server reads a guid: 32 hex digits, or with dashes in their places
+const GUID_FORMAT = /^([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+
 export const circleParamToCircleIds = (queryParamVal: string | undefined): string[] => {
   return queryParamVal?.split(',') ?? [];
 };
@@ -145,6 +149,7 @@ export const appCirclesParamProblems = (queryParamVal: string | undefined): stri
   if (!Array.isArray(parsed)) return [t('`ac` (declared circles) is not a valid JSON list')];
 
   const seen = new Set<string>();
+  const seenIds = new Set<string>();
   return parsed.flatMap((c, i) => {
     const which = `\`ac\` circle ${c?.n ? `"${c.n}"` : `#${i + 1}`}`;
     const problems: string[] = [];
@@ -155,6 +160,14 @@ export const appCirclesParamProblems = (queryParamVal: string | undefined): stri
     else if (seen.has(c.s))
       problems.push(`${which}: ${t('slug (s) is declared twice')} ("${c.s}")`);
     if (c?.s) seen.add(c.s);
+    // An empty (all-zero) one the server refuses
+    if (c?.i !== undefined && !(typeof c.i === 'string' && GUID_FORMAT.test(c.i) && /[1-9a-f]/i.test(c.i)))
+      problems.push(`${which}: ${t('id (i) is not a valid id')} ("${c.i}")`);
+    else if (c?.i && seenIds.has(c.i.toLowerCase().replace(/-/g, '')))
+      problems.push(`${which}: ${t('id (i) is declared twice')} ("${c.i}")`);
+    if (typeof c?.i === 'string') seenIds.add(c.i.toLowerCase().replace(/-/g, ''));
+    if (c?.o !== undefined && !Object.values(CircleGrantOn).includes(c.o))
+      problems.push(`${which}: ${t('how members join (o) is not one there is')} ("${c.o}")`);
     (c?.g ?? []).forEach((g, j) => {
       if (!g?.a || !g?.t)
         problems.push(
@@ -189,5 +202,7 @@ export const appCirclesParamToDeclarations = (
       },
     })),
     permissions: { keys: (c.k ?? []).filter((key) => !!key) },
+    grantOn: c.o,
+    id: c.i,
   }));
 };

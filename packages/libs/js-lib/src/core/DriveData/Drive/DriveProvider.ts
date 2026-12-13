@@ -1,5 +1,5 @@
-import { DriveDefinition, ZeroKnowledgeSharingModel } from './DriveTypes';
-import { makeZkDriveKeys } from '../../../auth/providers/ZeroKnowledgeKeys';
+import { DriveDefinition, DriveSharingModel, ZeroKnowledgeSharingModel } from './DriveTypes';
+import { makeZkDriveKeys, ZkConvertDriveRequest } from '../../../auth/providers/ZeroKnowledgeKeys';
 import { ApiType, DotYouClient } from '../../DotYouClient';
 import {
   assertIfDefined,
@@ -70,8 +70,45 @@ export const getDrivesByType = async (
   }
 };
 
+export const ensureDrive = async (...args: Parameters<typeof getCreateDriveRequest>): Promise<boolean> => {
+  const request = await getCreateDriveRequest(...args);
+  return (
+    !request ||
+    (await createDrive(args[0], request).catch((error) => {
+      console.error('[odin-js:ensureDrive]', error);
+      throw error;
+    }))
+  );
+};
+
+export const createDrive = (dotYouClient: DotYouClient, request: CreateDriveRequest) =>
+  dotYouClient
+    .createAxiosClient()
+    .post('/drive-management/create', request)
+    .then((response) => response.status === 200);
+
+// Optional fields too, as the server answers them (missing-drives), so a spread passes them on
+export interface CreateDriveRequest {
+  name: string;
+  targetDrive: TargetDrive;
+  metadata: string | undefined;
+  allowAnonymousReads: boolean;
+  allowSubscriptions: boolean;
+  allowCdn: boolean;
+  appId?: string | null;
+  driveSlug: string;
+  driveTypeSlug: string;
+  attributes?: { [key: string]: string };
+  sharingModel?: DriveSharingModel;
+  zkKeys?: ZkConvertDriveRequest;
+  ownerOnly?: boolean;
+  requirePayloadHashes?: boolean;
+  blockEnumeration?: boolean;
+}
+
 /**
- * Creates the drive if it does not already exist.
+ * The request that creates the drive, or `undefined` when it exists: what `ensureDrive` sends, and what an app's
+ * install sends with its registration.
  *
  * `appId`, `driveSlug` and `driveTypeSlug` are the drive's address: every drive is owned by an app
  * and addressable as `/apps/{appSlug}/drives/{driveSlug}`. The server requires both slugs on create
@@ -94,7 +131,7 @@ export const getDrivesByType = async (
  * key, which is asked for only when the drive is new. The server never sees the drive key. A drive that exists
  * keeps its model.
  */
-export const ensureDrive = async (
+export const getCreateDriveRequest = async (
   dotYouClient: DotYouClient,
   targetDrive: TargetDrive,
   name: string,
@@ -110,20 +147,18 @@ export const ensureDrive = async (
     sharingModel: ZeroKnowledgeSharingModel;
     getZkMasterKey: () => Promise<Uint8Array>;
   }
-): Promise<boolean> => {
+): Promise<CreateDriveRequest | undefined> => {
   assertIfDefined('targetDrive', targetDrive);
   assertIfDefined('name', name);
   assertIfDefined('appId', appId);
   assertValidSlug('driveTypeSlug', driveTypeSlug);
   if (driveSlug !== undefined) assertValidSlug('driveSlug', driveSlug);
 
-  //create the drive if it does not exist
-  const client = dotYouClient.createAxiosClient();
   const allDrives = await getDrives(dotYouClient, { pageNumber: 1, pageSize: 1000 });
 
   const foundDrive = allDrives.results.find((d) => drivesEqual(d.targetDriveInfo, targetDrive));
 
-  if (foundDrive) return true;
+  if (foundDrive) return undefined;
 
   const slug =
     driveSlug ??
@@ -135,7 +170,7 @@ export const ensureDrive = async (
         .map((d) => d.driveSlug)
     );
 
-  const data = {
+  return {
     name: name,
     targetDrive: targetDrive,
     metadata: metadata,
@@ -154,14 +189,6 @@ export const ensureDrive = async (
         }
       : {}),
   };
-
-  return client
-    .post('/drive-management/create', data)
-    .then((response) => response.status === 200)
-    .catch((error) => {
-      console.error('[odin-js:ensureDrive]', error);
-      throw error;
-    });
 };
 
 /**
