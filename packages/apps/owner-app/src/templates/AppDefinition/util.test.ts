@@ -68,4 +68,10 @@ describe('the listing and reach an app asks a new drive to have (be, oo)', () =>
     expect(drivesParamProblems(drive({ be: true, s: true }), 'd')).toHaveLength(1);
     expect(drivesParamProblems(drive({ be: true }), 'd')).toHaveLength(0);
   });
+
+  it('refuses an owner-only drive that others may read or subscribe to, which the server refuses', () => {
+    expect(drivesParamProblems(drive({ oo: true, r: true }), 'd')).toHaveLength(1);
+    expect(drivesParamProblems(drive({ oo: true, s: true }), 'd')).toHaveLength(1);
+    expect(drivesParamProblems(drive({ oo: true }), 'd')).toHaveLength(0);
+  });
 });

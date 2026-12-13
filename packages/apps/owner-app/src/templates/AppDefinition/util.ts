@@ -58,9 +58,13 @@ export const drivesParamProblems = (
     for (const [key, value] of [['be', d?.be], ['oo', d?.oo]] as const)
       if (value !== undefined && typeof value !== 'boolean')
         problems.push(`${which}: ${key} ${t('is not true or false')} ("${value}")`);
-    // The server refuses the pair (DriveManager.AssertListingFits); refused here before approval
+    // The server refuses these pairs (DriveManager.CreateDriveAsync); refused here before approval
     if (d?.be && d?.s)
       problems.push(`${which}: ${t('a drive that blocks listing (be) cannot allow subscriptions (s)')}`);
+    if (d?.oo && d?.r)
+      problems.push(`${which}: ${t('an owner-only drive (oo) cannot allow anonymous reads (r)')}`);
+    if (d?.oo && d?.s)
+      problems.push(`${which}: ${t('an owner-only drive (oo) cannot allow subscriptions (s)')}`);
     if (d?.ds && !isValidSlug(d.ds))
       problems.push(`${which}: ${t('drive slug (ds) is not a valid slug')} ("${d.ds}")`);
     // Never quietly downgraded: a drive asked for private is private or isn't made

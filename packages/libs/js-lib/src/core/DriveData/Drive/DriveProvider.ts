@@ -203,14 +203,19 @@ export const getCreateDriveRequest = async (
  *
  * Empty when nothing would change.
  */
+type DriveChanges = {
+  allowSubscriptions?: true;
+  attributes?: { [key: string]: string };
+  blockEnumeration?: true;
+};
+
 export const getRequestedDriveChanges = (
   drive: Pick<DriveDefinition, 'allowSubscriptions' | 'attributes' | 'blockEnumeration'>,
   requested:
     | { allowSubscriptions?: boolean; attributes?: { [key: string]: string }; blockEnumeration?: boolean }
     | undefined
-): { allowSubscriptions?: true; attributes?: { [key: string]: string }; blockEnumeration?: true } => {
-  const changes: { allowSubscriptions?: true; attributes?: { [key: string]: string }; blockEnumeration?: true } =
-    {};
+): DriveChanges => {
+  const changes: DriveChanges = {};
   if (requested?.allowSubscriptions && !drive.allowSubscriptions) changes.allowSubscriptions = true;
   if (requested?.blockEnumeration && !drive.blockEnumeration) changes.blockEnumeration = true;
 

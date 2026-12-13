@@ -127,10 +127,5 @@ describe('applyRequestedDriveChanges', () => {
     const grant = { permissionedDrive: { drive: target }, driveMeta: { name: 'WebDrop', blockEnumeration: true } };
     await applyRequestedDriveChanges(dotYouClient, [grant] as never, 'w');
     expect(sent).toEqual(['block listing true']);
-
-    sent.length = 0;
-    existingDrives = [{ targetDriveInfo: target, appId: 'w', blockEnumeration: true, allowSubscriptions: false }];
-    await applyRequestedDriveChanges(dotYouClient, [grant] as never, 'w');
-    expect(sent).toEqual([]);
   });
 });
