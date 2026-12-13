@@ -4,6 +4,7 @@ import { invalidateDriveRemoval } from '../drives/useDrive';
 import {
   DotYouClient,
   editDriveAllowSubscriptions,
+  editDriveBlockEnumeration,
   editDriveAttributes,
   CreateDriveRequest,
   createDrive,
@@ -145,7 +146,7 @@ const appOwnedDriveRequests = async (
             `slug (ts); a drive cannot be created without one.`
         );
 
-      return await getCreateDriveRequest(
+      const request = await getCreateDriveRequest(
         dotYouClient,
         drive,
         driveMeta.name,
@@ -162,6 +163,12 @@ const appOwnedDriveRequests = async (
           ? { sharingModel: driveMeta.sharingModel, getZkMasterKey: getMasterKey }
           : undefined
       );
+      const withSettings: CreateDriveRequest | undefined = request && {
+        ...request,
+        blockEnumeration: driveMeta.blockEnumeration,
+        ownerOnly: driveMeta.ownerOnly,
+      };
+      return withSettings;
     })
   );
 
@@ -193,7 +200,7 @@ const lockGrantedDrivesForApp = async (
 
 /**
  * Applies what each grant asks for to its drive when the drive already exists: turns on
- * subscriptions and merges in the requested attributes (see `getRequestedDriveChanges`). A drive
+ * subscriptions or block listing and merges in the requested attributes (see `getRequestedDriveChanges`). A drive
  * just created from the app's request already has them, so it is left alone.
  *
  * `ownedByAppId` limits this to the drives that app owns. Install passes it, because there the owner
@@ -219,6 +226,7 @@ export const applyRequestedDriveChanges = async (
         await editDriveAttributes(dotYouClient, targetDrive, changes.attributes);
       if (changes.allowSubscriptions)
         await editDriveAllowSubscriptions(dotYouClient, targetDrive, true);
+      if (changes.blockEnumeration) await editDriveBlockEnumeration(dotYouClient, targetDrive, true);
     })
   );
 };

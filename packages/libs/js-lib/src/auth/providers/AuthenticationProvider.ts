@@ -131,6 +131,10 @@ export interface AppDriveAuthorizationParams {
   ts: string;
   /** sharingModel: what a new drive is created as; absent means collaborative. See {@link TargetDriveAccessRequest.sharingModel}. */
   sm?: DriveSharingModel;
+  /** blockEnumeration: see {@link TargetDriveAccessRequest.blockEnumeration}. */
+  be?: boolean;
+  /** ownerOnly: see {@link TargetDriveAccessRequest.ownerOnly}. */
+  oo?: boolean;
 }
 
 export interface TargetDriveAccessRequest extends TargetDrive {
@@ -168,6 +172,12 @@ export interface TargetDriveAccessRequest extends TargetDrive {
    * start, with keys the owner console makes. Absent means collaborative. A drive that exists keeps its model.
    */
   sharingModel?: DriveSharingModel;
+
+  /** Only the owner, the owner's apps and the server may list a new drive's files; others reach a file by its address. */
+  blockEnumeration?: boolean;
+
+  /** Only the owner may reach a new drive. */
+  ownerOnly?: boolean;
 }
 
 //checks if the authentication token (stored in a cookie) is valid
@@ -204,6 +214,8 @@ export const parseDriveAccessRequest = (
     ds: TargetDriveAccessRequest.driveSlug,
     ts: TargetDriveAccessRequest.driveTypeSlug,
     sm: TargetDriveAccessRequest.sharingModel,
+    be: TargetDriveAccessRequest.blockEnumeration,
+    oo: TargetDriveAccessRequest.ownerOnly,
   };
 };
 
