@@ -106,7 +106,7 @@ export const drivesParamToDriveGrantRequest = (
         allowAnonymousReads: d.r || false,
         allowSubscriptions: d.s || false,
         attributes: (d.at && tryJsonParse(d.at)) || undefined,
-        // Left undefined, ensureDrive derives the slug; see TargetDriveAccessRequest.driveSlug.
+        // Left undefined, getCreateDriveRequest derives the slug; see TargetDriveAccessRequest.driveSlug.
         driveSlug: d.ds || undefined,
         driveTypeSlug: d.ts,
         sharingModel: d.sm,

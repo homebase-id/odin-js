@@ -70,13 +70,11 @@ export const getDrivesByType = async (
   }
 };
 
-/** Creates the drive if it does not already exist: see `getCreateDriveRequest` for what it sends. */
 export const ensureDrive = async (...args: Parameters<typeof getCreateDriveRequest>): Promise<boolean> => {
   const request = await getCreateDriveRequest(...args);
   return !request || (await createDrive(args[0], request));
 };
 
-/** Creates the drive `request` describes (see `getCreateDriveRequest`). */
 export const createDrive = (dotYouClient: DotYouClient, request: CreateDriveRequest) =>
   dotYouClient
     .createAxiosClient()
@@ -87,7 +85,7 @@ export const createDrive = (dotYouClient: DotYouClient, request: CreateDriveRequ
       throw error;
     });
 
-/** What creating a drive sends: the drive as its owning app defines it (see `getCreateDriveRequest`). */
+// Optional fields too, as the server answers them (missing-drives), so a spread passes them on
 export interface CreateDriveRequest {
   name: string;
   targetDrive: TargetDrive;
@@ -101,6 +99,9 @@ export interface CreateDriveRequest {
   attributes?: { [key: string]: string };
   sharingModel?: ZeroKnowledgeSharingModel;
   zkKeys?: ZkConvertDriveRequest;
+  ownerOnly?: boolean;
+  requirePayloadHashes?: boolean;
+  blockEnumeration?: boolean;
 }
 
 /**

@@ -65,11 +65,7 @@ export interface AppRegistrationRequest {
    */
   circles?: AppCircleDeclaration[];
 
-  /**
-   * The drives the app owns that aren't there yet, as it defines them: the server makes them with the app, in the
-   * same call, before granting them (odin-core `AppRegistrationRequest.OwnDrives`). A private one carries its keys,
-   * made here.
-   */
+  /** Made by the server with the app, in the same call, as a grant needs its drive (odin-core OwnDrives). */
   ownDrives?: CreateDriveRequest[];
 }
 
@@ -95,7 +91,7 @@ export interface DriveGrantRequest {
     /**
      * The drive half of `/apps/{appSlug}/drives/{driveSlug}`, declared by the app asking for the
      * drive. Required to be stated, but `undefined` is legitimate for a runtime instance drive (one
-     * per channel, community or profile): there `ensureDrive` derives the slug from `name`, unique
+     * per channel, community or profile): there `getCreateDriveRequest` derives the slug from `name`, unique
      * against the slugs the owning app's drives already hold -- the server derives nothing. The slug
      * is immutable once written, so a supplied one is permanent -- and a slug this app already uses
      * is refused rather than silently changed.

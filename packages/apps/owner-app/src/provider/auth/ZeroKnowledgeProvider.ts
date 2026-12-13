@@ -144,8 +144,6 @@ const convertShardRecoveryDrive = async (
  */
 const createMissingZkDrives = async (dotYouClient: DotYouClient, masterKey: Uint8Array) => {
   const client = dotYouClient.createAxiosClient();
-  // The built-in drives the server leaves for this browser to create, Private or Selective Share, with keys only the
-  // browser holds: Vault and Email on an identity made since odin-core plan 4.7
   const missing = (await client.get<CreateDriveRequest[]>('/security/zk/missing-drives')).data;
   for (const drive of missing) {
     try {
