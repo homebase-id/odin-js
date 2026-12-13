@@ -42,7 +42,7 @@ const upgradeArgs = (upgrade: DriveUpgrade) => [
   sharingModelLabel(upgrade.sharingModel) ?? '',
 ];
 
-/** The upgrade's button: "Make Filesync Selective Share (zero knowledge)". */
+/** The upgrade's button: "Make Filesync Private Share (zero knowledge)". */
 const upgradeButtonLabel = (upgrade: DriveUpgrade) => t('Make {0} {1}', ...upgradeArgs(upgrade));
 
 const UpgradeConfirmStep = ({
