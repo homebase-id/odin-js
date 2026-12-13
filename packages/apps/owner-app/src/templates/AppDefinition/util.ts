@@ -66,12 +66,12 @@ export const drivesParamProblems = (
       // The server can't open such a drive, so nothing may read it on the server's behalf.  The server refuses the
       // same (CreateDriveRequest.AssertSharingModel); refused here up front, so a request never ends half-created.
       if (d.r)
-        problems.push(`${which}: ${t('a private drive (sm) cannot allow anonymous reads (r)')}`);
+        problems.push(`${which}: ${t('a zero-knowledge drive (sm) cannot allow anonymous reads (r)')}`);
       if (d.s)
-        problems.push(`${which}: ${t('a private drive (sm) cannot allow subscriptions (s)')}`);
+        problems.push(`${which}: ${t('a zero-knowledge drive (sm) cannot allow subscriptions (s)')}`);
       // The console creates every channel drive CDN-readable
       if (stringGuidsEqual(d.t, BlogConfig.DriveType))
-        problems.push(`${which}: ${t('a channel drive cannot be private (sm)')}`);
+        problems.push(`${which}: ${t('a channel drive cannot be zero knowledge (sm)')}`);
     }
     return problems;
   });

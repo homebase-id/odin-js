@@ -74,7 +74,7 @@ export const useZkPasswordPrompt = () => {
  */
 export class ZkPasswordNeededError extends Error {
   constructor() {
-    super(t('Enter your password to create the private drives this app asked for'));
+    super(t('Enter your password to create the zero-knowledge drives this app asked for'));
   }
 }
 

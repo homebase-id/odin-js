@@ -34,7 +34,7 @@ export interface PermissionSet {
 
 export type DriveSharingModel = 'collaborative' | 'private' | 'selectiveShare' | 'unclassified';
 
-/** The models an app may ask a new drive to be: absent means collaborative. */
+/** The models an app may ask a new drive to be: absent means Server Share (`collaborative`). */
 export const REQUESTABLE_SHARING_MODELS = ['collaborative', 'private', 'selectiveShare'] as const;
 
 /** Private and Private Share drives hold their key the same way: the server has no copy it can open. */
