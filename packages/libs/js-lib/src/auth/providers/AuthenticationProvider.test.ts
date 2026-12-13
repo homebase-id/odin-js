@@ -56,6 +56,7 @@ test('parseAppCircleRequest uses the short wire keys and sums the drive permissi
         { ...drive, permissions: [DrivePermissionType.Read, DrivePermissionType.Write] },
       ],
       permissionKeys: [10],
+      grantOn: CircleGrantOn.Review,
     })
   ).toEqual({
     s: 'sync',
@@ -64,13 +65,8 @@ test('parseAppCircleRequest uses the short wire keys and sums the drive permissi
     e: '🔄',
     g: [{ a: drive.alias, t: drive.type, p: 3 }],
     k: [10],
+    o: CircleGrantOn.Review,
   });
-});
-
-test('a circle that members join another way than by hand says so in o', () => {
-  expect(parseAppCircleRequest({ slug: 'moments', name: 'Moments', grantOn: CircleGrantOn.Review }).o).toBe(
-    CircleGrantOn.Review
-  );
 });
 
 test('a declared circle is sent as ac', async () => {
