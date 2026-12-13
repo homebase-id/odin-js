@@ -14,12 +14,14 @@ let registered: AppRegistrationRequest | undefined;
 let registerRefusals: unknown[] = [];
 // Whether the drive is there already, so there is nothing to create
 let driveIsThere = false;
+let requestRefusal: unknown;
 
 vi.mock('@homebase-id/js-lib/core', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@homebase-id/js-lib/core')>()),
   getDrives: async () => ({ results: [] }),
   // As the real one: the key is opened before the request is made, and only for a drive that isn't there.
   getCreateDriveRequest: async (...args: unknown[]) => {
+    if (requestRefusal) throw requestRefusal;
     if (driveIsThere) return undefined;
     const zeroKnowledge = args[11] as { getZkMasterKey: () => Promise<Uint8Array> };
     await zeroKnowledge.getZkMasterKey();
@@ -66,6 +68,7 @@ describe('installApp', () => {
     registered = undefined;
     registerRefusals = [];
     driveIsThere = false;
+    requestRefusal = undefined;
   });
 
   it('sends the drives it owns with its registration, in one call', async () => {
@@ -79,6 +82,12 @@ describe('installApp', () => {
     await installApp(dotYouClient, photos, 'password');
     expect(sent).toEqual(['register']);
     expect(registered?.ownDrives).toEqual([]);
+  });
+
+  it('registers nothing when its drives cannot be prepared', async () => {
+    requestRefusal = new Error('no password for the private drive');
+    await expect(installApp(dotYouClient, photos)).rejects.toBe(requestRefusal);
+    expect(sent).toEqual([]);
   });
 
   it('creates nothing on its own when the registration is refused', async () => {

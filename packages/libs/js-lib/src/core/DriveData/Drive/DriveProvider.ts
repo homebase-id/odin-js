@@ -1,4 +1,4 @@
-import { DriveDefinition, ZeroKnowledgeSharingModel } from './DriveTypes';
+import { DriveDefinition, DriveSharingModel, ZeroKnowledgeSharingModel } from './DriveTypes';
 import { makeZkDriveKeys, ZkConvertDriveRequest } from '../../../auth/providers/ZeroKnowledgeKeys';
 import { ApiType, DotYouClient } from '../../DotYouClient';
 import {
@@ -72,18 +72,20 @@ export const getDrivesByType = async (
 
 export const ensureDrive = async (...args: Parameters<typeof getCreateDriveRequest>): Promise<boolean> => {
   const request = await getCreateDriveRequest(...args);
-  return !request || (await createDrive(args[0], request));
+  return (
+    !request ||
+    (await createDrive(args[0], request).catch((error) => {
+      console.error('[odin-js:ensureDrive]', error);
+      throw error;
+    }))
+  );
 };
 
 export const createDrive = (dotYouClient: DotYouClient, request: CreateDriveRequest) =>
   dotYouClient
     .createAxiosClient()
     .post('/drive-management/create', request)
-    .then((response) => response.status === 200)
-    .catch((error) => {
-      console.error('[odin-js:createDrive]', error);
-      throw error;
-    });
+    .then((response) => response.status === 200);
 
 // Optional fields too, as the server answers them (missing-drives), so a spread passes them on
 export interface CreateDriveRequest {
@@ -93,11 +95,11 @@ export interface CreateDriveRequest {
   allowAnonymousReads: boolean;
   allowSubscriptions: boolean;
   allowCdn: boolean;
-  appId: string;
+  appId?: string | null;
   driveSlug: string;
   driveTypeSlug: string;
   attributes?: { [key: string]: string };
-  sharingModel?: ZeroKnowledgeSharingModel;
+  sharingModel?: DriveSharingModel;
   zkKeys?: ZkConvertDriveRequest;
   ownerOnly?: boolean;
   requirePayloadHashes?: boolean;

@@ -223,7 +223,7 @@ export const applyRequestedDriveChanges = async (
   );
 };
 
-/** Installs an app in one call: its registration, with the drives it owns that aren't there yet (`ownDrives`). */
+/** One call: the server makes the drives inside the registration's transaction, so a refused install leaves none. */
 export const installApp = async (
   dotYouClient: DotYouClient,
   appRegRequest: AppRegistrationRequest,
