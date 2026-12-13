@@ -78,6 +78,12 @@ const DrivePermissionRequestView = ({
             </p>
 
             {createdAs ? <p className="pt-2">{t('Created as')} {createdAs}</p> : null}
+            {isNew && driveGrant.driveMeta?.ownerOnly ? (
+              <p className="pt-2">{t('Only you can reach it, for good')}</p>
+            ) : null}
+            {isNew && driveGrant.driveMeta?.blockEnumeration ? (
+              <p className="pt-2">{t('Only you and your apps can list its files')}</p>
+            ) : null}
             {changes.allowSubscriptions ? (
               <p className="pt-2">{t('Allow notifications on this drive')}</p>
             ) : null}

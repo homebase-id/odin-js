@@ -73,5 +73,7 @@ describe('the listing and reach an app asks a new drive to have (be, oo)', () =>
     expect(drivesParamProblems(drive({ oo: true, r: true }), 'd')).toHaveLength(1);
     expect(drivesParamProblems(drive({ oo: true, s: true }), 'd')).toHaveLength(1);
     expect(drivesParamProblems(drive({ oo: true }), 'd')).toHaveLength(0);
+    expect(drivesParamProblems(drive({ oo: true, sm: 'selectiveShare' }), 'd')).toHaveLength(1);
+    expect(drivesParamProblems(drive({ oo: true, sm: 'private' }), 'd')).toHaveLength(0);
   });
 });

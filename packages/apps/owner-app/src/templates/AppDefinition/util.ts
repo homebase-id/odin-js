@@ -79,6 +79,9 @@ export const drivesParamProblems = (
         problems.push(`${which}: ${t('a private drive (sm) cannot allow anonymous reads (r)')}`);
       if (d.s)
         problems.push(`${which}: ${t('a private drive (sm) cannot allow subscriptions (s)')}`);
+      // None of its files could be shared (DriveSettings.AssertFit)
+      if (d.sm === 'selectiveShare' && d.oo)
+        problems.push(`${which}: ${t('a selective share drive (sm) cannot be owner-only (oo)')}`);
       // The console creates every channel drive CDN-readable
       if (stringGuidsEqual(d.t, BlogConfig.DriveType))
         problems.push(`${which}: ${t('a channel drive cannot be private (sm)')}`);
