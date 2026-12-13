@@ -58,6 +58,7 @@ describe('toServerAppRegistrationRequest', () => {
     expect(bad('not-a-guid')).toBeUndefined();
     expect(bad(5)).toBeUndefined();
     expect(bad('8b53-83a5-0000-4000-8000-000000000001')).toBeUndefined();
+    expect(bad('00000000-0000-0000-0000-000000000000')).toBeUndefined();
     const id = '8b5383a5-0000-4000-8000-000000000001';
     expect(
       appCirclesParamToDeclarations(JSON.stringify([{ s: 'a', n: 'A', i: id }, { s: 'b', n: 'B', i: id }]))

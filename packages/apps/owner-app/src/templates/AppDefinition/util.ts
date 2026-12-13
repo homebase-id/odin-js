@@ -128,6 +128,9 @@ export const permissionParamToPermissionSet = (
   };
 };
 
+// Stricter than the server reads a guid: 32 hex digits, or with dashes in their places
+const GUID_FORMAT = /^([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+
 export const circleParamToCircleIds = (queryParamVal: string | undefined): string[] => {
   return queryParamVal?.split(',') ?? [];
 };
@@ -139,8 +142,6 @@ export const circleParamToCircleIds = (queryParamVal: string | undefined): strin
  * Only the shape is checked here. Whether a circle grants more than the app is being granted is the
  * server's to decide, against the registration -- it refuses the whole install if so.
  */
-const GUID_FORMAT = /^([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
-
 export const appCirclesParamProblems = (queryParamVal: string | undefined): string[] => {
   if (!queryParamVal) return [];
 
@@ -159,8 +160,8 @@ export const appCirclesParamProblems = (queryParamVal: string | undefined): stri
     else if (seen.has(c.s))
       problems.push(`${which}: ${t('slug (s) is declared twice')} ("${c.s}")`);
     if (c?.s) seen.add(c.s);
-    // As the server reads a guid: 32 hex digits, or with dashes in their places
-    if (c?.i !== undefined && !(typeof c.i === 'string' && GUID_FORMAT.test(c.i)))
+    // An empty (all-zero) one the server refuses
+    if (c?.i !== undefined && !(typeof c.i === 'string' && GUID_FORMAT.test(c.i) && /[1-9a-f]/i.test(c.i)))
       problems.push(`${which}: ${t('id (i) is not a valid id')} ("${c.i}")`);
     else if (c?.i && seenIds.has(c.i.toLowerCase().replace(/-/g, '')))
       problems.push(`${which}: ${t('id (i) is declared twice')} ("${c.i}")`);
