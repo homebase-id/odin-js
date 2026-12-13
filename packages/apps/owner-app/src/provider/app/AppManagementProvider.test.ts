@@ -40,6 +40,19 @@ describe('toServerAppRegistrationRequest', () => {
     ]);
   });
 
+  // Moments' circle: its members join at the owner's review, which the server takes from the install as declared
+  it("sends how a declared circle's members join, parsed from `ac`", () => {
+    const circles = appCirclesParamToDeclarations(
+      JSON.stringify([{ s: 'moments', n: 'Moments', g: [{ a: drive.alias, t: drive.type, p: 6 }], o: 'review' }])
+    );
+    const body = toServerAppRegistrationRequest({ appId, name: 'Moments', appSlug: 'moments', circles });
+    expect(body.circles?.[0].grantOn).toBe('review');
+  });
+
+  it('refuses a way of joining there is none of', () => {
+    expect(appCirclesParamToDeclarations(JSON.stringify([{ s: 'x', n: 'X', o: 'whenever' }]))).toBeUndefined();
+  });
+
   it('sends the app drives and the circle member grant the same way', () => {
     const body = toServerAppRegistrationRequest({
       appId,

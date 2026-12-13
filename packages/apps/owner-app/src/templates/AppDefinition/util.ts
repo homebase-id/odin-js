@@ -5,6 +5,7 @@ import {
 } from '@homebase-id/js-lib/core';
 import { isValidSlug, stringGuidsEqual, tryJsonParse } from '@homebase-id/js-lib/helpers';
 import { BlogConfig } from '@homebase-id/js-lib/public';
+import { CircleGrantOn } from '@homebase-id/js-lib/network';
 import {
   AppCircleDeclaration,
   DriveGrantRequest,
@@ -155,6 +156,8 @@ export const appCirclesParamProblems = (queryParamVal: string | undefined): stri
     else if (seen.has(c.s))
       problems.push(`${which}: ${t('slug (s) is declared twice')} ("${c.s}")`);
     if (c?.s) seen.add(c.s);
+    if (c?.o !== undefined && !Object.values(CircleGrantOn).includes(c.o))
+      problems.push(`${which}: ${t('how members join (o) is not one there is')} ("${c.o}")`);
     (c?.g ?? []).forEach((g, j) => {
       if (!g?.a || !g?.t)
         problems.push(
@@ -189,5 +192,6 @@ export const appCirclesParamToDeclarations = (
       },
     })),
     permissions: { keys: (c.k ?? []).filter((key) => !!key) },
+    grantOn: c.o,
   }));
 };

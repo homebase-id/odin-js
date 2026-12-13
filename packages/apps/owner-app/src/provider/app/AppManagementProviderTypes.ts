@@ -4,7 +4,7 @@ import {
   PermissionedDrive,
   PermissionSet,
 } from '@homebase-id/js-lib/core';
-import { DriveGrant } from '@homebase-id/js-lib/network';
+import { CircleGrantOn, DriveGrant } from '@homebase-id/js-lib/network';
 
 export interface AppClientRegistration {
   appId: string;
@@ -77,6 +77,7 @@ export interface AppCircleDeclaration {
   emoji?: string;
   driveGrants: DriveGrantRequest[];
   permissions: PermissionSet;
+  grantOn?: CircleGrantOn;
 }
 
 export interface DriveGrantRequest {

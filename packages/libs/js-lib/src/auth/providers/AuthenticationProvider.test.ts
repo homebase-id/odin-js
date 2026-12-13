@@ -9,6 +9,7 @@ import {
   getRegistrationParams,
   parseAppCircleRequest,
 } from './AuthenticationProvider';
+import { CircleGrantOn } from '../../network/circle/CircleDataTypes';
 import { createEccPair, exportEccPublicKey, getEccSharedSecret } from './EccKeyProvider';
 import { sealAppKeyToSignIn } from './ZeroKnowledgeKeys';
 
@@ -64,6 +65,12 @@ test('parseAppCircleRequest uses the short wire keys and sums the drive permissi
     g: [{ a: drive.alias, t: drive.type, p: 3 }],
     k: [10],
   });
+});
+
+test('a circle that members join another way than by hand says so in o', () => {
+  expect(parseAppCircleRequest({ slug: 'moments', name: 'Moments', grantOn: CircleGrantOn.Review }).o).toBe(
+    CircleGrantOn.Review
+  );
 });
 
 test('a declared circle is sent as ac', async () => {
