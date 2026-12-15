@@ -238,7 +238,7 @@ describe('buttons', () => {
     expect(corners['--card-button-radius']).toBe('9999px');
     expect(corners['--card-button-bg']).toBeUndefined();
     expect(corners['--card-button-shadow']).toBeUndefined();
-    expect(vars({ fill: 'outline' })['--card-button-bg']).toBe('var(--card-ground)');
+    expect(vars({ fill: 'outline' })['--card-button-bg']).toBe('transparent');
     expect(vars({ shadow: 'hard' })['--card-button-shadow']).toContain('4px 4px 0 0');
   });
 
