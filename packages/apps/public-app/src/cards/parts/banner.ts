@@ -1,16 +1,22 @@
 import type { CardDesign } from '../CardDesign';
-import type { CardPhoto } from '../useCardData';
+import type { CardData, CardPhoto } from '../useCardData';
 import { contrastOf, type Rgb } from '../colour';
 
 // image: the home page cover itself; colours: a gradient of the profile photo's colours, as the portrait already
 // shows the photo; plain: the theme colour, as a photo behind the card already fills the page
 export type BannerFill = 'image' | 'colours' | 'plain';
 
-export const photoBehind = (design: CardDesign) =>
-  design.ground.photo || design.backdrop?.kind === 'photo' || design.backdrop?.kind === 'wallpaper';
+// A photo backdrop whose image is missing draws nothing (BackdropLayer), so it is no photo behind
+const photoBehind = ({ ground, backdrop }: CardDesign, data: Pick<CardData, 'photo' | 'header'>) =>
+  ground.photo ||
+  backdrop?.kind === 'wallpaper' ||
+  (backdrop?.kind === 'photo' && !!data[backdrop.source]);
 
-export const bannerFill = (design: CardDesign): BannerFill =>
-  design.header?.source === 'header' ? 'image' : photoBehind(design) ? 'plain' : 'colours';
+export const bannerFill = (
+  design: CardDesign,
+  data: Pick<CardData, 'photo' | 'header'>
+): BannerFill =>
+  design.header?.source === 'header' ? 'image' : photoBehind(design, data) ? 'plain' : 'colours';
 
 // No text sits on the band, so it only has to stand apart: the accent when it keeps 3:1 against the ground
 export const plainBand = ({ palette }: CardDesign) =>

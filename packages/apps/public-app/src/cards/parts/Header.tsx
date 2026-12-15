@@ -93,14 +93,16 @@ const useBandColours = (src: string | undefined) => {
 
 export const CardBanner = ({
   design,
+  data,
   image,
   className,
 }: {
   design: CardDesign;
+  data: CardData;
   image: NonNullable<CardData['photo']>;
   className?: string;
 }) => {
-  const fill = bannerFill(design);
+  const fill = bannerFill(design, data);
   const colours = useBandColours(fill === 'colours' ? colourSource(image) : undefined);
   return (
     <div
