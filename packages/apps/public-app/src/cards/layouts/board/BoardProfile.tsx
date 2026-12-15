@@ -1,4 +1,4 @@
-import type { LayoutProps } from '../../CardDesign';
+import { CARD_TEXT_PLATE, type LayoutProps } from '../../CardDesign';
 import { ownerName } from '../../useCardData';
 import { CardPortrait, portraitImage } from '../../parts/Portrait';
 import { BreakAtDots, CardName } from '../../parts/Type';
@@ -73,7 +73,9 @@ export const BoardProfile = ({
         <p
           className={`max-w-full text-center ${sizes.host} ${hero ? 'opacity-80' : 'text-[color:var(--card-muted)]'}`}
         >
-          <BreakAtDots text={data.odinId} />
+          <span className={CARD_TEXT_PLATE}>
+            <BreakAtDots text={data.odinId} />
+          </span>
         </p>
       ) : null}
       <CardBio data={data} className={`text-center ${sizes.bio}`} />

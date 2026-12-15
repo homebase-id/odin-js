@@ -2,6 +2,9 @@
     "variants": {
         "links": [
             "none",
+            "soft-dots",
+            "halftone-camo",
+            "bold-blobs",
             "gradient",
             "photo",
             "wallpaper",
@@ -20,6 +23,9 @@
         ],
         "poster": [
             "none",
+            "soft-dots",
+            "halftone-camo",
+            "bold-blobs",
             "circles",
             "dots",
             "waves",
@@ -35,6 +41,9 @@
         ],
         "board": [
             "circles",
+            "soft-dots",
+            "halftone-camo",
+            "bold-blobs",
             "gradient",
             "photo",
             "wallpaper",
@@ -53,6 +62,9 @@
         ],
         "collage": [
             "speckle",
+            "soft-dots",
+            "halftone-camo",
+            "bold-blobs",
             "gradient",
             "photo",
             "wallpaper",
@@ -72,6 +84,9 @@
         ],
         "dossier": [
             "none",
+            "soft-dots",
+            "halftone-camo",
+            "bold-blobs",
             "gradient",
             "photo",
             "wallpaper",

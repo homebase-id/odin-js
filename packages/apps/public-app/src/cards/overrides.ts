@@ -13,6 +13,7 @@ import {
   HEADER_LAYOUTS,
   HEADER_SOURCES,
   GRADIENT_DIRECTIONS,
+  isStatement,
   PATTERN_STRENGTHS,
   PHOTO_DIMS,
   PHOTO_SOURCES,
@@ -46,6 +47,9 @@ import {
  *   background "default"|"none"|a BACKGROUNDS pattern; "default" keeps the preset's own art, "none" drops it too
  *              or "gradient"|"photo", drawn as `backdrop` says; not on poster, whose ground is already a photo.
  *              A plain colour is "none" with palette.ground.
+ *              A STATEMENT_PATTERNS one drops the preset art, is bold (whole) unless backdrop.strength tones it down, and is drawn over the whole card, in the
+ *              ground and a shade of it (statementShade); muted text takes the ink, and ink under AA on the shade gets
+ *              a ground plate behind each text block (textPlateVars), as do socials under 3:1.
  *   backdrop  a pattern: { strength "subtle"|"medium"|"bold" (default subtle) }; subtle keeps text at AA over it,
  *               medium and bold draw it stronger whatever that does to the text
  *             "gradient": { from, to "#rrggbb", direction "down"|"diagonal"|"across"|"glow" (default down) }
@@ -200,12 +204,17 @@ export const applyOverrides = (preset: CardDesign, overrides: unknown): CardDesi
 
   const background = oneOf(BACKGROUNDS, overrides.background);
   if (background) design.background = background;
-  if (background === 'none') design.ground = { ...preset.ground, art: undefined };
+  if (background === 'none' || isStatement(background))
+    design.ground = { ...preset.ground, art: undefined };
   const strength =
     background && background !== 'none' && isRecord(overrides.backdrop)
       ? oneOf(PATTERN_STRENGTHS, overrides.backdrop.strength)
       : undefined;
   if (strength) design.patternStrength = strength;
+  if (isStatement(background)) {
+    design.patternStrength = strength ?? 'bold';
+    design.palette = { ...design.palette, muted: design.palette.ink };
+  }
 
   const header = readHeader(preset, overrides.header);
   if (header) design.header = header;

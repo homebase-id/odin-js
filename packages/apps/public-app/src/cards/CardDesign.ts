@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { CardData } from './useCardData';
-import { socialsVars } from './parts/backdrop';
+import { socialsVars, textPlateVars } from './parts/backdrop';
 import type { Wallpaper } from './wallpapers';
 import { isDark, parseColour, type Rgb } from './colour';
 
@@ -33,8 +33,11 @@ export const BUTTON_CORNERS = ['square', 'slight', 'rounded', 'pill'] as const;
 export const BUTTON_SHADOWS = ['none', 'soft', 'strong', 'hard'] as const;
 export const SOCIALS = ['glyphs', 'bar', 'wordmark', 'handles'] as const;
 export const SHAPES = ['circle', 'square', 'rounded', 'ellipse'] as const;
+// Drawn at full strength in a shade of the ground, not faintly in the accent
+export const STATEMENT_PATTERNS = ['soft-dots', 'halftone-camo', 'bold-blobs'] as const;
 export const BACKGROUNDS = [
   'none',
+  ...STATEMENT_PATTERNS,
   'circles',
   'blobs',
   'dots',
@@ -50,6 +53,8 @@ export const BACKGROUNDS = [
   'sparkles',
 ] as const;
 export type BackgroundId = (typeof BACKGROUNDS)[number];
+export const isStatement = (id?: BackgroundId) =>
+  (STATEMENT_PATTERNS as readonly string[]).includes(id ?? '');
 export const BACKDROP_KINDS = ['gradient', 'photo', 'wallpaper'] as const;
 export const GRADIENT_DIRECTIONS = ['down', 'diagonal', 'across', 'glow'] as const;
 export const PHOTO_SOURCES = ['photo', 'header'] as const;
@@ -199,6 +204,7 @@ export const cardVars = (design: CardDesign) => {
   return {
     ...socialsVars(design),
     ...buttonVars(design.buttons, palette.ground),
+    ...textPlateVars(design),
     '--card-ground': palette.ground,
     '--card-ink': palette.ink,
     '--card-muted': palette.muted,
@@ -213,6 +219,10 @@ export const cardVars = (design: CardDesign) => {
     fontFamily: FONT_STACKS[type.text],
   } as CSSProperties;
 };
+
+// Hugs each line of a text block; transparent and unpadded unless textPlateVars turns it on
+export const CARD_TEXT_PLATE =
+  'rounded-md bg-[color:var(--card-text-plate,transparent)] px-[var(--card-text-pad,0px)] py-[calc(var(--card-text-pad,0px)/3)] [-webkit-box-decoration-break:clone] [box-decoration-break:clone]';
 
 // The one keyboard focus ring every card link and button draws
 export const CARD_FOCUS =
