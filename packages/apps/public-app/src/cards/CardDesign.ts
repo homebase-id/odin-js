@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { CardData } from './useCardData';
 import { socialsVars } from './parts/backdrop';
+import type { Wallpaper } from './wallpapers';
 import { isDark, parseColour, type Rgb } from './colour';
 
 export type FontId =
@@ -49,7 +50,7 @@ export const BACKGROUNDS = [
   'sparkles',
 ] as const;
 export type BackgroundId = (typeof BACKGROUNDS)[number];
-export const BACKDROP_KINDS = ['gradient', 'photo'] as const;
+export const BACKDROP_KINDS = ['gradient', 'photo', 'wallpaper'] as const;
 export const GRADIENT_DIRECTIONS = ['down', 'diagonal', 'across', 'glow'] as const;
 export const PHOTO_SOURCES = ['photo', 'header'] as const;
 export const PHOTO_DIMS = ['light', 'medium', 'strong'] as const;
@@ -64,6 +65,11 @@ export type Backdrop =
   | {
       kind: 'photo';
       source: (typeof PHOTO_SOURCES)[number];
+      dim: (typeof PHOTO_DIMS)[number];
+    }
+  | {
+      kind: 'wallpaper';
+      wallpaper: Wallpaper;
       dim: (typeof PHOTO_DIMS)[number];
     };
 export type BlockKind = (typeof BLOCK_KINDS)[number];
