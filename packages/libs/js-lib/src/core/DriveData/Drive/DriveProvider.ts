@@ -1,5 +1,5 @@
-import { DriveDefinition, ZeroKnowledgeSharingModel } from './DriveTypes';
-import { makeZkDriveKeys } from '../../../auth/providers/ZeroKnowledgeKeys';
+import { DriveDefinition, DriveSharingModel, ZeroKnowledgeSharingModel } from './DriveTypes';
+import { makeZkDriveKeys, ZkConvertDriveRequest } from '../../../auth/providers/ZeroKnowledgeKeys';
 import { ApiType, DotYouClient } from '../../DotYouClient';
 import {
   assertIfDefined,
@@ -70,8 +70,45 @@ export const getDrivesByType = async (
   }
 };
 
+export const ensureDrive = async (...args: Parameters<typeof getCreateDriveRequest>): Promise<boolean> => {
+  const request = await getCreateDriveRequest(...args);
+  return (
+    !request ||
+    (await createDrive(args[0], request).catch((error) => {
+      console.error('[odin-js:ensureDrive]', error);
+      throw error;
+    }))
+  );
+};
+
+export const createDrive = (dotYouClient: DotYouClient, request: CreateDriveRequest) =>
+  dotYouClient
+    .createAxiosClient()
+    .post('/drive-management/create', request)
+    .then((response) => response.status === 200);
+
+// Optional fields too, as the server answers them (missing-drives), so a spread passes them on
+export interface CreateDriveRequest {
+  name: string;
+  targetDrive: TargetDrive;
+  metadata: string | undefined;
+  allowAnonymousReads: boolean;
+  allowSubscriptions: boolean;
+  allowCdn: boolean;
+  appId?: string | null;
+  driveSlug: string;
+  driveTypeSlug: string;
+  attributes?: { [key: string]: string };
+  sharingModel?: DriveSharingModel;
+  zkKeys?: ZkConvertDriveRequest;
+  ownerOnly?: boolean;
+  requirePayloadHashes?: boolean;
+  blockEnumeration?: boolean;
+}
+
 /**
- * Creates the drive if it does not already exist.
+ * The request that creates the drive, or `undefined` when it exists: what `ensureDrive` sends, and what an app's
+ * install sends with its registration.
  *
  * `appId`, `driveSlug` and `driveTypeSlug` are the drive's address: every drive is owned by an app
  * and addressable as `/apps/{appSlug}/drives/{driveSlug}`. The server requires both slugs on create
@@ -89,12 +126,12 @@ export const getDrivesByType = async (
  * `attributes` are stored on the drive when it is created (e.g. `IsCollaborativeChannel`). Like the
  * other settings, they are not applied to a drive that already exists.
  *
- * `zeroKnowledge`: the drive is created Private or Selective Share (odin-core
+ * `zeroKnowledge`: the drive is created Private or Private Share (odin-core
  * docs/zero-knowledge-drive-api-plan.md, step 4), with keys made here and locked with the zero-knowledge master
  * key, which is asked for only when the drive is new. The server never sees the drive key. A drive that exists
  * keeps its model.
  */
-export const ensureDrive = async (
+export const getCreateDriveRequest = async (
   dotYouClient: DotYouClient,
   targetDrive: TargetDrive,
   name: string,
@@ -110,20 +147,18 @@ export const ensureDrive = async (
     sharingModel: ZeroKnowledgeSharingModel;
     getZkMasterKey: () => Promise<Uint8Array>;
   }
-): Promise<boolean> => {
+): Promise<CreateDriveRequest | undefined> => {
   assertIfDefined('targetDrive', targetDrive);
   assertIfDefined('name', name);
   assertIfDefined('appId', appId);
   assertValidSlug('driveTypeSlug', driveTypeSlug);
   if (driveSlug !== undefined) assertValidSlug('driveSlug', driveSlug);
 
-  //create the drive if it does not exist
-  const client = dotYouClient.createAxiosClient();
   const allDrives = await getDrives(dotYouClient, { pageNumber: 1, pageSize: 1000 });
 
   const foundDrive = allDrives.results.find((d) => drivesEqual(d.targetDriveInfo, targetDrive));
 
-  if (foundDrive) return true;
+  if (foundDrive) return undefined;
 
   const slug =
     driveSlug ??
@@ -135,7 +170,7 @@ export const ensureDrive = async (
         .map((d) => d.driveSlug)
     );
 
-  const data = {
+  return {
     name: name,
     targetDrive: targetDrive,
     metadata: metadata,
@@ -154,14 +189,12 @@ export const ensureDrive = async (
         }
       : {}),
   };
+};
 
-  return client
-    .post('/drive-management/create', data)
-    .then((response) => response.status === 200)
-    .catch((error) => {
-      console.error('[odin-js:ensureDrive]', error);
-      throw error;
-    });
+type DriveChanges = {
+  allowSubscriptions?: true;
+  attributes?: { [key: string]: string };
+  blockEnumeration?: true;
 };
 
 /**
@@ -171,17 +204,23 @@ export const ensureDrive = async (
  * and a requested value wins over an existing one. `attributes` is the full merged set, because
  * `updateattributes` replaces the drive's attributes with whatever it is sent.
  *
- * Subscriptions are only ever turned on: a request that leaves `allowSubscriptions` out or false
- * says nothing about a drive that already allows them.
+ * Subscriptions and block listing are only ever turned on: a request that leaves one out or false
+ * says nothing about a drive that already has it.  Neither is offered where the other is on, which
+ * the server refuses together.
  *
  * Empty when nothing would change.
  */
 export const getRequestedDriveChanges = (
-  drive: Pick<DriveDefinition, 'allowSubscriptions' | 'attributes'>,
-  requested: { allowSubscriptions?: boolean; attributes?: { [key: string]: string } } | undefined
-): { allowSubscriptions?: true; attributes?: { [key: string]: string } } => {
-  const changes: { allowSubscriptions?: true; attributes?: { [key: string]: string } } = {};
-  if (requested?.allowSubscriptions && !drive.allowSubscriptions) changes.allowSubscriptions = true;
+  drive: Pick<DriveDefinition, 'allowSubscriptions' | 'attributes' | 'blockEnumeration'>,
+  requested:
+    | { allowSubscriptions?: boolean; attributes?: { [key: string]: string }; blockEnumeration?: boolean }
+    | undefined
+): DriveChanges => {
+  const changes: DriveChanges = {};
+  if (requested?.allowSubscriptions && !drive.allowSubscriptions && !drive.blockEnumeration)
+    changes.allowSubscriptions = true;
+  if (requested?.blockEnumeration && !drive.blockEnumeration && !drive.allowSubscriptions)
+    changes.blockEnumeration = true;
 
   const requestedAttributes = requested?.attributes || {};
   if (Object.entries(requestedAttributes).some(([key, value]) => drive.attributes?.[key] !== value))
@@ -382,8 +421,8 @@ export const editDriveAllowCdn = async (
 
 /**
  * Owner only. When on, only the owner, the owner's apps and the server may list the drive's files; anyone else reaches
- * a file only by an address they were given. The server refuses it on a system drive (403), and together with
- * allowSubscriptions (400, cannotAllowSubscriptionsOnDriveThatBlocksEnumeration).
+ * a file only by an address they were given. The server refuses it together with allowSubscriptions (400,
+ * cannotAllowSubscriptionsOnDriveThatBlocksEnumeration).
  */
 export const editDriveBlockEnumeration = async (
   dotYouClient: DotYouClient,

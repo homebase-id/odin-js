@@ -248,11 +248,9 @@ const DriveMetadataEditDialog = ({
                             label={t('Hide the file list')}
                             hint={t("Only you and your apps can list this drive's files. Others need a direct link.")}
                             lockedHint={
-                                isSystemDrive
-                                    ? t('This setting of system drives cannot be changed.')
-                                    : allowSubscriptions
-                                        ? t('Turn off "Allow subscriptions" to hide the file list.')
-                                        : undefined
+                                allowSubscriptions
+                                    ? t('Turn off "Allow subscriptions" to hide the file list.')
+                                    : undefined
                             }
                             checked={blockEnumeration}
                             onChange={setBlockEnumeration}
