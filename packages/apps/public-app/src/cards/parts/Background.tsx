@@ -332,11 +332,11 @@ export const CardBackground = ({ design, data }: { design: CardDesign; data?: Ca
       viewBox={`0 0 ${W} ${H}`}
       preserveAspectRatio="xMidYMid slice"
       className="pointer-events-none absolute inset-0 -z-10 h-full w-full text-[color:var(--card-accent)]"
-      style={
-        fade
-          ? { opacity, color, maskImage: HEADER_FADE, WebkitMaskImage: HEADER_FADE }
-          : { opacity, color }
-      }
+      style={{
+        opacity,
+        color,
+        ...(fade && { maskImage: HEADER_FADE, WebkitMaskImage: HEADER_FADE }),
+      }}
     >
       {shapes}
     </svg>
