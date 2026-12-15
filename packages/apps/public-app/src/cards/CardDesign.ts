@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { CardData } from './useCardData';
+import { socialsVars } from './parts/backdrop';
 
 export type FontId =
   | 'montserrat'
@@ -44,6 +45,23 @@ export const BACKGROUNDS = [
   'sparkles',
 ] as const;
 export type BackgroundId = (typeof BACKGROUNDS)[number];
+export const BACKDROP_KINDS = ['gradient', 'photo'] as const;
+export const GRADIENT_DIRECTIONS = ['down', 'diagonal', 'across', 'glow'] as const;
+export const PHOTO_SOURCES = ['photo', 'header'] as const;
+export const PHOTO_DIMS = ['light', 'medium', 'strong'] as const;
+export const PATTERN_STRENGTHS = ['subtle', 'medium', 'bold'] as const;
+export type Backdrop =
+  | {
+      kind: 'gradient';
+      from: string;
+      to: string;
+      direction: (typeof GRADIENT_DIRECTIONS)[number];
+    }
+  | {
+      kind: 'photo';
+      source: (typeof PHOTO_SOURCES)[number];
+      dim: (typeof PHOTO_DIMS)[number];
+    };
 export type BlockKind = (typeof BLOCK_KINDS)[number];
 export type Presentation = (typeof PRESENTATIONS)[number];
 export type SocialsVariant = (typeof SOCIALS)[number];
@@ -86,12 +104,16 @@ export type CardDesign = {
   blocks: { kind: BlockKind; presentation: Presentation }[];
   socials: SocialsVariant;
   background?: BackgroundId;
+  patternStrength?: (typeof PATTERN_STRENGTHS)[number];
+  backdrop?: Backdrop;
 };
 
 export type LayoutProps = { design: CardDesign; data: CardData };
 
-export const cardVars = ({ palette, type }: CardDesign) =>
-  ({
+export const cardVars = (design: CardDesign) => {
+  const { palette, type } = design;
+  return {
+    ...socialsVars(design),
     '--card-ground': palette.ground,
     '--card-ink': palette.ink,
     '--card-muted': palette.muted,
@@ -104,7 +126,8 @@ export const cardVars = ({ palette, type }: CardDesign) =>
     backgroundColor: palette.ground,
     color: palette.ink,
     fontFamily: FONT_STACKS[type.text],
-  }) as CSSProperties;
+  } as CSSProperties;
+};
 
 // The one keyboard focus ring every card link and button draws
 export const CARD_FOCUS =

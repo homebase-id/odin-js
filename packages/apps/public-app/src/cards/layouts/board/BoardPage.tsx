@@ -75,7 +75,7 @@ const BoardTopBar = ({ data }: { data: CardData }) => {
 
 export const BoardPage = ({ design, data }: LayoutProps) => (
   <div className="relative min-h-[inherit] pb-20">
-    <BoardPageArt />
+    {design.ground.art ? <BoardPageArt /> : null}
     <BoardTopBar data={data} />
     <main>
       {/* 36px: the reference's 42px less the 6px ring it draws outside the portrait */}

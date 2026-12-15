@@ -1,0 +1,157 @@
+{
+    "variants": {
+        "links": [
+            "none",
+            "gradient",
+            "photo",
+            "blobs",
+            "dots",
+            "waves",
+            "lines",
+            "rings",
+            "grid",
+            "checker",
+            "zigzag",
+            "confetti",
+            "contours",
+            "halftone",
+            "sparkles"
+        ],
+        "poster": [
+            "none",
+            "circles",
+            "dots",
+            "waves",
+            "lines",
+            "rings",
+            "grid",
+            "checker",
+            "zigzag",
+            "confetti",
+            "contours",
+            "halftone",
+            "sparkles"
+        ],
+        "board": [
+            "circles",
+            "gradient",
+            "photo",
+            "dots",
+            "waves",
+            "lines",
+            "rings",
+            "grid",
+            "checker",
+            "zigzag",
+            "confetti",
+            "contours",
+            "halftone",
+            "sparkles",
+            "none"
+        ],
+        "collage": [
+            "speckle",
+            "gradient",
+            "photo",
+            "blobs",
+            "dots",
+            "waves",
+            "lines",
+            "rings",
+            "grid",
+            "checker",
+            "zigzag",
+            "confetti",
+            "contours",
+            "halftone",
+            "sparkles",
+            "none"
+        ],
+        "dossier": [
+            "none",
+            "gradient",
+            "photo",
+            "lines",
+            "dots",
+            "waves",
+            "rings",
+            "grid",
+            "checker",
+            "zigzag",
+            "confetti",
+            "contours",
+            "halftone",
+            "sparkles"
+        ]
+    },
+    "samples": [
+        {
+            "background": "gradient",
+            "backdrop": {
+                "from": "#FBD3C4",
+                "to": "#F6B6CF",
+                "direction": "down"
+            }
+        },
+        {
+            "background": "gradient",
+            "backdrop": {
+                "from": "#FDE7B0",
+                "to": "#F8C6A0",
+                "direction": "diagonal"
+            }
+        },
+        {
+            "background": "gradient",
+            "backdrop": {
+                "from": "#CDEBDF",
+                "to": "#BFD9F6",
+                "direction": "across"
+            }
+        },
+        {
+            "background": "gradient",
+            "backdrop": {
+                "from": "#E3DAF7",
+                "to": "#F7D7E8",
+                "direction": "glow"
+            }
+        },
+        {
+            "background": "photo",
+            "backdrop": {
+                "source": "photo",
+                "dim": "light"
+            }
+        },
+        {
+            "background": "photo",
+            "backdrop": {
+                "source": "header",
+                "dim": "medium"
+            }
+        },
+        {
+            "background": "photo",
+            "backdrop": {
+                "source": "photo",
+                "dim": "strong"
+            }
+        },
+        {
+            "background": "dots",
+            "backdrop": {
+                "strength": "medium"
+            }
+        },
+        {
+            "background": "dots",
+            "backdrop": {
+                "strength": "bold"
+            }
+        },
+        {
+            "background": "none"
+        }
+    ]
+}
