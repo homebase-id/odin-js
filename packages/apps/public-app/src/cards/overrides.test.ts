@@ -273,7 +273,21 @@ describe('buttons', () => {
     expect(bg({ ...grey, background: 'dots', backdrop: { strength: 'medium' } })).toBe(plate);
     expect(bg({ ...grey, background: 'dots', backdrop: { strength: 'subtle' } })).toBe(
       'transparent'
-    );
+    ); // muted in the button's subtitle counts too, when it reads on the bare ground
+    const greyMuted = {
+      palette: { ground: '#000000', ink: '#FFFFFF', muted: '#8A8A8A', accent: '#FFFFFF' },
+    };
+    expect(bg({ ...greyMuted, background: 'dots', backdrop: { strength: 'medium' } })).toBe(plate);
+    const hover = (
+      cardVars(
+        applyOverrides(board, {
+          buttons: { fill: 'outline' },
+          background: 'circles',
+          backdrop: { strength: 'bold' },
+        })
+      ) as Record<string, string>
+    )['--card-button-hover'];
+    expect(hover).toContain('78%');
   });
 });
 

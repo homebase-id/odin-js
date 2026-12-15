@@ -131,11 +131,15 @@ export const socialsVars = (design: CardDesign): Record<string, string> => {
 
 // Outline is see-through. Over a gradient, photo or wallpaper ink reads as it does for the rest of the card (the
 // veil and shownDim keep a wallpaper at AA); only a pattern runs through the label, so a bold one, or any one under
-// which ink drops below AA, gets a translucent ground plate
+// which ink or muted drops below AA, gets a translucent ground plate
 export const outlineNeedsPlate = (design: CardDesign) => {
   if (design.backdrop || !design.background || design.background === 'none') return false;
   if (design.patternStrength === 'bold') return true;
   const ground = parseColour(design.palette.ground).slice(0, 3) as Rgb;
   const under = mix(ground, patternColour(design), opacityOf(design));
-  return contrast(flatten(design.palette.ink, under), under) < AA;
+  // Like patternOpacity, only text that reads on the bare ground is the pattern's to keep
+  return [design.palette.ink, design.palette.muted].some(
+    (text) =>
+      contrast(flatten(text, ground), ground) >= AA && contrast(flatten(text, under), under) < AA
+  );
 };
