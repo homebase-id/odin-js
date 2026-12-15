@@ -172,3 +172,25 @@ describe('bio under the name', () => {
     expect(html).not.toContain('\uD83C…');
   });
 });
+
+describe('the card\'s own photo', () => {
+  const OWN = 'data:image/jpeg;base64,T1dO';
+
+  it('toCardData keeps a data URL and drops any other', () => {
+    expect(card({ own: { src: OWN } }).own).toEqual({ src: OWN });
+    const dropped: string[] = [];
+    const data = toCardData({ ...app, own: { src: 'https://example.com/own.jpg' } }, (reason) =>
+      dropped.push(reason)
+    );
+    expect(data.own).toBeUndefined();
+    expect(dropped).toEqual(['own.src is not a data: URL, dropped']);
+  });
+
+  it.each(HEADER_DESIGNS.map((layout) => [layout]))('%s draws it as the hero', (layout) => {
+    const overrides = { header: { layout: 'hero', source: 'own' } };
+    const html = draw(layout, overrides, false, card({ own: { src: OWN } }));
+    expect(html).toContain(FADE);
+    expect(imgs(html, OWN)).toBe(1);
+    expect(draw(layout, overrides)).toBe(draw(layout, {}));
+  });
+});

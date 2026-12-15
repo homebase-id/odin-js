@@ -170,6 +170,21 @@ describe('photo', () => {
   });
 });
 
+describe('own photo', () => {
+  it('draws the card\'s own photo as the backdrop; without it, the dark ground alone', () => {
+    const OWN = 'data:image/jpeg;base64,T1dO';
+    const sample = { background: 'photo', backdrop: { source: 'own' } };
+    const withOwn = toCardData(
+      { odinId: 'frodo.dotyou.cloud', firstName: 'Frodo', own: { src: OWN } },
+      () => undefined
+    );
+    expect(draw('dossier', sample, false, withOwn)).toContain(OWN);
+    const html = draw('links', sample, false, noImages);
+    expect(html).not.toContain('<img');
+    expect(html).toContain('--card-ground:#141414');
+  });
+});
+
 describe('wallpaper', () => {
   const assets = new URL('../../public/cards/wallpapers/', import.meta.url);
 
