@@ -7,7 +7,16 @@ import { HomebaseCard } from './HomebaseCard';
 import { CardPage } from './CardPage';
 import { resolveEmbedDesign, resolveRequestDesign } from './resolveDesign';
 import { toCardData } from './toCardData';
-import { BLOCK_KINDS, FONT_STACKS, SHAPES, SOCIALS } from './CardDesign';
+import {
+  BLOCK_KINDS,
+  BUTTON_CORNERS,
+  BUTTON_FILLS,
+  BUTTON_SHADOWS,
+  FONT_STACKS,
+  PRESENTATIONS,
+  SHAPES,
+  SOCIALS,
+} from './CardDesign';
 import specsRaw from './__fixtures__/design-specs.json?raw';
 
 /*
@@ -60,6 +69,7 @@ type Payload = {
     portraits: Record<string, unknown>[];
     blocks: { kind: string; presentation: string }[];
     socials: string;
+    buttons: Record<string, string>;
   };
 };
 
@@ -105,6 +115,7 @@ describe('chat-kmp matrix fixtures', () => {
       expect(resolved.blocks.map((b) => b.kind)).toEqual(blocks.map((b) => b.kind));
       for (const block of blocks) expect(resolved.blocks).toContainEqual(block);
       expect(resolved.socials).toBe(o.socials);
+      expect(resolved.buttons).toEqual(o.buttons);
     }
   );
 
@@ -209,6 +220,10 @@ describe('chat-kmp CardDesignSpecs against what odin-js supports', () => {
     expect(specs.portraitShapes).toEqual([...SHAPES]);
     expect(specs.socialsStyles).toEqual([...SOCIALS]);
     expect(current(specs.blockKinds)).toEqual([...BLOCK_KINDS]);
+    expect(specs.presentations).toEqual([...PRESENTATIONS]);
+    expect(specs.buttonFills).toEqual([...BUTTON_FILLS]);
+    expect(specs.buttonCorners).toEqual([...BUTTON_CORNERS]);
+    expect(specs.buttonShadows).toEqual([...BUTTON_SHADOWS]);
   });
 
   it.each(DESIGNS)(
@@ -354,7 +369,7 @@ describe('link presentation on every design', () => {
       ...data,
       links: [{ id: '3', text: '', target: 'https://shire.example/w' }],
     };
-    for (const presentation of ['bare', 'boxed', 'row', 'button']) {
+    for (const presentation of PRESENTATIONS) {
       const design = applyOverrides(CARD_PRESETS.links, {
         blocks: [{ kind: 'links', presentation }],
       });
@@ -369,11 +384,9 @@ describe('link presentation on every design', () => {
 
   it.each(DESIGNS)('%s: each presentation draws the links differently', (layout) => {
     for (const wide of layout === 'dossier' ? [false] : [false, true]) {
-      const outputs = ['bare', 'boxed', 'row', 'button'].map((p) =>
-        draw(layout as keyof typeof CARD_PRESETS, p, wide)
-      );
+      const outputs = PRESENTATIONS.map((p) => draw(layout as keyof typeof CARD_PRESETS, p, wide));
       for (const out of outputs) expect(out).toContain('Shire Weekly');
-      expect(new Set(outputs).size, `${layout} wide=${wide}`).toBe(4);
+      expect(new Set(outputs).size, `${layout} wide=${wide}`).toBe(PRESENTATIONS.length);
     }
   });
 });
