@@ -6,6 +6,7 @@ import { isUsableLink } from '../../parts/Blocks';
 import { POSTS_HREF } from '../../parts/posts';
 import { CardSignIn } from '../../parts/SignIn';
 import { BoardProfile } from './BoardProfile';
+import { headerImage } from '../../parts/Header';
 import { BoardPosts } from './BoardPosts';
 
 const SECTION_LINK = `block text-[14px] font-semibold text-[color:color-mix(in_srgb,var(--card-ink)_82%,transparent)] hover:text-[color:var(--card-ink)] ${CARD_FOCUS}`;
@@ -78,8 +79,9 @@ export const BoardPage = ({ design, data }: LayoutProps) => (
     {design.ground.art ? <BoardPageArt /> : null}
     <BoardTopBar data={data} />
     <main>
-      {/* 36px: the reference's 42px less the 6px ring it draws outside the portrait */}
-      <div className="px-10 pt-9">
+      {/* 36px: the reference's 42px less the 6px ring it draws outside the portrait; a hero or banner
+          clears the top bar instead */}
+      <div className={`px-10 ${headerImage(design, data) ? 'pt-20' : 'pt-9'}`}>
         <div className="mx-auto flex w-full max-w-[460px] flex-col items-center">
           <BoardProfile design={design} data={data} size="page" />
         </div>

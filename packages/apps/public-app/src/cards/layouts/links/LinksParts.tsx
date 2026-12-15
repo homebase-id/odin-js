@@ -5,16 +5,17 @@ import { t } from '@homebase-id/common-app';
 import {
   CARD_FOCUS,
   CARD_TEXT_PLATE,
-  isDark,
   type CardDesign,
   type LayoutProps,
   type Portrait,
 } from '../../CardDesign';
 import { ownerName, type CardData, type CardLink } from '../../useCardData';
+import { flatten, isDark, parseColour, type Rgb } from '../../colour';
 import { LOADED_POSTS, POSTS_HREF } from '../../parts/posts';
 import { CardBlock, displayUrl, hasBlockContent } from '../../parts/Blocks';
 import { CardPortrait, portraitImage } from '../../parts/Portrait';
 import { BreakAtDots, CardName } from '../../parts/Type';
+import { CardBanner, CardBio, CardHero, headerImage, nameStep } from '../../parts/Header';
 
 const linkHost = (target: string) => {
   try {
@@ -191,12 +192,24 @@ const RADII: Record<Portrait['shape'], { tile: string; well: string; hero: strin
 // eslint-disable-next-line react-refresh/only-export-components
 export const linksVars = (design: CardDesign) => {
   const radii = RADII[design.portraits[0]?.shape ?? 'circle'];
+  // A photo backdrop's surface is translucent; text on the accent needs it solid
+  const surface = flatten(
+    design.palette.surface,
+    parseColour(design.palette.ground).slice(0, 3) as Rgb
+  );
   return {
     '--links-tile-radius': radii.tile,
     '--links-well-radius': radii.well,
     '--links-hero-radius': radii.hero,
-    // A black mark drawn for a light browser tab turns white on a dark surface
-    '--links-dark-mark': isDark(design.palette.surface) ? 'invert(1)' : 'none',
+    // A black mark drawn for a light browser tab turns white on a dark tile; glass and outline tiles show the ground
+    '--links-dark-mark': isDark(
+      design.buttons?.fill === 'glass' || design.buttons?.fill === 'outline'
+        ? (parseColour(design.palette.ground).slice(0, 3) as Rgb)
+        : surface
+    )
+      ? 'invert(1)'
+      : 'none',
+    '--links-surface-solid': `rgb(${surface.join(',')})`,
   } as CSSProperties;
 };
 
@@ -330,7 +343,7 @@ const FeaturedTile = ({ link }: { link: CardLink }) => (
   >
     <Favicon link={link} large />
     <LinkText link={link} featured />
-    <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-[var(--links-well-radius)] bg-[color:var(--card-accent)] text-[color:var(--card-surface)] transition-transform duration-150 group-hover:scale-105">
+    <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-[var(--links-well-radius)] bg-[color:var(--card-accent)] text-[color:var(--links-surface-solid)] transition-transform duration-150 group-hover:scale-105">
       <ExternalLink aria-hidden className="h-[18px] w-[18px]" />
     </span>
   </a>
@@ -475,7 +488,7 @@ const handleOf = (social: CardData['socials'][number]) =>
   typeof social.children === 'string' && social.children ? `@${social.children}` : undefined;
 
 const TONAL =
-  'bg-[color:color-mix(in_srgb,var(--card-socials-plate)_12%,var(--card-socials-backing,transparent))] text-[color:var(--card-socials)] transition-colors hover:bg-[color:color-mix(in_srgb,var(--card-socials-plate)_22%,transparent)]';
+  'bg-[color:color-mix(in_srgb,var(--card-socials-plate)_12%,var(--card-socials-backing,transparent))] text-[color:var(--card-socials)] transition-colors hover:bg-[color:color-mix(in_srgb,var(--card-socials-plate)_22%,var(--card-socials-backing,transparent))]';
 
 // Glyphs are separate round buttons, bar is one connected pill, handles keep each network's mark
 // beside the name, wordmark is one tile per network with its name
@@ -503,7 +516,7 @@ const SocialButtons = ({ design, data, className }: LayoutProps & { className: s
               aria-label={handle ? `${name} ${handle}` : name}
               className={`flex items-center justify-center ${CARD_FOCUS} ${
                 bar
-                  ? 'h-9 w-9 rounded-full bg-[color:var(--card-socials-backing,transparent)] text-[color:var(--card-socials)] transition-colors hover:bg-[color:color-mix(in_srgb,var(--card-socials-plate)_18%,transparent)]'
+                  ? 'h-9 w-9 rounded-full bg-[color:var(--card-socials-backing,transparent)] text-[color:var(--card-socials)] transition-colors hover:bg-[color:color-mix(in_srgb,var(--card-socials-plate)_18%,var(--card-socials-backing,transparent))]'
                   : variant === 'wordmark'
                     ? `h-11 gap-2 rounded-[var(--links-tile-radius)] bg-[var(--card-surface)] pe-4 ps-3 text-[14px] font-semibold text-[color:var(--card-surface-ink)] ${TILE_SHADOW}`
                     : `${TONAL} ${
@@ -542,56 +555,71 @@ const SIZES = {
   card: {
     portrait: 'h-[96px] w-[96px]',
     name: 'text-[26px]',
+    heroName: ['text-[30px]', 'text-[26px]', 'text-[22px]'],
     host: 'text-[13px]',
+    hero: 'h-[400px]',
+    heroText: '-mt-[120px] min-h-[120px]',
+    banner: 'h-[148px]',
+    overlap: '-mt-12 mb-4',
   },
   page: {
     portrait: 'h-[128px] w-[128px]',
     name: 'text-[32px]',
+    heroName: ['text-[34px]', 'text-[30px]', 'text-[24px]'],
     host: 'text-[14px]',
+    hero: 'h-[400px] rounded-[var(--links-hero-radius)]',
+    heroText: '-mt-[120px] min-h-[120px] px-6',
+    banner: 'h-[150px] rounded-[var(--links-hero-radius)]',
+    overlap: '-mt-16 mb-4 lg:ms-6',
   },
 } as const;
 
 type Size = keyof typeof SIZES;
 
+// `bleed` takes a hero or banner out to the card's edges
 export const LinksIdentity = ({
   design,
   data,
   size,
   split,
-}: LayoutProps & { size: Size; split?: boolean }) => {
+  bleed = '',
+}: LayoutProps & { size: Size; split?: boolean; bleed?: string }) => {
   const sizes = SIZES[size];
   const [portrait] = design.portraits;
   const image = portrait ? portraitImage(portrait, data) : undefined;
+  const cover = headerImage(design, data);
+  const layout = cover ? design.header?.layout : undefined;
+  const hero = layout === 'hero';
+  const muted = hero ? '' : 'text-[color:var(--card-muted)]';
   const align = split
     ? 'items-center text-center lg:items-start lg:text-start'
     : 'items-center text-center';
-  return (
-    <div className={`relative flex w-full flex-col ${align}`}>
-      <div aria-hidden className={WASH} />
-      {portrait && image ? (
-        <CardPortrait
-          portrait={portrait}
-          image={image}
-          alt={ownerName(data)}
-          className={`mb-4 flex-shrink-0 ${sizes.portrait}`}
-        />
-      ) : null}
+  const text = (
+    <>
       <CardName
         design={design}
         data={data}
         inline
-        className={`max-w-full text-balance font-semibold leading-tight ${sizes.name}`}
+        className={`max-w-full text-balance font-semibold leading-tight ${
+          hero ? `line-clamp-3 ${nameStep(ownerName(data), sizes.heroName)}` : sizes.name
+        }`}
       />
       {data.headline ? (
         <p
           dir="auto"
-          className="mt-2 line-clamp-3 max-w-full text-[14px] leading-5 text-[color:var(--card-muted)] [overflow-wrap:anywhere]"
+          className={`mt-2 line-clamp-3 max-w-full text-[14px] leading-5 [overflow-wrap:anywhere] ${muted}`}
         >
           <span className={CARD_TEXT_PLATE}>{data.headline}</span>
         </p>
       ) : null}
+      <CardBio data={data} className={`mt-2 text-[14px] leading-5 ${muted}`} />
       {ownerName(data) !== data.odinId ? (
-        <p dir="ltr" className={`mt-1 max-w-full text-[color:var(--card-muted)] ${sizes.host}`}>
+        <p
+          dir="ltr"
+          className={`mt-1 max-w-full ${sizes.host} ${
+            hero ? 'opacity-80' : 'text-[color:var(--card-muted)]'
+          }`}
+        >
           <span className={CARD_TEXT_PLATE}>
             <BreakAtDots text={data.odinId} />
           </span>
@@ -602,6 +630,41 @@ export const LinksIdentity = ({
         data={data}
         className={`mt-4 justify-center ${split ? 'lg:justify-start' : ''}`}
       />
+    </>
+  );
+  if (cover && hero)
+    return (
+      <CardHero
+        image={cover}
+        photoClassName={`${sizes.hero} ${bleed}`}
+        overlap={`${sizes.heroText} ${align}`}
+        className="w-full"
+      >
+        {text}
+      </CardHero>
+    );
+  return (
+    <div className={`relative flex w-full flex-col ${align}`}>
+      {layout === 'banner' && cover ? (
+        <CardBanner
+          image={cover}
+          design={design}
+          className={`self-stretch ${sizes.banner} ${bleed}`}
+        />
+      ) : (
+        <div aria-hidden className={WASH} />
+      )}
+      {portrait && image ? (
+        <CardPortrait
+          portrait={portrait}
+          image={image}
+          alt={ownerName(data)}
+          className={`relative flex-shrink-0 ${sizes.portrait} ${layout === 'banner' ? sizes.overlap : 'mb-4'}`}
+        />
+      ) : layout === 'banner' ? (
+        <div className="h-5" />
+      ) : null}
+      {text}
     </div>
   );
 };

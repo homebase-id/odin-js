@@ -709,3 +709,18 @@ describe('label buttons', () => {
     expect(html).not.toContain('<img');
   });
 });
+
+describe('hairline rows', () => {
+  it.each(['poster', 'collage', 'dossier'] as const)(
+    '%s keeps its rows when a block it does not draw is a button',
+    (layout) => {
+      const rows = [
+        { kind: 'links', presentation: 'row' },
+        { kind: 'moments', presentation: 'row' },
+      ];
+      expect(render(layout, { blocks: [...rows, { kind: 'posts', presentation: 'boxed' }] })).toBe(
+        render(layout, { blocks: rows })
+      );
+    }
+  );
+});

@@ -1,4 +1,6 @@
-import { contrastOf } from './colour';
+import { contrastOf, toHex } from './colour';
+import { shownDim, veiled, WALLPAPER_TEXT } from './parts/backdrop';
+import { WALLPAPERS } from './wallpapers';
 import {
   BACKDROP_KINDS,
   BACKGROUNDS,
@@ -7,6 +9,9 @@ import {
   BUTTON_FILLS,
   BUTTON_SHADOWS,
   FONT_STACKS,
+  HEADER_DESIGNS,
+  HEADER_LAYOUTS,
+  HEADER_SOURCES,
   GRADIENT_DIRECTIONS,
   isStatement,
   PATTERN_STRENGTHS,
@@ -21,6 +26,7 @@ import {
   type BlockKind,
   type CardButtons,
   type CardDesign,
+  type CardHeader,
   type FontId,
   type Portrait,
   type Presentation,
@@ -53,7 +59,19 @@ import {
  *               The profile photo or the site's header image, centre-cropped, under a black dim, with white text,
  *               translucent white surfaces and a near-black ground (shown alone when that image is missing);
  *               an accent under 3:1 on that ground is drawn as #7FD4E8.
+ *             "wallpaper": { id a WALLPAPERS id, dim "light"|"medium"|"strong" (default medium) }
+ *               A curated image from /cards/wallpapers, centre-cropped under a veil of its tone: black with white text
+ *               on a dark one, white with near-black text on a light one. A dim under which the text would drop below
+ *               4.5:1 is drawn as the next stronger one. Ground, ink and muted follow the tone. A dark one takes the
+ *               photo backdrop's surface, surfaceInk and accent rule; a light one keeps the palette's surfaces, and
+ *               an accent under 3:1 on its ground is drawn in the ink. An unknown id keeps the preset.
  *             An unknown kind or an incomplete backdrop keeps the preset, as an older reader does for both.
+ *   header    { layout "classic"|"hero"|"banner" (default classic), source "photo"|"header" (default photo) }
+ *             hero: the image large across the top, fading into the ground, with the name and bio on its faded end.
+ *             banner: the image as a strip across the top, the first portrait overlapping its lower edge.
+ *             source picks the profile photo or the site's header image; a banner of the profile photo blurs it.
+ *             Only links and board draw them (HEADER_DESIGNS); the other designs, a missing image and an unknown
+ *             layout draw the classic header, as an older reader does.
  *   buttons   { fill "solid"|"glass"|"outline", corners "square"|"slight"|"rounded"|"pill",
  *               shadow "none"|"soft"|"strong"|"hard" }
  *             the look of boxed, button and label blocks (not bare or row, not socials); a missing part keeps
@@ -73,7 +91,9 @@ export type CardOverrides = {
     direction: string;
     source: string;
     dim: string;
+    id: string;
   }>;
+  header?: { layout?: string; source?: string };
   buttons?: CardButtons;
 };
 
@@ -196,6 +216,9 @@ export const applyOverrides = (preset: CardDesign, overrides: unknown): CardDesi
     design.palette = { ...design.palette, muted: design.palette.ink };
   }
 
+  const header = readHeader(preset, overrides.header);
+  if (header) design.header = header;
+
   if (isRecord(overrides.buttons)) {
     const b = overrides.buttons;
     const buttons = defined({
@@ -217,8 +240,7 @@ export const applyOverrides = (preset: CardDesign, overrides: unknown): CardDesi
 const PHOTO_ACCENT = '#7FD4E8';
 const PHOTO_PALETTE = {
   ground: '#141414',
-  ink: '#FFFFFF',
-  muted: 'rgba(255,255,255,0.8)',
+  ...WALLPAPER_TEXT.dark,
   surface: 'rgba(255,255,255,0.14)',
   surfaceInk: '#FFFFFF',
 };
@@ -237,29 +259,49 @@ const readBackdrop = (kind: Backdrop['kind'] | undefined, raw: unknown): Backdro
       source: oneOf(PHOTO_SOURCES, b.source) ?? 'photo',
       dim: oneOf(PHOTO_DIMS, b.dim) ?? 'medium',
     };
+  if (kind === 'wallpaper') {
+    const wallpaper = WALLPAPERS.find((w) => w.id === b.id);
+    return wallpaper
+      ? { kind, wallpaper, dim: shownDim(wallpaper, oneOf(PHOTO_DIMS, b.dim) ?? 'medium') }
+      : undefined;
+  }
   return undefined;
 };
 
-// The ground also colours the page's edges and what layouts mix into it, so it follows the backdrop
-const withBackdrop = (design: CardDesign, backdrop: Backdrop): CardDesign => {
-  const { palette } = design;
-  if (backdrop.kind === 'gradient') {
-    const ground = backdrop.direction === 'glow' ? backdrop.to : backdrop.from;
-    return {
-      ...design,
-      backdrop,
-      ground: { ...design.ground, art: undefined },
-      palette: { ...palette, ground },
-    };
-  }
+const darkGlass = (palette: CardDesign['palette'], ground: string) => ({
+  ...palette,
+  ...PHOTO_PALETTE,
+  ground,
+  accent: contrastOf(palette.accent, ground) >= 3 ? palette.accent : PHOTO_ACCENT,
+});
+
+const backdropPalette = (palette: CardDesign['palette'], backdrop: Backdrop) => {
+  if (backdrop.kind === 'gradient')
+    return { ...palette, ground: backdrop.direction === 'glow' ? backdrop.to : backdrop.from };
+  if (backdrop.kind === 'photo') return darkGlass(palette, PHOTO_PALETTE.ground);
+  const { wallpaper, dim } = backdrop;
+  const ground = toHex(veiled(wallpaper, dim, wallpaper.average));
+  if (wallpaper.tone === 'dark') return darkGlass(palette, ground);
+  const text = WALLPAPER_TEXT.light;
   return {
-    ...design,
-    backdrop,
-    ground: { ...design.ground, art: undefined },
-    palette: {
-      ...palette,
-      ...PHOTO_PALETTE,
-      accent: contrastOf(palette.accent, PHOTO_PALETTE.ground) >= 3 ? palette.accent : PHOTO_ACCENT,
-    },
+    ...palette,
+    ...text,
+    ground,
+    accent: contrastOf(palette.accent, ground) >= 3 ? palette.accent : text.ink,
   };
+};
+
+// The ground also colours the page's edges and what layouts mix into it, so it follows the backdrop
+const withBackdrop = (design: CardDesign, backdrop: Backdrop): CardDesign => ({
+  ...design,
+  backdrop,
+  ground: { ...design.ground, art: undefined },
+  palette: backdropPalette(design.palette, backdrop),
+});
+
+const readHeader = (preset: CardDesign, raw: unknown): CardHeader | undefined => {
+  if (!isRecord(raw) || !HEADER_DESIGNS.includes(preset.layout)) return undefined;
+  const layout = oneOf(HEADER_LAYOUTS, raw.layout);
+  if (!layout || layout === 'classic') return undefined;
+  return { layout, source: oneOf(HEADER_SOURCES, raw.source) ?? 'photo' };
 };

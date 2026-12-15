@@ -2,7 +2,9 @@ import type { ReactNode } from 'react';
 import { isStatement, type Backdrop, type BackgroundId, type CardDesign } from '../CardDesign';
 import type { CardData } from '../useCardData';
 import { CardImg } from './CardImg';
-import { DIM, opacityOf, statementShade, STRENGTH } from './backdrop';
+import { DIM, opacityOf, statementShade, VEIL, type Dim } from './backdrop';
+import type { Rgb } from '../colour';
+import { wallpaperUrl } from '../wallpapers';
 
 const W = 100;
 const H = 160;
@@ -299,19 +301,38 @@ const gradient = ({ from, to, direction }: Extract<Backdrop, { kind: 'gradient' 
     ? `radial-gradient(130% 90% at 50% 0%, ${from}, ${to})`
     : `linear-gradient(${LINEAR[direction]}, ${from}, ${to})`;
 
+const Veiled = ({ children, veil, dim }: { children: ReactNode; veil: Rgb; dim: Dim }) => (
+  <div aria-hidden className={LAYER}>
+    {children}
+    <div
+      className="absolute inset-0"
+      style={{ backgroundColor: `rgba(${veil.join(',')},${DIM[dim]})` }}
+    />
+  </div>
+);
+
 const BackdropLayer = ({ backdrop, data }: { backdrop: Backdrop; data?: CardData }) => {
   if (backdrop.kind === 'gradient')
     return <div aria-hidden className={LAYER} style={{ backgroundImage: gradient(backdrop) }} />;
+  if (backdrop.kind === 'wallpaper') {
+    const { wallpaper, dim } = backdrop;
+    return (
+      <Veiled veil={VEIL[wallpaper.tone]} dim={dim}>
+        <img
+          src={wallpaperUrl(wallpaper.id)}
+          alt=""
+          decoding="async"
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+      </Veiled>
+    );
+  }
   const image = data?.[backdrop.source];
   if (!image) return null;
   return (
-    <div aria-hidden className={LAYER}>
+    <Veiled veil={VEIL.dark} dim={backdrop.dim}>
       <CardImg image={image} alt="" className="absolute inset-0 h-full w-full" />
-      <div
-        className="absolute inset-0"
-        style={{ backgroundColor: `rgba(0,0,0,${DIM[backdrop.dim]})` }}
-      />
-    </div>
+    </Veiled>
   );
 };
 
@@ -322,7 +343,7 @@ export const CardBackground = ({ design, data }: { design: CardDesign; data?: Ca
   const opacity = opacityOf(design);
   const statement = isStatement(design.background);
   // Medium and bold line art clears the header; a statement pattern runs under it, the text plated if need be
-  const fade = !statement && STRENGTH[design.patternStrength ?? 'subtle'] !== undefined;
+  const fade = !statement && (design.patternStrength ?? 'subtle') !== 'subtle';
   const color = statement
     ? `rgb(${statementShade(design.palette.ground).map(Math.round).join(',')})`
     : undefined;
@@ -332,11 +353,11 @@ export const CardBackground = ({ design, data }: { design: CardDesign; data?: Ca
       viewBox={`0 0 ${W} ${H}`}
       preserveAspectRatio="xMidYMid slice"
       className="pointer-events-none absolute inset-0 -z-10 h-full w-full text-[color:var(--card-accent)]"
-      style={
-        fade
-          ? { opacity, color, maskImage: HEADER_FADE, WebkitMaskImage: HEADER_FADE }
-          : { opacity, color }
-      }
+      style={{
+        opacity,
+        color,
+        ...(fade && { maskImage: HEADER_FADE, WebkitMaskImage: HEADER_FADE }),
+      }}
     >
       {shapes}
     </svg>

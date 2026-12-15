@@ -66,14 +66,10 @@ export const CardName = ({
         className ?? ''
       }`}
     >
-      <span className={inline ? CARD_TEXT_PLATE : 'block'}>
-        {inline ? (
+      <span className={inline ? '' : 'block'}>
+        <span className={CARD_TEXT_PLATE}>
           <BreakAtDots text={first} />
-        ) : (
-          <span className={CARD_TEXT_PLATE}>
-            <BreakAtDots text={first} />
-          </span>
-        )}
+        </span>
       </span>
       {last ? (
         <>

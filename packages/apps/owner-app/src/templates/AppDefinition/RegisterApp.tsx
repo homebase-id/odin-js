@@ -3,6 +3,7 @@ import {
   AppRegistrationRequest,
   DriveGrantRequest,
 } from '../../provider/app/AppManagementProviderTypes';
+import { GRANT_ON_HINTS, GRANT_ON_LABELS } from '../../components/Apps/AppOverviewParts';
 import { useApp, useZkPasswordPrompt } from '../../hooks/apps/useApp';
 import { ZkPasswordField } from './ZkPasswordField';
 import Section from '../../components/ui/Sections/Section';
@@ -131,7 +132,7 @@ const RegisterApp = () => {
     error: registerAppError,
   } = registerNewApp;
 
-  // A drive the app asked for private needs the password when this session holds no zero-knowledge key
+  // A drive the app asked for Private or Private Share needs the password when this session holds no zero-knowledge key
   const passwordPrompt = useZkPasswordPrompt();
   const doRegisterApp = async (request: AppRegistrationRequest) => {
     try {
@@ -360,6 +361,12 @@ const AppRegistration = ({
                           <span className="block text-sm text-muted-foreground">{circle.description}</span>
                         ) : null}
                       </p>
+                      {circle.grantOn ? (
+                        <p className="text-sm">
+                          {t('Who joins')}: {GRANT_ON_LABELS[circle.grantOn]}.{' '}
+                          <span className="text-muted-foreground">{GRANT_ON_HINTS[circle.grantOn]}</span>
+                        </p>
+                      ) : null}
                       {circle.permissions.keys.map((permissionLevel) => (
                         <PermissionView key={`${permissionLevel}`} permission={permissionLevel} />
                       ))}

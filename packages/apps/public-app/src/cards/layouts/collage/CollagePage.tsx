@@ -5,11 +5,12 @@ import { CARD_FOCUS as FOCUS, CARD_TEXT_PLATE, type LayoutProps } from '../../Ca
 import type { CardData, CardPost } from '../../useCardData';
 import { CardGround } from '../../parts/Ground';
 import { CardName } from '../../parts/Type';
-import { CardBlock, isUsableLink } from '../../parts/Blocks';
+import { CardBlock, isHairline, isUsableLink } from '../../parts/Blocks';
 import { CardSocials } from '../../parts/Socials';
 import { POSTS_HREF, postDate } from '../../parts/posts';
 import { CardSignIn } from '../../parts/SignIn';
 import { CardImg } from '../../parts/CardImg';
+import { CardBio } from '../../parts/Header';
 import { collageFrames, Cutout, firstNameOnly, Print, Tape } from './frames';
 
 // Collage | name | contact column; a column drops out when it has nothing to show.
@@ -190,6 +191,10 @@ export const CollagePage = ({ design, data }: LayoutProps) => {
                   <span className={CARD_TEXT_PLATE}>{data.headline}</span>
                 </p>
               ) : null}
+              <CardBio
+                data={data}
+                className="max-w-[28rem] pl-2.5 pt-4 text-[16px] leading-6 text-[color:var(--card-muted)]"
+              />
               <div className="pl-3 pt-[22px]">
                 <CardSocials
                   variant={wordmark ? 'glyphs' : design.socials}
@@ -207,7 +212,7 @@ export const CollagePage = ({ design, data }: LayoutProps) => {
               <div className="flex flex-col gap-3.5 pb-6 pt-[124px]">
                 {linksBlock && moreLinks.length ? (
                   <div
-                    className={`flex flex-col gap-2.5 ${linksBlock.presentation === 'bare' || linksBlock.presentation === 'row' ? '' : '[&>a:nth-child(even)]:rotate-[0.75deg] [&>a:nth-child(odd)]:rotate-[-0.75deg] [&>a]:[box-shadow:var(--card-button-ring,0_0_#0000),var(--card-button-shadow,0_3px_9px_rgba(0,0,0,0.18))]'}`}
+                    className={`flex flex-col gap-2.5 ${isHairline(linksBlock.presentation) ? '' : '[&>a:nth-child(even)]:rotate-[0.75deg] [&>a:nth-child(odd)]:rotate-[-0.75deg] [&>a]:[box-shadow:var(--card-button-ring,0_0_#0000),var(--card-button-shadow,0_3px_9px_rgba(0,0,0,0.18))]'}`}
                   >
                     <CardBlock block={linksBlock} data={{ ...data, links: moreLinks }} />
                   </div>

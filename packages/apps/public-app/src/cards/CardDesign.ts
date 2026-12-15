@@ -1,6 +1,8 @@
 import type { CSSProperties } from 'react';
 import type { CardData } from './useCardData';
 import { outlineNeedsPlate, socialsVars, textPlateVars } from './parts/backdrop';
+import type { Wallpaper } from './wallpapers';
+import { isDark, parseColour, type Rgb } from './colour';
 
 export type FontId =
   | 'montserrat'
@@ -53,7 +55,7 @@ export const BACKGROUNDS = [
 export type BackgroundId = (typeof BACKGROUNDS)[number];
 export const isStatement = (id?: BackgroundId) =>
   (STATEMENT_PATTERNS as readonly string[]).includes(id ?? '');
-export const BACKDROP_KINDS = ['gradient', 'photo'] as const;
+export const BACKDROP_KINDS = ['gradient', 'photo', 'wallpaper'] as const;
 export const GRADIENT_DIRECTIONS = ['down', 'diagonal', 'across', 'glow'] as const;
 export const PHOTO_SOURCES = ['photo', 'header'] as const;
 export const PHOTO_DIMS = ['light', 'medium', 'strong'] as const;
@@ -69,6 +71,11 @@ export type Backdrop =
       kind: 'photo';
       source: (typeof PHOTO_SOURCES)[number];
       dim: (typeof PHOTO_DIMS)[number];
+    }
+  | {
+      kind: 'wallpaper';
+      wallpaper: Wallpaper;
+      dim: (typeof PHOTO_DIMS)[number];
     };
 export type BlockKind = (typeof BLOCK_KINDS)[number];
 export type Presentation = (typeof PRESENTATIONS)[number];
@@ -81,6 +88,14 @@ export type CardButtons = {
 
 export const PORTRAIT_SIZES = ['small', 'medium', 'large'] as const;
 export type PortraitSize = (typeof PORTRAIT_SIZES)[number];
+export const HEADER_LAYOUTS = ['classic', 'hero', 'banner'] as const;
+export const HEADER_SOURCES = ['photo', 'header'] as const;
+// The designs whose header can be a hero or a banner; the others draw their own header whatever is set
+export const HEADER_DESIGNS: readonly LayoutId[] = ['links', 'board'];
+export type CardHeader = {
+  layout: Exclude<(typeof HEADER_LAYOUTS)[number], 'classic'>;
+  source: (typeof HEADER_SOURCES)[number];
+};
 const ZOOM: Record<PortraitSize, number> = { small: 0.8, medium: 1, large: 1.25 };
 export const portraitZoom = (size?: PortraitSize) => ZOOM[size ?? 'medium'];
 
@@ -117,24 +132,17 @@ export type CardDesign = {
   blocks: { kind: BlockKind; presentation: Presentation }[];
   socials: SocialsVariant;
   background?: BackgroundId;
+  buttons?: CardButtons;
   patternStrength?: (typeof PATTERN_STRENGTHS)[number];
   backdrop?: Backdrop;
-  buttons?: CardButtons;
+  header?: CardHeader;
 };
 
 export type LayoutProps = { design: CardDesign; data: CardData };
 
-export const isDark = (hex: string) => {
-  const value = parseInt(hex.replace('#', ''), 16);
-  if (Number.isNaN(value)) return false;
-  const [r, g, b] = [(value >> 16) & 255, (value >> 8) & 255, value & 255];
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 110;
-};
-
 const SOLID = {
   '--card-button-bg': 'var(--card-surface)',
   '--card-button-ink': 'var(--card-surface-ink)',
-  '--card-button-ring': '0 0 #0000',
 };
 // Glass and outline sit on the ground, so they take its ink; outline is see-through, so the backdrop shows
 // (a pattern gets a plate when it would hurt the label: outlineNeedsPlate)
@@ -147,26 +155,24 @@ const OUTLINE = {
 };
 // Frosted white reads on any ground; a light ground needs more of it to show. On a dark one it is mostly
 // ground, so light ink keeps AA over a bold pattern or a photo behind
-const glass = (ground: string) => {
-  const dark = isDark(ground);
-  return {
-    '--card-button-bg': dark
-      ? 'color-mix(in srgb, var(--card-ground) 60%, rgba(255,255,255,0.3))'
-      : 'rgba(255,255,255,0.55)',
-    '--card-button-ink': 'var(--card-ink)',
-    '--card-button-ring': dark
-      ? 'inset 0 0 0 1px rgba(255,255,255,0.22)'
-      : 'inset 0 0 0 1px color-mix(in srgb, var(--card-ink) 12%, transparent)',
-    '--card-button-hover': dark
-      ? 'color-mix(in srgb, var(--card-ground) 50%, rgba(255,255,255,0.4))'
-      : 'rgba(255,255,255,0.75)',
-    '--card-button-blur': 'blur(12px)',
-    '--card-button-edge': 'var(--card-ink)',
-  };
+const GLASS_LIGHT = {
+  '--card-button-bg': 'rgba(255,255,255,0.55)',
+  '--card-button-ink': 'var(--card-ink)',
+  '--card-button-ring': 'inset 0 0 0 1px color-mix(in srgb, var(--card-ink) 12%, transparent)',
+  '--card-button-hover': 'rgba(255,255,255,0.75)',
+  '--card-button-blur': 'blur(12px)',
+  '--card-button-edge': 'var(--card-ink)',
+};
+const GLASS_DARK = {
+  ...GLASS_LIGHT,
+  '--card-button-bg': 'color-mix(in srgb, var(--card-ground) 60%, rgba(255,255,255,0.3))',
+  '--card-button-ring': 'inset 0 0 0 1px rgba(255,255,255,0.22)',
+  '--card-button-hover': 'color-mix(in srgb, var(--card-ground) 50%, rgba(255,255,255,0.4))',
 };
 const OUTLINE_PLATE = 'color-mix(in srgb, var(--card-ground) 78%, transparent)';
 const fillVars = (fill: NonNullable<CardButtons['fill']>, design: CardDesign) => {
-  if (fill === 'glass') return glass(design.palette.ground);
+  if (fill === 'glass')
+    return isDark(parseColour(design.palette.ground).slice(0, 3) as Rgb) ? GLASS_DARK : GLASS_LIGHT;
   if (fill === 'solid') return SOLID;
   return outlineNeedsPlate(design)
     ? {
@@ -204,8 +210,8 @@ const buttonVars = (design: CardDesign) => {
 export const cardVars = (design: CardDesign) => {
   const { palette, type } = design;
   return {
-    ...buttonVars(design),
     ...socialsVars(design),
+    ...buttonVars(design),
     ...textPlateVars(design),
     '--card-ground': palette.ground,
     '--card-ink': palette.ink,
