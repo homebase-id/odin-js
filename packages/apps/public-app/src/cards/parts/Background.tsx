@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { isStatement, type Backdrop, type BackgroundId, type CardDesign } from '../CardDesign';
 import type { CardData } from '../useCardData';
 import { CardImg } from './CardImg';
-import { DIM, opacityOf, statementShade, STRENGTH } from './backdrop';
+import { DIM, opacityOf, statementShade } from './backdrop';
 
 const W = 100;
 const H = 160;
@@ -322,7 +322,7 @@ export const CardBackground = ({ design, data }: { design: CardDesign; data?: Ca
   const opacity = opacityOf(design);
   const statement = isStatement(design.background);
   // Medium and bold line art clears the header; a statement pattern runs under it, the text plated if need be
-  const fade = !statement && STRENGTH[design.patternStrength ?? 'subtle'] !== undefined;
+  const fade = !statement && (design.patternStrength ?? 'subtle') !== 'subtle';
   const color = statement
     ? `rgb(${statementShade(design.palette.ground).map(Math.round).join(',')})`
     : undefined;

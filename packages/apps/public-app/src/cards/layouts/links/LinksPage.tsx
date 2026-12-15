@@ -109,7 +109,7 @@ export const LinksPage = ({ design, data }: LayoutProps) => {
   return (
     <div style={linksVars(design)} className="relative min-h-[inherit] overflow-hidden pb-20">
       <header className="flex justify-end px-6 pt-5">
-        <CardSignIn className="rounded-full bg-[color:var(--card-accent)] px-[18px] py-2 text-[13px] font-semibold text-[color:var(--card-surface)]" />
+        <CardSignIn className="rounded-full bg-[color:var(--card-accent)] px-[18px] py-2 text-[13px] font-semibold text-[color:var(--links-surface-solid)]" />
       </header>
       <main className="mx-auto flex w-full max-w-[560px] flex-col gap-8 px-5 pt-6 lg:max-w-[1120px] lg:flex-row lg:items-start lg:gap-16 lg:px-10 lg:pt-8 xl:max-w-[1240px]">
         <aside className="lg:sticky lg:top-10 lg:w-[340px] lg:flex-shrink-0">

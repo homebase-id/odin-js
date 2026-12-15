@@ -10,6 +10,7 @@ import {
   type Portrait,
 } from '../../CardDesign';
 import { ownerName, type CardData, type CardLink } from '../../useCardData';
+import { flatten, parseColour, type Rgb } from '../../colour';
 import { LOADED_POSTS, POSTS_HREF } from '../../parts/posts';
 import { CardBlock, displayUrl, hasBlockContent } from '../../parts/Blocks';
 import { CardPortrait, portraitImage } from '../../parts/Portrait';
@@ -187,22 +188,23 @@ const RADII: Record<Portrait['shape'], { tile: string; well: string; hero: strin
   square: { tile: '6px', well: '4px', hero: '8px' },
 };
 
-const isDark = (hex: string) => {
-  const value = parseInt(hex.replace('#', ''), 16);
-  if (Number.isNaN(value)) return false;
-  const [r, g, b] = [(value >> 16) & 255, (value >> 8) & 255, value & 255];
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 110;
-};
+const isDark = ([r, g, b]: Rgb) => 0.2126 * r + 0.7152 * g + 0.0722 * b < 110;
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const linksVars = (design: CardDesign) => {
   const radii = RADII[design.portraits[0]?.shape ?? 'circle'];
+  // A photo backdrop's surface is translucent; text on the accent needs it solid
+  const surface = flatten(
+    design.palette.surface,
+    parseColour(design.palette.ground).slice(0, 3) as Rgb
+  );
   return {
     '--links-tile-radius': radii.tile,
     '--links-well-radius': radii.well,
     '--links-hero-radius': radii.hero,
     // A black mark drawn for a light browser tab turns white on a dark surface
-    '--links-dark-mark': isDark(design.palette.surface) ? 'invert(1)' : 'none',
+    '--links-dark-mark': isDark(surface) ? 'invert(1)' : 'none',
+    '--links-surface-solid': `rgb(${surface.join(',')})`,
   } as CSSProperties;
 };
 
@@ -336,7 +338,7 @@ const FeaturedTile = ({ link }: { link: CardLink }) => (
   >
     <Favicon link={link} large />
     <LinkText link={link} featured />
-    <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-[var(--links-well-radius)] bg-[color:var(--card-accent)] text-[color:var(--card-surface)] transition-transform duration-150 group-hover:scale-105">
+    <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-[var(--links-well-radius)] bg-[color:var(--card-accent)] text-[color:var(--links-surface-solid)] transition-transform duration-150 group-hover:scale-105">
       <ExternalLink aria-hidden className="h-[18px] w-[18px]" />
     </span>
   </a>

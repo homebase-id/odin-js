@@ -1,11 +1,12 @@
-import { isStatement, type CardDesign } from '../CardDesign';
-import { contrast, contrastOf, flatten, parseColour, type Rgb } from '../colour';
-
-const mix = (a: Rgb, b: Rgb, t: number) => a.map((v, i) => v * (1 - t) + b[i] * t) as Rgb;
+import { isStatement, type CardDesign, type PATTERN_STRENGTHS } from '../CardDesign';
+import { contrast, contrastOf, flatten, mix, parseColour, type Rgb } from '../colour';
 
 const MAX_OPACITY = 0.06;
 // Subtle keeps text at AA over the pattern; medium and bold trade some of that for line art the owner asked for
-export const STRENGTH: Record<string, number | undefined> = { medium: 0.16, bold: 0.4 };
+const STRENGTH: Partial<Record<(typeof PATTERN_STRENGTHS)[number], number>> = {
+  medium: 0.16,
+  bold: 0.4,
+};
 const AA = 4.5;
 
 // Strongest pattern opacity under which ink and muted text keep AA over it (when they pass AA bare).
@@ -47,7 +48,11 @@ const drawnPattern = (design: CardDesign) =>
   );
 
 // A statement pattern is whole at bold, its default; subtle and medium tone it down for the owner who wants less
-const STATEMENT_STRENGTH: Record<string, number> = { subtle: 0.3, medium: 0.6, bold: 1 };
+const STATEMENT_STRENGTH: Record<(typeof PATTERN_STRENGTHS)[number], number> = {
+  subtle: 0.3,
+  medium: 0.6,
+  bold: 1,
+};
 
 export const opacityOf = (design: CardDesign) =>
   isStatement(design.background)
