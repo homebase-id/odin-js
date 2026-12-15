@@ -314,18 +314,32 @@ describe('statement patterns', () => {
     cardVars(applyOverrides(CARD_PRESETS.links, overrides)) as Record<string, string>;
 
   it.each(STATEMENT_PATTERNS)(
-    '%s is read, bold, drops the preset art and sets muted text in the ink',
+    '%s is read, bold by default, drops the preset art and sets muted text in the ink',
     (background) => {
-      const design = applyOverrides(CARD_PRESETS.board, {
-        background,
-        backdrop: { strength: 'subtle' },
-      });
+      const design = applyOverrides(CARD_PRESETS.board, { background });
       expect(design.background).toBe(background);
       expect(design.patternStrength).toBe('bold');
       expect(design.ground.art).toBeUndefined();
       expect(design.palette.muted).toBe(design.palette.ink);
     }
   );
+
+  it.each(STATEMENT_PATTERNS)('%s follows the strength, whole at bold', (background) => {
+    const opacity = (strength?: string) =>
+      opacityOf(applyOverrides(CARD_PRESETS.board, { background, backdrop: { strength } }));
+    expect(opacity()).toBe(1);
+    expect(opacity('bold')).toBe(1);
+    expect(opacity('medium')).toBeLessThan(1);
+    expect(opacity('subtle')).toBeLessThan(opacity('medium'));
+  });
+
+  it('a toned-down pattern plates the text only if the ink fails on the shade as drawn', () => {
+    const palette = { ground: '#E8A145', ink: '#141414' };
+    expect(vars({ background: 'bold-blobs', palette })).toHaveProperty('--card-text-plate');
+    expect(
+      vars({ background: 'bold-blobs', palette, backdrop: { strength: 'subtle' } })
+    ).not.toHaveProperty('--card-text-plate');
+  });
 
   it('the line-art patterns keep their muted colour', () => {
     const design = applyOverrides(CARD_PRESETS.board, { background: 'dots' });

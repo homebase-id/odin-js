@@ -47,7 +47,7 @@ import {
  *   background "default"|"none"|a BACKGROUNDS pattern; "default" keeps the preset's own art, "none" drops it too
  *              or "gradient"|"photo", drawn as `backdrop` says; not on poster, whose ground is already a photo.
  *              A plain colour is "none" with palette.ground.
- *              A STATEMENT_PATTERNS one drops the preset art, is always bold and drawn whole over the whole card, in the
+ *              A STATEMENT_PATTERNS one drops the preset art, is bold (whole) unless backdrop.strength tones it down, and is drawn over the whole card, in the
  *              ground and a shade of it (statementShade); muted text takes the ink, and ink under AA on the shade gets
  *              a ground plate behind each text block (textPlateVars), as do socials under 3:1.
  *   backdrop  a pattern: { strength "subtle"|"medium"|"bold" (default subtle) }; subtle keeps text at AA over it,
@@ -217,7 +217,7 @@ export const applyOverrides = (preset: CardDesign, overrides: unknown): CardDesi
       : undefined;
   if (strength) design.patternStrength = strength;
   if (isStatement(background)) {
-    design.patternStrength = 'bold';
+    design.patternStrength = strength ?? 'bold';
     design.palette = { ...design.palette, muted: design.palette.ink };
   }
 

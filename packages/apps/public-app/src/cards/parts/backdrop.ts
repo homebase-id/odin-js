@@ -39,16 +39,21 @@ const patternColour = (design: CardDesign): Rgb => {
     : flatten(design.palette.accent, ground);
 };
 
+// A statement pattern is whole at bold, its default; subtle and medium tone it down for the owner who wants less
+const STATEMENT_STRENGTH: Record<string, number> = { subtle: 0.3, medium: 0.6, bold: 1 };
+
 export const opacityOf = (design: CardDesign) =>
   isStatement(design.background)
-    ? 1
+    ? STATEMENT_STRENGTH[design.patternStrength ?? 'bold']
     : (STRENGTH[design.patternStrength ?? 'subtle'] ??
       patternOpacity(design, patternColour(design)));
 
 // A statement pattern is drawn whole; ink that can't read on its shade gets a ground plate behind each text block
 const STATEMENT_PLATE = 'color-mix(in srgb, var(--card-ground) 75%, transparent)';
+// The shade as drawn: toned down, it sits between the ground and statementShade
 const onShade = (design: CardDesign, colour: string, min: number) => {
-  const shade = statementShade(design.palette.ground);
+  const ground = parseColour(design.palette.ground).slice(0, 3) as Rgb;
+  const shade = mix(ground, statementShade(design.palette.ground), opacityOf(design));
   return contrast(flatten(colour, shade), shade) >= min;
 };
 export const textPlateVars = (design: CardDesign): Record<string, string> =>
