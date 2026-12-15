@@ -88,7 +88,7 @@ const useBandColours = (src: string | undefined) => {
       img.onload = null;
     };
   }, [src]);
-  return read?.src === src ? read.colours : [];
+  return read && read.src === src ? read.colours : [];
 };
 
 export const CardBanner = ({
