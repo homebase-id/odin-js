@@ -10,15 +10,17 @@ const design = (source: CardHeader['source'], photo: boolean): CardDesign => ({
   header: { layout: 'banner', source },
 });
 
+const both = { photo: { src: 'data:,' }, header: { src: 'data:,' } };
+
 describe('banner fill', () => {
   it('the cover is drawn as itself, behind a photo or not', () => {
-    expect(bannerFill(design('header', false))).toBe('image');
-    expect(bannerFill(design('header', true))).toBe('image');
+    expect(bannerFill(design('header', false), both)).toBe('image');
+    expect(bannerFill(design('header', true), both)).toBe('image');
   });
 
   it('the profile photo is its colours, or the theme colour over a photo backdrop', () => {
-    expect(bannerFill(design('photo', false))).toBe('colours');
-    expect(bannerFill(design('photo', true))).toBe('plain');
+    expect(bannerFill(design('photo', false), both)).toBe('colours');
+    expect(bannerFill(design('photo', true), both)).toBe('plain');
   });
 
   it('a photo or wallpaper backdrop is a photo behind; a gradient is not', () => {
@@ -27,15 +29,25 @@ describe('banner fill', () => {
       { kind: 'photo', source: 'header', dim: 'medium' },
       { kind: 'wallpaper', wallpaper, dim: 'strong' },
     ] as const) {
-      expect(bannerFill({ ...design('photo', false), backdrop })).toBe('plain');
-      expect(bannerFill({ ...design('header', false), backdrop })).toBe('image');
+      expect(bannerFill({ ...design('photo', false), backdrop }, both)).toBe('plain');
+      expect(bannerFill({ ...design('header', false), backdrop }, both)).toBe('image');
     }
     expect(
-      bannerFill({
-        ...design('photo', false),
-        backdrop: { kind: 'gradient', from: '#000000', to: '#FFFFFF', direction: 'down' },
-      })
+      bannerFill(
+        {
+          ...design('photo', false),
+          backdrop: { kind: 'gradient', from: '#000000', to: '#FFFFFF', direction: 'down' },
+        },
+        both
+      )
     ).toBe('colours');
+  });
+
+  it('a photo backdrop whose image is missing draws nothing, so it is no photo behind', () => {
+    const backdrop = { kind: 'photo', source: 'header', dim: 'medium' } as const;
+    expect(bannerFill({ ...design('photo', false), backdrop }, { photo: both.photo })).toBe(
+      'colours'
+    );
   });
 });
 
