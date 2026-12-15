@@ -2,7 +2,7 @@ import { Label, t } from '@homebase-id/common-app';
 import { PasswordInput } from '../../components/Password/PasswordInput';
 
 /**
- * The owner's password, asked for when an app wants drives created private and this session holds no zero-knowledge
+ * The owner's password, asked for when an app wants drives created zero knowledge and this session holds no zero-knowledge
  * master key to make their keys with (ZkPasswordNeededError).
  */
 export const ZkPasswordField = ({ onChange }: { onChange: (password: string) => void }) => (

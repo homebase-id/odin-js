@@ -8,6 +8,7 @@ import {
   CONFIRMED_CONNECTIONS_CIRCLE_ID,
 } from '../../network/circle/CircleProvider';
 import { getBrowser, getOperatingSystem } from '../helpers/browserInfo';
+import { CircleGrantOn } from '../../network/circle/CircleDataTypes';
 import { exportEccPublicKey, getEccSharedSecret, importRemotePublicEccKey } from './EccKeyProvider';
 import { zkUnseal } from './ZeroKnowledgeKeys';
 
@@ -69,6 +70,10 @@ export interface AppCircleAuthorizationParams {
   g?: { a: string; t: string; p: number }[];
   /** permission keys */
   k?: number[];
+  /** how members join; absent is by hand */
+  o?: CircleGrantOn;
+  /** the circle's id, kept on a reinstall; absent lets the server make one */
+  i?: string;
 }
 
 /**
@@ -88,6 +93,9 @@ export interface AppCircleRequest {
   emoji?: string;
   driveGrants?: (TargetDrive & { permissions: DrivePermissionType[] })[];
   permissionKeys?: number[];
+  grantOn?: CircleGrantOn;
+  /** Other identities may address it by id (an emergency contact's device), so it stays the same on a reinstall. */
+  id?: string;
 }
 
 export const parseAppCircleRequest = (circle: AppCircleRequest): AppCircleAuthorizationParams => ({
@@ -101,6 +109,8 @@ export const parseAppCircleRequest = (circle: AppCircleRequest): AppCircleAuthor
     p: sumPermissions(grant.permissions),
   })),
   k: circle.permissionKeys,
+  o: circle.grantOn,
+  i: circle.id,
 });
 
 export interface AppDriveAuthorizationParams {
@@ -121,6 +131,10 @@ export interface AppDriveAuthorizationParams {
   ts: string;
   /** sharingModel: what a new drive is created as; absent means collaborative. See {@link TargetDriveAccessRequest.sharingModel}. */
   sm?: DriveSharingModel;
+  /** blockEnumeration: see {@link TargetDriveAccessRequest.blockEnumeration}. */
+  be?: boolean;
+  /** ownerOnly: see {@link TargetDriveAccessRequest.ownerOnly}. */
+  oo?: boolean;
 }
 
 export interface TargetDriveAccessRequest extends TargetDrive {
@@ -158,6 +172,12 @@ export interface TargetDriveAccessRequest extends TargetDrive {
    * start, with keys the owner console makes. Absent means collaborative. A drive that exists keeps its model.
    */
   sharingModel?: DriveSharingModel;
+
+  /** Only the owner, the owner's apps and the server may list a new drive's files; others reach a file by its address. */
+  blockEnumeration?: boolean;
+
+  /** Only the owner may reach a new drive. */
+  ownerOnly?: boolean;
 }
 
 //checks if the authentication token (stored in a cookie) is valid
@@ -194,6 +214,8 @@ export const parseDriveAccessRequest = (
     ds: TargetDriveAccessRequest.driveSlug,
     ts: TargetDriveAccessRequest.driveTypeSlug,
     sm: TargetDriveAccessRequest.sharingModel,
+    be: TargetDriveAccessRequest.blockEnumeration,
+    oo: TargetDriveAccessRequest.ownerOnly,
   };
 };
 

@@ -1,5 +1,6 @@
 import { useSearchParams } from 'react-router-dom';
-import { REDEAL_APP_KEY, RETURN_URL_PARAM, loginHref } from '../../hooks/auth/useAuth';
+import { RETURN_URL_PARAM, loginHref } from '../../hooks/auth/useAuth';
+import { REDEAL_APP_KEY } from '../../hooks/auth/loginQuery';
 import { getDomainFromUrl } from '@homebase-id/js-lib/helpers';
 import { getKnownOdinErrorMessages } from '@homebase-id/js-lib/core';
 import { Helmet } from 'react-helmet-async';

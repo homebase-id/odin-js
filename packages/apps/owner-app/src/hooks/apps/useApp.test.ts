@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DotYouClient } from '@homebase-id/js-lib/core';
 import type { AppRegistrationRequest } from '../../provider/app/AppManagementProviderTypes';
-import { installApp } from './useApp';
+import { applyRequestedDriveChanges, installApp } from './useApp';
 
 // common-app's index reads `window` on import.
 vi.mock('@homebase-id/common-app', () => ({ t: (text: string) => text }));
@@ -10,33 +10,42 @@ vi.mock('./useApps', () => ({}));
 
 const masterKey = new Uint8Array([1, 2, 3]);
 const sent: string[] = [];
-// The server's answers to creating the drive, in order; none left means it is created.
-let driveRefusals: unknown[] = [];
+let registered: AppRegistrationRequest | undefined;
 let registerRefusals: unknown[] = [];
+// Whether the drive is there already, so there is nothing to create
+let driveIsThere = false;
+let requestRefusal: unknown;
+let existingDrives: unknown[] = [];
 
 vi.mock('@homebase-id/js-lib/core', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@homebase-id/js-lib/core')>()),
-  getDrives: async () => ({ results: [] }),
-  // As the real one: the key is opened before the drive is sent.
-  ensureDrive: async (...args: unknown[]) => {
-    const zeroKnowledge = args[11] as { getZkMasterKey: () => Promise<Uint8Array> };
-    await zeroKnowledge.getZkMasterKey();
-    const refusal = driveRefusals.shift();
-    sent.push(refusal ? 'drive refused' : 'drive');
-    if (refusal) throw refusal;
+  getDrives: async () => ({ results: existingDrives }),
+  editDriveBlockEnumeration: async (_client: DotYouClient, _drive: unknown, on: boolean) =>
+    sent.push(`block listing ${on}`),
+  // As the real one: the key is opened before the request is made, and only for a drive that isn't there.
+  getCreateDriveRequest: async (...args: unknown[]) => {
+    if (requestRefusal) throw requestRefusal;
+    if (driveIsThere) return undefined;
+    const zeroKnowledge = args[11] as { getZkMasterKey: () => Promise<Uint8Array> } | undefined;
+    await zeroKnowledge?.getZkMasterKey();
+    return { name: args[2], targetDrive: args[1], allowAnonymousReads: args[4], ...(zeroKnowledge && { zkKeys: {} }) };
+  },
+  createDrive: async () => {
+    sent.push('drive created alone');
     return true;
   },
 }));
 
 vi.mock('../../provider/app/AppManagementProvider', () => ({
-  RegisterApp: async () => {
+  RegisterApp: async (_client: DotYouClient, request: AppRegistrationRequest) => {
     const refusal = registerRefusals.shift();
     sent.push(refusal ? 'register refused' : 'register');
     if (refusal) throw refusal;
+    registered = request;
   },
 }));
 
-// No key in the session: the app's copy is locked only with the key the drive's creation opened.
+// No key in the session: the app's copy is locked only with the key the drive's request opened.
 vi.mock('../../provider/auth/ZeroKnowledgeProvider', () => ({
   getZkMasterKey: async () => undefined,
   openZkMasterKeyWithPassword: async () => masterKey,
@@ -45,7 +54,6 @@ vi.mock('../../provider/auth/ZeroKnowledgeProvider', () => ({
 }));
 
 const dotYouClient = {} as DotYouClient;
-const refusedWith = (errorCode: string) => ({ response: { data: { errorCode } } });
 
 const photos = {
   appId: 'a',
@@ -60,33 +68,64 @@ const photos = {
 describe('installApp', () => {
   beforeEach(() => {
     sent.length = 0;
-    driveRefusals = [];
+    registered = undefined;
     registerRefusals = [];
+    driveIsThere = false;
+    requestRefusal = undefined;
   });
 
-  it('creates the drives before it registers the app', async () => {
+  it('sends the drives it owns with its registration, in one call', async () => {
     await installApp(dotYouClient, photos, 'password');
-    expect(sent).toEqual(['drive', 'register', 'lock']);
+    expect(sent).toEqual(['register', 'lock']);
+    expect(registered?.ownDrives?.map((drive) => drive.name)).toEqual(['Photos']);
   });
 
-  it('registers an uninstalled app first, then creates its drives', async () => {
-    driveRefusals = [refusedWith('owningAppUninstalled')];
+  it("sends a drive's block listing and owner-only as the app asked", async () => {
+    const webDrop = {
+      appId: 'w',
+      drives: [
+        {
+          permissionedDrive: { drive: { alias: 'd', type: 'e' } },
+          driveMeta: { name: 'WebDrop', driveTypeSlug: 'webdrop', allowAnonymousReads: true, blockEnumeration: true, ownerOnly: false },
+        },
+      ],
+    } as AppRegistrationRequest;
+    await installApp(dotYouClient, webDrop, 'password');
+    expect(registered?.ownDrives?.[0]).toMatchObject({ blockEnumeration: true, ownerOnly: false, allowAnonymousReads: true });
+  });
+
+  it('sends no drive that is there already', async () => {
+    driveIsThere = true;
     await installApp(dotYouClient, photos, 'password');
-    expect(sent).toEqual(['drive refused', 'register', 'drive', 'lock']);
+    expect(sent).toEqual(['register']);
+    expect(registered?.ownDrives).toEqual([]);
   });
 
-  it('stops when the registration is refused for any other reason', async () => {
-    const refusal = refusedWith('driveStillBeingDeleted');
-    driveRefusals = [refusedWith('owningAppUninstalled')];
+  it('registers nothing when its drives cannot be prepared', async () => {
+    requestRefusal = new Error('no password for the private drive');
+    await expect(installApp(dotYouClient, photos)).rejects.toBe(requestRefusal);
+    expect(sent).toEqual([]);
+  });
+
+  it('creates nothing on its own when the registration is refused', async () => {
+    const refusal = { response: { data: { errorCode: 'driveStillBeingDeleted' } } };
     registerRefusals = [refusal];
     await expect(installApp(dotYouClient, photos, 'password')).rejects.toBe(refusal);
-    expect(sent).toEqual(['drive refused', 'register refused']);
+    expect(sent).toEqual(['register refused']);
+  });
+});
+
+describe('applyRequestedDriveChanges', () => {
+  beforeEach(() => {
+    sent.length = 0;
+    existingDrives = [];
   });
 
-  it('registers nothing when a drive is refused for any other reason', async () => {
-    const refusal = refusedWith('driveStillBeingDeleted');
-    driveRefusals = [refusal];
-    await expect(installApp(dotYouClient, photos, 'password')).rejects.toBe(refusal);
-    expect(sent).toEqual(['drive refused']);
+  it('turns on block listing on a drive that lacks it, when the app asks', async () => {
+    const target = { alias: 'd', type: 'e' };
+    existingDrives = [{ targetDriveInfo: target, appId: 'w', blockEnumeration: false, allowSubscriptions: false }];
+    const grant = { permissionedDrive: { drive: target }, driveMeta: { name: 'WebDrop', blockEnumeration: true } };
+    await applyRequestedDriveChanges(dotYouClient, [grant] as never, 'w');
+    expect(sent).toEqual(['block listing true']);
   });
 });

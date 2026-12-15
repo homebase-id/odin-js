@@ -1,5 +1,10 @@
-import { DriveSharingModel, PermissionedDrive, PermissionSet } from '@homebase-id/js-lib/core';
-import { DriveGrant } from '@homebase-id/js-lib/network';
+import {
+  CreateDriveRequest,
+  DriveSharingModel,
+  PermissionedDrive,
+  PermissionSet,
+} from '@homebase-id/js-lib/core';
+import { CircleGrantOn, DriveGrant } from '@homebase-id/js-lib/network';
 
 export interface AppClientRegistration {
   appId: string;
@@ -59,6 +64,9 @@ export interface AppRegistrationRequest {
    * install otherwise.
    */
   circles?: AppCircleDeclaration[];
+
+  /** Made by the server with the app, in the same call, as a grant needs its drive (odin-core OwnDrives). */
+  ownDrives?: CreateDriveRequest[];
 }
 
 /** One circle an app declared in its install request. Mirrors CreateAppCircleRequest in odin-core. */
@@ -69,6 +77,8 @@ export interface AppCircleDeclaration {
   emoji?: string;
   driveGrants: DriveGrantRequest[];
   permissions: PermissionSet;
+  grantOn?: CircleGrantOn;
+  id?: string;
 }
 
 export interface DriveGrantRequest {
@@ -79,11 +89,13 @@ export interface DriveGrantRequest {
     allowAnonymousReads?: boolean;
     allowSubscriptions?: boolean;
     attributes?: { [key: string]: string };
+    blockEnumeration?: boolean;
+    ownerOnly?: boolean;
 
     /**
      * The drive half of `/apps/{appSlug}/drives/{driveSlug}`, declared by the app asking for the
      * drive. Required to be stated, but `undefined` is legitimate for a runtime instance drive (one
-     * per channel, community or profile): there `ensureDrive` derives the slug from `name`, unique
+     * per channel, community or profile): there `getCreateDriveRequest` derives the slug from `name`, unique
      * against the slugs the owning app's drives already hold -- the server derives nothing. The slug
      * is immutable once written, so a supplied one is permanent -- and a slug this app already uses
      * is refused rather than silently changed.
@@ -100,7 +112,7 @@ export interface DriveGrantRequest {
     /**
      * What the drive is created as when the owner doesn't have it yet (`sm`): 'private' or
      * 'selectiveShare' makes it zero knowledge from the start (odin-core
-     * docs/zero-knowledge-drive-api-plan.md, step 4). Absent means collaborative.
+     * docs/zero-knowledge-drive-api-plan.md, step 4). Absent means Server Share (`collaborative`).
      */
     sharingModel?: DriveSharingModel;
   };
