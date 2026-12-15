@@ -1,5 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { CardData } from './useCardData';
+import { socialsVars } from './parts/backdrop';
+import { isDark, parseColour, type Rgb } from './colour';
 
 export type FontId =
   | 'montserrat'
@@ -47,6 +49,23 @@ export const BACKGROUNDS = [
   'sparkles',
 ] as const;
 export type BackgroundId = (typeof BACKGROUNDS)[number];
+export const BACKDROP_KINDS = ['gradient', 'photo'] as const;
+export const GRADIENT_DIRECTIONS = ['down', 'diagonal', 'across', 'glow'] as const;
+export const PHOTO_SOURCES = ['photo', 'header'] as const;
+export const PHOTO_DIMS = ['light', 'medium', 'strong'] as const;
+export const PATTERN_STRENGTHS = ['subtle', 'medium', 'bold'] as const;
+export type Backdrop =
+  | {
+      kind: 'gradient';
+      from: string;
+      to: string;
+      direction: (typeof GRADIENT_DIRECTIONS)[number];
+    }
+  | {
+      kind: 'photo';
+      source: (typeof PHOTO_SOURCES)[number];
+      dim: (typeof PHOTO_DIMS)[number];
+    };
 export type BlockKind = (typeof BLOCK_KINDS)[number];
 export type Presentation = (typeof PRESENTATIONS)[number];
 export type SocialsVariant = (typeof SOCIALS)[number];
@@ -95,16 +114,11 @@ export type CardDesign = {
   socials: SocialsVariant;
   background?: BackgroundId;
   buttons?: CardButtons;
+  patternStrength?: (typeof PATTERN_STRENGTHS)[number];
+  backdrop?: Backdrop;
 };
 
 export type LayoutProps = { design: CardDesign; data: CardData };
-
-export const isDark = (hex: string) => {
-  const value = parseInt(hex.replace('#', ''), 16);
-  if (Number.isNaN(value)) return false;
-  const [r, g, b] = [(value >> 16) & 255, (value >> 8) & 255, value & 255];
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 110;
-};
 
 const SOLID = {
   '--card-button-bg': 'var(--card-surface)',
@@ -137,7 +151,7 @@ const GLASS_DARK = {
 };
 const fillVars = (fill: NonNullable<CardButtons['fill']>, ground: string) =>
   fill === 'glass'
-    ? isDark(ground)
+    ? isDark(parseColour(ground).slice(0, 3) as Rgb)
       ? GLASS_DARK
       : GLASS_LIGHT
     : fill === 'outline'
@@ -165,9 +179,11 @@ const buttonVars = (buttons: CardButtons = {}, ground: string) => ({
   ...(buttons.shadow ? { '--card-button-shadow': SHADOWS[buttons.shadow] } : {}),
 });
 
-export const cardVars = ({ palette, type, buttons }: CardDesign) =>
-  ({
-    ...buttonVars(buttons, palette.ground),
+export const cardVars = (design: CardDesign) => {
+  const { palette, type } = design;
+  return {
+    ...socialsVars(design),
+    ...buttonVars(design.buttons, palette.ground),
     '--card-ground': palette.ground,
     '--card-ink': palette.ink,
     '--card-muted': palette.muted,
@@ -180,7 +196,8 @@ export const cardVars = ({ palette, type, buttons }: CardDesign) =>
     backgroundColor: palette.ground,
     color: palette.ink,
     fontFamily: FONT_STACKS[type.text],
-  }) as CSSProperties;
+  } as CSSProperties;
+};
 
 // The one keyboard focus ring every card link and button draws
 export const CARD_FOCUS =
