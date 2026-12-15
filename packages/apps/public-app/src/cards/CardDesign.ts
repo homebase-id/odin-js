@@ -168,7 +168,13 @@ const OUTLINE_PLATE = 'color-mix(in srgb, var(--card-ground) 78%, transparent)';
 const fillVars = (fill: NonNullable<CardButtons['fill']>, design: CardDesign) => {
   if (fill === 'glass') return glass(design.palette.ground);
   if (fill === 'solid') return SOLID;
-  return outlineNeedsPlate(design) ? { ...OUTLINE, '--card-button-bg': OUTLINE_PLATE } : OUTLINE;
+  return outlineNeedsPlate(design)
+    ? {
+        ...OUTLINE,
+        '--card-button-bg': OUTLINE_PLATE,
+        '--card-button-hover': `color-mix(in srgb, var(--card-ink) 8%, ${OUTLINE_PLATE})`,
+      }
+    : OUTLINE;
 };
 
 const CORNER_RADII: Record<NonNullable<CardButtons['corners']>, string> = {
