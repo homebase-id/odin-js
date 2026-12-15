@@ -30,7 +30,7 @@ export const DIM = { light: 0.25, medium: 0.45, strong: 0.65 };
 
 const mix = (a: Rgb, b: Rgb, t: number) => a.map((v, i) => v * (1 - t) + b[i] * t) as Rgb;
 
-type Dim = keyof typeof DIM;
+export type Dim = keyof typeof DIM;
 const DIMS = Object.keys(DIM) as Dim[];
 // A dark wallpaper is dimmed with black under white text, a light one washed with white under near-black text
 export const VEIL: Record<Wallpaper['tone'], Rgb> = { dark: [0, 0, 0], light: [255, 255, 255] };
@@ -42,17 +42,19 @@ export const WALLPAPER_TEXT = {
 export const veiled = (wallpaper: Wallpaper, dim: Dim, colour: string): Rgb =>
   mix(flatten(colour, [0, 0, 0]), VEIL[wallpaper.tone], DIM[dim]);
 
-// The dims under which ink and muted keep AA on the wallpaper's worst block
+// Ink and muted keep AA on the wallpaper's worst block
+const readsAt = (wallpaper: Wallpaper, dim: Dim) => {
+  const under = veiled(wallpaper, dim, wallpaper.extreme);
+  const { ink, muted } = WALLPAPER_TEXT[wallpaper.tone];
+  return [ink, muted].every((text) => contrast(flatten(text, under), under) >= AA);
+};
+
 export const readableDims = (wallpaper: Wallpaper): Dim[] =>
-  DIMS.filter((dim) => {
-    const under = veiled(wallpaper, dim, wallpaper.extreme);
-    const { ink, muted } = WALLPAPER_TEXT[wallpaper.tone];
-    return [ink, muted].every((text) => contrast(flatten(text, under), under) >= AA);
-  });
+  DIMS.filter((dim) => readsAt(wallpaper, dim));
 
 // A dim too light to read is drawn as the next one that does; strong reads on every wallpaper
 export const shownDim = (wallpaper: Wallpaper, dim: Dim): Dim =>
-  readableDims(wallpaper).find((d) => DIMS.indexOf(d) >= DIMS.indexOf(dim)) ?? 'strong';
+  DIMS.slice(DIMS.indexOf(dim)).find((d) => readsAt(wallpaper, d)) ?? 'strong';
 const SOCIALS_PLATE = 0.14;
 
 // What socials can sit on: the ground and its pattern, both gradient stops, the dimmed photo, black to white,

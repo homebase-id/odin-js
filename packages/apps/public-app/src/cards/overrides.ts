@@ -196,8 +196,7 @@ export const applyOverrides = (preset: CardDesign, overrides: unknown): CardDesi
 const PHOTO_ACCENT = '#7FD4E8';
 const PHOTO_PALETTE = {
   ground: '#141414',
-  ink: '#FFFFFF',
-  muted: 'rgba(255,255,255,0.8)',
+  ...WALLPAPER_TEXT.dark,
   surface: 'rgba(255,255,255,0.14)',
   surfaceInk: '#FFFFFF',
 };
