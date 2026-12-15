@@ -5,7 +5,7 @@ import { CARD_FOCUS as FOCUS, CARD_TEXT_PLATE, type LayoutProps } from '../../Ca
 import type { CardData, CardPost } from '../../useCardData';
 import { CardGround } from '../../parts/Ground';
 import { CardName } from '../../parts/Type';
-import { CardBlock, isUsableLink } from '../../parts/Blocks';
+import { CardBlock, isHairline, isUsableLink } from '../../parts/Blocks';
 import { CardSocials } from '../../parts/Socials';
 import { POSTS_HREF, postDate } from '../../parts/posts';
 import { CardSignIn } from '../../parts/SignIn';
@@ -206,7 +206,9 @@ export const CollagePage = ({ design, data }: LayoutProps) => {
             {hasAside ? (
               <div className="flex flex-col gap-3.5 pb-6 pt-[124px]">
                 {linksBlock && moreLinks.length ? (
-                  <div className="flex flex-col gap-2.5 [&>a:nth-child(even)]:rotate-[0.75deg] [&>a:nth-child(odd)]:rotate-[-0.75deg] [&>a]:shadow-[0_3px_9px_rgba(0,0,0,0.18)]">
+                  <div
+                    className={`flex flex-col gap-2.5 ${isHairline(linksBlock.presentation) ? '' : '[&>a:nth-child(even)]:rotate-[0.75deg] [&>a:nth-child(odd)]:rotate-[-0.75deg] [&>a]:[box-shadow:var(--card-button-ring,0_0_#0000),var(--card-button-shadow,0_3px_9px_rgba(0,0,0,0.18))]'}`}
+                  >
                     <CardBlock block={linksBlock} data={{ ...data, links: moreLinks }} />
                   </div>
                 ) : null}

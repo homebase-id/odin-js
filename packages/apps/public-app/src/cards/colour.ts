@@ -12,6 +12,8 @@ export const parseColour = (c: string): [number, number, number, number] => {
   return [+r, +g, +b, +a];
 };
 
+export const isDark = ([r, g, b]: Rgb) => 0.2126 * r + 0.7152 * g + 0.0722 * b < 110;
+
 export const mix = (a: Rgb, b: Rgb, t: number) => a.map((v, i) => v * (1 - t) + b[i] * t) as Rgb;
 
 export const flatten = (c: string, base: Rgb): Rgb => {
