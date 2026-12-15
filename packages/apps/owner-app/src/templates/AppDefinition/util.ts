@@ -5,6 +5,7 @@ import {
 } from '@homebase-id/js-lib/core';
 import { isValidSlug, stringGuidsEqual, tryJsonParse } from '@homebase-id/js-lib/helpers';
 import { BlogConfig } from '@homebase-id/js-lib/public';
+import { CircleGrantOn } from '@homebase-id/js-lib/network';
 import {
   AppCircleDeclaration,
   DriveGrantRequest,
@@ -54,9 +55,19 @@ export const drivesParamProblems = (
     if (!d?.ts) problems.push(`${which}: ${t('missing its drive type slug (ts)')}`);
     else if (!isValidSlug(d.ts))
       problems.push(`${which}: ${t('drive type slug (ts) is not a valid slug')} ("${d.ts}")`);
+    for (const [key, value] of [['be', d?.be], ['oo', d?.oo]] as const)
+      if (value !== undefined && typeof value !== 'boolean')
+        problems.push(`${which}: ${key} ${t('is not true or false')} ("${value}")`);
+    // The server refuses these pairs (DriveManager.CreateDriveAsync); refused here before approval
+    if (d?.be && d?.s)
+      problems.push(`${which}: ${t('a drive that blocks listing (be) cannot allow subscriptions (s)')}`);
+    if (d?.oo && d?.r)
+      problems.push(`${which}: ${t('an owner-only drive (oo) cannot allow anonymous reads (r)')}`);
+    if (d?.oo && d?.s)
+      problems.push(`${which}: ${t('an owner-only drive (oo) cannot allow subscriptions (s)')}`);
     if (d?.ds && !isValidSlug(d.ds))
       problems.push(`${which}: ${t('drive slug (ds) is not a valid slug')} ("${d.ds}")`);
-    // Never quietly downgraded: a drive asked for private is private or isn't made
+    // Never quietly downgraded: a drive asked for zero knowledge is zero knowledge or isn't made
     if (d?.sm !== undefined && !(REQUESTABLE_SHARING_MODELS as readonly string[]).includes(d.sm))
       problems.push(
         `${which}: ${t('sharing model (sm) is not one of')} ${REQUESTABLE_SHARING_MODELS.join(', ')} ("${d.sm}")`
@@ -65,12 +76,15 @@ export const drivesParamProblems = (
       // The server can't open such a drive, so nothing may read it on the server's behalf.  The server refuses the
       // same (CreateDriveRequest.AssertSharingModel); refused here up front, so a request never ends half-created.
       if (d.r)
-        problems.push(`${which}: ${t('a private drive (sm) cannot allow anonymous reads (r)')}`);
+        problems.push(`${which}: ${t('a zero-knowledge drive (sm) cannot allow anonymous reads (r)')}`);
       if (d.s)
-        problems.push(`${which}: ${t('a private drive (sm) cannot allow subscriptions (s)')}`);
+        problems.push(`${which}: ${t('a zero-knowledge drive (sm) cannot allow subscriptions (s)')}`);
+      // None of its files could be shared (DriveSettings.AssertFit)
+      if (d.sm === 'selectiveShare' && d.oo)
+        problems.push(`${which}: ${t('a Private Share drive (sm) cannot be owner-only (oo)')}`);
       // The console creates every channel drive CDN-readable
       if (stringGuidsEqual(d.t, BlogConfig.DriveType))
-        problems.push(`${which}: ${t('a channel drive cannot be private (sm)')}`);
+        problems.push(`${which}: ${t('a channel drive cannot be zero knowledge (sm)')}`);
     }
     return problems;
   });
@@ -106,10 +120,12 @@ export const drivesParamToDriveGrantRequest = (
         allowAnonymousReads: d.r || false,
         allowSubscriptions: d.s || false,
         attributes: (d.at && tryJsonParse(d.at)) || undefined,
-        // Left undefined, ensureDrive derives the slug; see TargetDriveAccessRequest.driveSlug.
+        // Left undefined, getCreateDriveRequest derives the slug; see TargetDriveAccessRequest.driveSlug.
         driveSlug: d.ds || undefined,
         driveTypeSlug: d.ts,
         sharingModel: d.sm,
+        blockEnumeration: d.be,
+        ownerOnly: d.oo,
       },
     })
   );
@@ -126,6 +142,9 @@ export const permissionParamToPermissionSet = (
         .filter((val) => !!val) ?? [],
   };
 };
+
+// Stricter than the server reads a guid: 32 hex digits, or with dashes in their places
+const GUID_FORMAT = /^([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 
 export const circleParamToCircleIds = (queryParamVal: string | undefined): string[] => {
   return queryParamVal?.split(',') ?? [];
@@ -145,6 +164,7 @@ export const appCirclesParamProblems = (queryParamVal: string | undefined): stri
   if (!Array.isArray(parsed)) return [t('`ac` (declared circles) is not a valid JSON list')];
 
   const seen = new Set<string>();
+  const seenIds = new Set<string>();
   return parsed.flatMap((c, i) => {
     const which = `\`ac\` circle ${c?.n ? `"${c.n}"` : `#${i + 1}`}`;
     const problems: string[] = [];
@@ -155,6 +175,14 @@ export const appCirclesParamProblems = (queryParamVal: string | undefined): stri
     else if (seen.has(c.s))
       problems.push(`${which}: ${t('slug (s) is declared twice')} ("${c.s}")`);
     if (c?.s) seen.add(c.s);
+    // An empty (all-zero) one the server refuses
+    if (c?.i !== undefined && !(typeof c.i === 'string' && GUID_FORMAT.test(c.i) && /[1-9a-f]/i.test(c.i)))
+      problems.push(`${which}: ${t('id (i) is not a valid id')} ("${c.i}")`);
+    else if (c?.i && seenIds.has(c.i.toLowerCase().replace(/-/g, '')))
+      problems.push(`${which}: ${t('id (i) is declared twice')} ("${c.i}")`);
+    if (typeof c?.i === 'string') seenIds.add(c.i.toLowerCase().replace(/-/g, ''));
+    if (c?.o !== undefined && !Object.values(CircleGrantOn).includes(c.o))
+      problems.push(`${which}: ${t('how members join (o) is not one there is')} ("${c.o}")`);
     (c?.g ?? []).forEach((g, j) => {
       if (!g?.a || !g?.t)
         problems.push(
@@ -189,5 +217,7 @@ export const appCirclesParamToDeclarations = (
       },
     })),
     permissions: { keys: (c.k ?? []).filter((key) => !!key) },
+    grantOn: c.o,
+    id: c.i,
   }));
 };

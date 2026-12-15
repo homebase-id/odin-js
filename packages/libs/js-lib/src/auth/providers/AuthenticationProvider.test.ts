@@ -8,7 +8,9 @@ import {
   finalizeAuthentication,
   getRegistrationParams,
   parseAppCircleRequest,
+  parseDriveAccessRequest,
 } from './AuthenticationProvider';
+import { CircleGrantOn } from '../../network/circle/CircleDataTypes';
 import { createEccPair, exportEccPublicKey, getEccSharedSecret } from './EccKeyProvider';
 import { sealAppKeyToSignIn } from './ZeroKnowledgeKeys';
 
@@ -55,6 +57,8 @@ test('parseAppCircleRequest uses the short wire keys and sums the drive permissi
         { ...drive, permissions: [DrivePermissionType.Read, DrivePermissionType.Write] },
       ],
       permissionKeys: [10],
+      grantOn: CircleGrantOn.Review,
+      id: '2942b454-2416-4f85-b378-42d5e25388ed',
     })
   ).toEqual({
     s: 'sync',
@@ -63,6 +67,8 @@ test('parseAppCircleRequest uses the short wire keys and sums the drive permissi
     e: '🔄',
     g: [{ a: drive.alias, t: drive.type, p: 3 }],
     k: [10],
+    o: CircleGrantOn.Review,
+    i: '2942b454-2416-4f85-b378-42d5e25388ed',
   });
 });
 
@@ -145,4 +151,21 @@ test('a zkAppKey that does not open still signs in, with no zero-knowledge key',
   const result = await signIn(() => sealAppZkKey(anotherKey));
   expect(result.zkAppKey).toBeUndefined();
   expect(result.sharedSecret).toBe(base64('secret'));
+});
+
+test("an install link's drive carries block listing (be) and owner-only (oo)", () => {
+  const entry = parseDriveAccessRequest({
+    alias: 'a',
+    type: 't',
+    name: 'WebDrop',
+    description: '',
+    permissions: [DrivePermissionType.Read],
+    allowAnonymousRead: true,
+    driveSlug: 'webdrop',
+    driveTypeSlug: 'webdrop',
+    blockEnumeration: true,
+    ownerOnly: false,
+  });
+  expect(entry.be).toBe(true);
+  expect(entry.oo).toBe(false);
 });

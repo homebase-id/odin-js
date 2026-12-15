@@ -106,9 +106,7 @@ const CircleDetails = () => {
     stringGuidsEqual(circleId, CONFIRMED_CONNECTIONS_CIRCLE_ID) ||
     stringGuidsEqual(circleId, AUTO_CONNECTIONS_CIRCLE_ID);
 
-  // The server refuses to delete a system circle or a built-in one the app tree declares, so the
-  // action is not offered for either.
-  const canDelete = !isSystemCircle && !circle.isTreeDeclared;
+  const canDelete = !!circle.ownerMayDelete;
   const memberCount = members?.length ?? 0;
 
   return (

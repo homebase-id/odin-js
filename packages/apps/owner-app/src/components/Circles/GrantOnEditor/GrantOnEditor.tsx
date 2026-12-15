@@ -48,8 +48,7 @@ export const GrantOnEditor = ({
   const current = circle.grantOn ?? CircleGrantOn.None;
   const waiting = offer?.candidates?.length ?? 0;
 
-  // A tree-declared circle's rule is re-applied on every version upgrade, so editing it here would
-  // be undone without warning. Better to show it read-only than to offer a change that reverts.
+  // A declared circle's rule is its app's to change, so it is shown read-only here.
   //
   // Keyed on isTreeDeclared, not appId: most app-owned circles are minted at runtime -- one per feed
   // channel, say -- and are declared nowhere, so an edit to those sticks. Keying on appId hid the

@@ -16,13 +16,7 @@ import { InvalidAppRequest } from './InvalidAppRequest';
 import { stringGuidsEqual } from '@homebase-id/js-lib/helpers';
 import { DriveGrant } from '@homebase-id/js-lib/network';
 import { useEffect } from 'react';
-import { DrivePermissionType } from '@homebase-id/js-lib/core';
 
-const maxGrant =
-  DrivePermissionType.Comment +
-  DrivePermissionType.React +
-  DrivePermissionType.Read +
-  DrivePermissionType.Write;
 export const ExtendCirclePermissionsFromApp = () => {
   // Read the queryString
   const [searchParams] = useSearchParams();
@@ -68,28 +62,11 @@ export const ExtendCirclePermissionsFromApp = () => {
           );
 
           if (existingGrant) {
-            // If both have only one permission, take the highest one as they are probably combined bits
-            if (
-              (existingGrant.permissionedDrive.permission.length === 1 &&
-                grant.permissionedDrive.permission.length === 1) ||
-              maxGrant ===
-                existingGrant.permissionedDrive.permission.reduce((acc, perm) => acc + perm, 0) ||
-              maxGrant === grant.permissionedDrive.permission.reduce((acc, perm) => acc + perm, 0)
-            ) {
-              existingGrant.permissionedDrive.permission = [
-                Math.max(
-                  existingGrant.permissionedDrive.permission.reduce((acc, perm) => acc + perm, 0),
-                  grant.permissionedDrive.permission.reduce((acc, perm) => acc + perm, 0)
-                ),
-              ];
-            } else {
-              existingGrant.permissionedDrive.permission = [
-                ...new Set([
-                  ...existingGrant.permissionedDrive.permission,
-                  ...grant.permissionedDrive.permission,
-                ]),
-              ];
-            }
+            // By bits, not sums: the time-boxed read (16) outweighs Read+Write+React+Comment (15) as a number
+            const bits = (permission: number[]) => permission.reduce((acc, perm) => acc | perm, 0);
+            existingGrant.permissionedDrive.permission = [
+              bits(existingGrant.permissionedDrive.permission) | bits(grant.permissionedDrive.permission),
+            ];
           } else {
             acc.push(grant);
           }
