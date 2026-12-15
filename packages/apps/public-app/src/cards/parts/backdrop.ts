@@ -1,10 +1,13 @@
-import type { CardDesign } from '../CardDesign';
+import type { CardDesign, PATTERN_STRENGTHS } from '../CardDesign';
 import type { Wallpaper } from '../wallpapers';
-import { contrast, contrastOf, flatten, parseColour, type Rgb } from '../colour';
+import { contrast, contrastOf, flatten, mix, parseColour, type Rgb } from '../colour';
 
 const MAX_OPACITY = 0.06;
 // Subtle keeps text at AA over the pattern; medium and bold trade some of that for line art the owner asked for
-export const STRENGTH: Record<string, number | undefined> = { medium: 0.16, bold: 0.4 };
+const STRENGTH: Partial<Record<(typeof PATTERN_STRENGTHS)[number], number>> = {
+  medium: 0.16,
+  bold: 0.4,
+};
 const AA = 4.5;
 
 // Strongest pattern opacity under which ink and muted text keep AA over it (when they pass AA bare).
@@ -15,7 +18,7 @@ const patternOpacity = ({ palette }: CardDesign) => {
     (t) => contrast(flatten(t, ground), ground) >= AA
   );
   const passes = (op: number) => {
-    const under = ground.map((g, i) => g * (1 - op) + accent[i] * op) as Rgb;
+    const under = mix(ground, accent, op);
     return text.every((t) => contrast(flatten(t, under), under) >= AA);
   };
   let op = MAX_OPACITY;
@@ -27,8 +30,6 @@ export const opacityOf = (design: CardDesign) =>
   STRENGTH[design.patternStrength ?? 'subtle'] ?? patternOpacity(design);
 
 export const DIM = { light: 0.25, medium: 0.45, strong: 0.65 };
-
-const mix = (a: Rgb, b: Rgb, t: number) => a.map((v, i) => v * (1 - t) + b[i] * t) as Rgb;
 
 export type Dim = keyof typeof DIM;
 const DIMS = Object.keys(DIM) as Dim[];

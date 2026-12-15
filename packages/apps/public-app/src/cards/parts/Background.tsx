@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { Backdrop, BackgroundId, CardDesign } from '../CardDesign';
 import type { CardData } from '../useCardData';
 import { CardImg } from './CardImg';
-import { DIM, opacityOf, STRENGTH, VEIL, type Dim } from './backdrop';
+import { DIM, opacityOf, VEIL, type Dim } from './backdrop';
 import type { Rgb } from '../colour';
 import { wallpaperUrl } from '../wallpapers';
 
@@ -244,7 +244,7 @@ export const CardBackground = ({ design, data }: { design: CardDesign; data?: Ca
   const shapes = design.background ? SHAPES[design.background] : undefined;
   if (!shapes) return null;
   const opacity = opacityOf(design);
-  const fade = STRENGTH[design.patternStrength ?? 'subtle'] !== undefined;
+  const fade = (design.patternStrength ?? 'subtle') !== 'subtle';
   return (
     <svg
       aria-hidden

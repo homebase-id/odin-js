@@ -224,42 +224,31 @@ const readBackdrop = (kind: Backdrop['kind'] | undefined, raw: unknown): Backdro
   return undefined;
 };
 
-// The ground also colours the page's edges and what layouts mix into it, so it follows the backdrop
-const withBackdrop = (design: CardDesign, backdrop: Backdrop): CardDesign => {
-  const { palette } = design;
-  if (backdrop.kind === 'gradient') {
-    const ground = backdrop.direction === 'glow' ? backdrop.to : backdrop.from;
-    return {
-      ...design,
-      backdrop,
-      ground: { ...design.ground, art: undefined },
-      palette: { ...palette, ground },
-    };
-  }
+const backdropPalette = (palette: CardDesign['palette'], backdrop: Backdrop) => {
+  if (backdrop.kind === 'gradient')
+    return { ...palette, ground: backdrop.direction === 'glow' ? backdrop.to : backdrop.from };
   if (backdrop.kind === 'wallpaper') {
     const { wallpaper, dim } = backdrop;
     const text = WALLPAPER_TEXT[wallpaper.tone];
     const ground = toHex(veiled(wallpaper, dim, wallpaper.average));
     return {
-      ...design,
-      backdrop,
-      ground: { ...design.ground, art: undefined },
-      palette: {
-        ...palette,
-        ...text,
-        ground,
-        accent: contrastOf(palette.accent, ground) >= 3 ? palette.accent : text.ink,
-      },
+      ...palette,
+      ...text,
+      ground,
+      accent: contrastOf(palette.accent, ground) >= 3 ? palette.accent : text.ink,
     };
   }
   return {
-    ...design,
-    backdrop,
-    ground: { ...design.ground, art: undefined },
-    palette: {
-      ...palette,
-      ...PHOTO_PALETTE,
-      accent: contrastOf(palette.accent, PHOTO_PALETTE.ground) >= 3 ? palette.accent : PHOTO_ACCENT,
-    },
+    ...palette,
+    ...PHOTO_PALETTE,
+    accent: contrastOf(palette.accent, PHOTO_PALETTE.ground) >= 3 ? palette.accent : PHOTO_ACCENT,
   };
 };
+
+// The ground also colours the page's edges and what layouts mix into it, so it follows the backdrop
+const withBackdrop = (design: CardDesign, backdrop: Backdrop): CardDesign => ({
+  ...design,
+  backdrop,
+  ground: { ...design.ground, art: undefined },
+  palette: backdropPalette(design.palette, backdrop),
+});
