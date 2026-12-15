@@ -12,9 +12,11 @@ export const parseColour = (c: string): [number, number, number, number] => {
   return [+r, +g, +b, +a];
 };
 
+export const mix = (a: Rgb, b: Rgb, t: number) => a.map((v, i) => v * (1 - t) + b[i] * t) as Rgb;
+
 export const flatten = (c: string, base: Rgb): Rgb => {
   const [r, g, b, a] = parseColour(c);
-  return [r, g, b].map((v, i) => v * a + base[i] * (1 - a)) as Rgb;
+  return mix(base, [r, g, b], a);
 };
 
 const luminance = (c: Rgb) => {

@@ -214,23 +214,18 @@ const readBackdrop = (kind: Backdrop['kind'] | undefined, raw: unknown): Backdro
 // The ground also colours the page's edges and what layouts mix into it, so it follows the backdrop
 const withBackdrop = (design: CardDesign, backdrop: Backdrop): CardDesign => {
   const { palette } = design;
-  if (backdrop.kind === 'gradient') {
-    const ground = backdrop.direction === 'glow' ? backdrop.to : backdrop.from;
-    return {
-      ...design,
-      backdrop,
-      ground: { ...design.ground, art: undefined },
-      palette: { ...palette, ground },
-    };
-  }
   return {
     ...design,
     backdrop,
     ground: { ...design.ground, art: undefined },
-    palette: {
-      ...palette,
-      ...PHOTO_PALETTE,
-      accent: contrastOf(palette.accent, PHOTO_PALETTE.ground) >= 3 ? palette.accent : PHOTO_ACCENT,
-    },
+    palette:
+      backdrop.kind === 'gradient'
+        ? { ...palette, ground: backdrop.direction === 'glow' ? backdrop.to : backdrop.from }
+        : {
+            ...palette,
+            ...PHOTO_PALETTE,
+            accent:
+              contrastOf(palette.accent, PHOTO_PALETTE.ground) >= 3 ? palette.accent : PHOTO_ACCENT,
+          },
   };
 };

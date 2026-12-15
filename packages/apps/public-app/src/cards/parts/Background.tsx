@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { Backdrop, BackgroundId, CardDesign } from '../CardDesign';
 import type { CardData } from '../useCardData';
 import { CardImg } from './CardImg';
-import { DIM, opacityOf, STRENGTH } from './backdrop';
+import { DIM, opacityOf } from './backdrop';
 
 const W = 100;
 const H = 160;
@@ -223,16 +223,14 @@ export const CardBackground = ({ design, data }: { design: CardDesign; data?: Ca
   const shapes = design.background ? SHAPES[design.background] : undefined;
   if (!shapes) return null;
   const opacity = opacityOf(design);
-  const fade = STRENGTH[design.patternStrength ?? 'subtle'] !== undefined;
+  const fade = (design.patternStrength ?? 'subtle') !== 'subtle';
   return (
     <svg
       aria-hidden
       viewBox={`0 0 ${W} ${H}`}
       preserveAspectRatio="xMidYMid slice"
       className="pointer-events-none absolute inset-0 -z-10 h-full w-full text-[color:var(--card-accent)]"
-      style={
-        fade ? { opacity, maskImage: HEADER_FADE, WebkitMaskImage: HEADER_FADE } : { opacity }
-      }
+      style={fade ? { opacity, maskImage: HEADER_FADE, WebkitMaskImage: HEADER_FADE } : { opacity }}
     >
       {shapes}
     </svg>
