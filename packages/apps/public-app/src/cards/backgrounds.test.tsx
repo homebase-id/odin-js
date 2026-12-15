@@ -48,12 +48,14 @@ const fixture = JSON.parse(backgroundsRaw) as {
 
 const PHOTO = 'data:image/png;base64,UFJPRklMRQ==';
 const HEADER = 'data:image/png;base64,SEVBREVS';
+const OWN = 'data:image/jpeg;base64,T1dO';
 const data = toCardData(
   {
     odinId: 'frodo.dotyou.cloud',
     firstName: 'Frodo',
     photo: { src: PHOTO },
     header: { src: HEADER },
+    own: { src: OWN },
   },
   () => undefined
 );
@@ -171,14 +173,9 @@ describe('photo', () => {
 });
 
 describe('own photo', () => {
-  it('draws the card\'s own photo as the backdrop; without it, the dark ground alone', () => {
-    const OWN = 'data:image/jpeg;base64,T1dO';
+  it("draws the card's own photo as the backdrop; without it, the dark ground alone", () => {
     const sample = { background: 'photo', backdrop: { source: 'own' } };
-    const withOwn = toCardData(
-      { odinId: 'frodo.dotyou.cloud', firstName: 'Frodo', own: { src: OWN } },
-      () => undefined
-    );
-    expect(draw('dossier', sample, false, withOwn)).toContain(OWN);
+    expect(draw('dossier', sample)).toContain(OWN);
     const html = draw('links', sample, false, noImages);
     expect(html).not.toContain('<img');
     expect(html).toContain('--card-ground:#141414');

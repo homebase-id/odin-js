@@ -40,6 +40,7 @@ const fixture = JSON.parse(headersRaw) as {
 
 const PHOTO = 'data:image/png;base64,UFJPRklMRQ==';
 const HEADER = 'data:image/png;base64,SEVBREVS';
+const OWN = 'data:image/jpeg;base64,T1dO';
 const BIO = 'Ring bearer, gardener and walker of long roads.';
 const app: AppData = {
   odinId: 'frodo.dotyou.cloud',
@@ -173,9 +174,7 @@ describe('bio under the name', () => {
   });
 });
 
-describe('the card\'s own photo', () => {
-  const OWN = 'data:image/jpeg;base64,T1dO';
-
+describe("the card's own photo", () => {
   it('toCardData keeps a data URL and drops any other', () => {
     expect(card({ own: { src: OWN } }).own).toEqual({ src: OWN });
     const dropped: string[] = [];

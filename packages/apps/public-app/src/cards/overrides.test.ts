@@ -285,8 +285,7 @@ describe('own photo', () => {
       applyOverrides(CARD_PRESETS.links, { header: { layout: 'hero', source: 'own' } }).header
     ).toEqual({ layout: 'hero', source: 'own' });
     expect(
-      applyOverrides(board, { portraits: [{ source: 'own', shape: 'square' }] }).portraits[0]
-        .source
+      applyOverrides(board, { portraits: [{ source: 'own', shape: 'square' }] }).portraits[0].source
     ).toBe(board.portraits[0].source);
   });
 });
