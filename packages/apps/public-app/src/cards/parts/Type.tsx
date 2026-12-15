@@ -1,5 +1,5 @@
 import { Fragment, useLayoutEffect, useRef, type ReactNode } from 'react';
-import type { LayoutProps } from '../CardDesign';
+import { CARD_TEXT_PLATE, type LayoutProps } from '../CardDesign';
 
 // A hostname wraps after a dot, never inside a label
 export const BreakAtDots = ({ text }: { text: string }) => (
@@ -66,8 +66,14 @@ export const CardName = ({
         className ?? ''
       }`}
     >
-      <span className={inline ? '' : 'block'}>
-        <BreakAtDots text={first} />
+      <span className={inline ? CARD_TEXT_PLATE : 'block'}>
+        {inline ? (
+          <BreakAtDots text={first} />
+        ) : (
+          <span className={CARD_TEXT_PLATE}>
+            <BreakAtDots text={first} />
+          </span>
+        )}
       </span>
       {last ? (
         <>
@@ -75,7 +81,7 @@ export const CardName = ({
           <span
             className={`${inline ? '' : 'block'} ${displayCase === 'italic-2nd-line' ? 'italic' : ''}`}
           >
-            {last}
+            <span className={CARD_TEXT_PLATE}>{last}</span>
           </span>
         </>
       ) : null}
@@ -89,6 +95,6 @@ export const CardLabel = ({ children, className }: { children: ReactNode; classN
       className ?? ''
     }`}
   >
-    {children}
+    <span className={CARD_TEXT_PLATE}>{children}</span>
   </p>
 );

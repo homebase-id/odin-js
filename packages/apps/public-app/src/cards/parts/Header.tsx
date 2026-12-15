@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import type { CardDesign } from '../CardDesign';
+import { CARD_TEXT_PLATE, type CardDesign } from '../CardDesign';
 import type { CardData } from '../useCardData';
 import { CardImg } from './CardImg';
 import { bandGradient, bannerFill, colourSource, dominantColours, plainBand } from './banner';
@@ -30,7 +30,7 @@ export const CardBio = ({ data, className }: { data: CardData; className?: strin
       dir="auto"
       className={`line-clamp-3 max-w-full text-pretty [overflow-wrap:anywhere] ${className ?? ''}`}
     >
-      {truncateCodePoints(bio, BIO_MAX)}
+      <span className={CARD_TEXT_PLATE}>{truncateCodePoints(bio, BIO_MAX)}</span>
     </p>
   );
 };

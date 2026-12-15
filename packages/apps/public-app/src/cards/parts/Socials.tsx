@@ -1,4 +1,4 @@
-import { CARD_FOCUS, type SocialsVariant } from '../CardDesign';
+import { CARD_FOCUS, CARD_TEXT_PLATE, type SocialsVariant } from '../CardDesign';
 import type { CardData } from '../useCardData';
 
 const hostName = (url: string) => {
@@ -24,7 +24,7 @@ const GlyphList = ({
       data-socials={variant}
       className={`flex flex-wrap items-center ${
         bar
-          ? 'w-fit gap-1 rounded-[1.25rem] bg-[color:color-mix(in_srgb,var(--card-socials-plate)_14%,transparent)] p-1 text-[color:var(--card-socials)]'
+          ? 'w-fit gap-1 rounded-[1.25rem] bg-[color:color-mix(in_srgb,var(--card-socials-plate)_14%,var(--card-socials-backing,transparent))] p-1 text-[color:var(--card-socials)]'
           : `gap-3 ${className ?? ''}`
       }`}
     >
@@ -40,7 +40,7 @@ const GlyphList = ({
               className={
                 bar
                   ? `flex h-9 w-9 items-center justify-center rounded-full hover:bg-[color:color-mix(in_srgb,var(--card-socials-plate)_18%,transparent)] ${CARD_FOCUS}`
-                  : `-m-1.5 block p-1.5 opacity-80 hover:opacity-100 ${CARD_FOCUS}`
+                  : `-m-1.5 block rounded-full bg-[color:var(--card-socials-backing,transparent)] p-1.5 opacity-80 hover:opacity-100 ${CARD_FOCUS}`
               }
             >
               <Icon className={bar ? 'h-5 w-5' : 'h-4 w-4'} />
@@ -75,7 +75,9 @@ export const CardSocials = ({
       .filter(Boolean)
       .join(' · ');
     return handles ? (
-      <p className={`text-xs text-[color:var(--card-muted)] ${className ?? ''}`}>{handles}</p>
+      <p className={`text-xs text-[color:var(--card-muted)] ${className ?? ''}`}>
+        <span className={CARD_TEXT_PLATE}>{handles}</span>
+      </p>
     ) : null;
   }
 

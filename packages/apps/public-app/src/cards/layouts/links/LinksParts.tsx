@@ -4,6 +4,7 @@ import { Chevron, ExternalLink, ImageIcon, type IconProps } from '@homebase-id/c
 import { t } from '@homebase-id/common-app';
 import {
   CARD_FOCUS,
+  CARD_TEXT_PLATE,
   isDark,
   type CardDesign,
   type LayoutProps,
@@ -326,7 +327,7 @@ const FeaturedTile = ({ link }: { link: CardLink }) => (
     href={link.target}
     {...external}
     dir="auto"
-    className={`group flex min-w-0 items-center gap-4 rounded-[var(--card-button-radius,var(--links-hero-radius))] bg-[var(--card-button-bg,color-mix(in_srgb,var(--card-accent)_9%,var(--card-surface)))] px-4 py-5 text-start text-[color:var(--card-button-ink,var(--card-surface-ink))] [backdrop-filter:var(--card-button-blur,none)] [box-shadow:var(--card-button-ring,0_0_#0000),var(--card-button-shadow,0_0_0_1px_color-mix(in_srgb,var(--card-accent)_22%,transparent))] transition-[background-color,box-shadow] duration-150 hover:bg-[var(--card-button-hover,color-mix(in_srgb,var(--card-accent)_14%,var(--card-surface)))] hover:[box-shadow:var(--card-button-ring,0_0_#0000),var(--card-button-shadow,0_8px_22px_-12px_color-mix(in_srgb,var(--card-accent)_55%,transparent),0_0_0_1px_color-mix(in_srgb,var(--card-accent)_35%,transparent))] ${CARD_FOCUS}`}
+    className={`group flex min-w-0 items-center gap-4 rounded-[var(--card-button-radius,var(--links-hero-radius))] bg-[var(--card-button-bg,color-mix(in_srgb,var(--card-accent)_9%,var(--card-surface)))] px-4 py-5 text-start text-[color:var(--card-button-ink,var(--card-surface-ink))] transition-[background-color,box-shadow] duration-150 [backdrop-filter:var(--card-button-blur,none)] [box-shadow:var(--card-button-ring,0_0_#0000),var(--card-button-shadow,0_0_0_1px_color-mix(in_srgb,var(--card-accent)_22%,transparent))] hover:bg-[var(--card-button-hover,color-mix(in_srgb,var(--card-accent)_14%,var(--card-surface)))] hover:[box-shadow:var(--card-button-ring,0_0_#0000),var(--card-button-shadow,0_8px_22px_-12px_color-mix(in_srgb,var(--card-accent)_55%,transparent),0_0_0_1px_color-mix(in_srgb,var(--card-accent)_35%,transparent))] ${CARD_FOCUS}`}
   >
     <Favicon link={link} large />
     <LinkText link={link} featured />
@@ -475,7 +476,7 @@ const handleOf = (social: CardData['socials'][number]) =>
   typeof social.children === 'string' && social.children ? `@${social.children}` : undefined;
 
 const TONAL =
-  'bg-[color:color-mix(in_srgb,var(--card-socials-plate)_12%,transparent)] text-[color:var(--card-socials)] transition-colors hover:bg-[color:color-mix(in_srgb,var(--card-socials-plate)_22%,transparent)]';
+  'bg-[color:color-mix(in_srgb,var(--card-socials-plate)_12%,var(--card-socials-backing,transparent))] text-[color:var(--card-socials)] transition-colors hover:bg-[color:color-mix(in_srgb,var(--card-socials-plate)_22%,transparent)]';
 
 // Glyphs are separate round buttons, bar is one connected pill, handles keep each network's mark
 // beside the name, wordmark is one tile per network with its name
@@ -503,7 +504,7 @@ const SocialButtons = ({ design, data, className }: LayoutProps & { className: s
               aria-label={handle ? `${name} ${handle}` : name}
               className={`flex items-center justify-center ${CARD_FOCUS} ${
                 bar
-                  ? 'h-9 w-9 rounded-full text-[color:var(--card-socials)] transition-colors hover:bg-[color:color-mix(in_srgb,var(--card-socials-plate)_18%,transparent)]'
+                  ? 'h-9 w-9 rounded-full bg-[color:var(--card-socials-backing,transparent)] text-[color:var(--card-socials)] transition-colors hover:bg-[color:color-mix(in_srgb,var(--card-socials-plate)_18%,transparent)]'
                   : variant === 'wordmark'
                     ? `h-11 gap-2 rounded-[var(--links-tile-radius)] bg-[var(--card-surface)] pe-4 ps-3 text-[14px] font-semibold text-[color:var(--card-surface-ink)] ${TILE_SHADOW}`
                     : `${TONAL} ${
@@ -598,7 +599,7 @@ export const LinksIdentity = ({
             layout === 'hero' ? '' : 'text-[color:var(--card-muted)]'
           }`}
         >
-          {data.headline}
+          <span className={CARD_TEXT_PLATE}>{data.headline}</span>
         </p>
       ) : null}
       <CardBio
@@ -612,7 +613,9 @@ export const LinksIdentity = ({
             layout === 'hero' ? 'opacity-80' : 'text-[color:var(--card-muted)]'
           }`}
         >
-          <BreakAtDots text={data.odinId} />
+          <span className={CARD_TEXT_PLATE}>
+            <BreakAtDots text={data.odinId} />
+          </span>
         </p>
       ) : null}
       <SocialButtons
