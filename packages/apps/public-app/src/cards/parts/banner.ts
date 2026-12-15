@@ -7,14 +7,17 @@ import { contrastOf, type Rgb } from '../colour';
 export type BannerFill = 'image' | 'colours' | 'plain';
 
 // A photo backdrop whose image is missing draws nothing (BackdropLayer), so it is no photo behind
-const photoBehind = ({ ground, backdrop }: CardDesign, data: Pick<CardData, 'photo' | 'header'>) =>
+const photoBehind = (
+  { ground, backdrop }: CardDesign,
+  data: Pick<CardData, 'photo' | 'header' | 'own'>
+) =>
   ground.photo ||
   backdrop?.kind === 'wallpaper' ||
   (backdrop?.kind === 'photo' && !!data[backdrop.source]);
 
 export const bannerFill = (
   design: CardDesign,
-  data: Pick<CardData, 'photo' | 'header'>
+  data: Pick<CardData, 'photo' | 'header' | 'own'>
 ): BannerFill =>
   design.header?.source === 'header' ? 'image' : photoBehind(design, data) ? 'plain' : 'colours';
 
