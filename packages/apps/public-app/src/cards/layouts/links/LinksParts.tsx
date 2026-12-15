@@ -194,8 +194,14 @@ export const linksVars = (design: CardDesign) => {
     '--links-tile-radius': radii.tile,
     '--links-well-radius': radii.well,
     '--links-hero-radius': radii.hero,
-    // A black mark drawn for a light browser tab turns white on a dark surface
-    '--links-dark-mark': isDark(design.palette.surface) ? 'invert(1)' : 'none',
+    // A black mark drawn for a light browser tab turns white on a dark tile; glass and outline tiles show the ground
+    '--links-dark-mark': isDark(
+      design.buttons?.fill === 'glass' || design.buttons?.fill === 'outline'
+        ? design.palette.ground
+        : design.palette.surface
+    )
+      ? 'invert(1)'
+      : 'none',
   } as CSSProperties;
 };
 
@@ -325,7 +331,7 @@ const FeaturedTile = ({ link }: { link: CardLink }) => (
     href={link.target}
     {...external}
     dir="auto"
-    className={`group flex min-w-0 items-center gap-4 rounded-[var(--card-button-radius,var(--links-hero-radius))] bg-[var(--card-button-bg,color-mix(in_srgb,var(--card-accent)_9%,var(--card-surface)))] px-4 py-5 text-start text-[color:var(--card-button-ink,var(--card-surface-ink))] [backdrop-filter:var(--card-button-blur,none)] [box-shadow:var(--card-button-ring,0_0_#0000),var(--card-button-shadow,0_0_0_1px_color-mix(in_srgb,var(--card-accent)_22%,transparent))] transition-[background-color,box-shadow] duration-150 hover:bg-[var(--card-button-hover,color-mix(in_srgb,var(--card-accent)_14%,var(--card-surface)))] hover:[box-shadow:var(--card-button-ring,0_0_#0000),var(--card-button-shadow,0_8px_22px_-12px_color-mix(in_srgb,var(--card-accent)_55%,transparent),0_0_0_1px_color-mix(in_srgb,var(--card-accent)_35%,transparent))] ${CARD_FOCUS}`}
+    className={`group flex min-w-0 items-center gap-4 rounded-[var(--card-button-radius,var(--links-hero-radius))] bg-[var(--card-button-bg,color-mix(in_srgb,var(--card-accent)_9%,var(--card-surface)))] px-4 py-5 text-start text-[color:var(--card-button-ink,var(--card-surface-ink))] transition-[background-color,box-shadow] duration-150 [backdrop-filter:var(--card-button-blur,none)] [box-shadow:var(--card-button-ring,0_0_#0000),var(--card-button-shadow,0_0_0_1px_color-mix(in_srgb,var(--card-accent)_22%,transparent))] hover:bg-[var(--card-button-hover,color-mix(in_srgb,var(--card-accent)_14%,var(--card-surface)))] hover:[box-shadow:var(--card-button-ring,0_0_#0000),var(--card-button-shadow,0_8px_22px_-12px_color-mix(in_srgb,var(--card-accent)_55%,transparent),0_0_0_1px_color-mix(in_srgb,var(--card-accent)_35%,transparent))] ${CARD_FOCUS}`}
   >
     <Favicon link={link} large />
     <LinkText link={link} featured />
@@ -464,7 +470,9 @@ const LinksBlock = ({
         internal
       />
     );
-  const links = data.links.filter(isLinkable).map((link) => ({ ...link, text: describe(link).title }));
+  const links = data.links
+    .filter(isLinkable)
+    .map((link) => ({ ...link, text: describe(link).title }));
   return <CardBlock block={block} data={{ ...data, links }} />;
 };
 

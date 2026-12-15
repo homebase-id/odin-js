@@ -130,7 +130,7 @@ const Hero = ({ design, data, grow }: LayoutProps & { grow: boolean }) => (
         <CardBlocks
           design={design}
           data={data}
-          className={hairlineBlocks(design) ? ROW : '!flex-row flex-wrap [&>a]:min-w-[180px]'}
+          className={hairlineBlocks(design, data) ? ROW : '!flex-row flex-wrap [&>a]:min-w-[180px]'}
         />
         <CardSocials variant={design.socials} data={data} className={`ml-auto ${GLYPHS}`} />
       </div>

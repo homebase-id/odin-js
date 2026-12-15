@@ -51,7 +51,11 @@ export const DossierCard = ({ design, data }: LayoutProps) => {
             data={data}
             kinds={['moments', 'links']}
             label={t('Elsewhere')}
-            className={hairlineBlocks(design) ? '!gap-0 [&_a]:border-t-0 [&_a]:py-[9px]' : ''}
+            className={
+              hairlineBlocks(design, data, ['moments', 'links'])
+                ? '!gap-0 [&_a]:border-t-0 [&_a]:py-[9px]'
+                : ''
+            }
           />
         </section>
       ) : null}
