@@ -4,6 +4,7 @@ import { Chevron, ExternalLink, ImageIcon, type IconProps } from '@homebase-id/c
 import { t } from '@homebase-id/common-app';
 import { CARD_FOCUS, type CardDesign, type LayoutProps, type Portrait } from '../../CardDesign';
 import { ownerName, type CardData, type CardLink } from '../../useCardData';
+import { flatten, parseColour, type Rgb } from '../../colour';
 import { LOADED_POSTS, POSTS_HREF } from '../../parts/posts';
 import { CardBlock, displayUrl, hasBlockContent } from '../../parts/Blocks';
 import { CardPortrait, portraitImage } from '../../parts/Portrait';
@@ -182,22 +183,23 @@ const RADII: Record<Portrait['shape'], { tile: string; well: string; hero: strin
   square: { tile: '6px', well: '4px', hero: '8px' },
 };
 
-const isDark = (hex: string) => {
-  const value = parseInt(hex.replace('#', ''), 16);
-  if (Number.isNaN(value)) return false;
-  const [r, g, b] = [(value >> 16) & 255, (value >> 8) & 255, value & 255];
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 110;
-};
+const isDark = ([r, g, b]: Rgb) => 0.2126 * r + 0.7152 * g + 0.0722 * b < 110;
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const linksVars = (design: CardDesign) => {
   const radii = RADII[design.portraits[0]?.shape ?? 'circle'];
+  // A photo backdrop's surface is translucent; text on the accent needs it solid
+  const surface = flatten(
+    design.palette.surface,
+    parseColour(design.palette.ground).slice(0, 3) as Rgb
+  );
   return {
     '--links-tile-radius': radii.tile,
     '--links-well-radius': radii.well,
     '--links-hero-radius': radii.hero,
     // A black mark drawn for a light browser tab turns white on a dark surface
-    '--links-dark-mark': isDark(design.palette.surface) ? 'invert(1)' : 'none',
+    '--links-dark-mark': isDark(surface) ? 'invert(1)' : 'none',
+    '--links-surface-solid': `rgb(${surface.join(',')})`,
   } as CSSProperties;
 };
 
@@ -331,7 +333,7 @@ const FeaturedTile = ({ link }: { link: CardLink }) => (
   >
     <Favicon link={link} large />
     <LinkText link={link} featured />
-    <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-[var(--links-well-radius)] bg-[color:var(--card-accent)] text-[color:var(--card-surface)] transition-transform duration-150 group-hover:scale-105">
+    <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-[var(--links-well-radius)] bg-[color:var(--card-accent)] text-[color:var(--links-surface-solid)] transition-transform duration-150 group-hover:scale-105">
       <ExternalLink aria-hidden className="h-[18px] w-[18px]" />
     </span>
   </a>
@@ -476,7 +478,7 @@ const handleOf = (social: CardData['socials'][number]) =>
   typeof social.children === 'string' && social.children ? `@${social.children}` : undefined;
 
 const TONAL =
-  'bg-[color:color-mix(in_srgb,var(--card-accent)_12%,transparent)] text-[color:var(--card-accent)] transition-colors hover:bg-[color:color-mix(in_srgb,var(--card-accent)_22%,transparent)]';
+  'bg-[color:color-mix(in_srgb,var(--card-socials-plate)_12%,transparent)] text-[color:var(--card-socials)] transition-colors hover:bg-[color:color-mix(in_srgb,var(--card-socials-plate)_22%,transparent)]';
 
 // Glyphs are separate round buttons, bar is one connected pill, handles keep each network's mark
 // beside the name, wordmark is one tile per network with its name
@@ -504,7 +506,7 @@ const SocialButtons = ({ design, data, className }: LayoutProps & { className: s
               aria-label={handle ? `${name} ${handle}` : name}
               className={`flex items-center justify-center ${CARD_FOCUS} ${
                 bar
-                  ? 'h-9 w-9 rounded-full text-[color:var(--card-accent)] transition-colors hover:bg-[color:color-mix(in_srgb,var(--card-accent)_18%,transparent)]'
+                  ? 'h-9 w-9 rounded-full text-[color:var(--card-socials)] transition-colors hover:bg-[color:color-mix(in_srgb,var(--card-socials-plate)_18%,transparent)]'
                   : variant === 'wordmark'
                     ? `h-11 gap-2 rounded-[var(--links-tile-radius)] bg-[var(--card-surface)] pe-4 ps-3 text-[14px] font-semibold text-[color:var(--card-surface-ink)] ${TILE_SHADOW}`
                     : `${TONAL} ${

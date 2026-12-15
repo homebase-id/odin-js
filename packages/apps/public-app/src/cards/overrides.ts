@@ -1,14 +1,21 @@
+import { contrastOf } from './colour';
 import {
+  BACKDROP_KINDS,
   BACKGROUNDS,
   BLOCK_KINDS,
   FONT_STACKS,
   HEADER_DESIGNS,
   HEADER_LAYOUTS,
   HEADER_SOURCES,
+  GRADIENT_DIRECTIONS,
+  PATTERN_STRENGTHS,
+  PHOTO_DIMS,
+  PHOTO_SOURCES,
   PORTRAIT_SIZES,
   PRESENTATIONS,
   SHAPES,
   SOCIALS,
+  type Backdrop,
   type BackgroundId,
   type BlockKind,
   type CardDesign,
@@ -29,7 +36,19 @@ import {
  *   blocks    [{ kind "links"|"moments"|"posts", presentation "bare"|"boxed"|"row"|"button" }]
  *             existing kinds only, first mention wins; listed order is the order, unlisted kinds are hidden
  *   socials   "glyphs"|"bar"|"wordmark"|"handles"
- *   background "default"|"none"|"circles"|"blobs"|"dots"|"waves"|"lines"; "default" keeps the preset's own art
+ *   background "default"|"none"|a BACKGROUNDS pattern; "default" keeps the preset's own art, "none" drops it too
+ *              or "gradient"|"photo", drawn as `backdrop` says; not on poster, whose ground is already a photo.
+ *              A plain colour is "none" with palette.ground.
+ *   backdrop  a pattern: { strength "subtle"|"medium"|"bold" (default subtle) }; subtle keeps text at AA over it,
+ *               medium and bold draw it stronger whatever that does to the text
+ *             "gradient": { from, to "#rrggbb", direction "down"|"diagonal"|"across"|"glow" (default down) }
+ *               Ink and the rest of the palette stay as set (the editor offers only gradients the ink reads on);
+ *               the ground is drawn as the gradient's start (glow: its edge), for the page's edges.
+ *             "photo": { source "photo"|"header" (default photo), dim "light"|"medium"|"strong" (default medium) }
+ *               The profile photo or the site's header image, centre-cropped, under a black dim, with white text,
+ *               translucent white surfaces and a near-black ground (shown alone when that image is missing);
+ *               an accent under 3:1 on that ground is drawn as #7FD4E8.
+ *             An unknown kind or an incomplete backdrop keeps the preset, as an older reader does for both.
  *   header    { layout "classic"|"hero"|"banner" (default classic), source "photo"|"header" (default photo) }
  *             hero: the image large across the top, fading into the ground, with the name and bio on its faded end.
  *             banner: the image as a strip across the top, the first portrait overlapping its lower edge.
@@ -43,7 +62,15 @@ export type CardOverrides = {
   portraits?: Partial<Portrait>[];
   blocks?: { kind: BlockKind; presentation?: Presentation }[];
   socials?: SocialsVariant;
-  background?: BackgroundId | 'default';
+  background?: BackgroundId | (typeof BACKDROP_KINDS)[number] | 'default';
+  backdrop?: Partial<{
+    strength: string;
+    from: string;
+    to: string;
+    direction: string;
+    source: string;
+    dim: string;
+  }>;
   header?: { layout?: string; source?: string };
 };
 
@@ -154,11 +181,67 @@ export const applyOverrides = (preset: CardDesign, overrides: unknown): CardDesi
 
   const background = oneOf(BACKGROUNDS, overrides.background);
   if (background) design.background = background;
+  if (background === 'none') design.ground = { ...preset.ground, art: undefined };
+  const strength =
+    background && background !== 'none' && isRecord(overrides.backdrop)
+      ? oneOf(PATTERN_STRENGTHS, overrides.backdrop.strength)
+      : undefined;
+  if (strength) design.patternStrength = strength;
 
   const header = readHeader(preset, overrides.header);
   if (header) design.header = header;
 
-  return design;
+  const backdrop =
+    preset.layout === 'poster'
+      ? undefined
+      : readBackdrop(oneOf(BACKDROP_KINDS, overrides.background), overrides.backdrop);
+  return backdrop ? withBackdrop(design, backdrop) : design;
+};
+
+// Dark glass over the dimmed photo; an accent too dark for it gives way to a light one
+const PHOTO_ACCENT = '#7FD4E8';
+const PHOTO_PALETTE = {
+  ground: '#141414',
+  ink: '#FFFFFF',
+  muted: 'rgba(255,255,255,0.8)',
+  surface: 'rgba(255,255,255,0.14)',
+  surfaceInk: '#FFFFFF',
+};
+
+const readBackdrop = (kind: Backdrop['kind'] | undefined, raw: unknown): Backdrop | undefined => {
+  const b = isRecord(raw) ? raw : {};
+  if (kind === 'gradient') {
+    const from = colour(b.from);
+    const to = colour(b.to);
+    const direction = oneOf(GRADIENT_DIRECTIONS, b.direction) ?? 'down';
+    return from && to ? { kind, from, to, direction } : undefined;
+  }
+  if (kind === 'photo')
+    return {
+      kind,
+      source: oneOf(PHOTO_SOURCES, b.source) ?? 'photo',
+      dim: oneOf(PHOTO_DIMS, b.dim) ?? 'medium',
+    };
+  return undefined;
+};
+
+// The ground also colours the page's edges and what layouts mix into it, so it follows the backdrop
+const withBackdrop = (design: CardDesign, backdrop: Backdrop): CardDesign => {
+  const { palette } = design;
+  return {
+    ...design,
+    backdrop,
+    ground: { ...design.ground, art: undefined },
+    palette:
+      backdrop.kind === 'gradient'
+        ? { ...palette, ground: backdrop.direction === 'glow' ? backdrop.to : backdrop.from }
+        : {
+            ...palette,
+            ...PHOTO_PALETTE,
+            accent:
+              contrastOf(palette.accent, PHOTO_PALETTE.ground) >= 3 ? palette.accent : PHOTO_ACCENT,
+          },
+  };
 };
 
 const readHeader = (preset: CardDesign, raw: unknown): CardHeader | undefined => {
