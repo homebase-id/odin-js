@@ -146,13 +146,13 @@ const SOLID = {
   '--card-button-ink': 'var(--card-surface-ink)',
   '--card-button-ring': '0 0 #0000',
 };
-// Glass and outline sit on the ground, so they take its ink; outline fills with the ground so no pattern runs
-// through its label
+// Glass and outline sit on the ground, so they take its ink; outline is see-through, so the backdrop shows
+// (a pattern here is at most AA for ink, so none hurts the label)
 const OUTLINE = {
-  '--card-button-bg': 'var(--card-ground)',
+  '--card-button-bg': 'transparent',
   '--card-button-ink': 'var(--card-ink)',
   '--card-button-ring': 'inset 0 0 0 1.5px var(--card-ink)',
-  '--card-button-hover': 'color-mix(in srgb, var(--card-ink) 8%, var(--card-ground))',
+  '--card-button-hover': 'color-mix(in srgb, var(--card-ink) 8%, transparent)',
   '--card-button-edge': 'var(--card-ink)',
 };
 // Frosted white reads on any ground; a light ground needs more of it to show. On a dark one it is mostly
