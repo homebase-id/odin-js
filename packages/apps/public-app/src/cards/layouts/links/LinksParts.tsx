@@ -641,6 +641,7 @@ export const LinksIdentity = ({
         <CardBanner
           image={cover}
           design={design}
+          data={data}
           className={`self-stretch ${sizes.banner} ${bleed}`}
         />
       ) : (
