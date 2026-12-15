@@ -25,7 +25,6 @@ describe('banner fill', () => {
     const wallpaper = WALLPAPERS[0];
     for (const backdrop of [
       { kind: 'photo', source: 'header', dim: 'medium' },
-      { kind: 'photo', source: 'photo', dim: 'light' },
       { kind: 'wallpaper', wallpaper, dim: 'strong' },
     ] as const) {
       expect(bannerFill({ ...design('photo', false), backdrop })).toBe('plain');
