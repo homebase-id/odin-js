@@ -252,6 +252,29 @@ describe('buttons', () => {
     expect(bg('#F1F3F6')).toBe('rgba(255,255,255,0.55)');
     expect(bg('#14120F')).toBe('color-mix(in srgb, var(--card-ground) 60%, rgba(255,255,255,0.3))');
   });
+
+  it('keeps outline see-through, and gives it a translucent plate only under a bold pattern', () => {
+    const bg = (overrides: object) =>
+      (
+        cardVars(applyOverrides(board, { buttons: { fill: 'outline' }, ...overrides })) as Record<
+          string,
+          string
+        >
+      )['--card-button-bg'];
+    const plate = 'color-mix(in srgb, var(--card-ground) 78%, transparent)';
+    expect(bg({})).toBe('transparent');
+    expect(bg({ background: 'circles', backdrop: { strength: 'subtle' } })).toBe('transparent');
+    expect(bg({ background: 'circles', backdrop: { strength: 'bold' } })).toBe(plate);
+    expect(bg({ background: 'photo', backdrop: { source: 'photo' } })).toBe('transparent');
+    expect(bg({ background: 'wallpaper', backdrop: { id: 'pool' } })).toBe('transparent');
+    expect(bg({ background: 'gradient' })).toBe('transparent');
+    // grey ink is 6.1:1 on black, but 4.2:1 once a medium white pattern lifts the ground
+    const grey = { palette: { ground: '#000000', ink: '#8A8A8A', accent: '#FFFFFF' } };
+    expect(bg({ ...grey, background: 'dots', backdrop: { strength: 'medium' } })).toBe(plate);
+    expect(bg({ ...grey, background: 'dots', backdrop: { strength: 'subtle' } })).toBe(
+      'transparent'
+    );
+  });
 });
 
 describe('own photo', () => {
@@ -285,8 +308,7 @@ describe('own photo', () => {
       applyOverrides(CARD_PRESETS.links, { header: { layout: 'hero', source: 'own' } }).header
     ).toEqual({ layout: 'hero', source: 'own' });
     expect(
-      applyOverrides(board, { portraits: [{ source: 'own', shape: 'square' }] }).portraits[0]
-        .source
+      applyOverrides(board, { portraits: [{ source: 'own', shape: 'square' }] }).portraits[0].source
     ).toBe(board.portraits[0].source);
   });
 });
