@@ -107,6 +107,6 @@ export const outlineNeedsPlate = (design: CardDesign) => {
   if (design.backdrop || !design.background || design.background === 'none') return false;
   if (design.patternStrength === 'bold') return true;
   const ground = parseColour(design.palette.ground).slice(0, 3) as Rgb;
-  const under = mix(ground, flatten(design.palette.accent, ground), opacityOf(design));
+  const under = mix(ground, patternColour(design), opacityOf(design));
   return contrast(flatten(design.palette.ink, under), under) < AA;
 };
