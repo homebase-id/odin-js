@@ -38,9 +38,10 @@ export const updateCircleDefinition = async (
     // the server said about ownership. Both are dropped here (undefined keys do not survive JSON
     // serialization): appId is set once, at create, and moves only through set-owner /
     // reassign-owner -- round-tripping it would make every ordinary edit look like an ownership
-    // claim. isTreeDeclared is derived server-side from the build's app catalogue and is read-only.
+    // claim. isTreeDeclared and ownerMayDelete are derived server-side and are read-only.
     appId: undefined,
     isTreeDeclared: undefined,
+    ownerMayDelete: undefined,
 
     driveGrants:
       circleDefinition.driveGrants?.map((grant: DriveGrant) => ({

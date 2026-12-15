@@ -27,6 +27,7 @@ const enLocale = [
   ['reactandcomment', 'React & Comment'],
   ['full', 'Full'],
   ['comment', 'Comment'],
+  ['conditionaltemporalread', 'Time-boxed read'],
   ['editor', 'Edit'],
   ['full', 'Full'],
   ['readconnectionrequests', 'Read Connection Requests'],

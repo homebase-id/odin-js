@@ -4,8 +4,11 @@ import { invalidateDriveRemoval } from '../drives/useDrive';
 import {
   DotYouClient,
   editDriveAllowSubscriptions,
+  editDriveBlockEnumeration,
   editDriveAttributes,
-  ensureDrive,
+  CreateDriveRequest,
+  createDrive,
+  getCreateDriveRequest,
   getDrives,
   getRequestedDriveChanges,
   isZeroKnowledgeSharingModel,
@@ -67,19 +70,19 @@ export const useZkPasswordPrompt = () => {
 };
 
 /**
- * A drive the app asked for private or Selective Share is new, and this session holds no zero-knowledge master key:
+ * A drive the app asked for Private or Private Share is new, and this session holds no zero-knowledge master key:
  * the page asks for the password and tries again with it.
  */
 export class ZkPasswordNeededError extends Error {
   constructor() {
-    super(t('Enter your password to create the private drives this app asked for'));
+    super(t('Enter your password to create the zero-knowledge drives this app asked for'));
   }
 }
 
 /**
- * Creates the drives an app asked for that do not exist yet, stamped with that app as their owner.
+ * The create requests for the drives an app asked for that do not exist yet, stamped with that app as their owner.
  *
- * Two questions decide whether a requested drive gets created here, and both have to be yes:
+ * Two questions decide whether a requested drive is created, and both have to be yes:
  *
  * 1. **Did the app ask for it to be created?** A grant carrying `driveMeta` with a `name` is the app
  *    describing a drive it wants; a grant without one is asking for access to a drive it expects to
@@ -98,25 +101,25 @@ export class ZkPasswordNeededError extends Error {
  * rather than falling back to "it has the channel type, so call it a channel".
  *
  * The *drive* slug may still be undefined, and only for a runtime instance drive -- one per feed
- * channel or community, created through the extend-permissions flow. There `ensureDrive` derives it
+ * channel or community, created through the extend-permissions flow. There `getCreateDriveRequest` derives it
  * from the name, unique against the slugs the owning app's drives already hold; the server requires
  * a stated slug and derives nothing. Every other drive names its own.
  *
- * A drive asked for private or Selective Share (`sharingModel`) is created zero knowledge, never created and then
+ * A drive asked for Private or Private Share (`sharingModel`) is created zero knowledge, never created and then
  * converted (odin-core docs/zero-knowledge-drive-api-plan.md, step 4): its keys are made here, locked with the
  * zero-knowledge master key, from this session or opened with `password`. Without either it throws
- * ZkPasswordNeededError. Returns that key when a zero-knowledge drive was created, so the app's copy of its key can
- * be locked once the app is granted it.
+ * ZkPasswordNeededError. Returns that key with the requests when a zero-knowledge drive is among them, so the app's
+ * copy of its key can be locked once the app is granted it.
  */
-const ensureAppOwnedDrives = async (
+const appOwnedDriveRequests = async (
   dotYouClient: DotYouClient,
   appId: string,
   drives?: (DriveGrantRequest | DriveGrant)[] | null,
   password?: string
-): Promise<Uint8Array | undefined> => {
-  if (!drives) return undefined;
+): Promise<{ requests: CreateDriveRequest[]; zkMasterKey?: Uint8Array }> => {
+  if (!drives) return { requests: [] };
 
-  // Asked for only when a zero-knowledge drive is actually created, and once for all of them
+  // Asked for only when a zero-knowledge drive is to be created, and once for all of them
   let zkMasterKey: Promise<Uint8Array> | undefined;
   const getMasterKey = () =>
     (zkMasterKey ??= (async () => {
@@ -126,7 +129,7 @@ const ensureAppOwnedDrives = async (
       return await openZkMasterKeyWithPassword(dotYouClient, password);
     })());
 
-  await Promise.all(
+  const requests = await Promise.all(
     drives.map(async (driveGrant) => {
       // A DriveGrant already describes a drive that exists, so it carries no driveMeta and falls
       // straight through here.
@@ -143,7 +146,7 @@ const ensureAppOwnedDrives = async (
             `slug (ts); a drive cannot be created without one.`
         );
 
-      return await ensureDrive(
+      const request = await getCreateDriveRequest(
         dotYouClient,
         drive,
         driveMeta.name,
@@ -160,10 +163,19 @@ const ensureAppOwnedDrives = async (
           ? { sharingModel: driveMeta.sharingModel, getZkMasterKey: getMasterKey }
           : undefined
       );
+      const withSettings: CreateDriveRequest | undefined = request && {
+        ...request,
+        blockEnumeration: driveMeta.blockEnumeration,
+        ownerOnly: driveMeta.ownerOnly,
+      };
+      return withSettings;
     })
   );
 
-  return zkMasterKey && (await zkMasterKey);
+  return {
+    requests: requests.filter((request): request is CreateDriveRequest => !!request),
+    zkMasterKey: zkMasterKey && (await zkMasterKey),
+  };
 };
 
 /**
@@ -188,8 +200,8 @@ const lockGrantedDrivesForApp = async (
 
 /**
  * Applies what each grant asks for to its drive when the drive already exists: turns on
- * subscriptions and merges in the requested attributes (see `getRequestedDriveChanges`). A drive
- * created by `ensureAppOwnedDrives` already has them, so it is left alone.
+ * subscriptions or block listing and merges in the requested attributes (see `getRequestedDriveChanges`). A drive
+ * just created from the app's request already has them, so it is left alone.
  *
  * `ownedByAppId` limits this to the drives that app owns. Install passes it, because there the owner
  * approves an app rather than drive settings; the pages where an app asks for drive settings show
@@ -214,32 +226,25 @@ export const applyRequestedDriveChanges = async (
         await editDriveAttributes(dotYouClient, targetDrive, changes.attributes);
       if (changes.allowSubscriptions)
         await editDriveAllowSubscriptions(dotYouClient, targetDrive, true);
+      if (changes.blockEnumeration) await editDriveBlockEnumeration(dotYouClient, targetDrive, true);
     })
   );
 };
 
-/**
- * Installs an app: its drives, then its registration, which is only granted drives that exist. An app the owner
- * uninstalled is registered first: the server refuses its drives until then. It makes the app's server-made drives at
- * the registration; the private ones are created after it, from the app's request as at any install.
- */
+/** One call: the server makes the drives inside the registration's transaction, so a refused install leaves none. */
 export const installApp = async (
   dotYouClient: DotYouClient,
   appRegRequest: AppRegistrationRequest,
   password?: string
 ) => {
-  const ensureDrives = () =>
-    ensureAppOwnedDrives(dotYouClient, appRegRequest.appId, appRegRequest.drives, password);
+  const { requests: ownDrives, zkMasterKey } = await appOwnedDriveRequests(
+    dotYouClient,
+    appRegRequest.appId,
+    appRegRequest.drives,
+    password
+  );
 
-  let uninstalled = false;
-  let zkMasterKey = await ensureDrives().catch((error) => {
-    if (error?.response?.data?.errorCode !== 'owningAppUninstalled') throw error;
-    uninstalled = true;
-    return undefined;
-  });
-
-  await RegisterApp(dotYouClient, { ...appRegRequest, drives: appRegRequest.drives ?? [] });
-  if (uninstalled) zkMasterKey = await ensureDrives();
+  await RegisterApp(dotYouClient, { ...appRegRequest, drives: appRegRequest.drives ?? [], ownDrives });
   await lockGrantedDrivesForApp(dotYouClient, appRegRequest.appId, zkMasterKey);
 
   if (appRegRequest.drives)
@@ -249,7 +254,7 @@ export const installApp = async (
 export const useApp = ({ appId }: { appId?: string }) => {
   const queryClient = useQueryClient();
   const dotYouClient = useDotYouClientContext();
-  // The owner's password, when creating a private drive needs it (ZkPasswordNeededError). Read by the mutations rather
+  // The owner's password, when creating a zero-knowledge drive needs it (ZkPasswordNeededError). Read by the mutations rather
   // than passed to them, so react-query's mutation cache never holds it.
   const zkPassword = useRef<string>(undefined);
 
@@ -299,7 +304,9 @@ export const useApp = ({ appId }: { appId?: string }) => {
     permissionSet,
     drives,
   }: PermissionExtensionRequest) => {
-    const zkMasterKey = await ensureAppOwnedDrives(dotYouClient, appId, drives, zkPassword.current);
+    // The app exists here, so its new drives are created before it is granted them
+    const { requests, zkMasterKey } = await appOwnedDriveRequests(dotYouClient, appId, drives, zkPassword.current);
+    await Promise.all(requests.map((request) => createDrive(dotYouClient, request)));
 
     const updated = await UpdatePermissions(dotYouClient, {
       appId,
@@ -328,7 +335,7 @@ export const useApp = ({ appId }: { appId?: string }) => {
       permissionSet,
       drives,
     });
-    // A private drive granted from the console's own editors: the app's copy of its key
+    // A zero-knowledge drive granted from the console's own editors: the app's copy of its key
     if (lockGrantedDrives) await lockGrantedDrivesForApp(dotYouClient, appId);
     return updated;
   };
