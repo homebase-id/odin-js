@@ -1,34 +1,52 @@
-import type { CardDesign } from '../CardDesign';
+import { isStatement, type CardDesign } from '../CardDesign';
 import type { Wallpaper } from '../wallpapers';
 import { contrast, contrastOf, flatten, parseColour, type Rgb } from '../colour';
+
+const mix = (a: Rgb, b: Rgb, t: number) => a.map((v, i) => v * (1 - t) + b[i] * t) as Rgb;
 
 const MAX_OPACITY = 0.06;
 // Subtle keeps text at AA over the pattern; medium and bold trade some of that for line art the owner asked for
 export const STRENGTH: Record<string, number | undefined> = { medium: 0.16, bold: 0.4 };
 const AA = 4.5;
 
-// Strongest pattern opacity under which ink and muted text keep AA over it (when they pass AA bare).
-const patternOpacity = ({ palette }: CardDesign) => {
+// Strongest opacity, up to max, under which ink and muted text keep AA over the colour (when they pass AA bare)
+const readableOpacity = ({ palette }: CardDesign, colour: Rgb, max: number, step: number) => {
   const ground = parseColour(palette.ground).slice(0, 3) as Rgb;
-  const accent = flatten(palette.accent, ground);
   const text = [palette.ink, palette.muted].filter(
     (t) => contrast(flatten(t, ground), ground) >= AA
   );
   const passes = (op: number) => {
-    const under = ground.map((g, i) => g * (1 - op) + accent[i] * op) as Rgb;
+    const under = mix(ground, colour, op);
     return text.every((t) => contrast(flatten(t, under), under) >= AA);
   };
-  let op = MAX_OPACITY;
-  while (op > 0 && !passes(op)) op = Math.round((op - 0.0005) * 10000) / 10000;
+  let op = max;
+  while (op > 0 && !passes(op)) op = Math.round((op - step) * 10000) / 10000;
   return Math.max(op, 0);
 };
 
+const SHADE = 0.3;
+// A statement pattern's second tone: the ground darkened, or on a dark ground lightened. Mirrored in chat-kmp.
+export const statementShade = (ground: string): Rgb => {
+  const g = parseColour(ground).slice(0, 3) as Rgb;
+  const light = contrastOf(ground, '#000000') > contrastOf(ground, '#FFFFFF');
+  return mix(g, light ? [0, 0, 0] : [255, 255, 255], SHADE);
+};
+
+const patternColour = (design: CardDesign): Rgb => {
+  const ground = parseColour(design.palette.ground).slice(0, 3) as Rgb;
+  return isStatement(design.background)
+    ? statementShade(design.palette.ground)
+    : flatten(design.palette.accent, ground);
+};
+
+// A statement pattern is drawn whole unless the text would drop below AA on its shade; then the ground veils it
 export const opacityOf = (design: CardDesign) =>
-  STRENGTH[design.patternStrength ?? 'subtle'] ?? patternOpacity(design);
+  isStatement(design.background)
+    ? readableOpacity(design, patternColour(design), 1, 0.05)
+    : (STRENGTH[design.patternStrength ?? 'subtle'] ??
+      readableOpacity(design, patternColour(design), MAX_OPACITY, 0.0005));
 
 export const DIM = { light: 0.25, medium: 0.45, strong: 0.65 };
-
-const mix = (a: Rgb, b: Rgb, t: number) => a.map((v, i) => v * (1 - t) + b[i] * t) as Rgb;
 
 type Dim = keyof typeof DIM;
 const DIMS = Object.keys(DIM) as Dim[];
@@ -74,7 +92,7 @@ const behind = (design: CardDesign): Rgb[] => {
     return [veiled(wallpaper, dim, wallpaper.extreme), VEIL[wallpaper.tone]];
   }
   if (!design.background || design.background === 'none') return [ground];
-  return [ground, mix(ground, flatten(design.palette.accent, ground), opacityOf(design))];
+  return [ground, mix(ground, patternColour(design), opacityOf(design))];
 };
 
 // Social icons keep 3:1 on all of it, their tinted plate included: in the accent when it does, otherwise in ink

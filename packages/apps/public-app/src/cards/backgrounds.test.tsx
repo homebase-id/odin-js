@@ -6,9 +6,15 @@ import { CARD_PRESETS } from './presets';
 import { HomebaseCard } from './HomebaseCard';
 import { CardPage } from './CardPage';
 import { toCardData } from './toCardData';
-import { BACKDROP_KINDS, BACKGROUNDS, cardVars, type LayoutId } from './CardDesign';
-import { contrast, contrastOf, flatten } from './colour';
-import { readableDims, veiled, WALLPAPER_TEXT } from './parts/backdrop';
+import {
+  BACKDROP_KINDS,
+  BACKGROUNDS,
+  cardVars,
+  STATEMENT_PATTERNS,
+  type LayoutId,
+} from './CardDesign';
+import { contrast, contrastOf, flatten, type Rgb } from './colour';
+import { opacityOf, readableDims, statementShade, veiled, WALLPAPER_TEXT } from './parts/backdrop';
 import { WALLPAPERS } from './wallpapers';
 import { readFileSync, statSync } from 'node:fs';
 import backgroundsRaw from './__fixtures__/backgrounds.json?raw';
@@ -171,7 +177,7 @@ describe('photo', () => {
 });
 
 describe('own photo', () => {
-  it('draws the card\'s own photo as the backdrop; without it, the dark ground alone', () => {
+  it("draws the card's own photo as the backdrop; without it, the dark ground alone", () => {
     const OWN = 'data:image/jpeg;base64,T1dO';
     const sample = { background: 'photo', backdrop: { source: 'own' } };
     const withOwn = toCardData(
@@ -300,6 +306,57 @@ describe('pattern strength', () => {
     expect(
       applyOverrides(CARD_PRESETS.links, { background: 'none', backdrop: { strength: 'bold' } })
     ).toEqual(applyOverrides(CARD_PRESETS.links, { background: 'none' }));
+  });
+});
+
+describe('statement patterns', () => {
+  it.each(STATEMENT_PATTERNS)('%s is read, always bold, and drops the preset art', (background) => {
+    const design = applyOverrides(CARD_PRESETS.board, {
+      background,
+      backdrop: { strength: 'subtle' },
+    });
+    expect(design.background).toBe(background);
+    expect(design.patternStrength).toBe('bold');
+    expect(design.ground.art).toBeUndefined();
+    expect(draw('links', { background })).toContain('mask-image');
+  });
+
+  it('an older reader that lacks the id keeps the preset', () => {
+    expect(applyOverrides(CARD_PRESETS.links, { background: 'polka-camo' })).toEqual(
+      CARD_PRESETS.links
+    );
+  });
+
+  it('shade the ground darker on a light ground and lighter on a dark one', () => {
+    expect(statementShade('#FFFFFF')).toEqual([178.5, 178.5, 178.5]);
+    expect(statementShade('#000000')).toEqual([76.5, 76.5, 76.5]);
+    const orange: Rgb = [232, 161, 69];
+    const shade = statementShade('#E8A145');
+    expect(shade.every((v, i) => v < orange[i])).toBe(true);
+    expect(contrast(shade, orange)).toBeGreaterThan(1.5);
+  });
+
+  it('draw in the shade, whole when the text reads on it', () => {
+    const overrides = {
+      background: 'soft-dots',
+      palette: { ground: '#E8A145', ink: '#000000', muted: '#000000' },
+    };
+    expect(opacityOf(applyOverrides(CARD_PRESETS.links, overrides))).toBe(1);
+    expect(draw('links', overrides)).toContain('color:rgb(162,113,48)');
+  });
+
+  it('are veiled by the ground just enough for the text to keep AA', () => {
+    const ground = '#E8A145';
+    const design = applyOverrides(CARD_PRESETS.links, {
+      background: 'bold-blobs',
+      palette: { ground, ink: '#141414', muted: '#141414' },
+    });
+    const op = opacityOf(design);
+    expect(op).toBeGreaterThan(0);
+    expect(op).toBeLessThan(1);
+    const g: Rgb = [232, 161, 69];
+    const under = g.map((v, i) => v * (1 - op) + statementShade(ground)[i] * op) as Rgb;
+    expect(contrast([20, 20, 20], under)).toBeGreaterThanOrEqual(4.5);
   });
 });
 

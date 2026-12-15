@@ -32,8 +32,11 @@ export const BUTTON_CORNERS = ['square', 'slight', 'rounded', 'pill'] as const;
 export const BUTTON_SHADOWS = ['none', 'soft', 'strong', 'hard'] as const;
 export const SOCIALS = ['glyphs', 'bar', 'wordmark', 'handles'] as const;
 export const SHAPES = ['circle', 'square', 'rounded', 'ellipse'] as const;
+// Drawn at full strength in a shade of the ground, not faintly in the accent
+export const STATEMENT_PATTERNS = ['soft-dots', 'halftone-camo', 'bold-blobs'] as const;
 export const BACKGROUNDS = [
   'none',
+  ...STATEMENT_PATTERNS,
   'circles',
   'blobs',
   'dots',
@@ -49,6 +52,8 @@ export const BACKGROUNDS = [
   'sparkles',
 ] as const;
 export type BackgroundId = (typeof BACKGROUNDS)[number];
+export const isStatement = (id?: BackgroundId) =>
+  (STATEMENT_PATTERNS as readonly string[]).includes(id ?? '');
 export const BACKDROP_KINDS = ['gradient', 'photo', 'wallpaper'] as const;
 export const GRADIENT_DIRECTIONS = ['down', 'diagonal', 'across', 'glow'] as const;
 export const PHOTO_SOURCES = ['photo', 'header', 'own'] as const;

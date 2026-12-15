@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
-import type { Backdrop, BackgroundId, CardDesign } from '../CardDesign';
+import { isStatement, type Backdrop, type BackgroundId, type CardDesign } from '../CardDesign';
 import type { CardData } from '../useCardData';
 import { CardImg } from './CardImg';
-import { DIM, opacityOf, STRENGTH, VEIL } from './backdrop';
+import { DIM, opacityOf, statementShade, STRENGTH, VEIL } from './backdrop';
 import { wallpaperUrl } from '../wallpapers';
 
 const W = 100;
@@ -27,7 +27,104 @@ const SPARKLES: [number, number, number][] = [
   [0.15, 0.85, 0.1],
 ];
 
+// x, y pairs of a closed curve through their midpoints, as fractions of the card (mirrored in chat-kmp)
+const BOLD_BLOBS = [
+  [
+    -0.1, -0.1, 0.5, -0.1, 0.55, 0.05, 0.42, 0.1, 0.48, 0.2, 0.3, 0.24, 0.18, 0.17, 0.05, 0.26,
+    -0.1, 0.22,
+  ],
+  [
+    0.7, 0.08, 0.88, 0.02, 1.1, 0.05, 1.1, 0.45, 0.95, 0.42, 0.9, 0.3, 0.75, 0.34, 0.66, 0.22, 0.78,
+    0.16,
+  ],
+  [
+    0, 0.4, 0.22, 0.33, 0.4, 0.38, 0.5, 0.5, 0.38, 0.56, 0.42, 0.66, 0.22, 0.68, 0.12, 0.58, -0.1,
+    0.62, -0.1, 0.42,
+  ],
+  [0.62, 0.55, 0.8, 0.5, 1.1, 0.58, 1.1, 0.78, 0.88, 0.74, 0.78, 0.82, 0.6, 0.72],
+  [-0.1, 0.8, 0.15, 0.76, 0.3, 0.84, 0.5, 0.82, 0.6, 0.95, 0.45, 1.1, -0.1, 1.1],
+];
+const CAMO = [
+  [-0.1, -0.1, 0.6, -0.1, 0.7, 0.08, 0.5, 0.14, 0.55, 0.28, 0.3, 0.32, 0.2, 0.22, -0.1, 0.3],
+  [0.62, 0.2, 0.9, 0.15, 1.1, 0.2, 1.1, 0.6, 0.85, 0.55, 0.78, 0.45, 0.58, 0.42, 0.68, 0.32],
+  [-0.1, 0.45, 0.2, 0.4, 0.45, 0.5, 0.5, 0.65, 0.3, 0.7, 0.22, 0.82, -0.1, 0.8],
+  [0.45, 0.78, 0.7, 0.68, 0.95, 0.72, 1.1, 0.85, 1.1, 1.1, 0.4, 1.1, 0.5, 0.95],
+];
+// Each camo patch is halftone round a solid core this size
+const CAMO_CORE = 0.6;
+const SOFT_DOT = W / 8;
+const HALFTONE_DOT = W / 25;
+
+const mean = (values: number[]) => values.reduce((a, b) => a + b) / values.length;
+
+const blobPath = (blob: number[], k = 1) => {
+  const xs = blob.filter((_, i) => i % 2 === 0);
+  const ys = blob.filter((_, i) => i % 2 === 1);
+  const [cx, cy] = [mean(xs), mean(ys)];
+  const pts = xs.map((x, i) => [(cx + (x - cx) * k) * W, (cy + (ys[i] - cy) * k) * H]);
+  const mid = (a: number[], b: number[]) => `${(a[0] + b[0]) / 2} ${(a[1] + b[1]) / 2}`;
+  const curves = pts.map((p, i) => `Q${p[0]} ${p[1]} ${mid(p, pts[(i + 1) % pts.length])}`);
+  return `M${mid(pts[pts.length - 1], pts[0])}${curves.join('')}Z`;
+};
+
 const SHAPES: Partial<Record<BackgroundId, ReactNode>> = {
+  // The defs' ids are the same in every card, so a page with two cards draws both from either
+  'soft-dots': (
+    <>
+      <defs>
+        <radialGradient id="card-soft-dot">
+          <stop offset="0.3" stopColor="currentColor" />
+          <stop offset="1" stopColor="currentColor" stopOpacity="0" />
+        </radialGradient>
+        <pattern
+          id="card-soft-dots"
+          width={SOFT_DOT}
+          height={SOFT_DOT}
+          patternUnits="userSpaceOnUse"
+        >
+          <circle
+            cx={SOFT_DOT / 2}
+            cy={SOFT_DOT / 2}
+            r={SOFT_DOT * 0.45}
+            fill="url(#card-soft-dot)"
+          />
+        </pattern>
+      </defs>
+      <rect width={W} height={H} fill="url(#card-soft-dots)" />
+    </>
+  ),
+  'halftone-camo': (
+    <>
+      <defs>
+        <pattern
+          id="card-halftone"
+          width={HALFTONE_DOT}
+          height={HALFTONE_DOT}
+          patternUnits="userSpaceOnUse"
+        >
+          <circle
+            cx={HALFTONE_DOT / 2}
+            cy={HALFTONE_DOT / 2}
+            r={HALFTONE_DOT * 0.32}
+            fill="currentColor"
+          />
+        </pattern>
+      </defs>
+      {CAMO.map((blob, i) => (
+        <g key={i}>
+          <path d={blobPath(blob)} fill="url(#card-halftone)" />
+          <path d={blobPath(blob, CAMO_CORE)} fill="currentColor" />
+        </g>
+      ))}
+    </>
+  ),
+  'bold-blobs': (
+    <>
+      {BOLD_BLOBS.map((blob, i) => (
+        <path key={i} d={blobPath(blob)} fill="currentColor" />
+      ))}
+    </>
+  ),
   circles: (
     <>
       <circle cx={W * 0.85} cy={H * 0.15} r={W * 0.34} fill="currentColor" />
@@ -242,13 +339,20 @@ export const CardBackground = ({ design, data }: { design: CardDesign; data?: Ca
   if (!shapes) return null;
   const opacity = opacityOf(design);
   const fade = STRENGTH[design.patternStrength ?? 'subtle'] !== undefined;
+  const color = isStatement(design.background)
+    ? `rgb(${statementShade(design.palette.ground).map(Math.round).join(',')})`
+    : undefined;
   return (
     <svg
       aria-hidden
       viewBox={`0 0 ${W} ${H}`}
       preserveAspectRatio="xMidYMid slice"
       className="pointer-events-none absolute inset-0 -z-10 h-full w-full text-[color:var(--card-accent)]"
-      style={fade ? { opacity, maskImage: HEADER_FADE, WebkitMaskImage: HEADER_FADE } : { opacity }}
+      style={
+        fade
+          ? { opacity, color, maskImage: HEADER_FADE, WebkitMaskImage: HEADER_FADE }
+          : { opacity, color }
+      }
     >
       {shapes}
     </svg>
