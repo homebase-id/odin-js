@@ -8,8 +8,8 @@ const MAX_OPACITY = 0.06;
 export const STRENGTH: Record<string, number | undefined> = { medium: 0.16, bold: 0.4 };
 const AA = 4.5;
 
-// Strongest opacity, up to max, under which ink and muted text keep AA over the colour (when they pass AA bare)
-const readableOpacity = ({ palette }: CardDesign, colour: Rgb, max: number, step: number) => {
+// Strongest pattern opacity under which ink and muted text keep AA over it (when they pass AA bare).
+const patternOpacity = ({ palette }: CardDesign, colour: Rgb) => {
   const ground = parseColour(palette.ground).slice(0, 3) as Rgb;
   const text = [palette.ink, palette.muted].filter(
     (t) => contrast(flatten(t, ground), ground) >= AA
@@ -18,8 +18,8 @@ const readableOpacity = ({ palette }: CardDesign, colour: Rgb, max: number, step
     const under = mix(ground, colour, op);
     return text.every((t) => contrast(flatten(t, under), under) >= AA);
   };
-  let op = max;
-  while (op > 0 && !passes(op)) op = Math.round((op - step) * 10000) / 10000;
+  let op = MAX_OPACITY;
+  while (op > 0 && !passes(op)) op = Math.round((op - 0.0005) * 10000) / 10000;
   return Math.max(op, 0);
 };
 
@@ -38,12 +38,22 @@ const patternColour = (design: CardDesign): Rgb => {
     : flatten(design.palette.accent, ground);
 };
 
-// A statement pattern is drawn whole unless the text would drop below AA on its shade; then the ground veils it
 export const opacityOf = (design: CardDesign) =>
   isStatement(design.background)
-    ? readableOpacity(design, patternColour(design), 1, 0.05)
+    ? 1
     : (STRENGTH[design.patternStrength ?? 'subtle'] ??
-      readableOpacity(design, patternColour(design), MAX_OPACITY, 0.0005));
+      patternOpacity(design, patternColour(design)));
+
+// A statement pattern is drawn whole; ink that can't read on its shade gets a ground plate behind each text block
+const STATEMENT_PLATE = 'color-mix(in srgb, var(--card-ground) 75%, transparent)';
+const onShade = (design: CardDesign, colour: string, min: number) => {
+  const shade = statementShade(design.palette.ground);
+  return contrast(flatten(colour, shade), shade) >= min;
+};
+export const textPlateVars = (design: CardDesign): Record<string, string> =>
+  isStatement(design.background) && !onShade(design, design.palette.ink, AA)
+    ? { '--card-text-plate': STATEMENT_PLATE, '--card-text-pad': '6px' }
+    : {};
 
 export const DIM = { light: 0.25, medium: 0.45, strong: 0.65 };
 
@@ -68,7 +78,7 @@ const behind = (design: CardDesign): Rgb[] => {
 
 // Social icons keep 3:1 on all of it, their tinted plate included: in the accent when it does, otherwise in ink
 // on a plate that darkens or lightens away from the ink
-export const socialsVars = (design: CardDesign) => {
+export const socialsVars = (design: CardDesign): Record<string, string> => {
   const { accent, ink } = design.palette;
   const grounds = behind(design);
   const reads = grounds.every((bg) => {
@@ -77,5 +87,10 @@ export const socialsVars = (design: CardDesign) => {
   });
   if (reads) return { '--card-socials': accent, '--card-socials-plate': accent };
   const plate = contrastOf(ink, '#000000') > contrastOf(ink, '#FFFFFF') ? '#000000' : '#FFFFFF';
-  return { '--card-socials': ink, '--card-socials-plate': plate };
+  const backing = isStatement(design.background) && !onShade(design, ink, 3);
+  return {
+    '--card-socials': ink,
+    '--card-socials-plate': plate,
+    ...(backing ? { '--card-socials-backing': STATEMENT_PLATE } : {}),
+  };
 };

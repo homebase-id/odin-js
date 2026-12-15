@@ -1,4 +1,4 @@
-import type { LayoutProps } from '../../CardDesign';
+import { CARD_TEXT_PLATE, type LayoutProps } from '../../CardDesign';
 import { ownerName } from '../../useCardData';
 import { CardPortrait, portraitImage } from '../../parts/Portrait';
 import { BreakAtDots, CardName } from '../../parts/Type';
@@ -60,7 +60,9 @@ export const BoardProfile = ({
       {/* Without a name the heading already is the hostname */}
       {ownerName(data) !== data.odinId ? (
         <p className={`max-w-full text-center text-[color:var(--card-muted)] ${sizes.host}`}>
-          <BreakAtDots text={data.odinId} />
+          <span className={CARD_TEXT_PLATE}>
+            <BreakAtDots text={data.odinId} />
+          </span>
         </p>
       ) : null}
       <CardBlocks design={design} data={data} className={`w-full text-[15px] ${sizes.blocks}`} />

@@ -320,8 +320,10 @@ export const CardBackground = ({ design, data }: { design: CardDesign; data?: Ca
   const shapes = design.background ? SHAPES[design.background] : undefined;
   if (!shapes) return null;
   const opacity = opacityOf(design);
-  const fade = STRENGTH[design.patternStrength ?? 'subtle'] !== undefined;
-  const color = isStatement(design.background)
+  const statement = isStatement(design.background);
+  // Medium and bold line art clears the header; a statement pattern runs under it, the text plated if need be
+  const fade = !statement && STRENGTH[design.patternStrength ?? 'subtle'] !== undefined;
+  const color = statement
     ? `rgb(${statementShade(design.palette.ground).map(Math.round).join(',')})`
     : undefined;
   return (

@@ -4,6 +4,7 @@ import { Chevron, ExternalLink, ImageIcon, type IconProps } from '@homebase-id/c
 import { t } from '@homebase-id/common-app';
 import {
   CARD_FOCUS,
+  CARD_TEXT_PLATE,
   type CardDesign,
   type LayoutProps,
   type Portrait,
@@ -470,7 +471,9 @@ const LinksBlock = ({
         internal
       />
     );
-  const links = data.links.filter(isLinkable).map((link) => ({ ...link, text: describe(link).title }));
+  const links = data.links
+    .filter(isLinkable)
+    .map((link) => ({ ...link, text: describe(link).title }));
   return <CardBlock block={block} data={{ ...data, links }} />;
 };
 
@@ -478,7 +481,7 @@ const handleOf = (social: CardData['socials'][number]) =>
   typeof social.children === 'string' && social.children ? `@${social.children}` : undefined;
 
 const TONAL =
-  'bg-[color:color-mix(in_srgb,var(--card-socials-plate)_12%,transparent)] text-[color:var(--card-socials)] transition-colors hover:bg-[color:color-mix(in_srgb,var(--card-socials-plate)_22%,transparent)]';
+  'bg-[color:color-mix(in_srgb,var(--card-socials-plate)_12%,var(--card-socials-backing,transparent))] text-[color:var(--card-socials)] transition-colors hover:bg-[color:color-mix(in_srgb,var(--card-socials-plate)_22%,transparent)]';
 
 // Glyphs are separate round buttons, bar is one connected pill, handles keep each network's mark
 // beside the name, wordmark is one tile per network with its name
@@ -506,7 +509,7 @@ const SocialButtons = ({ design, data, className }: LayoutProps & { className: s
               aria-label={handle ? `${name} ${handle}` : name}
               className={`flex items-center justify-center ${CARD_FOCUS} ${
                 bar
-                  ? 'h-9 w-9 rounded-full text-[color:var(--card-socials)] transition-colors hover:bg-[color:color-mix(in_srgb,var(--card-socials-plate)_18%,transparent)]'
+                  ? 'h-9 w-9 rounded-full bg-[color:var(--card-socials-backing,transparent)] text-[color:var(--card-socials)] transition-colors hover:bg-[color:color-mix(in_srgb,var(--card-socials-plate)_18%,transparent)]'
                   : variant === 'wordmark'
                     ? `h-11 gap-2 rounded-[var(--links-tile-radius)] bg-[var(--card-surface)] pe-4 ps-3 text-[14px] font-semibold text-[color:var(--card-surface-ink)] ${TILE_SHADOW}`
                     : `${TONAL} ${
@@ -590,12 +593,14 @@ export const LinksIdentity = ({
           dir="auto"
           className="mt-2 line-clamp-3 max-w-full text-[14px] leading-5 text-[color:var(--card-muted)] [overflow-wrap:anywhere]"
         >
-          {data.headline}
+          <span className={CARD_TEXT_PLATE}>{data.headline}</span>
         </p>
       ) : null}
       {ownerName(data) !== data.odinId ? (
         <p dir="ltr" className={`mt-1 max-w-full text-[color:var(--card-muted)] ${sizes.host}`}>
-          <BreakAtDots text={data.odinId} />
+          <span className={CARD_TEXT_PLATE}>
+            <BreakAtDots text={data.odinId} />
+          </span>
         </p>
       ) : null}
       <SocialButtons

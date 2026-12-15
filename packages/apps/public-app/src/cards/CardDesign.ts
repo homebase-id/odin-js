@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { CardData } from './useCardData';
-import { socialsVars } from './parts/backdrop';
+import { socialsVars, textPlateVars } from './parts/backdrop';
 
 export type FontId =
   | 'montserrat'
@@ -119,6 +119,7 @@ export const cardVars = (design: CardDesign) => {
   const { palette, type } = design;
   return {
     ...socialsVars(design),
+    ...textPlateVars(design),
     '--card-ground': palette.ground,
     '--card-ink': palette.ink,
     '--card-muted': palette.muted,
@@ -133,6 +134,10 @@ export const cardVars = (design: CardDesign) => {
     fontFamily: FONT_STACKS[type.text],
   } as CSSProperties;
 };
+
+// Hugs each line of a text block; transparent and unpadded unless textPlateVars turns it on
+export const CARD_TEXT_PLATE =
+  'rounded-md bg-[color:var(--card-text-plate,transparent)] px-[var(--card-text-pad,0px)] py-[calc(var(--card-text-pad,0px)/3)] [-webkit-box-decoration-break:clone] [box-decoration-break:clone]';
 
 // The one keyboard focus ring every card link and button draws
 export const CARD_FOCUS =

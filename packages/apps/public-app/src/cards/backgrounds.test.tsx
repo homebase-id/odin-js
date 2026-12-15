@@ -203,15 +203,26 @@ describe('pattern strength', () => {
 });
 
 describe('statement patterns', () => {
-  it.each(STATEMENT_PATTERNS)('%s is read, always bold, and drops the preset art', (background) => {
-    const design = applyOverrides(CARD_PRESETS.board, {
-      background,
-      backdrop: { strength: 'subtle' },
-    });
-    expect(design.background).toBe(background);
-    expect(design.patternStrength).toBe('bold');
-    expect(design.ground.art).toBeUndefined();
-    expect(draw('links', { background })).toContain('mask-image');
+  const vars = (overrides: unknown) =>
+    cardVars(applyOverrides(CARD_PRESETS.links, overrides)) as Record<string, string>;
+
+  it.each(STATEMENT_PATTERNS)(
+    '%s is read, bold, drops the preset art and sets muted text in the ink',
+    (background) => {
+      const design = applyOverrides(CARD_PRESETS.board, {
+        background,
+        backdrop: { strength: 'subtle' },
+      });
+      expect(design.background).toBe(background);
+      expect(design.patternStrength).toBe('bold');
+      expect(design.ground.art).toBeUndefined();
+      expect(design.palette.muted).toBe(design.palette.ink);
+    }
+  );
+
+  it('the line-art patterns keep their muted colour', () => {
+    const design = applyOverrides(CARD_PRESETS.board, { background: 'dots' });
+    expect(design.palette.muted).toBe(CARD_PRESETS.board.palette.muted);
   });
 
   it('an older reader that lacks the id keeps the preset', () => {
@@ -229,27 +240,34 @@ describe('statement patterns', () => {
     expect(contrast(shade, orange)).toBeGreaterThan(1.5);
   });
 
-  it('draw in the shade, whole when the text reads on it', () => {
-    const overrides = {
-      background: 'soft-dots',
-      palette: { ground: '#E8A145', ink: '#000000', muted: '#000000' },
-    };
-    expect(opacityOf(applyOverrides(CARD_PRESETS.links, overrides))).toBe(1);
-    expect(draw('links', overrides)).toContain('color:rgb(162,113,48)');
+  it('draw whole across the card, the header included', () => {
+    for (const ink of ['#000000', '#141414']) {
+      const overrides = { background: 'soft-dots', palette: { ground: '#E8A145', ink } };
+      expect(opacityOf(applyOverrides(CARD_PRESETS.links, overrides))).toBe(1);
+      const html = draw('links', overrides);
+      expect(html).toContain('color:rgb(162,113,48)');
+      expect(html).not.toContain('mask-image');
+    }
   });
 
-  it('are veiled by the ground just enough for the text to keep AA', () => {
-    const ground = '#E8A145';
-    const design = applyOverrides(CARD_PRESETS.links, {
-      background: 'bold-blobs',
-      palette: { ground, ink: '#141414', muted: '#141414' },
-    });
-    const op = opacityOf(design);
-    expect(op).toBeGreaterThan(0);
-    expect(op).toBeLessThan(1);
-    const g: Rgb = [232, 161, 69];
-    const under = g.map((v, i) => v * (1 - op) + statementShade(ground)[i] * op) as Rgb;
-    expect(contrast([20, 20, 20], under)).toBeGreaterThanOrEqual(4.5);
+  it('plate the text only when the ink cannot read on the shade', () => {
+    expect(
+      vars({ background: 'bold-blobs', palette: { ground: '#E8A145', ink: '#000000' } })
+    ).not.toHaveProperty('--card-text-plate');
+    expect(
+      vars({ background: 'bold-blobs', palette: { ground: '#E8A145', ink: '#141414' } })
+    ).toHaveProperty('--card-text-plate');
+    expect(
+      vars({ background: 'dots', palette: { ground: '#E8A145', ink: '#141414' } })
+    ).not.toHaveProperty('--card-text-plate');
+  });
+
+  it('back the socials only when they cannot read on the shade', () => {
+    const palette = { ground: '#787878', ink: '#000000', accent: '#787878' };
+    expect(vars({ background: 'halftone-camo', palette })).toHaveProperty('--card-socials-backing');
+    expect(
+      vars({ background: 'halftone-camo', palette: { ...palette, ground: '#E8A145' } })
+    ).not.toHaveProperty('--card-socials-backing');
   });
 });
 

@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { Link } from 'react-router-dom';
 import { t } from '@homebase-id/common-app';
-import { CARD_FOCUS as FOCUS, type LayoutProps } from '../../CardDesign';
+import { CARD_FOCUS as FOCUS, CARD_TEXT_PLATE, type LayoutProps } from '../../CardDesign';
 import type { CardData, CardPost } from '../../useCardData';
 import { CardGround } from '../../parts/Ground';
 import { CardName } from '../../parts/Type';
@@ -187,7 +187,7 @@ export const CollagePage = ({ design, data }: LayoutProps) => {
               />
               {data.headline ? (
                 <p className="pl-2.5 pt-3 font-[family-name:var(--card-label)] text-[length:clamp(24px,11cqw,40px)] font-medium leading-none text-[color:var(--card-muted)]">
-                  {data.headline}
+                  <span className={CARD_TEXT_PLATE}>{data.headline}</span>
                 </p>
               ) : null}
               <div className="pl-3 pt-[22px]">
