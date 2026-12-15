@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CARD_PRESETS } from '../presets';
 import type { CardDesign, CardHeader } from '../CardDesign';
+import { WALLPAPERS } from '../wallpapers';
 import { bandGradient, bannerFill, dominantColours, plainBand } from './banner';
 
 const design = (source: CardHeader['source'], photo: boolean): CardDesign => ({
@@ -18,6 +19,24 @@ describe('banner fill', () => {
   it('the profile photo is its colours, or the theme colour over a photo backdrop', () => {
     expect(bannerFill(design('photo', false))).toBe('colours');
     expect(bannerFill(design('photo', true))).toBe('plain');
+  });
+
+  it('a photo or wallpaper backdrop is a photo behind; a gradient is not', () => {
+    const wallpaper = WALLPAPERS[0];
+    for (const backdrop of [
+      { kind: 'photo', source: 'header', dim: 'medium' },
+      { kind: 'photo', source: 'photo', dim: 'light' },
+      { kind: 'wallpaper', wallpaper, dim: 'strong' },
+    ] as const) {
+      expect(bannerFill({ ...design('photo', false), backdrop })).toBe('plain');
+      expect(bannerFill({ ...design('header', false), backdrop })).toBe('image');
+    }
+    expect(
+      bannerFill({
+        ...design('photo', false),
+        backdrop: { kind: 'gradient', from: '#000000', to: '#FFFFFF', direction: 'down' },
+      })
+    ).toBe('colours');
   });
 });
 
