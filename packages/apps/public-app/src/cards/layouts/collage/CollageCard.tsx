@@ -1,4 +1,4 @@
-import type { LayoutProps } from '../../CardDesign';
+import { CARD_TEXT_PLATE, type LayoutProps } from '../../CardDesign';
 import { CardGround } from '../../parts/Ground';
 import { CardName } from '../../parts/Type';
 import { CardBlocks, hairlineBlocks } from '../../parts/Blocks';
@@ -42,7 +42,7 @@ export const CollageCard = ({ design, data }: LayoutProps) => {
         />
         {data.headline ? (
           <p className="mt-2 pl-1 font-[family-name:var(--card-label)] text-[22px] font-medium leading-6 text-[color:var(--card-muted)]">
-            {data.headline}
+            <span className={CARD_TEXT_PLATE}>{data.headline}</span>
           </p>
         ) : null}
         <CardBio
