@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cardVars, PRESENTATIONS } from './CardDesign';
-import { applyOverrides } from './overrides';
+import { applyOverrides, readOwnPhoto } from './overrides';
 import { CARD_PRESETS } from './presets';
 import { pickCard } from './pickCard';
 import { resolveEmbedDesign, resolveRequestDesign } from './resolveDesign';
@@ -287,5 +287,41 @@ describe('buttons', () => {
       ) as Record<string, string>
     )['--card-button-hover'];
     expect(hover).toContain('78%');
+  });
+});
+
+describe('own photo', () => {
+  const fileId = '3f2a1b4c-5d6e-4f70-8a9b-0c1d2e3f4a5b';
+
+  it('reads ownPhoto with a string fileId and key', () => {
+    expect(readOwnPhoto({ ownPhoto: { fileId, key: 'crd_pht0' } })).toEqual({
+      fileId,
+      key: 'crd_pht0',
+    });
+  });
+
+  it('drops ownPhoto missing a part or with a part that is not a string', () => {
+    for (const ownPhoto of [
+      { fileId },
+      { key: 'crd_pht0' },
+      { fileId: 7, key: 'crd_pht0' },
+      { fileId, key: null },
+      'crd_pht0',
+      [fileId, 'crd_pht0'],
+    ])
+      expect(readOwnPhoto({ ownPhoto })).toBeUndefined();
+    expect(readOwnPhoto(undefined)).toBeUndefined();
+  });
+
+  it('is a source for the photo backdrop and the header, not for a portrait', () => {
+    expect(
+      applyOverrides(board, { background: 'photo', backdrop: { source: 'own' } }).backdrop
+    ).toEqual({ kind: 'photo', source: 'own', dim: 'medium' });
+    expect(
+      applyOverrides(CARD_PRESETS.links, { header: { layout: 'hero', source: 'own' } }).header
+    ).toEqual({ layout: 'hero', source: 'own' });
+    expect(
+      applyOverrides(board, { portraits: [{ source: 'own', shape: 'square' }] }).portraits[0].source
+    ).toBe(board.portraits[0].source);
   });
 });

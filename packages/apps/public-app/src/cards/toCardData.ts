@@ -19,6 +19,7 @@ export type AppData = {
   bio?: string;
   photo?: AppImage;
   header?: AppImage;
+  own?: AppImage;
   links?: CardLink[];
   socials?: { type: string; username: string }[];
   posts?: (Omit<CardPost, 'image'> & { image?: AppImage })[];
@@ -49,6 +50,7 @@ export const toCardData = (
     bio: data.bio,
     photo: image(data.photo, 'photo'),
     header: image(data.header, 'header'),
+    own: image(data.own, 'own'),
     links: data.links ?? [],
     socials: cardSocials(
       (data.socials ?? []).map((social, priority) => toSocialLink({ ...social, priority }))

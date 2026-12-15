@@ -19,6 +19,7 @@ import { HomePageConfig, PostContent } from '@homebase-id/js-lib/public';
 import { EmbeddedThumb, HomebaseFile, TargetDrive } from '@homebase-id/js-lib/core';
 import { cardPost, LOADED_POSTS, usePostHref } from './parts/posts';
 import { useProfileCard } from './useProfileCard';
+import { readOwnPhoto } from './overrides';
 
 export type CardImage = {
   fileId?: string;
@@ -50,6 +51,7 @@ export type CardData = {
   bio?: string;
   photo?: CardPhoto;
   header?: CardPhoto;
+  own?: CardPhoto;
   links: CardLink[];
   socials: LinkType[];
   posts: CardPost[];
@@ -82,6 +84,7 @@ export const useCardData = (): CardData | undefined => {
   const audience: CardAudience = profileCard
     ? { kind: profileCard.kind, label: profileCard.label }
     : { kind: 'public' };
+  const ownPhoto = readOwnPhoto(profileCard?.overrides);
 
   return {
     odinId,
@@ -106,6 +109,14 @@ export const useCardData = (): CardData | undefined => {
           lastModified: settings.imageLastModified,
           previewThumbnail: home?.headerPreviewThumbnail,
           targetDrive: HomePageConfig.HomepageTargetDrive,
+        }
+      : undefined,
+    own: ownPhoto
+      ? {
+          fileId: ownPhoto.fileId,
+          fileKey: ownPhoto.key,
+          targetDrive: GetTargetDriveFromProfileId(BuiltInProfiles.StandardProfileId),
+          probablyEncrypted: profileCard?.kind === 'circle',
         }
       : undefined,
     links: (links ?? []).map(({ id, text, target }) => ({ id, text, target })),

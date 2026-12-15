@@ -57,7 +57,7 @@ export const isStatement = (id?: BackgroundId) =>
   (STATEMENT_PATTERNS as readonly string[]).includes(id ?? '');
 export const BACKDROP_KINDS = ['gradient', 'photo', 'wallpaper'] as const;
 export const GRADIENT_DIRECTIONS = ['down', 'diagonal', 'across', 'glow'] as const;
-export const PHOTO_SOURCES = ['photo', 'header'] as const;
+export const PHOTO_SOURCES = ['photo', 'header', 'own'] as const;
 export const PHOTO_DIMS = ['light', 'medium', 'strong'] as const;
 export const PATTERN_STRENGTHS = ['subtle', 'medium', 'bold'] as const;
 export type Backdrop =
@@ -89,7 +89,7 @@ export type CardButtons = {
 export const PORTRAIT_SIZES = ['small', 'medium', 'large'] as const;
 export type PortraitSize = (typeof PORTRAIT_SIZES)[number];
 export const HEADER_LAYOUTS = ['classic', 'hero', 'banner'] as const;
-export const HEADER_SOURCES = ['photo', 'header'] as const;
+export const HEADER_SOURCES = ['photo', 'header', 'own'] as const;
 // The designs whose header can be a hero or a banner; the others draw their own header whatever is set
 export const HEADER_DESIGNS: readonly LayoutId[] = ['links', 'board'];
 export type CardHeader = {

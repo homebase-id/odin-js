@@ -39,6 +39,7 @@ const APP_DATA_KEYS = [
   'bio',
   'photo',
   'header',
+  'own',
   'links',
   'socials',
   'posts',
