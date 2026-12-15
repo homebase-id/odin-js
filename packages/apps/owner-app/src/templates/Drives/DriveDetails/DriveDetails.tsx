@@ -16,8 +16,6 @@ import {
     toOdinSlug,
 } from '@homebase-id/js-lib/helpers';
 import {TRANSIENT_TEMP_DRIVE_ALIAS} from '@homebase-id/js-lib/core';
-import DriveAppAccessDialog from '../../../components/Drives/DriveAppAccessDialog/DriveAppAccessDialog';
-import DriveCircleAccessDialog from '../../../components/Drives/DriveCircleAccessDialog/DriveCircleAccessDialog';
 import DriveMetadataEditDialog from '../../../components/Drives/DriveCircleAccessDialog/DriveMetadataEditDialog';
 import {DriveStatusDialog} from '../../../components/Drives/DriveStatusDialog/DriveStatusDialog';
 import {SetOwningAppDialog} from '../../../components/Apps/SetOwningAppDialog/SetOwningAppDialog';
@@ -25,6 +23,7 @@ import {ReassignOwningAppDialog} from '../../../components/Apps/SetOwningAppDial
 import FileBrowser from '../../../components/Drives/FileBrowser/FileBrowser';
 import {DrivePurgeStatus} from '../../../components/Drives/DrivePurgeStatus/DrivePurgeStatus';
 import {sharingModelLabel} from '../../../components/Drives/SharingModelLabel/sharingModelLabel';
+import {timeBoxedReadLabel, timeBoxedReadSeconds} from '../../../components/Drives/TimeBoxedRead/timeBoxedRead';
 import {
     ActionButton,
     ActionGroup,
@@ -64,8 +63,6 @@ const DriveDetails = () => {
     const readOnly = stringGuidsEqual(driveDef?.targetDriveInfo.alias, TRANSIENT_TEMP_DRIVE_ALIAS);
 
     const [isDriveEditOpen, setIsDriveEditOpen] = useState(false);
-    const [isCircleSelectorOpen, setIsCircleSelectorOpen] = useState(false);
-    const [isAppSelectorOpen, setIsAppSelectorOpen] = useState(false);
     const [isShowDriveStatus, setIsShowDriveStatus] = useState(false);
     const [isSetOwningAppOpen, setIsSetOwningAppOpen] = useState(false);
     const [isReassignOwningAppOpen, setIsReassignOwningAppOpen] = useState(false);
@@ -85,6 +82,21 @@ const DriveDetails = () => {
         app.grant.driveGrants.some((grant) =>
             drivesEqual(grant.permissionedDrive.drive, targetDriveInfo)
         )
+    );
+
+    // An app's circle-member grants count too: the server adds them to the circle's members' own
+    const timeBoxedRead = timeBoxedReadSeconds(
+        driveDef.attributes,
+        (circles ?? [])
+            .filter((circle) => !circle.disabled)
+            .map((circle) =>
+                [
+                    ...(circle.driveGrants ?? []),
+                    ...(apps ?? [])
+                        .filter((app) => app.authorizedCircles?.some((id) => stringGuidsEqual(id, circle.id)))
+                        .flatMap((app) => app.circleMemberPermissionSetGrantRequest?.drives ?? []),
+                ].filter((grant) => drivesEqual(grant.permissionedDrive.drive, targetDriveInfo))
+            )
     );
 
     // Ownership, not access: the app this drive belongs to, which is what supplies the first half
@@ -210,6 +222,11 @@ const DriveDetails = () => {
                     {driveDef.isArchived ? <li>{t('Drive is Archived')}</li> : null}
                     {driveDef.ownerOnly ? <li>{t('Owner only')}</li> : null}
                     {modelLabel ? <li>{modelLabel}</li> : null}
+                    {timeBoxedRead ? (
+                        <li>
+                            {t('Time-boxed reads')}: {t('up to')} {timeBoxedReadLabel(timeBoxedRead)}
+                        </li>
+                    ) : null}
                     {driveDef?.attributes ? (
                         <>
                             {Object.keys(driveDef.attributes).map((attrKey) => (
@@ -308,15 +325,6 @@ const DriveDetails = () => {
             {circlesWithAGrantOnThis?.length ? (
                 <Section
                     title={t('Circles with access:')}
-                    actions={
-                        !readOnly && (
-                            <ActionButton
-                                type="mute"
-                                onClick={() => setIsCircleSelectorOpen(true)}
-                                icon={Pencil}
-                            />
-                        )
-                    }
                 >
                     <ul className="flex flex-col items-start gap-4">
                         {circlesWithAGrantOnThis.map((circle) => {
@@ -351,11 +359,6 @@ const DriveDetails = () => {
             {appsWithAGrantOnThis?.length ? (
                 <Section
                     title={t('Apps with access:')}
-                    actions={
-                        !readOnly && (
-                            <ActionButton type="mute" onClick={() => setIsAppSelectorOpen(true)} icon={Pencil}/>
-                        )
-                    }
                 >
                     <ul className="flex flex-col items-start gap-4">
                         {appsWithAGrantOnThis.map((app) => {
@@ -391,22 +394,6 @@ const DriveDetails = () => {
                     title={`${t('Edit metadata')} ${driveDef.name}`}
                 />
             ) : null}
-
-            <DriveCircleAccessDialog
-                driveDefinition={driveDef}
-                isOpen={isCircleSelectorOpen}
-                onCancel={() => setIsCircleSelectorOpen(false)}
-                onConfirm={() => setIsCircleSelectorOpen(false)}
-                title={`${t('Edit access on')} ${driveDef.name}`}
-            />
-
-            <DriveAppAccessDialog
-                driveDefinition={driveDef}
-                isOpen={isAppSelectorOpen}
-                onCancel={() => setIsAppSelectorOpen(false)}
-                onConfirm={() => setIsAppSelectorOpen(false)}
-                title={`${t('Edit access on')} ${driveDef.name}`}
-            />
 
             <DriveStatusDialog
                 targetDrive={targetDriveInfo}

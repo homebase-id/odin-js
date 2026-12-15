@@ -9,6 +9,8 @@ import {
 export interface PermissionedDrive {
     drive: TargetDrive;
     permission: DrivePermissionType[];
+    /** A time-boxed read's own window, in seconds: kept through an edit, which the server would otherwise reset. */
+    temporalReadWindowSeconds?: number | null;
 }
 
 export enum DrivePermissionType {
@@ -16,7 +18,15 @@ export enum DrivePermissionType {
     Write = 2,
     React = 4,
     Comment = 8,
+    /** Reads only recently changed files, and only through the peer temporal API: an emergency read. */
+    ConditionalTemporalRead = 16,
 }
+
+/** The drive attribute that says how far back a time-boxed read reaches, in seconds (server: TemporalRead). */
+export const TEMPORAL_READ_MAX_AGE_ATTRIBUTE = 'temporalReadMaxAgeSeconds';
+
+/** How far back a time-boxed read reaches on a drive without that attribute (server: TemporalRead.DefaultWindowSeconds). */
+export const DEFAULT_TEMPORAL_READ_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
 
 export interface PermissionSet {
     keys: number[];
@@ -24,10 +34,10 @@ export interface PermissionSet {
 
 export type DriveSharingModel = 'collaborative' | 'private' | 'selectiveShare' | 'unclassified';
 
-/** The models an app may ask a new drive to be: absent means collaborative. */
+/** The models an app may ask a new drive to be: absent means Server Share (`collaborative`). */
 export const REQUESTABLE_SHARING_MODELS = ['collaborative', 'private', 'selectiveShare'] as const;
 
-/** Private and Selective Share drives hold their key the same way: the server has no copy it can open. */
+/** Private and Private Share drives hold their key the same way: the server has no copy it can open. */
 export type ZeroKnowledgeSharingModel = 'private' | 'selectiveShare';
 
 export const isZeroKnowledgeSharingModel = (
@@ -69,9 +79,9 @@ export interface DriveDefinition {
     writeOnlyPublicKeyCrc32?: number | null;
 
     /**
-     * Who holds which key (odin-core docs/zero-knowledge-drives.md). Every drive is Collaborative
-     * until the browser converts it; only a converted drive is Private, so the label can be
-     * trusted. Served to the owner, and not by every identity host, so treat it as optional.
+     * Who holds which key (odin-core docs/zero-knowledge-drives.md). A drive is Server Share unless
+     * it was made or converted zero knowledge in the browser, so the label can be trusted. Served
+     * to the owner, and not by every identity host, so treat it as optional.
      */
     sharingModel?: DriveSharingModel | null;
 
