@@ -180,8 +180,12 @@ export const hasBlockContent = (kind: BlockKind, data: CardData) => {
 
 // Bare and row blocks are hairline-ruled lists that layouts pack tight; the other presentations are buttons
 // eslint-disable-next-line react-refresh/only-export-components
+export const isHairline = (presentation: Presentation) =>
+  presentation === 'bare' || presentation === 'row';
+
+// eslint-disable-next-line react-refresh/only-export-components
 export const hairlineBlocks = (design: CardDesign) =>
-  design.blocks.every((b) => b.presentation === 'bare' || b.presentation === 'row');
+  design.blocks.every((b) => isHairline(b.presentation));
 
 export const CardBlock = ({
   block,

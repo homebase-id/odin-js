@@ -109,7 +109,6 @@ export const isDark = (hex: string) => {
 const SOLID = {
   '--card-button-bg': 'var(--card-surface)',
   '--card-button-ink': 'var(--card-surface-ink)',
-  '--card-button-ring': '0 0 #0000',
 };
 // Glass and outline sit on the ground, so they take its ink; outline is see-through, so the backdrop shows
 // (a pattern here is at most AA for ink, so none hurts the label)
@@ -122,25 +121,28 @@ const OUTLINE = {
 };
 // Frosted white reads on any ground; a light ground needs more of it to show. On a dark one it is mostly
 // ground, so light ink keeps AA over a bold pattern or a photo behind
-const glass = (ground: string) => {
-  const dark = isDark(ground);
-  return {
-    '--card-button-bg': dark
-      ? 'color-mix(in srgb, var(--card-ground) 60%, rgba(255,255,255,0.3))'
-      : 'rgba(255,255,255,0.55)',
-    '--card-button-ink': 'var(--card-ink)',
-    '--card-button-ring': dark
-      ? 'inset 0 0 0 1px rgba(255,255,255,0.22)'
-      : 'inset 0 0 0 1px color-mix(in srgb, var(--card-ink) 12%, transparent)',
-    '--card-button-hover': dark
-      ? 'color-mix(in srgb, var(--card-ground) 50%, rgba(255,255,255,0.4))'
-      : 'rgba(255,255,255,0.75)',
-    '--card-button-blur': 'blur(12px)',
-    '--card-button-edge': 'var(--card-ink)',
-  };
+const GLASS_LIGHT = {
+  '--card-button-bg': 'rgba(255,255,255,0.55)',
+  '--card-button-ink': 'var(--card-ink)',
+  '--card-button-ring': 'inset 0 0 0 1px color-mix(in srgb, var(--card-ink) 12%, transparent)',
+  '--card-button-hover': 'rgba(255,255,255,0.75)',
+  '--card-button-blur': 'blur(12px)',
+  '--card-button-edge': 'var(--card-ink)',
+};
+const GLASS_DARK = {
+  ...GLASS_LIGHT,
+  '--card-button-bg': 'color-mix(in srgb, var(--card-ground) 60%, rgba(255,255,255,0.3))',
+  '--card-button-ring': 'inset 0 0 0 1px rgba(255,255,255,0.22)',
+  '--card-button-hover': 'color-mix(in srgb, var(--card-ground) 50%, rgba(255,255,255,0.4))',
 };
 const fillVars = (fill: NonNullable<CardButtons['fill']>, ground: string) =>
-  fill === 'glass' ? glass(ground) : fill === 'outline' ? OUTLINE : SOLID;
+  fill === 'glass'
+    ? isDark(ground)
+      ? GLASS_DARK
+      : GLASS_LIGHT
+    : fill === 'outline'
+      ? OUTLINE
+      : SOLID;
 
 const CORNER_RADII: Record<NonNullable<CardButtons['corners']>, string> = {
   square: '0px',
