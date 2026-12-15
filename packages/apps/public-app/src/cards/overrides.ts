@@ -55,9 +55,10 @@ import {
  *             "gradient": { from, to "#rrggbb", direction "down"|"diagonal"|"across"|"glow" (default down) }
  *               Ink and the rest of the palette stay as set (the editor offers only gradients the ink reads on);
  *               the ground is drawn as the gradient's start (glow: its edge), for the page's edges.
- *             "photo": { source "photo"|"header" (default photo), dim "light"|"medium"|"strong" (default medium) }
- *               The profile photo or the site's header image, centre-cropped, under a black dim, with white text,
- *               translucent white surfaces and a near-black ground (shown alone when that image is missing);
+ *             "photo": { source "photo"|"header"|"own" (default photo), dim "light"|"medium"|"strong" (default medium) }
+ *               The profile photo, the site's header image or the card's own photo (ownPhoto), centre-cropped,
+ *               under a black dim, with white text, translucent white surfaces and a near-black ground (shown
+ *               alone when that image is missing);
  *               an accent under 3:1 on that ground is drawn as #7FD4E8.
  *             "wallpaper": { id a WALLPAPERS id, dim "light"|"medium"|"strong" (default medium) }
  *               A curated image from /cards/wallpapers, centre-cropped under a veil of its tone: black with white text
@@ -66,16 +67,20 @@ import {
  *               photo backdrop's surface, surfaceInk and accent rule; a light one keeps the palette's surfaces, and
  *               an accent under 3:1 on its ground is drawn in the ink. An unknown id keeps the preset.
  *             An unknown kind or an incomplete backdrop keeps the preset, as an older reader does for both.
- *   header    { layout "classic"|"hero"|"banner" (default classic), source "photo"|"header" (default photo) }
+ *   header    { layout "classic"|"hero"|"banner" (default classic), source "photo"|"header"|"own" (default photo) }
  *             hero: the image large across the top, fading into the ground, with the name and bio on its faded end.
  *             banner: the image as a strip across the top, the first portrait overlapping its lower edge.
- *             source picks the profile photo or the site's header image; a banner of the profile photo blurs it.
+ *             source picks the profile photo, the site's header image or the card's own photo; a banner of the
+ *             profile photo blurs it.
  *             Only links and board draw them (HEADER_DESIGNS); the other designs, a missing image and an unknown
  *             layout draw the classic header, as an older reader does.
  *   buttons   { fill "solid"|"glass"|"outline", corners "square"|"slight"|"rounded"|"pill",
  *               shadow "none"|"soft"|"strong"|"hard" }
  *             the look of boxed, button and label blocks (not bare or row, not socials); a missing part keeps
  *             that block's own look. solid is palette.surface with surfaceInk; glass and outline use ink
+ *   ownPhoto  { fileId uuid, key "crd_pht0" }  the card's own photo: a file on the standard profile drive with the
+ *             card's ACL (the public card's anonymous and unencrypted, a circle card's encrypted for its circle).
+ *             Not a design field: it is the image an "own" source draws. Dropped when either part is not a string.
  */
 export type CardOverrides = {
   palette?: Partial<CardDesign['palette']>;
@@ -95,6 +100,7 @@ export type CardOverrides = {
   }>;
   header?: { layout?: string; source?: string };
   buttons?: CardButtons;
+  ownPhoto?: { fileId?: string; key?: string };
 };
 
 const DISPLAY_CASES = ['none', 'upper', 'italic-2nd-line'] as const;
@@ -304,4 +310,11 @@ const readHeader = (preset: CardDesign, raw: unknown): CardHeader | undefined =>
   const layout = oneOf(HEADER_LAYOUTS, raw.layout);
   if (!layout || layout === 'classic') return undefined;
   return { layout, source: oneOf(HEADER_SOURCES, raw.source) ?? 'photo' };
+};
+
+export const readOwnPhoto = (overrides: unknown): { fileId: string; key: string } | undefined => {
+  const raw = isRecord(overrides) ? overrides.ownPhoto : undefined;
+  if (!isRecord(raw) || typeof raw.fileId !== 'string' || typeof raw.key !== 'string')
+    return undefined;
+  return { fileId: raw.fileId, key: raw.key };
 };
