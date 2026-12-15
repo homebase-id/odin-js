@@ -96,7 +96,7 @@ export const BoardProfile = ({
           {banner ? (
             <CardBanner
               image={cover}
-              blur={design.header?.source === 'photo'}
+              design={design}
               className={`self-stretch ${sizes.banner} ${bleed}`}
             />
           ) : null}
