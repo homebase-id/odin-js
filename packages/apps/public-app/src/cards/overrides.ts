@@ -54,8 +54,9 @@ import {
  *             "wallpaper": { id a WALLPAPERS id, dim "light"|"medium"|"strong" (default medium) }
  *               A curated image from /cards/wallpapers, centre-cropped under a veil of its tone: black with white text
  *               on a dark one, white with near-black text on a light one. A dim under which the text would drop below
- *               4.5:1 is drawn as the next stronger one. Ground, ink and muted follow the tone; surfaces keep the
- *               palette, and an accent under 3:1 on the ground is drawn in the ink. An unknown id keeps the preset.
+ *               4.5:1 is drawn as the next stronger one. Ground, ink and muted follow the tone. A dark one takes the
+ *               photo backdrop's surface, surfaceInk and accent rule; a light one keeps the palette's surfaces, and
+ *               an accent under 3:1 on its ground is drawn in the ink. An unknown id keeps the preset.
  *             An unknown kind or an incomplete backdrop keeps the preset, as an older reader does for both.
  *   buttons   { fill "solid"|"glass"|"outline", corners "square"|"slight"|"rounded"|"pill",
  *               shadow "none"|"soft"|"strong"|"hard" }
@@ -244,24 +245,26 @@ const readBackdrop = (kind: Backdrop['kind'] | undefined, raw: unknown): Backdro
   return undefined;
 };
 
+const darkGlass = (palette: CardDesign['palette'], ground: string) => ({
+  ...palette,
+  ...PHOTO_PALETTE,
+  ground,
+  accent: contrastOf(palette.accent, ground) >= 3 ? palette.accent : PHOTO_ACCENT,
+});
+
 const backdropPalette = (palette: CardDesign['palette'], backdrop: Backdrop) => {
   if (backdrop.kind === 'gradient')
     return { ...palette, ground: backdrop.direction === 'glow' ? backdrop.to : backdrop.from };
-  if (backdrop.kind === 'wallpaper') {
-    const { wallpaper, dim } = backdrop;
-    const text = WALLPAPER_TEXT[wallpaper.tone];
-    const ground = toHex(veiled(wallpaper, dim, wallpaper.average));
-    return {
-      ...palette,
-      ...text,
-      ground,
-      accent: contrastOf(palette.accent, ground) >= 3 ? palette.accent : text.ink,
-    };
-  }
+  if (backdrop.kind === 'photo') return darkGlass(palette, PHOTO_PALETTE.ground);
+  const { wallpaper, dim } = backdrop;
+  const ground = toHex(veiled(wallpaper, dim, wallpaper.average));
+  if (wallpaper.tone === 'dark') return darkGlass(palette, ground);
+  const text = WALLPAPER_TEXT.light;
   return {
     ...palette,
-    ...PHOTO_PALETTE,
-    accent: contrastOf(palette.accent, PHOTO_PALETTE.ground) >= 3 ? palette.accent : PHOTO_ACCENT,
+    ...text,
+    ground,
+    accent: contrastOf(palette.accent, ground) >= 3 ? palette.accent : text.ink,
   };
 };
 
