@@ -2,7 +2,7 @@ import type { LayoutProps } from '../../CardDesign';
 import { ownerName } from '../../useCardData';
 import { CardPortrait, portraitImage } from '../../parts/Portrait';
 import { BreakAtDots, CardName } from '../../parts/Type';
-import { CardBlocks } from '../../parts/Blocks';
+import { CardBlocks, hairlineBlocks } from '../../parts/Blocks';
 import { CardSocials } from '../../parts/Socials';
 
 // The board's centred column, drawn at two sizes: the phone card and the desktop page.
@@ -25,7 +25,7 @@ const SIZES = {
     nameGap: 'mt-5',
     host: 'mt-1.5 text-[15px]',
     // rows grow to the reference's 58px / 14px radius; the primitive draws 52px / 12px
-    blocks: 'mt-7 !gap-3.5 [&>a]:min-h-[58px] [&>a]:rounded-[14px]',
+    blocks: 'mt-7 !gap-3.5 [&>a]:min-h-[58px] [&>a]:rounded-[var(--card-button-radius,14px)]',
     socials: 'mt-[26px]',
   },
 } as const;
@@ -63,7 +63,12 @@ export const BoardProfile = ({
           <BreakAtDots text={data.odinId} />
         </p>
       ) : null}
-      <CardBlocks design={design} data={data} className={`w-full text-[15px] ${sizes.blocks}`} />
+      {/* Hairline rows keep their 14px corners: the button corners are for buttons only */}
+      <CardBlocks
+        design={design}
+        data={data}
+        className={`w-full text-[15px] ${sizes.blocks} ${hairlineBlocks(design, data) ? '[--card-button-radius:14px]' : ''}`}
+      />
       <CardSocials variant={design.socials} data={data} className={sizes.socials} />
     </>
   );

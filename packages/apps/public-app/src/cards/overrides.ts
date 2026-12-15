@@ -5,6 +5,9 @@ import {
   BACKDROP_KINDS,
   BACKGROUNDS,
   BLOCK_KINDS,
+  BUTTON_CORNERS,
+  BUTTON_FILLS,
+  BUTTON_SHADOWS,
   FONT_STACKS,
   GRADIENT_DIRECTIONS,
   PATTERN_STRENGTHS,
@@ -17,6 +20,7 @@ import {
   type Backdrop,
   type BackgroundId,
   type BlockKind,
+  type CardButtons,
   type CardDesign,
   type FontId,
   type Portrait,
@@ -31,8 +35,9 @@ import {
  *   type      { display, text, label } each a FONT_STACKS key; displayCase "none"|"upper"|"italic-2nd-line"
  *   portraits [{ size "small"|"medium"|"large" (default medium), source "photo"|"header", shape "circle"|"square"|"rounded"|"ellipse", ring 0..12,
  *               shadow "soft"|"hard", tilt -15..15, tape bool, mono bool }]  (max 2; replaces the preset's list)
- *   blocks    [{ kind "links"|"moments"|"posts", presentation "bare"|"boxed"|"row"|"button" }]
- *             existing kinds only, first mention wins; listed order is the order, unlisted kinds are hidden
+ *   blocks    [{ kind "links"|"moments"|"posts", presentation "bare"|"boxed"|"row"|"button"|"label" }]
+ *             existing kinds only, first mention wins; listed order is the order, unlisted kinds are hidden;
+ *             "label" is a full-width button with only its centred label
  *   socials   "glyphs"|"bar"|"wordmark"|"handles"
  *   background "default"|"none"|a BACKGROUNDS pattern; "default" keeps the preset's own art, "none" drops it too
  *              or "gradient"|"photo", drawn as `backdrop` says; not on poster, whose ground is already a photo.
@@ -52,6 +57,10 @@ import {
  *               4.5:1 is drawn as the next stronger one. Ground, ink and muted follow the tone; surfaces keep the
  *               palette, and an accent under 3:1 on the ground is drawn in the ink. An unknown id keeps the preset.
  *             An unknown kind or an incomplete backdrop keeps the preset, as an older reader does for both.
+ *   buttons   { fill "solid"|"glass"|"outline", corners "square"|"slight"|"rounded"|"pill",
+ *               shadow "none"|"soft"|"strong"|"hard" }
+ *             the look of boxed, button and label blocks (not bare or row, not socials); a missing part keeps
+ *             that block's own look. solid is palette.surface with surfaceInk; glass and outline use ink
  */
 export type CardOverrides = {
   palette?: Partial<CardDesign['palette']>;
@@ -69,6 +78,7 @@ export type CardOverrides = {
     dim: string;
     id: string;
   }>;
+  buttons?: CardButtons;
 };
 
 const DISPLAY_CASES = ['none', 'upper', 'italic-2nd-line'] as const;
@@ -184,6 +194,16 @@ export const applyOverrides = (preset: CardDesign, overrides: unknown): CardDesi
       ? oneOf(PATTERN_STRENGTHS, overrides.backdrop.strength)
       : undefined;
   if (strength) design.patternStrength = strength;
+
+  if (isRecord(overrides.buttons)) {
+    const b = overrides.buttons;
+    const buttons = defined({
+      fill: oneOf(BUTTON_FILLS, b.fill),
+      corners: oneOf(BUTTON_CORNERS, b.corners),
+      shadow: oneOf(BUTTON_SHADOWS, b.shadow),
+    });
+    if (Object.keys(buttons).length) design.buttons = buttons;
+  }
 
   const backdrop =
     preset.layout === 'poster'

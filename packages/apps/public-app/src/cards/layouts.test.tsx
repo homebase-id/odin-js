@@ -683,3 +683,44 @@ describe('background keeps the design colour', () => {
     expect(draw('board', { background: 'dots' }, false)).toContain('<circle cx="-20" cy="150"');
   });
 });
+
+describe('label buttons', () => {
+  const LABEL = {
+    blocks: [
+      { kind: 'links', presentation: 'label' },
+      { kind: 'moments', presentation: 'label' },
+    ],
+  };
+
+  it.each(['poster', 'board', 'collage', 'dossier', 'links'] as const)(
+    '%s draws each link as its label alone, with no address line',
+    (layout) => {
+      const html = render(layout, LABEL);
+      expect(html).toContain('Shire Weekly');
+      expect(html).toContain('Feed');
+      expect(html).not.toMatch(/>[^<]*shire\.example/);
+      expect(html).toContain('justify-center');
+    }
+  );
+
+  it('links design gives the first link no featured tile', () => {
+    const html = render('links', LABEL);
+    expect(html).not.toContain('text-[20px]');
+    expect(html).not.toContain('<img');
+  });
+});
+
+describe('hairline rows', () => {
+  it.each(['poster', 'collage', 'dossier'] as const)(
+    '%s keeps its rows when a block it does not draw is a button',
+    (layout) => {
+      const rows = [
+        { kind: 'links', presentation: 'row' },
+        { kind: 'moments', presentation: 'row' },
+      ];
+      expect(render(layout, { blocks: [...rows, { kind: 'posts', presentation: 'boxed' }] })).toBe(
+        render(layout, { blocks: rows })
+      );
+    }
+  );
+});
