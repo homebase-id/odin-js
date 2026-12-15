@@ -180,8 +180,17 @@ export const hasBlockContent = (kind: BlockKind, data: CardData) => {
 
 // Bare and row blocks are hairline-ruled lists that layouts pack tight; the other presentations are buttons
 // eslint-disable-next-line react-refresh/only-export-components
-export const hairlineBlocks = (design: CardDesign) =>
-  design.blocks.every((b) => b.presentation === 'bare' || b.presentation === 'row');
+export const isHairline = (presentation: Presentation) =>
+  presentation === 'bare' || presentation === 'row';
+
+const drawnBlocks = (design: CardDesign, data: CardData, kinds?: BlockKind[]) =>
+  design.blocks.filter(
+    (b) => b.kind !== 'posts' && (!kinds || kinds.includes(b.kind)) && hasBlockContent(b.kind, data)
+  );
+
+// eslint-disable-next-line react-refresh/only-export-components
+export const hairlineBlocks = (design: CardDesign, data: CardData, kinds?: BlockKind[]) =>
+  drawnBlocks(design, data, kinds).every((b) => isHairline(b.presentation));
 
 export const CardBlock = ({
   block,
@@ -234,9 +243,7 @@ export const CardBlocks = ({
   className,
   label,
 }: LayoutProps & { kinds?: BlockKind[]; className?: string; label?: string }) => {
-  const blocks = design.blocks.filter(
-    (b) => b.kind !== 'posts' && (!kinds || kinds.includes(b.kind)) && hasBlockContent(b.kind, data)
-  );
+  const blocks = drawnBlocks(design, data, kinds);
   if (!blocks.length) return null;
   return (
     <nav aria-label={label ?? t('Links')} className={`flex flex-col gap-2 ${className ?? ''}`}>

@@ -104,12 +104,10 @@ describe.each(HEADER_DESIGNS.map((layout) => [layout]))('%s', (layout) => {
           expect(imgs(html, source === 'header' ? HEADER : PHOTO)).toBe(1);
         } else {
           expect(html).not.toContain(FADE);
-          // the strip, then the portrait over it; a strip of the profile photo is blurred
-          expect(imgs(html, source === 'header' ? HEADER : PHOTO)).toBe(
-            source === 'header' ? 1 : 2
-          );
-          expect(imgs(html, PHOTO)).toBeGreaterThan(0);
-          expect(html.includes('blur-2xl')).toBe(source === 'photo');
+          // the cover strip, then the portrait over it; the profile photo is only the portrait, its band a colour
+          expect(imgs(html, HEADER)).toBe(source === 'header' ? 1 : 0);
+          expect(imgs(html, PHOTO)).toBe(1);
+          expect(html).not.toContain('blur-2xl');
         }
       }
     }

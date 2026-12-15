@@ -1,7 +1,7 @@
-import type { LayoutProps } from '../../CardDesign';
+import { CARD_TEXT_PLATE, type LayoutProps } from '../../CardDesign';
 import { CardGround } from '../../parts/Ground';
 import { CardName } from '../../parts/Type';
-import { CardBlocks } from '../../parts/Blocks';
+import { CardBlocks, hairlineBlocks } from '../../parts/Blocks';
 import { CardSocials } from '../../parts/Socials';
 import { CardBio } from '../../parts/Header';
 import { collageFrames, Cutout, firstNameOnly, Print } from './frames';
@@ -42,7 +42,7 @@ export const CollageCard = ({ design, data }: LayoutProps) => {
         />
         {data.headline ? (
           <p className="mt-2 pl-1 font-[family-name:var(--card-label)] text-[22px] font-medium leading-6 text-[color:var(--card-muted)]">
-            {data.headline}
+            <span className={CARD_TEXT_PLATE}>{data.headline}</span>
           </p>
         ) : null}
         <CardBio
@@ -55,7 +55,7 @@ export const CollageCard = ({ design, data }: LayoutProps) => {
         design={design}
         data={data}
         kinds={['links', 'moments']}
-        className="mt-7 !gap-2.5 [&>a:nth-child(even)]:rotate-[0.75deg] [&>a:nth-child(odd)]:rotate-[-0.75deg] [&>a]:[box-shadow:var(--card-button-ring,0_0_#0000),var(--card-button-shadow,0_3px_10px_-4px_rgba(0,0,0,0.3))]"
+        className={`mt-7 !gap-2.5 ${hairlineBlocks(design, data, ['links', 'moments']) ? '' : '[&>a:nth-child(even)]:rotate-[0.75deg] [&>a:nth-child(odd)]:rotate-[-0.75deg] [&>a]:[box-shadow:var(--card-button-ring,0_0_#0000),var(--card-button-shadow,0_3px_10px_-4px_rgba(0,0,0,0.3))]'}`}
       />
 
       <div className="mt-auto flex items-center gap-2.5 pt-6">

@@ -9,10 +9,11 @@ import {
   BUTTON_FILLS,
   BUTTON_SHADOWS,
   FONT_STACKS,
-  GRADIENT_DIRECTIONS,
   HEADER_DESIGNS,
   HEADER_LAYOUTS,
   HEADER_SOURCES,
+  GRADIENT_DIRECTIONS,
+  isStatement,
   PATTERN_STRENGTHS,
   PHOTO_DIMS,
   PHOTO_SOURCES,
@@ -46,6 +47,9 @@ import {
  *   background "default"|"none"|a BACKGROUNDS pattern; "default" keeps the preset's own art, "none" drops it too
  *              or "gradient"|"photo", drawn as `backdrop` says; not on poster, whose ground is already a photo.
  *              A plain colour is "none" with palette.ground.
+ *              A STATEMENT_PATTERNS one drops the preset art, is bold (whole) unless backdrop.strength tones it down, and is drawn over the whole card, in the
+ *              ground and a shade of it (statementShade); muted text takes the ink, and ink under AA on the shade gets
+ *              a ground plate behind each text block (textPlateVars), as do socials under 3:1.
  *   backdrop  a pattern: { strength "subtle"|"medium"|"bold" (default subtle) }; subtle keeps text at AA over it,
  *               medium and bold draw it stronger whatever that does to the text
  *             "gradient": { from, to "#rrggbb", direction "down"|"diagonal"|"across"|"glow" (default down) }
@@ -59,13 +63,10 @@ import {
  *             "wallpaper": { id a WALLPAPERS id, dim "light"|"medium"|"strong" (default medium) }
  *               A curated image from /cards/wallpapers, centre-cropped under a veil of its tone: black with white text
  *               on a dark one, white with near-black text on a light one. A dim under which the text would drop below
- *               4.5:1 is drawn as the next stronger one. Ground, ink and muted follow the tone; surfaces keep the
- *               palette, and an accent under 3:1 on the ground is drawn in the ink. An unknown id keeps the preset.
+ *               4.5:1 is drawn as the next stronger one. Ground, ink and muted follow the tone. A dark one takes the
+ *               photo backdrop's surface, surfaceInk and accent rule; a light one keeps the palette's surfaces, and
+ *               an accent under 3:1 on its ground is drawn in the ink. An unknown id keeps the preset.
  *             An unknown kind or an incomplete backdrop keeps the preset, as an older reader does for both.
- *   buttons   { fill "solid"|"glass"|"outline", corners "square"|"slight"|"rounded"|"pill",
- *               shadow "none"|"soft"|"strong"|"hard" }
- *             the look of boxed, button and label blocks (not bare or row, not socials); a missing part keeps
- *             that block's own look. solid is palette.surface with surfaceInk; glass and outline use ink
  *   header    { layout "classic"|"hero"|"banner" (default classic), source "photo"|"header"|"own" (default photo) }
  *             hero: the image large across the top, fading into the ground, with the name and bio on its faded end.
  *             banner: the image as a strip across the top, the first portrait overlapping its lower edge.
@@ -73,6 +74,10 @@ import {
  *             profile photo blurs it.
  *             Only links and board draw them (HEADER_DESIGNS); the other designs, a missing image and an unknown
  *             layout draw the classic header, as an older reader does.
+ *   buttons   { fill "solid"|"glass"|"outline", corners "square"|"slight"|"rounded"|"pill",
+ *               shadow "none"|"soft"|"strong"|"hard" }
+ *             the look of boxed, button and label blocks (not bare or row, not socials); a missing part keeps
+ *             that block's own look. solid is palette.surface with surfaceInk; glass and outline use ink
  *   ownPhoto  { fileId uuid, key "crd_pht0" }  the card's own photo: a file on the standard profile drive with the
  *             card's ACL (the public card's anonymous and unencrypted, a circle card's encrypted for its circle).
  *             Not a design field: it is the image an "own" source draws. Dropped when either part is not a string.
@@ -93,8 +98,8 @@ export type CardOverrides = {
     dim: string;
     id: string;
   }>;
-  buttons?: CardButtons;
   header?: { layout?: string; source?: string };
+  buttons?: CardButtons;
   ownPhoto?: { fileId?: string; key?: string };
 };
 
@@ -205,12 +210,17 @@ export const applyOverrides = (preset: CardDesign, overrides: unknown): CardDesi
 
   const background = oneOf(BACKGROUNDS, overrides.background);
   if (background) design.background = background;
-  if (background === 'none') design.ground = { ...preset.ground, art: undefined };
+  if (background === 'none' || isStatement(background))
+    design.ground = { ...preset.ground, art: undefined };
   const strength =
     background && background !== 'none' && isRecord(overrides.backdrop)
       ? oneOf(PATTERN_STRENGTHS, overrides.backdrop.strength)
       : undefined;
   if (strength) design.patternStrength = strength;
+  if (isStatement(background)) {
+    design.patternStrength = strength ?? 'bold';
+    design.palette = { ...design.palette, muted: design.palette.ink };
+  }
 
   const header = readHeader(preset, overrides.header);
   if (header) design.header = header;
@@ -236,8 +246,7 @@ export const applyOverrides = (preset: CardDesign, overrides: unknown): CardDesi
 const PHOTO_ACCENT = '#7FD4E8';
 const PHOTO_PALETTE = {
   ground: '#141414',
-  ink: '#FFFFFF',
-  muted: 'rgba(255,255,255,0.8)',
+  ...WALLPAPER_TEXT.dark,
   surface: 'rgba(255,255,255,0.14)',
   surfaceInk: '#FFFFFF',
 };
@@ -265,45 +274,36 @@ const readBackdrop = (kind: Backdrop['kind'] | undefined, raw: unknown): Backdro
   return undefined;
 };
 
-// The ground also colours the page's edges and what layouts mix into it, so it follows the backdrop
-const withBackdrop = (design: CardDesign, backdrop: Backdrop): CardDesign => {
-  const { palette } = design;
-  if (backdrop.kind === 'gradient') {
-    const ground = backdrop.direction === 'glow' ? backdrop.to : backdrop.from;
-    return {
-      ...design,
-      backdrop,
-      ground: { ...design.ground, art: undefined },
-      palette: { ...palette, ground },
-    };
-  }
-  if (backdrop.kind === 'wallpaper') {
-    const { wallpaper, dim } = backdrop;
-    const text = WALLPAPER_TEXT[wallpaper.tone];
-    const ground = toHex(veiled(wallpaper, dim, wallpaper.average));
-    return {
-      ...design,
-      backdrop,
-      ground: { ...design.ground, art: undefined },
-      palette: {
-        ...palette,
-        ...text,
-        ground,
-        accent: contrastOf(palette.accent, ground) >= 3 ? palette.accent : text.ink,
-      },
-    };
-  }
+const darkGlass = (palette: CardDesign['palette'], ground: string) => ({
+  ...palette,
+  ...PHOTO_PALETTE,
+  ground,
+  accent: contrastOf(palette.accent, ground) >= 3 ? palette.accent : PHOTO_ACCENT,
+});
+
+const backdropPalette = (palette: CardDesign['palette'], backdrop: Backdrop) => {
+  if (backdrop.kind === 'gradient')
+    return { ...palette, ground: backdrop.direction === 'glow' ? backdrop.to : backdrop.from };
+  if (backdrop.kind === 'photo') return darkGlass(palette, PHOTO_PALETTE.ground);
+  const { wallpaper, dim } = backdrop;
+  const ground = toHex(veiled(wallpaper, dim, wallpaper.average));
+  if (wallpaper.tone === 'dark') return darkGlass(palette, ground);
+  const text = WALLPAPER_TEXT.light;
   return {
-    ...design,
-    backdrop,
-    ground: { ...design.ground, art: undefined },
-    palette: {
-      ...palette,
-      ...PHOTO_PALETTE,
-      accent: contrastOf(palette.accent, PHOTO_PALETTE.ground) >= 3 ? palette.accent : PHOTO_ACCENT,
-    },
+    ...palette,
+    ...text,
+    ground,
+    accent: contrastOf(palette.accent, ground) >= 3 ? palette.accent : text.ink,
   };
 };
+
+// The ground also colours the page's edges and what layouts mix into it, so it follows the backdrop
+const withBackdrop = (design: CardDesign, backdrop: Backdrop): CardDesign => ({
+  ...design,
+  backdrop,
+  ground: { ...design.ground, art: undefined },
+  palette: backdropPalette(design.palette, backdrop),
+});
 
 const readHeader = (preset: CardDesign, raw: unknown): CardHeader | undefined => {
   if (!isRecord(raw) || !HEADER_DESIGNS.includes(preset.layout)) return undefined;

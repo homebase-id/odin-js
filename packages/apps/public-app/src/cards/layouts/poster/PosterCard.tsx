@@ -37,7 +37,7 @@ export const PosterCard = ({ design, data }: LayoutProps) => (
       <CardBlocks
         design={design}
         data={data}
-        className={`mt-5 ${hairlineBlocks(design) ? ROWS : ''}`}
+        className={`mt-5 ${hairlineBlocks(design, data) ? ROWS : ''}`}
       />
       <CardSocials
         variant={design.socials}

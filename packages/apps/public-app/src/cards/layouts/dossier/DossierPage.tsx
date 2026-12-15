@@ -2,7 +2,7 @@ import { useId, type FC } from 'react';
 import { Link } from 'react-router-dom';
 import { t } from '@homebase-id/common-app';
 import { Globe, ImageIcon, type IconProps } from '@homebase-id/common-app/icons';
-import { CARD_FOCUS, type LayoutProps } from '../../CardDesign';
+import { CARD_FOCUS, CARD_TEXT_PLATE, type LayoutProps } from '../../CardDesign';
 import { ownerName, type CardData, type CardPost } from '../../useCardData';
 import { displayUrl, isUsableLink } from '../../parts/Blocks';
 import { CardPortrait, portraitImage } from '../../parts/Portrait';
@@ -125,7 +125,7 @@ const Identity = ({ design, data }: LayoutProps) => {
       <LocationLine data={data} className="pt-4 !text-[13px] !tracking-[0.16em]" />
       {data.bio ? (
         <p className={`max-w-[380px] text-pretty pt-[22px] text-[14px] leading-[23px] ${muted}`}>
-          {data.bio}
+          <span className={CARD_TEXT_PLATE}>{data.bio}</span>
         </p>
       ) : null}
     </div>

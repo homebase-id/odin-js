@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest';
+import { CARD_PRESETS } from '../presets';
+import type { CardDesign, CardHeader } from '../CardDesign';
+import { bandGradient, bannerFill, dominantColours, plainBand } from './banner';
+
+const design = (source: CardHeader['source'], photo: boolean): CardDesign => ({
+  ...CARD_PRESETS.links,
+  ground: { ...CARD_PRESETS.links.ground, photo },
+  header: { layout: 'banner', source },
+});
+
+describe('banner fill', () => {
+  it('the cover is drawn as itself, behind a photo or not', () => {
+    expect(bannerFill(design('header', false))).toBe('image');
+    expect(bannerFill(design('header', true))).toBe('image');
+  });
+
+  it('the profile photo is its colours, or the theme colour over a photo backdrop', () => {
+    expect(bannerFill(design('photo', false))).toBe('colours');
+    expect(bannerFill(design('photo', true))).toBe('plain');
+  });
+});
+
+describe('plain band', () => {
+  const palette = CARD_PRESETS.links.palette;
+  it('takes the accent when it stands apart from the ground at 3:1', () => {
+    expect(
+      plainBand({
+        ...design('photo', true),
+        palette: { ...palette, ground: '#FFFFFF', accent: '#1A4FD6' },
+      })
+    ).toBe('#1A4FD6');
+  });
+
+  it('takes the ground when the accent is too close to it', () => {
+    expect(
+      plainBand({
+        ...design('photo', true),
+        palette: { ...palette, ground: '#FFFFFF', accent: '#F2F2F2' },
+      })
+    ).toBe('#FFFFFF');
+  });
+});
+
+const pixels = (...runs: [number, [number, number, number, number]][]) =>
+  new Uint8ClampedArray(runs.flatMap(([count, rgba]) => Array(count).fill(rgba).flat()));
+
+describe('dominant colours', () => {
+  it('most common first, transparent pixels skipped', () => {
+    expect(
+      dominantColours(
+        pixels([5, [200, 30, 30, 255]], [9, [20, 40, 200, 255]], [50, [0, 255, 0, 0]])
+      )
+    ).toEqual(['rgb(20,40,200)', 'rgb(200,30,30)']);
+  });
+
+  it('near shades of one colour count once, at most three', () => {
+    expect(
+      dominantColours(
+        pixels(
+          [9, [200, 30, 30, 255]],
+          [8, [230, 30, 30, 255]],
+          [7, [20, 40, 200, 255]],
+          [6, [20, 200, 40, 255]],
+          [5, [250, 250, 250, 255]]
+        )
+      )
+    ).toEqual(['rgb(200,30,30)', 'rgb(20,40,200)', 'rgb(20,200,40)']);
+  });
+
+  it('one colour is a flat band, more a gradient', () => {
+    expect(bandGradient([])).toBeUndefined();
+    expect(bandGradient(['rgb(1,2,3)'])).toBe('rgb(1,2,3)');
+    expect(bandGradient(['rgb(1,2,3)', 'rgb(4,5,6)'])).toBe(
+      'linear-gradient(120deg, rgb(1,2,3), rgb(4,5,6))'
+    );
+  });
+});

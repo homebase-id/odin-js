@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { CardDesign } from '../CardDesign';
 import type { CardData } from '../useCardData';
 import { CardImg } from './CardImg';
+import { bandGradient, bannerFill, colourSource, dominantColours, plainBand } from './banner';
 
 const BIO_MAX = 160;
 
@@ -66,22 +67,60 @@ export const CardHero = ({
   </div>
 );
 
-// A profile photo would only repeat the portrait over it, so it is drawn as a soft wash of its colours
+const SAMPLE = 24;
+
+const useBandColours = (src: string | undefined) => {
+  const [read, setRead] = useState<{ src: string; colours: string[] }>();
+  useEffect(() => {
+    if (!src) return;
+    const img = new Image();
+    img.onload = () => {
+      const context = document
+        .createElement('canvas')
+        .getContext('2d', { willReadFrequently: true });
+      if (!context) return;
+      context.canvas.width = context.canvas.height = SAMPLE;
+      context.drawImage(img, 0, 0, SAMPLE, SAMPLE);
+      setRead({ src, colours: dominantColours(context.getImageData(0, 0, SAMPLE, SAMPLE).data) });
+    };
+    img.onerror = () => setRead({ src, colours: [] });
+    img.src = src;
+    return () => {
+      img.onload = img.onerror = null;
+    };
+  }, [src]);
+  return read && read.src === src ? read.colours : undefined;
+};
+
 export const CardBanner = ({
+  design,
   image,
-  blur,
   className,
 }: {
+  design: CardDesign;
   image: NonNullable<CardData['photo']>;
-  blur: boolean;
   className?: string;
-}) => (
-  <div aria-hidden className={`relative isolate overflow-hidden ${className ?? ''}`}>
-    <CardImg
-      image={image}
-      alt=""
-      className={`absolute inset-0 h-full w-full ${blur ? 'scale-150 blur-2xl saturate-150' : ''}`}
-    />
-    <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/15 to-transparent" />
-  </div>
-);
+}) => {
+  const fill = bannerFill(design);
+  const source = fill === 'colours' ? colourSource(image) : undefined;
+  const colours = useBandColours(source);
+  return (
+    <div
+      aria-hidden
+      data-card-pending={source && !colours ? '' : undefined}
+      className={`relative isolate overflow-hidden ${className ?? ''}`}
+      style={
+        fill === 'image'
+          ? undefined
+          : { background: bandGradient(colours ?? []) ?? plainBand(design) }
+      }
+    >
+      {fill === 'image' ? (
+        <>
+          <CardImg image={image} alt="" className="absolute inset-0 h-full w-full" />
+          <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/15 to-transparent" />
+        </>
+      ) : null}
+    </div>
+  );
+};
