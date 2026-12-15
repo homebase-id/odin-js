@@ -577,6 +577,8 @@ export const LinksIdentity = ({
   const image = portrait ? portraitImage(portrait, data) : undefined;
   const cover = headerImage(design, data);
   const layout = cover ? design.header?.layout : undefined;
+  const hero = layout === 'hero';
+  const muted = hero ? '' : 'text-[color:var(--card-muted)]';
   const align = split
     ? 'items-center text-center lg:items-start lg:text-start'
     : 'items-center text-center';
@@ -587,30 +589,23 @@ export const LinksIdentity = ({
         data={data}
         inline
         className={`max-w-full text-balance font-semibold leading-tight ${
-          layout === 'hero'
-            ? `line-clamp-3 ${nameStep(ownerName(data), sizes.heroName)}`
-            : sizes.name
+          hero ? `line-clamp-3 ${nameStep(ownerName(data), sizes.heroName)}` : sizes.name
         }`}
       />
       {data.headline ? (
         <p
           dir="auto"
-          className={`mt-2 line-clamp-3 max-w-full text-[14px] leading-5 [overflow-wrap:anywhere] ${
-            layout === 'hero' ? '' : 'text-[color:var(--card-muted)]'
-          }`}
+          className={`mt-2 line-clamp-3 max-w-full text-[14px] leading-5 [overflow-wrap:anywhere] ${muted}`}
         >
           {data.headline}
         </p>
       ) : null}
-      <CardBio
-        data={data}
-        className={`mt-2 text-[14px] leading-5 ${layout === 'hero' ? '' : 'text-[color:var(--card-muted)]'}`}
-      />
+      <CardBio data={data} className={`mt-2 text-[14px] leading-5 ${muted}`} />
       {ownerName(data) !== data.odinId ? (
         <p
           dir="ltr"
           className={`mt-1 max-w-full ${sizes.host} ${
-            layout === 'hero' ? 'opacity-80' : 'text-[color:var(--card-muted)]'
+            hero ? 'opacity-80' : 'text-[color:var(--card-muted)]'
           }`}
         >
           <BreakAtDots text={data.odinId} />
@@ -623,7 +618,7 @@ export const LinksIdentity = ({
       />
     </>
   );
-  if (cover && layout === 'hero')
+  if (cover && hero)
     return (
       <CardHero
         image={cover}

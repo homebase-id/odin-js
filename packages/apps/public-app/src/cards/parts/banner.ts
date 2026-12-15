@@ -5,10 +5,8 @@ import type { CardPhoto } from '../useCardData';
 // shows the photo; plain: the theme colour, as a photo behind the card already fills the page
 export type BannerFill = 'image' | 'colours' | 'plain';
 
-export const photoBehind = (design: CardDesign) => design.ground.photo;
-
 export const bannerFill = (design: CardDesign): BannerFill =>
-  design.header?.source === 'header' ? 'image' : photoBehind(design) ? 'plain' : 'colours';
+  design.header?.source === 'header' ? 'image' : design.ground.photo ? 'plain' : 'colours';
 
 type Rgb = [number, number, number];
 
