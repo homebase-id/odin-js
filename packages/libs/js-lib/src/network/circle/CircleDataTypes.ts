@@ -177,15 +177,16 @@ export interface CircleDefinition {
   slug?: string;
 
   /**
-   * True when the app tree declares this circle, so every version upgrade re-applies its owner,
-   * grant rule and designation -- an edit to any of the three is undone without warning. Derived
-   * server-side from the build's app catalogue, so it is read-only: sending it back changes
-   * nothing.
+   * True when the platform declares this circle for one of its apps. Derived server-side from
+   * the build's app catalogue, so it is read-only: sending it back changes nothing.
    *
    * Not the same as `appId`. An app's runtime circle -- one per feed channel, say -- is
-   * app-owned but not declared anywhere, and stays exactly as the owner leaves it.
+   * app-owned but not declared anywhere.
    */
   isTreeDeclared?: boolean;
+
+  /** Whether the owner console may delete it (not what an app may); server-derived, read-only. */
+  ownerMayDelete?: boolean;
 
   /**
    * IMPORTANT: round-trip these when updating a circle. This same type is the update body, and

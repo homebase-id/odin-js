@@ -1,7 +1,7 @@
 import { portraitZoom, type LayoutProps } from '../../CardDesign';
 import { CardGround } from '../../parts/Ground';
 import { CardName } from '../../parts/Type';
-import { CardBlocks } from '../../parts/Blocks';
+import { CardBlocks, hairlineBlocks } from '../../parts/Blocks';
 import { CardSocials } from '../../parts/Socials';
 import { PosterCaption } from './PosterCaption';
 import { CardBio } from '../../parts/Header';
@@ -34,7 +34,11 @@ export const PosterCard = ({ design, data }: LayoutProps) => (
       />
       <PosterCaption data={data} size="card" className="pt-3" />
       <CardBio data={data} className="pt-2 text-[15px] leading-5 text-[color:var(--card-muted)]" />
-      <CardBlocks design={design} data={data} className={`mt-5 ${ROWS}`} />
+      <CardBlocks
+        design={design}
+        data={data}
+        className={`mt-5 ${hairlineBlocks(design, data) ? ROWS : ''}`}
+      />
       <CardSocials
         variant={design.socials}
         data={data}

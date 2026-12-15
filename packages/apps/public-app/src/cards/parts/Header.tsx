@@ -83,12 +83,13 @@ const useBandColours = (src: string | undefined) => {
       context.drawImage(img, 0, 0, SAMPLE, SAMPLE);
       setRead({ src, colours: dominantColours(context.getImageData(0, 0, SAMPLE, SAMPLE).data) });
     };
+    img.onerror = () => setRead({ src, colours: [] });
     img.src = src;
     return () => {
-      img.onload = null;
+      img.onload = img.onerror = null;
     };
   }, [src]);
-  return read && read.src === src ? read.colours : [];
+  return read && read.src === src ? read.colours : undefined;
 };
 
 export const CardBanner = ({
@@ -103,13 +104,17 @@ export const CardBanner = ({
   className?: string;
 }) => {
   const fill = bannerFill(design, data);
-  const colours = useBandColours(fill === 'colours' ? colourSource(image) : undefined);
+  const source = fill === 'colours' ? colourSource(image) : undefined;
+  const colours = useBandColours(source);
   return (
     <div
       aria-hidden
+      data-card-pending={source && !colours ? '' : undefined}
       className={`relative isolate overflow-hidden ${className ?? ''}`}
       style={
-        fill === 'image' ? undefined : { background: bandGradient(colours) ?? plainBand(design) }
+        fill === 'image'
+          ? undefined
+          : { background: bandGradient(colours ?? []) ?? plainBand(design) }
       }
     >
       {fill === 'image' ? (

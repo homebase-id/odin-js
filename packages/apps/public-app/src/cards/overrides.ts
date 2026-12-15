@@ -5,6 +5,9 @@ import {
   BACKDROP_KINDS,
   BACKGROUNDS,
   BLOCK_KINDS,
+  BUTTON_CORNERS,
+  BUTTON_FILLS,
+  BUTTON_SHADOWS,
   FONT_STACKS,
   HEADER_DESIGNS,
   HEADER_LAYOUTS,
@@ -20,6 +23,7 @@ import {
   type Backdrop,
   type BackgroundId,
   type BlockKind,
+  type CardButtons,
   type CardDesign,
   type CardHeader,
   type FontId,
@@ -35,8 +39,9 @@ import {
  *   type      { display, text, label } each a FONT_STACKS key; displayCase "none"|"upper"|"italic-2nd-line"
  *   portraits [{ size "small"|"medium"|"large" (default medium), source "photo"|"header", shape "circle"|"square"|"rounded"|"ellipse", ring 0..12,
  *               shadow "soft"|"hard", tilt -15..15, tape bool, mono bool }]  (max 2; replaces the preset's list)
- *   blocks    [{ kind "links"|"moments"|"posts", presentation "bare"|"boxed"|"row"|"button" }]
- *             existing kinds only, first mention wins; listed order is the order, unlisted kinds are hidden
+ *   blocks    [{ kind "links"|"moments"|"posts", presentation "bare"|"boxed"|"row"|"button"|"label" }]
+ *             existing kinds only, first mention wins; listed order is the order, unlisted kinds are hidden;
+ *             "label" is a full-width button with only its centred label
  *   socials   "glyphs"|"bar"|"wordmark"|"handles"
  *   background "default"|"none"|a BACKGROUNDS pattern; "default" keeps the preset's own art, "none" drops it too
  *              or "gradient"|"photo", drawn as `backdrop` says; not on poster, whose ground is already a photo.
@@ -53,8 +58,9 @@ import {
  *             "wallpaper": { id a WALLPAPERS id, dim "light"|"medium"|"strong" (default medium) }
  *               A curated image from /cards/wallpapers, centre-cropped under a veil of its tone: black with white text
  *               on a dark one, white with near-black text on a light one. A dim under which the text would drop below
- *               4.5:1 is drawn as the next stronger one. Ground, ink and muted follow the tone; surfaces keep the
- *               palette, and an accent under 3:1 on the ground is drawn in the ink. An unknown id keeps the preset.
+ *               4.5:1 is drawn as the next stronger one. Ground, ink and muted follow the tone. A dark one takes the
+ *               photo backdrop's surface, surfaceInk and accent rule; a light one keeps the palette's surfaces, and
+ *               an accent under 3:1 on its ground is drawn in the ink. An unknown id keeps the preset.
  *             An unknown kind or an incomplete backdrop keeps the preset, as an older reader does for both.
  *   header    { layout "classic"|"hero"|"banner" (default classic), source "photo"|"header" (default photo) }
  *             hero: the image large across the top, fading into the ground, with the name and bio on its faded end.
@@ -62,6 +68,10 @@ import {
  *             source picks the profile photo or the site's header image; a banner of the profile photo blurs it.
  *             Only links and board draw them (HEADER_DESIGNS); the other designs, a missing image and an unknown
  *             layout draw the classic header, as an older reader does.
+ *   buttons   { fill "solid"|"glass"|"outline", corners "square"|"slight"|"rounded"|"pill",
+ *               shadow "none"|"soft"|"strong"|"hard" }
+ *             the look of boxed, button and label blocks (not bare or row, not socials); a missing part keeps
+ *             that block's own look. solid is palette.surface with surfaceInk; glass and outline use ink
  */
 export type CardOverrides = {
   palette?: Partial<CardDesign['palette']>;
@@ -80,6 +90,7 @@ export type CardOverrides = {
     id: string;
   }>;
   header?: { layout?: string; source?: string };
+  buttons?: CardButtons;
 };
 
 const DISPLAY_CASES = ['none', 'upper', 'italic-2nd-line'] as const;
@@ -199,6 +210,16 @@ export const applyOverrides = (preset: CardDesign, overrides: unknown): CardDesi
   const header = readHeader(preset, overrides.header);
   if (header) design.header = header;
 
+  if (isRecord(overrides.buttons)) {
+    const b = overrides.buttons;
+    const buttons = defined({
+      fill: oneOf(BUTTON_FILLS, b.fill),
+      corners: oneOf(BUTTON_CORNERS, b.corners),
+      shadow: oneOf(BUTTON_SHADOWS, b.shadow),
+    });
+    if (Object.keys(buttons).length) design.buttons = buttons;
+  }
+
   const backdrop =
     preset.layout === 'poster'
       ? undefined
@@ -210,8 +231,7 @@ export const applyOverrides = (preset: CardDesign, overrides: unknown): CardDesi
 const PHOTO_ACCENT = '#7FD4E8';
 const PHOTO_PALETTE = {
   ground: '#141414',
-  ink: '#FFFFFF',
-  muted: 'rgba(255,255,255,0.8)',
+  ...WALLPAPER_TEXT.dark,
   surface: 'rgba(255,255,255,0.14)',
   surfaceInk: '#FFFFFF',
 };
@@ -239,45 +259,36 @@ const readBackdrop = (kind: Backdrop['kind'] | undefined, raw: unknown): Backdro
   return undefined;
 };
 
-// The ground also colours the page's edges and what layouts mix into it, so it follows the backdrop
-const withBackdrop = (design: CardDesign, backdrop: Backdrop): CardDesign => {
-  const { palette } = design;
-  if (backdrop.kind === 'gradient') {
-    const ground = backdrop.direction === 'glow' ? backdrop.to : backdrop.from;
-    return {
-      ...design,
-      backdrop,
-      ground: { ...design.ground, art: undefined },
-      palette: { ...palette, ground },
-    };
-  }
-  if (backdrop.kind === 'wallpaper') {
-    const { wallpaper, dim } = backdrop;
-    const text = WALLPAPER_TEXT[wallpaper.tone];
-    const ground = toHex(veiled(wallpaper, dim, wallpaper.average));
-    return {
-      ...design,
-      backdrop,
-      ground: { ...design.ground, art: undefined },
-      palette: {
-        ...palette,
-        ...text,
-        ground,
-        accent: contrastOf(palette.accent, ground) >= 3 ? palette.accent : text.ink,
-      },
-    };
-  }
+const darkGlass = (palette: CardDesign['palette'], ground: string) => ({
+  ...palette,
+  ...PHOTO_PALETTE,
+  ground,
+  accent: contrastOf(palette.accent, ground) >= 3 ? palette.accent : PHOTO_ACCENT,
+});
+
+const backdropPalette = (palette: CardDesign['palette'], backdrop: Backdrop) => {
+  if (backdrop.kind === 'gradient')
+    return { ...palette, ground: backdrop.direction === 'glow' ? backdrop.to : backdrop.from };
+  if (backdrop.kind === 'photo') return darkGlass(palette, PHOTO_PALETTE.ground);
+  const { wallpaper, dim } = backdrop;
+  const ground = toHex(veiled(wallpaper, dim, wallpaper.average));
+  if (wallpaper.tone === 'dark') return darkGlass(palette, ground);
+  const text = WALLPAPER_TEXT.light;
   return {
-    ...design,
-    backdrop,
-    ground: { ...design.ground, art: undefined },
-    palette: {
-      ...palette,
-      ...PHOTO_PALETTE,
-      accent: contrastOf(palette.accent, PHOTO_PALETTE.ground) >= 3 ? palette.accent : PHOTO_ACCENT,
-    },
+    ...palette,
+    ...text,
+    ground,
+    accent: contrastOf(palette.accent, ground) >= 3 ? palette.accent : text.ink,
   };
 };
+
+// The ground also colours the page's edges and what layouts mix into it, so it follows the backdrop
+const withBackdrop = (design: CardDesign, backdrop: Backdrop): CardDesign => ({
+  ...design,
+  backdrop,
+  ground: { ...design.ground, art: undefined },
+  palette: backdropPalette(design.palette, backdrop),
+});
 
 const readHeader = (preset: CardDesign, raw: unknown): CardHeader | undefined => {
   if (!isRecord(raw) || !HEADER_DESIGNS.includes(preset.layout)) return undefined;

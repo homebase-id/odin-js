@@ -235,18 +235,63 @@ describe('wallpaper', () => {
     );
   });
 
-  it('keeps the surfaces and an accent that reads, and drops the preset art', () => {
-    const design = applyOverrides(CARD_PRESETS.board, {
-      ...wallpapers[1],
-      palette: { surface: '#FFFFFF', surfaceInk: '#111111', accent: '#1B1F24' },
-    });
-    expect(design.palette).toMatchObject({ surface: '#FFFFFF', surfaceInk: '#111111' });
-    expect(design.palette.accent).toBe('#FFFFFF');
-    expect(design.ground.art).toBeUndefined();
+  const darkWallpapers = WALLPAPERS.filter((w) => w.tone === 'dark');
+  const onWallpaper = (layout: 'links' | 'collage', id: string) =>
+    applyOverrides(CARD_PRESETS[layout], { background: 'wallpaper', backdrop: { id } });
+
+  it('a dark one takes the photo glass, so muted reads on a surface', () => {
+    const photo = applyOverrides(CARD_PRESETS.links, photos[1]).palette;
+    for (const layout of ['links', 'collage'] as const)
+      for (const w of darkWallpapers) {
+        const { palette, ground } = onWallpaper(layout, w.id);
+        expect(palette, w.id).toMatchObject({
+          surface: photo.surface,
+          surfaceInk: photo.surfaceInk,
+        });
+        expect(ground.art).toBeUndefined();
+        const under = flatten(palette.surface, flatten(palette.ground, [0, 0, 0]));
+        expect(contrast(flatten(palette.muted, under), under), w.id).toBeGreaterThanOrEqual(4);
+      }
+  });
+
+  it('a dark one never draws the accent in the surface colour; a dull accent gives way to the photo one', () => {
+    for (const layout of ['links', 'collage'] as const)
+      for (const w of darkWallpapers) {
+        const { palette } = onWallpaper(layout, w.id);
+        expect(palette.accent, w.id).not.toBe(palette.surface);
+        expect(contrastOf(palette.accent, palette.ground), w.id).toBeGreaterThanOrEqual(3);
+      }
+    expect(onWallpaper('collage', 'pool').palette.accent).toBe('#7FD4E8');
     expect(
       applyOverrides(CARD_PRESETS.links, { ...wallpapers[1], palette: { accent: '#F2B84B' } })
         .palette.accent
     ).toBe('#F2B84B');
+  });
+
+  it('a light one keeps the palette surfaces and falls back to the ink', () => {
+    expect(onWallpaper('links', 'paper').palette).toEqual({
+      ground: '#EFEFEC',
+      ink: '#141414',
+      muted: 'rgba(20,20,20,0.8)',
+      accent: '#1A66D6',
+      surface: '#FFFFFF',
+      surfaceInk: '#1B1F24',
+    });
+    expect(onWallpaper('collage', 'sage').palette).toEqual({
+      ground: '#ECF0E7',
+      ink: '#141414',
+      muted: 'rgba(20,20,20,0.8)',
+      accent: '#B4553A',
+      surface: '#FFFFFF',
+      surfaceInk: '#3A2E22',
+    });
+    expect(
+      applyOverrides(CARD_PRESETS.links, {
+        background: 'wallpaper',
+        backdrop: { id: 'paper' },
+        palette: { accent: '#F4F4F4' },
+      }).palette.accent
+    ).toBe('#141414');
   });
 
   it('an unknown or missing id keeps the preset', () => {

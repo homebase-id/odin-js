@@ -1,10 +1,13 @@
-import type { CardDesign } from '../CardDesign';
+import type { CardDesign, PATTERN_STRENGTHS } from '../CardDesign';
 import type { Wallpaper } from '../wallpapers';
-import { contrast, contrastOf, flatten, parseColour, type Rgb } from '../colour';
+import { contrast, contrastOf, flatten, mix, parseColour, type Rgb } from '../colour';
 
 const MAX_OPACITY = 0.06;
 // Subtle keeps text at AA over the pattern; medium and bold trade some of that for line art the owner asked for
-export const STRENGTH: Record<string, number | undefined> = { medium: 0.16, bold: 0.4 };
+const STRENGTH: Partial<Record<(typeof PATTERN_STRENGTHS)[number], number>> = {
+  medium: 0.16,
+  bold: 0.4,
+};
 const AA = 4.5;
 
 // Strongest pattern opacity under which ink and muted text keep AA over it (when they pass AA bare).
@@ -15,7 +18,7 @@ const patternOpacity = ({ palette }: CardDesign) => {
     (t) => contrast(flatten(t, ground), ground) >= AA
   );
   const passes = (op: number) => {
-    const under = ground.map((g, i) => g * (1 - op) + accent[i] * op) as Rgb;
+    const under = mix(ground, accent, op);
     return text.every((t) => contrast(flatten(t, under), under) >= AA);
   };
   let op = MAX_OPACITY;
@@ -28,9 +31,7 @@ export const opacityOf = (design: CardDesign) =>
 
 export const DIM = { light: 0.25, medium: 0.45, strong: 0.65 };
 
-const mix = (a: Rgb, b: Rgb, t: number) => a.map((v, i) => v * (1 - t) + b[i] * t) as Rgb;
-
-type Dim = keyof typeof DIM;
+export type Dim = keyof typeof DIM;
 const DIMS = Object.keys(DIM) as Dim[];
 // A dark wallpaper is dimmed with black under white text, a light one washed with white under near-black text
 export const VEIL: Record<Wallpaper['tone'], Rgb> = { dark: [0, 0, 0], light: [255, 255, 255] };
@@ -42,17 +43,19 @@ export const WALLPAPER_TEXT = {
 export const veiled = (wallpaper: Wallpaper, dim: Dim, colour: string): Rgb =>
   mix(flatten(colour, [0, 0, 0]), VEIL[wallpaper.tone], DIM[dim]);
 
-// The dims under which ink and muted keep AA on the wallpaper's worst block
+// Ink and muted keep AA on the wallpaper's worst block
+const readsAt = (wallpaper: Wallpaper, dim: Dim) => {
+  const under = veiled(wallpaper, dim, wallpaper.extreme);
+  const { ink, muted } = WALLPAPER_TEXT[wallpaper.tone];
+  return [ink, muted].every((text) => contrast(flatten(text, under), under) >= AA);
+};
+
 export const readableDims = (wallpaper: Wallpaper): Dim[] =>
-  DIMS.filter((dim) => {
-    const under = veiled(wallpaper, dim, wallpaper.extreme);
-    const { ink, muted } = WALLPAPER_TEXT[wallpaper.tone];
-    return [ink, muted].every((text) => contrast(flatten(text, under), under) >= AA);
-  });
+  DIMS.filter((dim) => readsAt(wallpaper, dim));
 
 // A dim too light to read is drawn as the next one that does; strong reads on every wallpaper
 export const shownDim = (wallpaper: Wallpaper, dim: Dim): Dim =>
-  readableDims(wallpaper).find((d) => DIMS.indexOf(d) >= DIMS.indexOf(dim)) ?? 'strong';
+  DIMS.slice(DIMS.indexOf(dim)).find((d) => readsAt(wallpaper, d)) ?? 'strong';
 const SOCIALS_PLATE = 0.14;
 
 // What socials can sit on: the ground and its pattern, both gradient stops, the dimmed photo, black to white,

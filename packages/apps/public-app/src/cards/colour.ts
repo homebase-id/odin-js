@@ -12,12 +12,16 @@ export const parseColour = (c: string): [number, number, number, number] => {
   return [+r, +g, +b, +a];
 };
 
+export const isDark = ([r, g, b]: Rgb) => 0.2126 * r + 0.7152 * g + 0.0722 * b < 110;
+
+export const mix = (a: Rgb, b: Rgb, t: number) => a.map((v, i) => v * (1 - t) + b[i] * t) as Rgb;
+
 export const toHex = (c: Rgb) =>
   '#' + c.map((v) => Math.round(v).toString(16).padStart(2, '0').toUpperCase()).join('');
 
 export const flatten = (c: string, base: Rgb): Rgb => {
   const [r, g, b, a] = parseColour(c);
-  return [r, g, b].map((v, i) => v * a + base[i] * (1 - a)) as Rgb;
+  return mix(base, [r, g, b], a);
 };
 
 const luminance = (c: Rgb) => {

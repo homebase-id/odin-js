@@ -4,6 +4,7 @@ import { Chevron, ExternalLink, ImageIcon, type IconProps } from '@homebase-id/c
 import { t } from '@homebase-id/common-app';
 import { CARD_FOCUS, type CardDesign, type LayoutProps, type Portrait } from '../../CardDesign';
 import { ownerName, type CardData, type CardLink } from '../../useCardData';
+import { flatten, isDark, parseColour, type Rgb } from '../../colour';
 import { LOADED_POSTS, POSTS_HREF } from '../../parts/posts';
 import { CardBlock, displayUrl, hasBlockContent } from '../../parts/Blocks';
 import { CardPortrait, portraitImage } from '../../parts/Portrait';
@@ -182,22 +183,27 @@ const RADII: Record<Portrait['shape'], { tile: string; well: string; hero: strin
   square: { tile: '6px', well: '4px', hero: '8px' },
 };
 
-const isDark = (hex: string) => {
-  const value = parseInt(hex.replace('#', ''), 16);
-  if (Number.isNaN(value)) return false;
-  const [r, g, b] = [(value >> 16) & 255, (value >> 8) & 255, value & 255];
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 110;
-};
-
 // eslint-disable-next-line react-refresh/only-export-components
 export const linksVars = (design: CardDesign) => {
   const radii = RADII[design.portraits[0]?.shape ?? 'circle'];
+  // A photo backdrop's surface is translucent; text on the accent needs it solid
+  const surface = flatten(
+    design.palette.surface,
+    parseColour(design.palette.ground).slice(0, 3) as Rgb
+  );
   return {
     '--links-tile-radius': radii.tile,
     '--links-well-radius': radii.well,
     '--links-hero-radius': radii.hero,
-    // A black mark drawn for a light browser tab turns white on a dark surface
-    '--links-dark-mark': isDark(design.palette.surface) ? 'invert(1)' : 'none',
+    // A black mark drawn for a light browser tab turns white on a dark tile; glass and outline tiles show the ground
+    '--links-dark-mark': isDark(
+      design.buttons?.fill === 'glass' || design.buttons?.fill === 'outline'
+        ? (parseColour(design.palette.ground).slice(0, 3) as Rgb)
+        : surface
+    )
+      ? 'invert(1)'
+      : 'none',
+    '--links-surface-solid': `rgb(${surface.join(',')})`,
   } as CSSProperties;
 };
 
@@ -319,7 +325,7 @@ const external = { target: '_blank', rel: 'noopener noreferrer' } as const;
 
 const TILE_SHADOW =
   'shadow-[0_1px_2px_rgba(0,0,0,0.05),0_0_0_1px_color-mix(in_srgb,var(--card-surface-ink)_8%,transparent)]';
-const TILE = `group flex min-h-[64px] min-w-0 items-center gap-3.5 rounded-[var(--links-tile-radius)] bg-[var(--card-surface)] px-3.5 py-3 text-start text-[color:var(--card-surface-ink)] ${TILE_SHADOW} transition-colors duration-150 hover:bg-[color:color-mix(in_srgb,var(--card-accent)_7%,var(--card-surface))] active:bg-[color:color-mix(in_srgb,var(--card-accent)_12%,var(--card-surface))] ${CARD_FOCUS}`;
+const TILE = `group flex min-h-[64px] min-w-0 items-center gap-3.5 rounded-[var(--card-button-radius,var(--links-tile-radius))] bg-[var(--card-button-bg,var(--card-surface))] px-3.5 py-3 text-start text-[color:var(--card-button-ink,var(--card-surface-ink))] [backdrop-filter:var(--card-button-blur,none)] [box-shadow:var(--card-button-ring,0_0_#0000),var(--card-button-shadow,0_1px_2px_rgba(0,0,0,0.05),0_0_0_1px_color-mix(in_srgb,var(--card-surface-ink)_8%,transparent))] transition-colors duration-150 hover:bg-[var(--card-button-hover,color-mix(in_srgb,var(--card-accent)_7%,var(--card-surface)))] active:bg-[var(--card-button-hover,color-mix(in_srgb,var(--card-accent)_12%,var(--card-surface)))] ${CARD_FOCUS}`;
 
 // dir: a title in a right-to-left script turns the whole tile, favicon to its start
 const FeaturedTile = ({ link }: { link: CardLink }) => (
@@ -327,11 +333,11 @@ const FeaturedTile = ({ link }: { link: CardLink }) => (
     href={link.target}
     {...external}
     dir="auto"
-    className={`group flex min-w-0 items-center gap-4 rounded-[var(--links-hero-radius)] bg-[color:color-mix(in_srgb,var(--card-accent)_9%,var(--card-surface))] px-4 py-5 text-start text-[color:var(--card-surface-ink)] shadow-[0_0_0_1px_color-mix(in_srgb,var(--card-accent)_22%,transparent)] transition-[background-color,box-shadow] duration-150 hover:bg-[color:color-mix(in_srgb,var(--card-accent)_14%,var(--card-surface))] hover:shadow-[0_8px_22px_-12px_color-mix(in_srgb,var(--card-accent)_55%,transparent),0_0_0_1px_color-mix(in_srgb,var(--card-accent)_35%,transparent)] ${CARD_FOCUS}`}
+    className={`group flex min-w-0 items-center gap-4 rounded-[var(--card-button-radius,var(--links-hero-radius))] bg-[var(--card-button-bg,color-mix(in_srgb,var(--card-accent)_9%,var(--card-surface)))] px-4 py-5 text-start text-[color:var(--card-button-ink,var(--card-surface-ink))] transition-[background-color,box-shadow] duration-150 [backdrop-filter:var(--card-button-blur,none)] [box-shadow:var(--card-button-ring,0_0_#0000),var(--card-button-shadow,0_0_0_1px_color-mix(in_srgb,var(--card-accent)_22%,transparent))] hover:bg-[var(--card-button-hover,color-mix(in_srgb,var(--card-accent)_14%,var(--card-surface)))] hover:[box-shadow:var(--card-button-ring,0_0_#0000),var(--card-button-shadow,0_8px_22px_-12px_color-mix(in_srgb,var(--card-accent)_55%,transparent),0_0_0_1px_color-mix(in_srgb,var(--card-accent)_35%,transparent))] ${CARD_FOCUS}`}
   >
     <Favicon link={link} large />
     <LinkText link={link} featured />
-    <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-[var(--links-well-radius)] bg-[color:var(--card-accent)] text-[color:var(--card-surface)] transition-transform duration-150 group-hover:scale-105">
+    <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-[var(--links-well-radius)] bg-[color:var(--card-accent)] text-[color:var(--links-surface-solid)] transition-transform duration-150 group-hover:scale-105">
       <ExternalLink aria-hidden className="h-[18px] w-[18px]" />
     </span>
   </a>
@@ -577,6 +583,8 @@ export const LinksIdentity = ({
   const image = portrait ? portraitImage(portrait, data) : undefined;
   const cover = headerImage(design, data);
   const layout = cover ? design.header?.layout : undefined;
+  const hero = layout === 'hero';
+  const muted = hero ? '' : 'text-[color:var(--card-muted)]';
   const align = split
     ? 'items-center text-center lg:items-start lg:text-start'
     : 'items-center text-center';
@@ -587,30 +595,23 @@ export const LinksIdentity = ({
         data={data}
         inline
         className={`max-w-full text-balance font-semibold leading-tight ${
-          layout === 'hero'
-            ? `line-clamp-3 ${nameStep(ownerName(data), sizes.heroName)}`
-            : sizes.name
+          hero ? `line-clamp-3 ${nameStep(ownerName(data), sizes.heroName)}` : sizes.name
         }`}
       />
       {data.headline ? (
         <p
           dir="auto"
-          className={`mt-2 line-clamp-3 max-w-full text-[14px] leading-5 [overflow-wrap:anywhere] ${
-            layout === 'hero' ? '' : 'text-[color:var(--card-muted)]'
-          }`}
+          className={`mt-2 line-clamp-3 max-w-full text-[14px] leading-5 [overflow-wrap:anywhere] ${muted}`}
         >
           {data.headline}
         </p>
       ) : null}
-      <CardBio
-        data={data}
-        className={`mt-2 text-[14px] leading-5 ${layout === 'hero' ? '' : 'text-[color:var(--card-muted)]'}`}
-      />
+      <CardBio data={data} className={`mt-2 text-[14px] leading-5 ${muted}`} />
       {ownerName(data) !== data.odinId ? (
         <p
           dir="ltr"
           className={`mt-1 max-w-full ${sizes.host} ${
-            layout === 'hero' ? 'opacity-80' : 'text-[color:var(--card-muted)]'
+            hero ? 'opacity-80' : 'text-[color:var(--card-muted)]'
           }`}
         >
           <BreakAtDots text={data.odinId} />
@@ -623,7 +624,7 @@ export const LinksIdentity = ({
       />
     </>
   );
-  if (cover && layout === 'hero')
+  if (cover && hero)
     return (
       <CardHero
         image={cover}
