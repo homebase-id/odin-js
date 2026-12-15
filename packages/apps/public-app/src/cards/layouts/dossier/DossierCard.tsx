@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { t } from '@homebase-id/common-app';
 import type { BlockKind, LayoutProps } from '../../CardDesign';
-import { CardBlocks, hasBlockContent } from '../../parts/Blocks';
+import { CardBlocks, hairlineBlocks, hasBlockContent } from '../../parts/Blocks';
 import { CardPortrait, portraitImage } from '../../parts/Portrait';
 import { CardSocials } from '../../parts/Socials';
 import { CardName } from '../../parts/Type';
@@ -51,7 +51,7 @@ export const DossierCard = ({ design, data }: LayoutProps) => {
             data={data}
             kinds={['moments', 'links']}
             label={t('Elsewhere')}
-            className="!gap-0 [&_a]:border-t-0 [&_a]:py-[9px]"
+            className={hairlineBlocks(design) ? '!gap-0 [&_a]:border-t-0 [&_a]:py-[9px]' : ''}
           />
         </section>
       ) : null}

@@ -25,7 +25,7 @@ const SIZES = {
     nameGap: 'mt-5',
     host: 'mt-1.5 text-[15px]',
     // rows grow to the reference's 58px / 14px radius; the primitive draws 52px / 12px
-    blocks: 'mt-7 !gap-3.5 [&>a]:min-h-[58px] [&>a]:rounded-[14px]',
+    blocks: 'mt-7 !gap-3.5 [&>a]:min-h-[58px] [&>a]:rounded-[var(--card-button-radius,14px)]',
     socials: 'mt-[26px]',
   },
 } as const;

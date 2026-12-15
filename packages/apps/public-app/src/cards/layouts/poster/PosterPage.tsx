@@ -8,7 +8,7 @@ import {
   type PortraitSize,
 } from '../../CardDesign';
 import type { CardData, CardPost } from '../../useCardData';
-import { CardBlocks, isUsableLink } from '../../parts/Blocks';
+import { CardBlocks, hairlineBlocks, isUsableLink } from '../../parts/Blocks';
 import { CardName } from '../../parts/Type';
 import { CardSocials } from '../../parts/Socials';
 import { POSTS_HREF, postDate } from '../../parts/posts';
@@ -127,7 +127,11 @@ const Hero = ({ design, data, grow }: LayoutProps & { grow: boolean }) => (
         className="pt-3.5 text-[length:clamp(76px,10vw,118px)] font-light leading-[0.93] tracking-[-0.03em]"
       />
       <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4 pt-[22px]">
-        <CardBlocks design={design} data={data} className={ROW} />
+        <CardBlocks
+          design={design}
+          data={data}
+          className={hairlineBlocks(design) ? ROW : '!flex-row flex-wrap [&>a]:min-w-[180px]'}
+        />
         <CardSocials variant={design.socials} data={data} className={`ml-auto ${GLYPHS}`} />
       </div>
     </div>
