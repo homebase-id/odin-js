@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { CardData } from './useCardData';
-import { socialsVars, textPlateVars } from './parts/backdrop';
+import { outlineNeedsPlate, socialsVars, textPlateVars } from './parts/backdrop';
 
 export type FontId =
   | 'montserrat'
@@ -137,7 +137,7 @@ const SOLID = {
   '--card-button-ring': '0 0 #0000',
 };
 // Glass and outline sit on the ground, so they take its ink; outline is see-through, so the backdrop shows
-// (a pattern here is at most AA for ink, so none hurts the label)
+// (a pattern gets a plate when it would hurt the label: outlineNeedsPlate)
 const OUTLINE = {
   '--card-button-bg': 'transparent',
   '--card-button-ink': 'var(--card-ink)',
@@ -164,8 +164,16 @@ const glass = (ground: string) => {
     '--card-button-edge': 'var(--card-ink)',
   };
 };
-const fillVars = (fill: NonNullable<CardButtons['fill']>, ground: string) =>
-  fill === 'glass' ? glass(ground) : fill === 'outline' ? OUTLINE : SOLID;
+const outline = (plate: boolean) =>
+  plate
+    ? { ...OUTLINE, '--card-button-bg': 'color-mix(in srgb, var(--card-ground) 78%, transparent)' }
+    : OUTLINE;
+const fillVars = (fill: NonNullable<CardButtons['fill']>, design: CardDesign) =>
+  fill === 'glass'
+    ? glass(design.palette.ground)
+    : fill === 'outline'
+      ? outline(outlineNeedsPlate(design))
+      : SOLID;
 
 const CORNER_RADII: Record<NonNullable<CardButtons['corners']>, string> = {
   square: '0px',
@@ -182,16 +190,19 @@ const SHADOWS: Record<NonNullable<CardButtons['shadow']>, string> = {
 };
 
 // Only the chosen parts are set: every button falls back to its own look for the rest
-const buttonVars = (buttons: CardButtons = {}, ground: string) => ({
-  ...(buttons.fill ? fillVars(buttons.fill, ground) : {}),
-  ...(buttons.corners ? { '--card-button-radius': CORNER_RADII[buttons.corners] } : {}),
-  ...(buttons.shadow ? { '--card-button-shadow': SHADOWS[buttons.shadow] } : {}),
-});
+const buttonVars = (design: CardDesign) => {
+  const buttons: CardButtons = design.buttons ?? {};
+  return {
+    ...(buttons.fill ? fillVars(buttons.fill, design) : {}),
+    ...(buttons.corners ? { '--card-button-radius': CORNER_RADII[buttons.corners] } : {}),
+    ...(buttons.shadow ? { '--card-button-shadow': SHADOWS[buttons.shadow] } : {}),
+  };
+};
 
 export const cardVars = (design: CardDesign) => {
   const { palette, type } = design;
   return {
-    ...buttonVars(design.buttons, palette.ground),
+    ...buttonVars(design),
     ...socialsVars(design),
     ...textPlateVars(design),
     '--card-ground': palette.ground,
