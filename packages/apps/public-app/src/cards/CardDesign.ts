@@ -179,16 +179,12 @@ const glass = (ground: string) => {
     '--card-button-edge': 'var(--card-ink)',
   };
 };
-const outline = (plate: boolean) =>
-  plate
-    ? { ...OUTLINE, '--card-button-bg': 'color-mix(in srgb, var(--card-ground) 78%, transparent)' }
-    : OUTLINE;
-const fillVars = (fill: NonNullable<CardButtons['fill']>, design: CardDesign) =>
-  fill === 'glass'
-    ? glass(design.palette.ground)
-    : fill === 'outline'
-      ? outline(outlineNeedsPlate(design))
-      : SOLID;
+const OUTLINE_PLATE = 'color-mix(in srgb, var(--card-ground) 78%, transparent)';
+const fillVars = (fill: NonNullable<CardButtons['fill']>, design: CardDesign) => {
+  if (fill === 'glass') return glass(design.palette.ground);
+  if (fill === 'solid') return SOLID;
+  return outlineNeedsPlate(design) ? { ...OUTLINE, '--card-button-bg': OUTLINE_PLATE } : OUTLINE;
+};
 
 const CORNER_RADII: Record<NonNullable<CardButtons['corners']>, string> = {
   square: '0px',
@@ -206,11 +202,11 @@ const SHADOWS: Record<NonNullable<CardButtons['shadow']>, string> = {
 
 // Only the chosen parts are set: every button falls back to its own look for the rest
 const buttonVars = (design: CardDesign) => {
-  const buttons: CardButtons = design.buttons ?? {};
+  const { fill, corners, shadow } = design.buttons ?? {};
   return {
-    ...(buttons.fill ? fillVars(buttons.fill, design) : {}),
-    ...(buttons.corners ? { '--card-button-radius': CORNER_RADII[buttons.corners] } : {}),
-    ...(buttons.shadow ? { '--card-button-shadow': SHADOWS[buttons.shadow] } : {}),
+    ...(fill ? fillVars(fill, design) : {}),
+    ...(corners ? { '--card-button-radius': CORNER_RADII[corners] } : {}),
+    ...(shadow ? { '--card-button-shadow': SHADOWS[shadow] } : {}),
   };
 };
 
