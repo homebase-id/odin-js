@@ -252,4 +252,40 @@ describe('buttons', () => {
     expect(bg('#F1F3F6')).toBe('rgba(255,255,255,0.55)');
     expect(bg('#14120F')).toBe('color-mix(in srgb, var(--card-ground) 60%, rgba(255,255,255,0.3))');
   });
+
+  it('keeps outline see-through, and gives it a translucent plate only under a bold pattern', () => {
+    const bg = (overrides: object) =>
+      (
+        cardVars(applyOverrides(board, { buttons: { fill: 'outline' }, ...overrides })) as Record<
+          string,
+          string
+        >
+      )['--card-button-bg'];
+    const plate = 'color-mix(in srgb, var(--card-ground) 78%, transparent)';
+    expect(bg({})).toBe('transparent');
+    expect(bg({ background: 'circles', backdrop: { strength: 'subtle' } })).toBe('transparent');
+    expect(bg({ background: 'circles', backdrop: { strength: 'bold' } })).toBe(plate);
+    expect(bg({ background: 'photo', backdrop: { source: 'photo' } })).toBe('transparent');
+    expect(bg({ background: 'gradient' })).toBe('transparent');
+    // grey ink is 6.1:1 on black, but 4.2:1 once a medium white pattern lifts the ground
+    const grey = { palette: { ground: '#000000', ink: '#8A8A8A', accent: '#FFFFFF' } };
+    expect(bg({ ...grey, background: 'dots', backdrop: { strength: 'medium' } })).toBe(plate);
+    expect(bg({ ...grey, background: 'dots', backdrop: { strength: 'subtle' } })).toBe(
+      'transparent'
+    ); // muted in the button's subtitle counts too, when it reads on the bare ground
+    const greyMuted = {
+      palette: { ground: '#000000', ink: '#FFFFFF', muted: '#8A8A8A', accent: '#FFFFFF' },
+    };
+    expect(bg({ ...greyMuted, background: 'dots', backdrop: { strength: 'medium' } })).toBe(plate);
+    const hover = (
+      cardVars(
+        applyOverrides(board, {
+          buttons: { fill: 'outline' },
+          background: 'circles',
+          backdrop: { strength: 'bold' },
+        })
+      ) as Record<string, string>
+    )['--card-button-hover'];
+    expect(hover).toContain('78%');
+  });
 });
