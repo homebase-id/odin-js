@@ -1,4 +1,5 @@
 import { isStatement, type CardDesign, type PATTERN_STRENGTHS } from '../CardDesign';
+import type { Wallpaper } from '../wallpapers';
 import { contrast, contrastOf, flatten, mix, parseColour, type Rgb } from '../colour';
 
 const MAX_OPACITY = 0.06;
@@ -73,9 +74,35 @@ export const textPlateVars = (design: CardDesign): Record<string, string> =>
 
 export const DIM = { light: 0.25, medium: 0.45, strong: 0.65 };
 
+export type Dim = keyof typeof DIM;
+const DIMS = Object.keys(DIM) as Dim[];
+// A dark wallpaper is dimmed with black under white text, a light one washed with white under near-black text
+export const VEIL: Record<Wallpaper['tone'], Rgb> = { dark: [0, 0, 0], light: [255, 255, 255] };
+export const WALLPAPER_TEXT = {
+  dark: { ink: '#FFFFFF', muted: 'rgba(255,255,255,0.8)' },
+  light: { ink: '#141414', muted: 'rgba(20,20,20,0.8)' },
+};
+
+export const veiled = (wallpaper: Wallpaper, dim: Dim, colour: string): Rgb =>
+  mix(flatten(colour, [0, 0, 0]), VEIL[wallpaper.tone], DIM[dim]);
+
+// Ink and muted keep AA on the wallpaper's worst block
+const readsAt = (wallpaper: Wallpaper, dim: Dim) => {
+  const under = veiled(wallpaper, dim, wallpaper.extreme);
+  const { ink, muted } = WALLPAPER_TEXT[wallpaper.tone];
+  return [ink, muted].every((text) => contrast(flatten(text, under), under) >= AA);
+};
+
+export const readableDims = (wallpaper: Wallpaper): Dim[] =>
+  DIMS.filter((dim) => readsAt(wallpaper, dim));
+
+// A dim too light to read is drawn as the next one that does; strong reads on every wallpaper
+export const shownDim = (wallpaper: Wallpaper, dim: Dim): Dim =>
+  DIMS.slice(DIMS.indexOf(dim)).find((d) => readsAt(wallpaper, d)) ?? 'strong';
 const SOCIALS_PLATE = 0.14;
 
-// What socials can sit on: the ground and its pattern, both gradient stops, or the dimmed photo, black to white
+// What socials can sit on: the ground and its pattern, both gradient stops, the dimmed photo, black to white,
+// or the veiled wallpaper, from its veil to its worst block
 const behind = (design: CardDesign): Rgb[] => {
   const ground = parseColour(design.palette.ground).slice(0, 3) as Rgb;
   const { backdrop } = design;
@@ -87,6 +114,10 @@ const behind = (design: CardDesign): Rgb[] => {
       [0, 0, 0],
       [lit, lit, lit],
     ];
+  }
+  if (backdrop?.kind === 'wallpaper') {
+    const { wallpaper, dim } = backdrop;
+    return [veiled(wallpaper, dim, wallpaper.extreme), VEIL[wallpaper.tone]];
   }
   if (!design.background || design.background === 'none') return [ground];
   return [ground, drawnPattern(design)];
