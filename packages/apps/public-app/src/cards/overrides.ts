@@ -9,6 +9,9 @@ import {
   BUTTON_FILLS,
   BUTTON_SHADOWS,
   FONT_STACKS,
+  HEADER_DESIGNS,
+  HEADER_LAYOUTS,
+  HEADER_SOURCES,
   GRADIENT_DIRECTIONS,
   PATTERN_STRENGTHS,
   PHOTO_DIMS,
@@ -22,6 +25,7 @@ import {
   type BlockKind,
   type CardButtons,
   type CardDesign,
+  type CardHeader,
   type FontId,
   type Portrait,
   type Presentation,
@@ -58,6 +62,12 @@ import {
  *               photo backdrop's surface, surfaceInk and accent rule; a light one keeps the palette's surfaces, and
  *               an accent under 3:1 on its ground is drawn in the ink. An unknown id keeps the preset.
  *             An unknown kind or an incomplete backdrop keeps the preset, as an older reader does for both.
+ *   header    { layout "classic"|"hero"|"banner" (default classic), source "photo"|"header" (default photo) }
+ *             hero: the image large across the top, fading into the ground, with the name and bio on its faded end.
+ *             banner: the image as a strip across the top, the first portrait overlapping its lower edge.
+ *             source picks the profile photo or the site's header image; a banner of the profile photo blurs it.
+ *             Only links and board draw them (HEADER_DESIGNS); the other designs, a missing image and an unknown
+ *             layout draw the classic header, as an older reader does.
  *   buttons   { fill "solid"|"glass"|"outline", corners "square"|"slight"|"rounded"|"pill",
  *               shadow "none"|"soft"|"strong"|"hard" }
  *             the look of boxed, button and label blocks (not bare or row, not socials); a missing part keeps
@@ -79,6 +89,7 @@ export type CardOverrides = {
     dim: string;
     id: string;
   }>;
+  header?: { layout?: string; source?: string };
   buttons?: CardButtons;
 };
 
@@ -196,6 +207,9 @@ export const applyOverrides = (preset: CardDesign, overrides: unknown): CardDesi
       : undefined;
   if (strength) design.patternStrength = strength;
 
+  const header = readHeader(preset, overrides.header);
+  if (header) design.header = header;
+
   if (isRecord(overrides.buttons)) {
     const b = overrides.buttons;
     const buttons = defined({
@@ -275,3 +289,10 @@ const withBackdrop = (design: CardDesign, backdrop: Backdrop): CardDesign => ({
   ground: { ...design.ground, art: undefined },
   palette: backdropPalette(design.palette, backdrop),
 });
+
+const readHeader = (preset: CardDesign, raw: unknown): CardHeader | undefined => {
+  if (!isRecord(raw) || !HEADER_DESIGNS.includes(preset.layout)) return undefined;
+  const layout = oneOf(HEADER_LAYOUTS, raw.layout);
+  if (!layout || layout === 'classic') return undefined;
+  return { layout, source: oneOf(HEADER_SOURCES, raw.source) ?? 'photo' };
+};

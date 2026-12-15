@@ -10,6 +10,7 @@ import { CardSocials } from '../../parts/Socials';
 import { POSTS_HREF, postDate } from '../../parts/posts';
 import { CardSignIn } from '../../parts/SignIn';
 import { CardImg } from '../../parts/CardImg';
+import { CardBio } from '../../parts/Header';
 import { collageFrames, Cutout, firstNameOnly, Print, Tape } from './frames';
 
 // Collage | name | contact column; a column drops out when it has nothing to show.
@@ -190,6 +191,10 @@ export const CollagePage = ({ design, data }: LayoutProps) => {
                   {data.headline}
                 </p>
               ) : null}
+              <CardBio
+                data={data}
+                className="max-w-[28rem] pl-2.5 pt-4 text-[16px] leading-6 text-[color:var(--card-muted)]"
+              />
               <div className="pl-3 pt-[22px]">
                 <CardSocials
                   variant={wordmark ? 'glyphs' : design.socials}
