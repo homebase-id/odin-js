@@ -11,7 +11,7 @@ export const LinksCard = ({ design, data }: LayoutProps) => {
       style={linksVars(design)}
       className="relative flex min-h-[inherit] flex-col gap-6 overflow-hidden px-5 pb-10 pt-12"
     >
-      <LinksIdentity design={design} data={data} size="card" />
+      <LinksIdentity design={design} data={data} size="card" bleed="-mx-5 -mt-12" />
       <LinksList design={design} data={data} skipMoments={postsInstead} emptyNote={!postsInstead} />
       {postsInstead ? (
         <LinksPosts data={data} heading={t('Feed')} limit={3} className="mt-2" />

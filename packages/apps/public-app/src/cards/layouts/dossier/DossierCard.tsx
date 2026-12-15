@@ -6,6 +6,7 @@ import { CardPortrait, portraitImage } from '../../parts/Portrait';
 import { CardSocials } from '../../parts/Socials';
 import { CardName } from '../../parts/Type';
 import { ownerName } from '../../useCardData';
+import { CardBio } from '../../parts/Header';
 import { hairline, LocationLine, SectionLabel } from './DossierParts';
 
 // Reference: the fourth card in Anatomy.dc.html (262px wide), scaled ~1.3x for a 390px phone
@@ -40,6 +41,7 @@ export const DossierCard = ({ design, data }: LayoutProps) => {
           <LocationLine data={data} className="pt-2 !tracking-[0.14em]" />
         </div>
       </header>
+      <CardBio data={data} className="pt-4 leading-5 text-[color:var(--card-muted)]" />
 
       {showElsewhere ? (
         <section aria-labelledby={elsewhereId} className="pt-7">

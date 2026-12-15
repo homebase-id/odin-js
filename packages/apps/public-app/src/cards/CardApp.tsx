@@ -66,6 +66,10 @@ const whenPainted = async (element: HTMLElement, onError: (error: unknown) => vo
     ),
     500
   );
+  // a banner reads its colours from the photo after it mounts
+  const deadline = performance.now() + 500;
+  while (element.querySelector('[data-card-pending]') && performance.now() < deadline)
+    await nextFrame();
   await nextFrame();
 };
 
