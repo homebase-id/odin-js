@@ -338,6 +338,9 @@ export const applyFields = (
   if (!isRecord(overrides) || !isRecord(overrides.fields)) return data;
   const hidden = new Set(guids(overrides.fields.hidden));
   const order = guids(overrides.fields.order);
+  const sections = Array.isArray(overrides.fields.hiddenSections)
+    ? overrides.fields.hiddenSections
+    : [];
   const shown = (id?: string) => !id || !hidden.has(guid(id));
   const rank = (id?: string) => {
     const index = id ? order.indexOf(guid(id)) : -1;
@@ -355,6 +358,6 @@ export const applyFields = (
     bio: shown(ids.bio) ? data.bio : undefined,
     links: arrange(data.links),
     socials: arrange(data.socials),
-    posts: guids(overrides.fields.hiddenSections).includes('posts') ? [] : data.posts,
+    posts: sections.includes('posts') ? [] : data.posts,
   };
 };
