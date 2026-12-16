@@ -323,8 +323,13 @@ const darkGlass = (palette: CardDesign['palette'], ground: string) => ({
 });
 
 const backdropPalette = (palette: CardDesign['palette'], backdrop: Backdrop) => {
-  if (backdrop.kind === 'gradient')
-    return { ...palette, ground: backdrop.direction === 'glow' ? backdrop.to : backdrop.from };
+  if (backdrop.kind === 'gradient') {
+    const stops = backdrop.stops ?? [backdrop.from, backdrop.to];
+    return {
+      ...palette,
+      ground: backdrop.direction === 'glow' ? stops[stops.length - 1] : stops[0],
+    };
+  }
   if (backdrop.kind === 'photo') return darkGlass(palette, PHOTO_PALETTE.ground);
   const { wallpaper, dim } = backdrop;
   const ground = toHex(veiled(wallpaper, dim, wallpaper.average));

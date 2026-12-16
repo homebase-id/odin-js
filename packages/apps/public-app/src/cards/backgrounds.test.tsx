@@ -245,6 +245,16 @@ describe('gradient mesh', () => {
     }
   });
 
+  it('grounds the page in the first stop drawn (glow: the last), whatever from and to say', () => {
+    const ground = (direction: string) =>
+      applyOverrides(
+        CARD_PRESETS.links,
+        mesh({ direction, from: '#000000', to: '#FFFFFF', stops: STOPS })
+      ).palette.ground;
+    expect(ground('down')).toBe(STOPS[0]);
+    expect(ground('glow')).toBe(STOPS[3]);
+  });
+
   it('keeps socials at 3:1 on every stop, not only the first and last', () => {
     const overrides = (stops?: string[]) => ({
       palette: { accent: '#FFFFFF', ink: '#111111' },
