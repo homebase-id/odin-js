@@ -2,22 +2,13 @@ import { useId } from 'react';
 import { Link } from 'react-router-dom';
 import { t } from '@homebase-id/common-app';
 import type { CardData, CardPost } from '../../useCardData';
-import { POSTS_HREF, postDate } from '../../parts/posts';
+import { formatPostDate, POSTS_HREF, postDate } from '../../parts/posts';
 import { CardImg } from '../../parts/CardImg';
 import { CARD_FOCUS as FOCUS } from '../../CardDesign';
 
 const GRID_SIZE = 6;
 // useCardData keeps the first 12 posts, so a shorter list is the full count
 const LOADED_CAP = 12;
-
-const THIS_YEAR = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
-const OTHER_YEAR = new Intl.DateTimeFormat(undefined, {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-});
-const formatDate = (date: Date) =>
-  (date.getFullYear() === new Date().getFullYear() ? THIS_YEAR : OTHER_YEAR).format(date);
 
 const BoardPostCard = ({ post }: { post: CardPost }) => {
   const { image, minutes } = post;
@@ -36,7 +27,7 @@ const BoardPostCard = ({ post }: { post: CardPost }) => {
       </div>
       <div className="px-[15px] pb-4 pt-[13px]">
         <p className="text-[13px] font-medium text-[color:color-mix(in_srgb,var(--card-surface-ink)_70%,var(--card-surface))]">
-          {hasDate ? <time dateTime={date.toISOString()}>{formatDate(date)}</time> : null}
+          {hasDate ? <time dateTime={date.toISOString()}>{formatPostDate(date)}</time> : null}
           {hasDate && minutes ? ' · ' : null}
           {minutes ? t('{0} min', Math.ceil(minutes)) : null}
         </p>

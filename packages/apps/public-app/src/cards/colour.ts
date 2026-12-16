@@ -39,3 +39,19 @@ export const contrast = (a: Rgb, b: Rgb) => {
 
 export const contrastOf = (a: string, b: string) =>
   contrast(flatten(a, [0, 0, 0]), flatten(b, [0, 0, 0]));
+
+const strongest = (colours: string[], against: string) =>
+  colours.reduce((best, c) => (contrastOf(c, against) > contrastOf(best, against) ? c : best));
+// Text on the accent: the ground or the ink when one keeps AA on it, else black or white
+export const onAccent = ({
+  accent,
+  ground,
+  ink,
+}: {
+  accent: string;
+  ground: string;
+  ink: string;
+}) => {
+  const themed = strongest([ground, ink], accent);
+  return contrastOf(themed, accent) >= 4.5 ? themed : strongest(['#FFFFFF', '#000000'], accent);
+};

@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react';
 import type { CardData } from './useCardData';
 import { outlineNeedsPlate, socialsVars, textPlateVars } from './parts/backdrop';
 import type { Wallpaper } from './wallpapers';
-import { contrastOf, isDark, mix, parseColour, toHex, type Rgb } from './colour';
+import { contrastOf, isDark, mix, onAccent, parseColour, toHex, type Rgb } from './colour';
 
 export type FontId =
   | 'montserrat'
@@ -25,7 +25,7 @@ export const FONT_STACKS: Record<FontId, string> = {
   'space-mono': "'Space Mono', 'Reem Kufi', ui-monospace, 'SF Mono', Menlo, monospace",
 };
 
-export type LayoutId = 'poster' | 'board' | 'collage' | 'dossier' | 'links';
+export type LayoutId = 'poster' | 'board' | 'collage' | 'dossier' | 'links' | 'bento';
 export const BLOCK_KINDS = ['links', 'moments', 'posts'] as const;
 export const PRESENTATIONS = ['bare', 'boxed', 'row', 'button', 'label'] as const;
 export const BUTTON_FILLS = ['solid', 'glass', 'outline'] as const;
@@ -97,6 +97,8 @@ export const HEADER_LAYOUTS = ['classic', 'hero', 'banner'] as const;
 export const HEADER_SOURCES = ['photo', 'header', 'own'] as const;
 // The designs whose header can be a hero or a banner; the others draw their own header whatever is set
 export const HEADER_DESIGNS: readonly LayoutId[] = ['links', 'board'];
+// The designs built round a banner of their own: the header's source picks its image, its layout is theirs
+export const BANNER_DESIGNS: readonly LayoutId[] = ['bento'];
 export type CardHeader = {
   layout: Exclude<(typeof HEADER_LAYOUTS)[number], 'classic'>;
   source: (typeof HEADER_SOURCES)[number];
@@ -258,6 +260,7 @@ export const cardVars = (design: CardDesign) => {
     '--card-accent': palette.accent,
     '--card-surface': palette.surface,
     '--card-surface-ink': palette.surfaceInk,
+    '--card-on-accent': onAccent(palette),
     '--card-display': FONT_STACKS[type.display],
     '--card-text': FONT_STACKS[type.text],
     '--card-label': FONT_STACKS[type.label],

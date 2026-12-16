@@ -85,7 +85,7 @@ const fixtures = Object.entries(raws).map(([path, raw]) => {
   };
 });
 
-const DESIGNS = ['poster', 'board', 'collage', 'dossier', 'links'];
+const DESIGNS = ['poster', 'board', 'collage', 'dossier', 'links', 'bento'];
 
 describe('chat-kmp matrix fixtures', () => {
   it('cover every design x audience x overrides combination', () => {
@@ -382,7 +382,8 @@ describe('link presentation on every design', () => {
     }
   });
 
-  it.each(DESIGNS)('%s: each presentation draws the links differently', (layout) => {
+  const styled = DESIGNS.filter((id) => specs.specs[id].options.includes('BLOCK_STYLE'));
+  it.each(styled)('%s: each presentation draws the links differently', (layout) => {
     for (const wide of layout === 'dossier' ? [false] : [false, true]) {
       const outputs = PRESENTATIONS.map((p) => draw(layout as keyof typeof CARD_PRESETS, p, wide));
       for (const out of outputs) expect(out).toContain('Shire Weekly');

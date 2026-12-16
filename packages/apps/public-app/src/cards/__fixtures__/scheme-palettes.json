@@ -371,5 +371,29 @@
                 "#B02A47"
             ]
         }
+    },
+    "bento": {
+        "fern": {
+            "ground": "#ECEEE8",
+            "ink": "#1D211C",
+            "muted": "#5A5F57",
+            "accents": [
+                "#2F6B4F",
+                "#1F5F8F",
+                "#8A4B14",
+                "#7A2F5F"
+            ]
+        },
+        "amber": {
+            "ground": "#111317",
+            "ink": "#ECEDEF",
+            "muted": "#9EA2A8",
+            "accents": [
+                "#E8B04B",
+                "#7FD4C1",
+                "#F26B5B",
+                "#9BB4FF"
+            ]
+        }
     }
 }

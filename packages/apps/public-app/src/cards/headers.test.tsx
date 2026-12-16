@@ -6,7 +6,7 @@ import { CARD_PRESETS } from './presets';
 import { HomebaseCard } from './HomebaseCard';
 import { CardPage } from './CardPage';
 import { toCardData, type AppData } from './toCardData';
-import { HEADER_DESIGNS, HEADER_LAYOUTS, type LayoutId } from './CardDesign';
+import { BANNER_DESIGNS, HEADER_DESIGNS, HEADER_LAYOUTS, type LayoutId } from './CardDesign';
 import headersRaw from './__fixtures__/headers.json?raw';
 
 /*
@@ -153,7 +153,8 @@ describe('older and newer values', () => {
   });
 
   it('designs with their own header ignore it', () => {
-    for (const layout of LAYOUTS.filter((l) => !HEADER_DESIGNS.includes(l)))
+    const own = LAYOUTS.filter((l) => !HEADER_DESIGNS.includes(l) && !BANNER_DESIGNS.includes(l));
+    for (const layout of own)
       for (const sample of fixture.samples)
         expect(applyOverrides(CARD_PRESETS[layout], sample)).toEqual(CARD_PRESETS[layout]);
   });
@@ -190,4 +191,37 @@ describe("the card's own photo", () => {
     expect(imgs(html, OWN)).toBe(1);
     expect(draw(layout, overrides)).toBe(draw(layout, {}));
   });
+});
+
+describe('designs with a banner of their own', () => {
+  it.each(BANNER_DESIGNS)('%s: the source picks the banner, the layout is ignored', (layout) => {
+    expect(CARD_PRESETS[layout].header).toEqual({ layout: 'banner', source: 'header' });
+    for (const sample of fixture.samples)
+      expect(applyOverrides(CARD_PRESETS[layout], sample).header).toEqual({
+        layout: 'banner',
+        source: sample.header.source,
+      });
+    expect(applyOverrides(CARD_PRESETS[layout], { header: { source: 'own' } }).header).toEqual({
+      layout: 'banner',
+      source: 'own',
+    });
+    expect(applyOverrides(CARD_PRESETS[layout], { header: { layout: 'hero' } })).toEqual(
+      CARD_PRESETS[layout]
+    );
+  });
+
+  it.each(BANNER_DESIGNS)(
+    '%s: the header image by default, as links and board draw a banner',
+    (layout) => {
+      for (const wide of [false, true]) {
+        expect(imgs(draw(layout, {}, wide), HEADER)).toBe(1);
+        const photo = draw(layout, { header: { source: 'photo' } }, wide);
+        expect(imgs(photo, HEADER)).toBe(0);
+        expect(photo).toContain('data-card-pending');
+        expect(draw(layout, {}, wide, card({ header: undefined }))).not.toContain(
+          'aria-hidden="true" class="relative isolate'
+        );
+      }
+    }
+  );
 });
