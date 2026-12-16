@@ -5,7 +5,7 @@ import { ownerName, type CardData, type CardPhoto } from '../../useCardData';
 import { CardItemText } from '../../parts/Blocks';
 import { NumberedLink, numberedEntries, type NumberedEntry } from '../../parts/numbered';
 import { CardPortrait, CornerPortrait, portraitImage } from '../../parts/Portrait';
-import { BreakAtDots, CardName } from '../../parts/Type';
+import { BreakAtDots, CardName, shownName } from '../../parts/Type';
 import { CardBanner, CardBio, headerImage } from '../../parts/Header';
 import { CardSocials, SocialTiles } from '../../parts/Socials';
 import { CardImg } from '../../parts/CardImg';
@@ -211,7 +211,7 @@ export const CoverSpread = ({ design, data, size }: LayoutProps & { size: keyof 
       <p
         className={`${LABEL} border-y ${RULE} border-t-2 border-t-[color:var(--card-ink)] ${s.mast}`}
       >
-        {ownerName(data) !== data.odinId ? (
+        {shownName(data) !== data.odinId ? (
           <span className={CARD_TEXT_PLATE}>
             <BreakAtDots text={data.odinId} />
           </span>

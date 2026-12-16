@@ -1,5 +1,6 @@
 import { Fragment, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { CARD_TEXT_PLATE, type LayoutProps } from '../CardDesign';
+import type { CardData } from '../useCardData';
 
 // A hostname wraps after a dot, never inside a label
 export const BreakAtDots = ({ text }: { text: string }) => (
@@ -33,6 +34,11 @@ const fitWidestWord = (element: HTMLElement) => {
     element.style.fontSize = `${size}px`;
   }
 };
+
+// What CardName prints: the surname only beside a first name
+// eslint-disable-next-line react-refresh/only-export-components
+export const shownName = ({ firstName, surName, displayName, odinId }: CardData) =>
+  firstName ? [firstName, surName].filter(Boolean).join(' ') : displayName || odinId;
 
 export const CardName = ({
   design,

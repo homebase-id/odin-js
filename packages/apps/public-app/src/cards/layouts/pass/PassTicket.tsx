@@ -1,11 +1,11 @@
 import { Link } from 'react-router-dom';
 import { t } from '@homebase-id/common-app';
 import type { CSSProperties } from 'react';
-import { CARD_FOCUS, ON_SURFACE, type LayoutProps } from '../../CardDesign';
+import { CARD_FOCUS, type LayoutProps } from '../../CardDesign';
 import { ownerName, type CardData } from '../../useCardData';
 import { CardItemText } from '../../parts/Blocks';
 import { CornerPortrait, portraitImage } from '../../parts/Portrait';
-import { BreakAtDots, CardName } from '../../parts/Type';
+import { BreakAtDots, CardName, shownName } from '../../parts/Type';
 import { CardBanner, CardBio, headerImage, nameStep } from '../../parts/Header';
 import { CardSocials, socialHandles, SocialTiles } from '../../parts/Socials';
 import { CardArrow } from '../../parts/Arrow';
@@ -17,6 +17,9 @@ const LABEL =
   'mb-1 block font-[family-name:var(--card-label)] text-[10px] uppercase tracking-[0.16em] text-[color:color-mix(in_srgb,var(--card-surface-ink)_68%,var(--card-surface))]';
 const DASH =
   'border-dashed border-[color:color-mix(in_srgb,var(--card-surface-ink)_24%,transparent)]';
+// Points the ground roles the shared parts read at the ticket's surface
+const ON_SURFACE =
+  '[--card-ink:var(--card-surface-ink)] [--card-muted:color-mix(in_srgb,var(--card-surface-ink)_72%,var(--card-surface))] [--card-socials:var(--card-surface-ink)] [--card-socials-plate:var(--card-surface-ink)] [--card-socials-backing:transparent] [--card-text-plate:transparent] [--card-text-pad:0px]';
 const PRESS = 'transition-colors duration-150 motion-reduce:transition-none';
 const SOFT = 'text-[color:color-mix(in_srgb,var(--card-surface-ink)_68%,var(--card-surface))]';
 // Half-circle bites out of the ticket's edge at the tear line, so the backdrop shows through
@@ -26,7 +29,8 @@ const side = (x: string) =>
   `${bite(`${x} 0`)} top / 100% 51% no-repeat, ${bite(`${x} 100%`)} bottom / 100% 51% no-repeat`;
 const CARD_MAIN = `${bite('0 100%')} left / 51% 100% no-repeat, ${bite('100% 100%')} right / 51% 100% no-repeat`;
 const CARD_STUB = `${bite('0 0')} left / 51% 100% no-repeat, ${bite('100% 0')} right / 51% 100% no-repeat`;
-const MASK = '[mask:var(--tear)] rtl:[mask:var(--tear-rtl)]';
+const MASK =
+  '[-webkit-mask:var(--tear)] [mask:var(--tear)] rtl:[-webkit-mask:var(--tear-rtl)] rtl:[mask:var(--tear-rtl)]';
 const masks = (ltr: string, rtl: string) => ({ '--tear': ltr, '--tear-rtl': rtl }) as CSSProperties;
 
 const SIZES = {
@@ -71,17 +75,18 @@ const SIZES = {
 } as const;
 type Size = (typeof SIZES)[keyof typeof SIZES];
 
+const firstGrapheme = (word: string) => [...new Intl.Segmenter().segment(word)][0]?.segment ?? '';
+
 const initials = (data: CardData) => {
-  const name = ownerName(data);
-  if (name === data.odinId) return Array.from(name)[0].toUpperCase();
+  const name = shownName(data);
+  if (name === data.odinId) return firstGrapheme(name).toUpperCase();
   const words = name.split(/\s+/).filter(Boolean);
-  return [words[0], words.length > 1 ? words[words.length - 1] : undefined]
-    .map((word) => (word ? Array.from(word)[0] : ''))
+  return [words[0], words.length > 1 ? words[words.length - 1] : '']
+    .map((word) => firstGrapheme(word))
     .join('')
     .toUpperCase();
 };
 
-// The banner as the ticket's header; with none, a solid accent band with the initials
 const Header = ({ design, data, s }: LayoutProps & { s: Size }) => {
   const banner = headerImage(design, data);
   const [portrait] = design.portraits;
@@ -142,7 +147,7 @@ const Gates = ({
   const lone = lines.at(-1)?.n === 1;
   return (
     <div className={s.pad}>
-      <span className={LABEL}>{t('Gates')}</span>
+      {lines.at(-1)?.n ? <span className={LABEL}>{t('Gates')}</span> : null}
       <ul>
         {lines.map(({ entry, n }) => (
           <li key={entry.id}>
@@ -210,7 +215,7 @@ const Barcode = ({ s }: { s: Size }) => (
 export const PassTicket = ({ design, data, size }: LayoutProps & { size: keyof typeof SIZES }) => {
   const s = SIZES[size];
   const page = size === 'page';
-  const name = ownerName(data);
+  const name = shownName(data);
   const headline = data.headline?.trim();
   const lines = numberedEntries(design, data);
   const recent = design.blocks.some((block) => block.kind === (page ? 'posts' : 'moments'));

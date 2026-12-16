@@ -128,7 +128,6 @@ export const CardSocials = ({
   return <GlyphList variant={variant} socials={socials} className={className} />;
 };
 
-// Glyphs as 44px tiles; the layout gives the tile its shape and colours
 export const SocialTiles = ({
   socials,
   className,

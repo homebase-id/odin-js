@@ -447,12 +447,12 @@ describe('pass', () => {
       'pass',
       {},
       false,
-      card({ header: undefined, firstName: undefined, surName: undefined, displayName: 'Samwise' })
+      card({ header: undefined, firstName: undefined, surName: 'Gamgee', displayName: 'Samwise' })
     );
     expect(html).toMatch(/">S<\/div>/);
   });
 
-  it('the page tear moves to the other side under RTL', () => {
+  it('the page tear has its mirrored mask for RTL', () => {
     const html = draw('pass', {}, true);
     expect(html).toContain('rtl:[mask:var(--tear-rtl)]');
     expect(html).toMatch(/--tear:radial-gradient\(circle at 100% 0/);

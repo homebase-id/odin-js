@@ -10,7 +10,6 @@ export type NumberedLine = { id: string; text: string; href: string; internal: b
 // An item carries the count so far, so the last entry's n is the number of lines
 export type NumberedEntry = { entry: CardItem | NumberedLine; n: number };
 
-// The links as numbered lines, the feed among them where its block sits
 // eslint-disable-next-line react-refresh/only-export-components
 export const numberedEntries = (design: CardDesign, data: CardData): NumberedEntry[] => {
   let n = 0;
