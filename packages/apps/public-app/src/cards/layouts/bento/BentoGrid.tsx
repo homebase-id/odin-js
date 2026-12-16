@@ -294,16 +294,18 @@ export const BentoGrid = ({
   const banner = headerImage(design, data);
   const [hero] = data.links.filter(isUsableLink);
   const hasAbout = !!(data.headline?.trim() || data.bio?.trim());
-  const sideAbout = size === 'page' && hasAbout && !!hero;
   const drawn = design.blocks.filter((block) => hasBlockContent(block.kind, data));
+  const entries = drawn.flatMap((block): Entry[] =>
+    block.kind === 'moments'
+      ? ['feed']
+      : block.kind === 'links'
+        ? data.links.filter(isDrawnEntry)
+        : []
+  );
+  // On the page the About sits beside the hero, only when the hero comes straight after it
+  const sideAbout = size === 'page' && hasAbout && !!hero && entries[0] === hero;
   const bands = plan({
-    entries: drawn.flatMap((block): Entry[] =>
-      block.kind === 'moments'
-        ? ['feed']
-        : block.kind === 'links'
-          ? data.links.filter(isDrawnEntry)
-          : []
-    ),
+    entries,
     hero,
     socials: socialWidths(design, data),
     cols: s.cols,

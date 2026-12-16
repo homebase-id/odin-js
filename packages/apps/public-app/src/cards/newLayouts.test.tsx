@@ -318,6 +318,17 @@ describe('bento', () => {
     expect(html.indexOf('Writing')).toBeLessThan(html.indexOf('Link number 3'));
   });
 
+  it('the page keeps the About under the name when the hero is hidden or comes later', () => {
+    const later = card({
+      links: [{ id: 'h', kind: 'header', text: 'Projects' }, ...linkList(2)] as never,
+    });
+    const html = draw('bento', {}, true, later);
+    expect(html.indexOf('Ring bearer')).toBeLessThan(html.indexOf('Projects'));
+    expect(draw('bento', { blocks: [{ kind: 'moments' }, { kind: 'posts' }] }, true)).toContain(
+      'Ring bearer'
+    );
+  });
+
   it('a pill corner is capped on the tiles', () => {
     expect(draw('bento')).toContain('rounded-[min(var(--card-button-radius,20px),28px)]');
   });
