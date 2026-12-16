@@ -101,13 +101,13 @@ export const shownDim = (wallpaper: Wallpaper, dim: Dim): Dim =>
   DIMS.slice(DIMS.indexOf(dim)).find((d) => readsAt(wallpaper, d)) ?? 'strong';
 const SOCIALS_PLATE = 0.14;
 
-// What socials can sit on: the ground and its pattern, both gradient stops, the dimmed photo, black to white,
+// What socials can sit on: the ground and its pattern, every gradient stop, the dimmed photo, black to white,
 // or the veiled wallpaper, from its veil to its worst block
 const behind = (design: CardDesign): Rgb[] => {
   const ground = parseColour(design.palette.ground).slice(0, 3) as Rgb;
   const { backdrop } = design;
   if (backdrop?.kind === 'gradient')
-    return [backdrop.from, backdrop.to].map((c) => flatten(c, ground));
+    return (backdrop.stops ?? [backdrop.from, backdrop.to]).map((c) => flatten(c, ground));
   if (backdrop?.kind === 'photo') {
     const lit = 255 * (1 - DIM[backdrop.dim]);
     return [
