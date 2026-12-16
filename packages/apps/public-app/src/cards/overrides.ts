@@ -81,11 +81,12 @@ import type { CardData, CardItem, CardLink } from './useCardData';
  *               photo backdrop's surface, surfaceInk and accent rule; a light one keeps the palette's surfaces, and
  *               an accent under 3:1 on its ground is drawn in the ink. An unknown id keeps the preset.
  *             An unknown kind or an incomplete backdrop keeps the preset, as an older reader does for both.
- *   header    { layout "classic"|"hero"|"banner" (default classic), source "photo"|"header"|"own" (default photo) }
+ *   header    { layout "classic"|"hero"|"banner" (default classic), source "photo"|"header"|"own"|"none" (default photo) }
  *             hero: the image large across the top, fading into the ground, with the name and bio on its faded end.
  *             banner: the image as a strip across the top, the first portrait overlapping its lower edge.
- *             source picks the profile photo, the site's header image or the card's own photo; a banner of the
- *             profile photo blurs it.
+ *             source picks the profile photo, the site's header image or the card's own photo, or "none" for no
+ *             banner, drawn as a missing image. A banner of the profile photo is a band of its colours; over a photo
+ *             or wallpaper backdrop it is no band: see-through on links and board, missing on BANNER_DESIGNS.
  *             Only links and board draw them (HEADER_DESIGNS); the other designs, a missing image and an unknown
  *             layout draw the classic header, as an older reader does.
  *             BANNER_DESIGNS draw their own banner whatever the layout says: source alone picks its image (default
