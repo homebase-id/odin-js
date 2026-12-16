@@ -1,5 +1,8 @@
 import type { CSSProperties } from 'react';
 import type { CardData } from './useCardData';
+import { outlineNeedsPlate, socialsVars, textPlateVars } from './parts/backdrop';
+import type { Wallpaper } from './wallpapers';
+import { isDark, parseColour, type Rgb } from './colour';
 
 export type FontId =
   | 'montserrat'
@@ -24,11 +27,17 @@ export const FONT_STACKS: Record<FontId, string> = {
 
 export type LayoutId = 'poster' | 'board' | 'collage' | 'dossier' | 'links';
 export const BLOCK_KINDS = ['links', 'moments', 'posts'] as const;
-export const PRESENTATIONS = ['bare', 'boxed', 'row', 'button'] as const;
+export const PRESENTATIONS = ['bare', 'boxed', 'row', 'button', 'label'] as const;
+export const BUTTON_FILLS = ['solid', 'glass', 'outline'] as const;
+export const BUTTON_CORNERS = ['square', 'slight', 'rounded', 'pill'] as const;
+export const BUTTON_SHADOWS = ['none', 'soft', 'strong', 'hard'] as const;
 export const SOCIALS = ['glyphs', 'bar', 'wordmark', 'handles'] as const;
 export const SHAPES = ['circle', 'square', 'rounded', 'ellipse'] as const;
+// Drawn at full strength in a shade of the ground, not faintly in the accent
+export const STATEMENT_PATTERNS = ['soft-dots', 'halftone-camo', 'bold-blobs'] as const;
 export const BACKGROUNDS = [
   'none',
+  ...STATEMENT_PATTERNS,
   'circles',
   'blobs',
   'dots',
@@ -44,12 +53,52 @@ export const BACKGROUNDS = [
   'sparkles',
 ] as const;
 export type BackgroundId = (typeof BACKGROUNDS)[number];
+export const isStatement = (id?: BackgroundId) =>
+  (STATEMENT_PATTERNS as readonly string[]).includes(id ?? '');
+export const BACKDROP_KINDS = ['gradient', 'photo', 'wallpaper'] as const;
+export const GRADIENT_DIRECTIONS = ['down', 'diagonal', 'across', 'glow'] as const;
+export const PHOTO_SOURCES = ['photo', 'header', 'own'] as const;
+export const PHOTO_DIMS = ['light', 'medium', 'strong'] as const;
+export const PATTERN_STRENGTHS = ['subtle', 'medium', 'bold'] as const;
+export type Backdrop =
+  | {
+      kind: 'gradient';
+      from: string;
+      to: string;
+      direction: (typeof GRADIENT_DIRECTIONS)[number];
+      stops?: string[];
+      noise?: true;
+      animate?: true;
+    }
+  | {
+      kind: 'photo';
+      source: (typeof PHOTO_SOURCES)[number];
+      dim: (typeof PHOTO_DIMS)[number];
+    }
+  | {
+      kind: 'wallpaper';
+      wallpaper: Wallpaper;
+      dim: (typeof PHOTO_DIMS)[number];
+    };
 export type BlockKind = (typeof BLOCK_KINDS)[number];
 export type Presentation = (typeof PRESENTATIONS)[number];
 export type SocialsVariant = (typeof SOCIALS)[number];
+export type CardButtons = {
+  fill?: (typeof BUTTON_FILLS)[number];
+  corners?: (typeof BUTTON_CORNERS)[number];
+  shadow?: (typeof BUTTON_SHADOWS)[number];
+};
 
 export const PORTRAIT_SIZES = ['small', 'medium', 'large'] as const;
 export type PortraitSize = (typeof PORTRAIT_SIZES)[number];
+export const HEADER_LAYOUTS = ['classic', 'hero', 'banner'] as const;
+export const HEADER_SOURCES = ['photo', 'header', 'own'] as const;
+// The designs whose header can be a hero or a banner; the others draw their own header whatever is set
+export const HEADER_DESIGNS: readonly LayoutId[] = ['links', 'board'];
+export type CardHeader = {
+  layout: Exclude<(typeof HEADER_LAYOUTS)[number], 'classic'>;
+  source: (typeof HEADER_SOURCES)[number];
+};
 const ZOOM: Record<PortraitSize, number> = { small: 0.8, medium: 1, large: 1.25 };
 export const portraitZoom = (size?: PortraitSize) => ZOOM[size ?? 'medium'];
 
@@ -86,12 +135,87 @@ export type CardDesign = {
   blocks: { kind: BlockKind; presentation: Presentation }[];
   socials: SocialsVariant;
   background?: BackgroundId;
+  buttons?: CardButtons;
+  patternStrength?: (typeof PATTERN_STRENGTHS)[number];
+  backdrop?: Backdrop;
+  header?: CardHeader;
 };
 
 export type LayoutProps = { design: CardDesign; data: CardData };
 
-export const cardVars = ({ palette, type }: CardDesign) =>
-  ({
+const SOLID = {
+  '--card-button-bg': 'var(--card-surface)',
+  '--card-button-ink': 'var(--card-surface-ink)',
+};
+// Glass and outline sit on the ground, so they take its ink; outline is see-through, so the backdrop shows
+// (a pattern gets a plate when it would hurt the label: outlineNeedsPlate)
+const OUTLINE = {
+  '--card-button-bg': 'transparent',
+  '--card-button-ink': 'var(--card-ink)',
+  '--card-button-ring': 'inset 0 0 0 1.5px var(--card-ink)',
+  '--card-button-hover': 'color-mix(in srgb, var(--card-ink) 8%, transparent)',
+  '--card-button-edge': 'var(--card-ink)',
+};
+// Frosted white reads on any ground; a light ground needs more of it to show. On a dark one it is mostly
+// ground, so light ink keeps AA over a bold pattern or a photo behind
+const GLASS_LIGHT = {
+  '--card-button-bg': 'rgba(255,255,255,0.55)',
+  '--card-button-ink': 'var(--card-ink)',
+  '--card-button-ring': 'inset 0 0 0 1px color-mix(in srgb, var(--card-ink) 12%, transparent)',
+  '--card-button-hover': 'rgba(255,255,255,0.75)',
+  '--card-button-blur': 'blur(12px)',
+  '--card-button-edge': 'var(--card-ink)',
+};
+const GLASS_DARK = {
+  ...GLASS_LIGHT,
+  '--card-button-bg': 'color-mix(in srgb, var(--card-ground) 60%, rgba(255,255,255,0.3))',
+  '--card-button-ring': 'inset 0 0 0 1px rgba(255,255,255,0.22)',
+  '--card-button-hover': 'color-mix(in srgb, var(--card-ground) 50%, rgba(255,255,255,0.4))',
+};
+const OUTLINE_PLATE = 'color-mix(in srgb, var(--card-ground) 78%, transparent)';
+const fillVars = (fill: NonNullable<CardButtons['fill']>, design: CardDesign) => {
+  if (fill === 'glass')
+    return isDark(parseColour(design.palette.ground).slice(0, 3) as Rgb) ? GLASS_DARK : GLASS_LIGHT;
+  if (fill === 'solid') return SOLID;
+  return outlineNeedsPlate(design)
+    ? {
+        ...OUTLINE,
+        '--card-button-bg': OUTLINE_PLATE,
+        '--card-button-hover': `color-mix(in srgb, var(--card-ink) 8%, ${OUTLINE_PLATE})`,
+      }
+    : OUTLINE;
+};
+
+const CORNER_RADII: Record<NonNullable<CardButtons['corners']>, string> = {
+  square: '0px',
+  slight: '8px',
+  rounded: '16px',
+  pill: '9999px',
+};
+// hard is a solid offset in a colour that differs from the button's own fill
+const SHADOWS: Record<NonNullable<CardButtons['shadow']>, string> = {
+  none: '0 0 #0000',
+  soft: '0 1px 2px rgba(0,0,0,0.06), 0 3px 10px rgba(0,0,0,0.10)',
+  strong: '0 2px 6px rgba(0,0,0,0.14), 0 12px 28px -6px rgba(0,0,0,0.38)',
+  hard: '4px 4px 0 0 var(--card-button-edge, var(--card-surface-ink))',
+};
+
+// Only the chosen parts are set: every button falls back to its own look for the rest
+const buttonVars = (design: CardDesign) => {
+  const { fill, corners, shadow } = design.buttons ?? {};
+  return {
+    ...(fill ? fillVars(fill, design) : {}),
+    ...(corners ? { '--card-button-radius': CORNER_RADII[corners] } : {}),
+    ...(shadow ? { '--card-button-shadow': SHADOWS[shadow] } : {}),
+  };
+};
+
+export const cardVars = (design: CardDesign) => {
+  const { palette, type } = design;
+  return {
+    ...socialsVars(design),
+    ...buttonVars(design),
+    ...textPlateVars(design),
     '--card-ground': palette.ground,
     '--card-ink': palette.ink,
     '--card-muted': palette.muted,
@@ -104,7 +228,12 @@ export const cardVars = ({ palette, type }: CardDesign) =>
     backgroundColor: palette.ground,
     color: palette.ink,
     fontFamily: FONT_STACKS[type.text],
-  }) as CSSProperties;
+  } as CSSProperties;
+};
+
+// Hugs each line of a text block; transparent and unpadded unless textPlateVars turns it on
+export const CARD_TEXT_PLATE =
+  'rounded-md bg-[color:var(--card-text-plate,transparent)] px-[var(--card-text-pad,0px)] py-[calc(var(--card-text-pad,0px)/3)] [-webkit-box-decoration-break:clone] [box-decoration-break:clone]';
 
 // The one keyboard focus ring every card link and button draws
 export const CARD_FOCUS =

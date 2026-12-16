@@ -1,15 +1,16 @@
 import { useId } from 'react';
 import { Link } from 'react-router-dom';
 import { t } from '@homebase-id/common-app';
-import { CARD_FOCUS as FOCUS, type LayoutProps } from '../../CardDesign';
+import { CARD_FOCUS as FOCUS, CARD_TEXT_PLATE, type LayoutProps } from '../../CardDesign';
 import type { CardData, CardPost } from '../../useCardData';
 import { CardGround } from '../../parts/Ground';
 import { CardName } from '../../parts/Type';
-import { CardBlock, isUsableLink } from '../../parts/Blocks';
+import { CardBlock, isDrawnEntry, isHairline, isUsableLink } from '../../parts/Blocks';
 import { CardSocials } from '../../parts/Socials';
 import { POSTS_HREF, postDate } from '../../parts/posts';
 import { CardSignIn } from '../../parts/SignIn';
 import { CardImg } from '../../parts/CardImg';
+import { CardBio } from '../../parts/Header';
 import { collageFrames, Cutout, firstNameOnly, Print, Tape } from './frames';
 
 // Collage | name | contact column; a column drops out when it has nothing to show.
@@ -140,7 +141,10 @@ export const CollagePage = ({ design, data }: LayoutProps) => {
   const socials = data.socials;
   const linksBlock = design.blocks.find((b) => b.kind === 'links');
   // The top bar carries the first link
-  const moreLinks = linksBlock ? data.links.filter(isUsableLink).slice(1) : [];
+  const firstLink = data.links.find(isUsableLink);
+  const moreLinks = linksBlock
+    ? data.links.filter((entry) => entry !== firstLink && isDrawnEntry(entry))
+    : [];
   const hasCollage = !!(print || cutout);
   const wordmark = design.socials === 'wordmark';
   const hasAside = (wordmark && socials.length > 0) || !!data.header || moreLinks.length > 0;
@@ -187,9 +191,13 @@ export const CollagePage = ({ design, data }: LayoutProps) => {
               />
               {data.headline ? (
                 <p className="pl-2.5 pt-3 font-[family-name:var(--card-label)] text-[length:clamp(24px,11cqw,40px)] font-medium leading-none text-[color:var(--card-muted)]">
-                  {data.headline}
+                  <span className={CARD_TEXT_PLATE}>{data.headline}</span>
                 </p>
               ) : null}
+              <CardBio
+                data={data}
+                className="max-w-[28rem] pl-2.5 pt-4 text-[16px] leading-6 text-[color:var(--card-muted)]"
+              />
               <div className="pl-3 pt-[22px]">
                 <CardSocials
                   variant={wordmark ? 'glyphs' : design.socials}
@@ -206,8 +214,14 @@ export const CollagePage = ({ design, data }: LayoutProps) => {
             {hasAside ? (
               <div className="flex flex-col gap-3.5 pb-6 pt-[124px]">
                 {linksBlock && moreLinks.length ? (
-                  <div className="flex flex-col gap-2.5 [&>a:nth-child(even)]:rotate-[0.75deg] [&>a:nth-child(odd)]:rotate-[-0.75deg] [&>a]:shadow-[0_3px_9px_rgba(0,0,0,0.18)]">
-                    <CardBlock block={linksBlock} data={{ ...data, links: moreLinks }} />
+                  <div
+                    className={`flex flex-col gap-2.5 ${isHairline(linksBlock.presentation) ? '' : '[&>a:nth-child(even)]:rotate-[0.75deg] [&>a:nth-child(odd)]:rotate-[-0.75deg] [&>a]:[box-shadow:var(--card-button-ring,0_0_#0000),var(--card-button-shadow,0_3px_9px_rgba(0,0,0,0.18))]'}`}
+                  >
+                    <CardBlock
+                      block={linksBlock}
+                      design={design}
+                      data={{ ...data, links: moreLinks }}
+                    />
                   </div>
                 ) : null}
                 {wordmark ? (

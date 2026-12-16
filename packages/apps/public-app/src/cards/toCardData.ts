@@ -3,11 +3,13 @@ import {
   cardSocials,
   type CardAudience,
   type CardData,
+  type CardItem,
   type CardLink,
   type CardPhoto,
   type CardPost,
 } from './useCardData';
 import { LOADED_POSTS } from './parts/posts';
+import { readLinks } from './overrides';
 
 export type AppImage = { src: string };
 export type AppData = {
@@ -19,7 +21,8 @@ export type AppData = {
   bio?: string;
   photo?: AppImage;
   header?: AppImage;
-  links?: CardLink[];
+  own?: AppImage;
+  links?: (CardLink | CardItem)[];
   socials?: { type: string; username: string }[];
   posts?: (Omit<CardPost, 'image'> & { image?: AppImage })[];
 };
@@ -49,7 +52,8 @@ export const toCardData = (
     bio: data.bio,
     photo: image(data.photo, 'photo'),
     header: image(data.header, 'header'),
-    links: data.links ?? [],
+    own: image(data.own, 'own'),
+    links: readLinks(data.links ?? []),
     socials: cardSocials(
       (data.socials ?? []).map((social, priority) => toSocialLink({ ...social, priority }))
     ),

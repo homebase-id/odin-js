@@ -1,0 +1,38 @@
+{
+    "type": "9832dc5dd4ba12dd60acb853e7588f49",
+    "visibility": "connected",
+    "data": {
+        "design": "dossier",
+        "overrides": {
+            "fields": {
+                "order": [
+                    "cccccccc-0000-4000-8000-000000000001",
+                    "bbbbbbbb-0000-4000-8000-000000000004",
+                    "cccccccc-0000-4000-8000-000000000002",
+                    "bbbbbbbb-0000-4000-8000-000000000003"
+                ],
+                "hidden": [
+                    "cccccccc-0000-4000-8000-000000000003"
+                ],
+                "items": [
+                    {
+                        "id": "cccccccc-0000-4000-8000-000000000001",
+                        "kind": "header",
+                        "text": "Reading"
+                    },
+                    {
+                        "id": "cccccccc-0000-4000-8000-000000000002",
+                        "kind": "text",
+                        "text": "Papers I still read <b>every</b> week."
+                    },
+                    {
+                        "id": "cccccccc-0000-4000-8000-000000000003",
+                        "kind": "text",
+                        "text": "Only for the Fellowship"
+                    }
+                ]
+            }
+        }
+    },
+    "priority": 0
+}

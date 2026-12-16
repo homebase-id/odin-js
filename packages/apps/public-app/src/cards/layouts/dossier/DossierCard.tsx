@@ -1,11 +1,12 @@
 import { useId } from 'react';
 import { t } from '@homebase-id/common-app';
 import type { BlockKind, LayoutProps } from '../../CardDesign';
-import { CardBlocks, hasBlockContent } from '../../parts/Blocks';
+import { CardBlocks, hairlineBlocks, hasBlockContent } from '../../parts/Blocks';
 import { CardPortrait, portraitImage } from '../../parts/Portrait';
 import { CardSocials } from '../../parts/Socials';
 import { CardName } from '../../parts/Type';
 import { ownerName } from '../../useCardData';
+import { CardBio } from '../../parts/Header';
 import { hairline, LocationLine, SectionLabel } from './DossierParts';
 
 // Reference: the fourth card in Anatomy.dc.html (262px wide), scaled ~1.3x for a 390px phone
@@ -40,6 +41,7 @@ export const DossierCard = ({ design, data }: LayoutProps) => {
           <LocationLine data={data} className="pt-2 !tracking-[0.14em]" />
         </div>
       </header>
+      <CardBio data={data} className="pt-4 leading-5 text-[color:var(--card-muted)]" />
 
       {showElsewhere ? (
         <section aria-labelledby={elsewhereId} className="pt-7">
@@ -51,7 +53,11 @@ export const DossierCard = ({ design, data }: LayoutProps) => {
             data={data}
             kinds={['moments', 'links']}
             label={t('Elsewhere')}
-            className="!gap-0 [&_a]:border-t-0 [&_a]:py-[9px]"
+            className={
+              hairlineBlocks(design, data, ['moments', 'links'])
+                ? '!gap-0 [&_a]:border-t-0 [&_a]:py-[9px]'
+                : ''
+            }
           />
         </section>
       ) : null}

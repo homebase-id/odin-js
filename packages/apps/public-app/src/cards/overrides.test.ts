@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cardVars, PRESENTATIONS } from './CardDesign';
-import { applyOverrides } from './overrides';
+import { applyFields, applyOverrides, readLinks, readOwnPhoto } from './overrides';
+import type { CardData } from './useCardData';
 import { CARD_PRESETS } from './presets';
 import { pickCard } from './pickCard';
 import { resolveEmbedDesign, resolveRequestDesign } from './resolveDesign';
@@ -214,5 +215,195 @@ describe('block presentation', () => {
         links(preset.blocks)
       );
     }
+  });
+});
+
+describe('buttons', () => {
+  it('reads each part on its own and drops unknown values', () => {
+    expect(
+      applyOverrides(board, { buttons: { fill: 'glass', corners: 'pill', shadow: 'hard' } }).buttons
+    ).toEqual({ fill: 'glass', corners: 'pill', shadow: 'hard' });
+    expect(applyOverrides(board, { buttons: { corners: 'square', fill: 'neon' } }).buttons).toEqual(
+      { corners: 'square' }
+    );
+    for (const buttons of [{}, { fill: 3 }, 'pill', null, []]) {
+      expect(applyOverrides(board, { buttons })).toEqual(board);
+    }
+  });
+
+  it('sets only the chosen parts as css variables, so the rest keep each block its own look', () => {
+    const vars = (buttons: unknown) =>
+      cardVars(applyOverrides(board, { buttons })) as Record<string, string>;
+    expect(Object.keys(vars(undefined)).filter((k) => k.startsWith('--card-button'))).toEqual([]);
+    const corners = vars({ corners: 'pill' });
+    expect(corners['--card-button-radius']).toBe('9999px');
+    expect(corners['--card-button-bg']).toBeUndefined();
+    expect(corners['--card-button-shadow']).toBeUndefined();
+    expect(vars({ fill: 'outline' })['--card-button-bg']).toBe('transparent');
+    expect(vars({ shadow: 'hard' })['--card-button-shadow']).toContain('4px 4px 0 0');
+  });
+
+  it('frosts glass on a light ground and fills it mostly with a dark ground, so nothing behind shows through the label', () => {
+    const bg = (ground: string) =>
+      (
+        cardVars(
+          applyOverrides(board, { palette: { ground }, buttons: { fill: 'glass' } })
+        ) as Record<string, string>
+      )['--card-button-bg'];
+    expect(bg('#F1F3F6')).toBe('rgba(255,255,255,0.55)');
+    expect(bg('#14120F')).toBe('color-mix(in srgb, var(--card-ground) 60%, rgba(255,255,255,0.3))');
+  });
+
+  it('keeps outline see-through, and gives it a translucent plate only under a bold pattern', () => {
+    const bg = (overrides: object) =>
+      (
+        cardVars(applyOverrides(board, { buttons: { fill: 'outline' }, ...overrides })) as Record<
+          string,
+          string
+        >
+      )['--card-button-bg'];
+    const plate = 'color-mix(in srgb, var(--card-ground) 78%, transparent)';
+    expect(bg({})).toBe('transparent');
+    expect(bg({ background: 'circles', backdrop: { strength: 'subtle' } })).toBe('transparent');
+    expect(bg({ background: 'circles', backdrop: { strength: 'bold' } })).toBe(plate);
+    expect(bg({ background: 'photo', backdrop: { source: 'photo' } })).toBe('transparent');
+    expect(bg({ background: 'gradient' })).toBe('transparent');
+    // grey ink is 6.1:1 on black, but 4.2:1 once a medium white pattern lifts the ground
+    const grey = { palette: { ground: '#000000', ink: '#8A8A8A', accent: '#FFFFFF' } };
+    expect(bg({ ...grey, background: 'dots', backdrop: { strength: 'medium' } })).toBe(plate);
+    expect(bg({ ...grey, background: 'dots', backdrop: { strength: 'subtle' } })).toBe(
+      'transparent'
+    ); // muted in the button's subtitle counts too, when it reads on the bare ground
+    const greyMuted = {
+      palette: { ground: '#000000', ink: '#FFFFFF', muted: '#8A8A8A', accent: '#FFFFFF' },
+    };
+    expect(bg({ ...greyMuted, background: 'dots', backdrop: { strength: 'medium' } })).toBe(plate);
+    const hover = (
+      cardVars(
+        applyOverrides(board, {
+          buttons: { fill: 'outline' },
+          background: 'circles',
+          backdrop: { strength: 'bold' },
+        })
+      ) as Record<string, string>
+    )['--card-button-hover'];
+    expect(hover).toContain('78%');
+  });
+});
+
+describe('own photo', () => {
+  const fileId = '3f2a1b4c-5d6e-4f70-8a9b-0c1d2e3f4a5b';
+
+  it('reads ownPhoto with a string fileId and key', () => {
+    expect(readOwnPhoto({ ownPhoto: { fileId, key: 'crd_pht0' } })).toEqual({
+      fileId,
+      key: 'crd_pht0',
+    });
+  });
+
+  it('drops ownPhoto missing a part or with a part that is not a string', () => {
+    for (const ownPhoto of [
+      { fileId },
+      { key: 'crd_pht0' },
+      { fileId: 7, key: 'crd_pht0' },
+      { fileId, key: null },
+      'crd_pht0',
+      [fileId, 'crd_pht0'],
+    ])
+      expect(readOwnPhoto({ ownPhoto })).toBeUndefined();
+    expect(readOwnPhoto(undefined)).toBeUndefined();
+  });
+
+  it('is a source for the photo backdrop and the header, not for a portrait', () => {
+    expect(
+      applyOverrides(board, { background: 'photo', backdrop: { source: 'own' } }).backdrop
+    ).toEqual({ kind: 'photo', source: 'own', dim: 'medium' });
+    expect(
+      applyOverrides(CARD_PRESETS.links, { header: { layout: 'hero', source: 'own' } }).header
+    ).toEqual({ layout: 'hero', source: 'own' });
+    expect(
+      applyOverrides(board, { portraits: [{ source: 'own', shape: 'square' }] }).portraits[0].source
+    ).toBe(board.portraits[0].source);
+  });
+});
+
+describe('card items', () => {
+  const link = { id: 'l1', text: 'Shire Weekly', target: 'https://shire.example/weekly' };
+  const site = {
+    odinId: 'frodo.dotyou.cloud',
+    links: [link],
+    socials: [],
+    posts: [],
+  } as unknown as CardData;
+  const withItems = (items: unknown, fields: Record<string, unknown> = {}) =>
+    applyFields(site, { fields: { ...fields, items } }, {}).links;
+  const smiles = (n: number) => '😀'.repeat(n);
+
+  it('places items by fields.order among the links, unlisted ones after them', () => {
+    const items = [
+      { id: 'a', kind: 'text', text: 'After' },
+      { id: 'b', kind: 'header', text: 'Before' },
+      { id: 'c', kind: 'text', text: 'Unlisted' },
+    ];
+    expect(withItems(items, { order: ['b', 'l1', 'a'] }).map((e) => e.id)).toEqual([
+      'b',
+      'l1',
+      'a',
+      'c',
+    ]);
+  });
+
+  it('drops hidden items', () => {
+    const shown = { id: 'cc', kind: 'text', text: 'Shown' };
+    const items = [{ id: 'aaaa-bb', kind: 'text', text: 'Secret' }, shown];
+    expect(withItems(items, { hidden: ['AAAABB'] })).toEqual([link, shown]);
+  });
+
+  it('cuts headers at 60 and text at 280 code points, not UTF-16 units', () => {
+    const [header, text] = withItems([
+      { id: 'h', kind: 'header', text: smiles(61) },
+      { id: 't', kind: 'text', text: smiles(281) },
+    ]).slice(1);
+    expect(header.text).toBe(smiles(60));
+    expect(text.text).toBe(smiles(280));
+  });
+
+  it('keeps at most 20 items', () => {
+    const items = Array.from({ length: 25 }, (_, i) => ({
+      id: `${i}`,
+      kind: 'text',
+      text: `${i}`,
+    }));
+    expect(withItems(items)).toHaveLength(21);
+  });
+
+  it('drops unknown kinds, blank or non-string text and non-records', () => {
+    const items = [
+      { id: 'x', kind: 'link', text: 'Nope' },
+      { id: 'y', kind: 'text', text: '   ' },
+      { id: 'z', kind: 'header', text: 3 },
+      { kind: 'header', text: 'No id' },
+      'header',
+      { id: 'ok', kind: 'header', text: ' Kept ' },
+    ];
+    expect(withItems(items)).toEqual([link, { id: 'ok', kind: 'header', text: 'Kept' }]);
+  });
+
+  it('leaves a payload without items as it was', () => {
+    expect(applyFields(site, { fields: { order: ['l1'] } }, {})).toEqual(site);
+    expect(withItems('nope')).toEqual([link]);
+  });
+
+  it('app mode applies the same limits to items placed in data.links and keeps their place', () => {
+    const links = [
+      { id: 'h', kind: 'header', text: smiles(61) },
+      link,
+      ...Array.from({ length: 25 }, (_, i) => ({ id: `t${i}`, kind: 'text', text: `${i}` })),
+      { id: 'bad', kind: 'quote', text: 'x' },
+    ] as CardData['links'];
+    const read = readLinks(links);
+    expect(read[0]).toEqual({ id: 'h', kind: 'header', text: smiles(60) });
+    expect(read[1]).toBe(link);
+    expect(read).toHaveLength(21);
   });
 });

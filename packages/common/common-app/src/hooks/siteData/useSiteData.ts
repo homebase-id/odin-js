@@ -59,6 +59,9 @@ export type TemplateSettings =
   | undefined;
 
 type OwnerSiteData = {
+  nameId?: string;
+  // every status the visitor can see, the one `status` shows first
+  statuses?: { id: string; status: string }[];
   displayName?: string;
   firstName?: string;
   surName?: string;
@@ -87,7 +90,8 @@ export const useSiteData = () => {
     const fileData = await GetFile(dotYouClient, 'sitedata.json');
 
     const parseOwnerData = async (
-      nameAndPhotoAndStatusAttr?: HomebaseFile<Attribute>[]
+      nameAndPhotoAndStatusAttr?: HomebaseFile<Attribute>[],
+      statuses?: OwnerSiteData['statuses']
     ): Promise<OwnerSiteData> => {
       const nameDsr = nameAndPhotoAndStatusAttr?.find(
         (attr) => attr.fileMetadata.appData.content.type === BuiltInAttributes.Name
@@ -105,6 +109,8 @@ export const useSiteData = () => {
       const statusAttr = statusDsr?.fileMetadata.appData.content;
 
       return {
+        nameId: nameAttr?.id,
+        statuses,
         displayName: nameAttr?.data?.displayName ?? window.location.hostname,
         firstName: nameAttr?.data?.givenName,
         surName: nameAttr?.data?.surname,
@@ -205,7 +211,16 @@ export const useSiteData = () => {
       );
 
       return {
-        owner: await parseOwnerData(getHighestPrioAttributesFromMultiTypes(ownerAttr)),
+        owner: await parseOwnerData(
+          getHighestPrioAttributesFromMultiTypes(ownerAttr),
+          toStatuses(
+            rankStatuses(
+              ownerAttr.filter(
+                (attr) => attr?.fileMetadata.appData.content?.type === BuiltInAttributes.Status
+              )
+            ).map((attr) => attr.fileMetadata.appData.content)
+          )
+        ),
         home: await parseHomeData(getHighestPrioAttributesFromMultiTypes(homeAttr)),
       } as SiteData;
     };
@@ -241,6 +256,19 @@ export const invalidateSiteData = (queryClient: QueryClient) => {
   queryClient.invalidateQueries({ queryKey: ['site-data'] });
 };
 
+// Best first, by the rule that picks the status the site shows
+const rankStatuses = (
+  attrs: (HomebaseFile<Attribute | undefined> | null)[]
+): HomebaseFile<Attribute>[] => {
+  const best = getHighestPrioAttributesFromMultiTypes(attrs)?.[0];
+  return best ? [best, ...rankStatuses(attrs.filter((attr) => attr !== best))] : [];
+};
+
+const toStatuses = (attrs: (Attribute | undefined)[]) =>
+  attrs.flatMap((attr) =>
+    attr?.id && attr.data?.status ? [{ id: attr.id, status: attr.data.status as string }] : []
+  );
+
 const getOwnerDataStatic = (fileData: Map<string, ResponseEntry[]>): OwnerSiteData | undefined => {
   if (fileData.has('name') && fileData.has('photo')) {
     const nameAttr = fileData.get('name')?.[0]?.payload as Attribute;
@@ -250,6 +278,10 @@ const getOwnerDataStatic = (fileData: Map<string, ResponseEntry[]>): OwnerSiteDa
 
     if (nameAttr && photoAttr) {
       return {
+        nameId: nameAttr?.id,
+        statuses: toStatuses(
+          fileData.get('status')?.map((entry) => entry.payload as Attribute) ?? []
+        ),
         displayName: nameAttr?.data?.displayName,
         firstName: nameAttr?.data?.givenName,
         surName: nameAttr?.data?.surname,

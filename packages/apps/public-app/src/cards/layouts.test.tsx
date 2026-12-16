@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import type { CardData } from './useCardData';
-import { applyOverrides } from './overrides';
+import { applyFields, applyOverrides } from './overrides';
 import { CARD_PRESETS } from './presets';
 import { HomebaseCard } from './HomebaseCard';
 import { CardSocials } from './parts/Socials';
@@ -16,6 +16,8 @@ import { toCardData } from './toCardData';
 import renderPayloadRaw from './__fixtures__/render-payload.json?raw';
 import renderPublicRaw from './__fixtures__/render-payload-public.json?raw';
 import renderCircleRaw from './__fixtures__/render-payload-circle.json?raw';
+import saveFieldsRaw from './__fixtures__/save-circle-card-fields.json?raw';
+import saveItemsRaw from './__fixtures__/save-circle-card-items.json?raw';
 
 type Scheme = { ground: string; ink: string; muted: string; accents: string[] };
 
@@ -85,6 +87,165 @@ describe('section order override', () => {
       expect(momentsFirst.moments).toBeLessThan(momentsFirst.links);
     }
   );
+});
+
+describe('fields override on the site card', () => {
+  // The app writes dashed ids (the shared golden); the site reads attribute ids dashless
+  const id = (n: number) => `bbbbbbbb00004000800000000000000${n}`;
+  const site = {
+    odinId: 'frodo.dotyou.cloud',
+    firstName: 'Samwise',
+    displayName: 'Samwise Gamgee',
+    headline: 'Ring bearer',
+    links: [
+      { id: id(3), text: 'Shire Weekly', target: 'https://shire.example/weekly' },
+      { id: id(4), text: 'Bree Times', target: 'https://bree.example/times' },
+    ],
+    socials: ['twitter', 'github'].map((type, i) => ({
+      id: id(5 + i),
+      type,
+      link: `https://${type}.com/frodo`,
+      children: 'frodo',
+      icon: Icon,
+    })),
+    posts: [{ id: 'p1', href: '/posts/p1', date: 1, title: 'Second breakfast' }],
+  } as unknown as CardData;
+  const saved = JSON.parse(saveFieldsRaw).data.overrides;
+  const overrides = { ...saved, fields: { ...saved.fields, hiddenSections: ['posts'] } };
+  const shown = applyFields(site, overrides, {
+    name: id(1),
+    statuses: [
+      { id: id(2), status: 'Ring bearer' },
+      { id: id(7), status: 'Gardener' },
+    ],
+  });
+
+  it.each(['poster', 'board', 'collage', 'dossier', 'links'] as const)(
+    '%s drops hidden fields and follows the order, on the card and the wide page',
+    (layout) => {
+      const design = applyOverrides(CARD_PRESETS[layout], overrides);
+      for (const html of [
+        renderToStaticMarkup(
+          <MemoryRouter>
+            <HomebaseCard design={design} data={shown} />
+          </MemoryRouter>
+        ),
+        renderToStaticMarkup(
+          <MemoryRouter>
+            <CardPage design={design} data={shown} />
+          </MemoryRouter>
+        ),
+      ]) {
+        expect(html).not.toContain('Samwise');
+        expect(html).not.toContain('Ring bearer');
+        if (layout !== 'board') expect(html).toContain('Gardener'); // board draws no headline
+        expect(html).not.toContain('Second breakfast');
+        expect(html.indexOf('Bree Times')).toBeGreaterThan(-1);
+        expect(html.indexOf('Bree Times')).toBeLessThan(html.indexOf('Shire Weekly'));
+        expect(html.indexOf('github.com')).toBeGreaterThan(-1);
+        expect(html.indexOf('github.com')).toBeLessThan(html.indexOf('twitter.com'));
+      }
+    }
+  );
+});
+
+describe('headers and text blocks on the card', () => {
+  const site = {
+    odinId: 'frodo.dotyou.cloud',
+    firstName: 'Frodo',
+    links: [
+      {
+        id: 'bbbbbbbb000040008000000000000003',
+        text: 'Shire Weekly',
+        target: 'https://shire.example/weekly',
+      },
+      {
+        id: 'bbbbbbbb000040008000000000000004',
+        text: 'Bree Times',
+        target: 'https://bree.example/times',
+      },
+    ],
+    socials: [],
+    posts: [],
+  } as unknown as CardData;
+  const overrides = JSON.parse(saveItemsRaw).data.overrides;
+  const shown = applyFields(site, overrides, {});
+  const pages = (layout: keyof typeof CARD_PRESETS, data: CardData) => {
+    const design = applyOverrides(CARD_PRESETS[layout], overrides);
+    return [
+      renderToStaticMarkup(
+        <MemoryRouter>
+          <HomebaseCard design={design} data={data} />
+        </MemoryRouter>
+      ),
+      renderToStaticMarkup(
+        <MemoryRouter>
+          <CardPage design={design} data={data} />
+        </MemoryRouter>
+      ),
+    ];
+  };
+
+  it.each(['poster', 'board', 'collage', 'dossier', 'links'] as const)(
+    '%s places them among the links as the order says, on the card and the wide page',
+    (layout) => {
+      pages(layout, shown).forEach((html, page) => {
+        const header = html.indexOf('Reading');
+        const text = html.indexOf('Papers I still read');
+        expect(header).toBeGreaterThan(-1);
+        expect(header).toBeLessThan(text);
+        expect(text).toBeLessThan(html.lastIndexOf('Shire Weekly'));
+        // the collage page carries the first link in its top bar only
+        if (!(layout === 'collage' && page)) {
+          expect(html.lastIndexOf('Bree Times')).toBeGreaterThan(header);
+          expect(html.lastIndexOf('Bree Times')).toBeLessThan(text);
+        }
+      });
+    }
+  );
+
+  it.each(['poster', 'board', 'collage', 'dossier', 'links'] as const)(
+    '%s drops a hidden item and draws markup as text',
+    (layout) => {
+      for (const html of pages(layout, shown)) {
+        expect(html).not.toContain('Only for the Fellowship');
+        expect(html).not.toContain('<b>every</b>');
+        expect(html).toContain('&lt;b&gt;every&lt;/b&gt;');
+      }
+    }
+  );
+
+  it.each(['poster', 'board', 'collage', 'dossier', 'links'] as const)(
+    '%s draws items on a card without links',
+    (layout) => {
+      const itemsOnly = applyFields({ ...site, links: [] }, overrides, {});
+      for (const html of pages(layout, itemsOnly)) expect(html).toContain('Reading');
+    }
+  );
+
+  it('the header is a heading in the design font, the text block a paragraph', () => {
+    const [html] = pages('dossier', shown);
+    expect(html).toMatch(/<h2[^>]*var\(--card-display\)[^>]*uppercase[^>]*><span[^>]*>Reading</);
+    expect(html).toMatch(/<p[^>]*><span[^>]*>Papers I still read/);
+  });
+
+  it('app mode draws the items the app placed in data.links', () => {
+    const data = toCardData(
+      {
+        odinId: 'frodo.dotyou.cloud',
+        links: [
+          { id: 'h', kind: 'header', text: 'Reading' },
+          { id: '1', text: 'Shire Weekly', target: 'https://shire.example/weekly' },
+          { id: 't', kind: 'text', text: 'Papers' },
+        ],
+      },
+      () => {}
+    );
+    for (const html of pages('board', data)) {
+      expect(html.indexOf('Reading')).toBeLessThan(html.lastIndexOf('Shire Weekly'));
+      expect(html.lastIndexOf('Shire Weekly')).toBeLessThan(html.indexOf('Papers'));
+    }
+  });
 });
 
 describe('socials variants', () => {
@@ -653,7 +814,7 @@ describe('background keeps the design colour', () => {
     );
   };
 
-  it.each(['poster', 'board', 'collage', 'dossier', 'links'] as const)(
+  it.each(['poster', 'dossier', 'links'] as const)(
     '%s: none renders the same as no override, card and page',
     (layout) => {
       for (const wide of [false, true]) {
@@ -664,10 +825,63 @@ describe('background keeps the design colour', () => {
     }
   );
 
+  it.each([
+    ['board', '<circle cx="-20" cy="150"', '<circle cx="120" cy="170"'],
+    ['collage', 'card-speckle', 'card-speckle'],
+  ] as const)('%s: none drops the preset art, default keeps it', (layout, cardArt, pageArt) => {
+    for (const wide of [false, true]) {
+      const art = wide ? pageArt : cardArt;
+      expect(draw(layout, {}, wide)).toContain(art);
+      expect(draw(layout, { background: 'default' }, wide)).toContain(art);
+      expect(draw(layout, { background: 'none' }, wide)).not.toContain(art);
+    }
+  });
+
   it('a pattern layers over the links wash and the ground art', () => {
     const wash = 'radial-gradient(closest-side,color-mix(in_srgb,var(--card-accent)_17%';
     expect(draw('links', { background: 'dots' }, false)).toContain(wash);
     expect(draw('links', { background: 'dots' }, true)).toContain(wash);
     expect(draw('board', { background: 'dots' }, false)).toContain('<circle cx="-20" cy="150"');
   });
+});
+
+describe('label buttons', () => {
+  const LABEL = {
+    blocks: [
+      { kind: 'links', presentation: 'label' },
+      { kind: 'moments', presentation: 'label' },
+    ],
+  };
+
+  it.each(['poster', 'board', 'collage', 'dossier', 'links'] as const)(
+    '%s draws each link as its label alone, with no address line',
+    (layout) => {
+      const html = render(layout, LABEL);
+      expect(html).toContain('Shire Weekly');
+      expect(html).toContain('Feed');
+      expect(html).not.toMatch(/>[^<]*shire\.example/);
+      expect(html).toContain('justify-center');
+    }
+  );
+
+  it('links design gives the first link no featured tile', () => {
+    const html = render('links', LABEL);
+    expect(html).not.toContain('text-[20px]');
+    expect(html).not.toContain('<img');
+  });
+});
+
+describe('hairline rows', () => {
+  it.each(['poster', 'collage', 'dossier'] as const)(
+    '%s keeps its rows when a block it does not draw is a button',
+    (layout) => {
+      const rows = [
+        { kind: 'links', presentation: 'row' },
+        { kind: 'moments', presentation: 'row' },
+      ];
+      expect(render(layout, { blocks: [...rows, { kind: 'posts', presentation: 'boxed' }] })).toBe(
+        render(layout, { blocks: rows })
+      );
+    }
+  );
 });

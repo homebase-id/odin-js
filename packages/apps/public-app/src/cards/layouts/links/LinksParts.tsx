@@ -4,15 +4,24 @@ import { Chevron, ExternalLink, ImageIcon, type IconProps } from '@homebase-id/c
 import { t } from '@homebase-id/common-app';
 import {
   CARD_FOCUS,
+  CARD_TEXT_PLATE,
   type CardDesign,
   type LayoutProps,
   type Portrait,
 } from '../../CardDesign';
-import { ownerName, type CardData, type CardLink } from '../../useCardData';
+import {
+  isCardItem,
+  ownerName,
+  type CardData,
+  type CardItem,
+  type CardLink,
+} from '../../useCardData';
+import { flatten, isDark, parseColour, type Rgb } from '../../colour';
 import { LOADED_POSTS, POSTS_HREF } from '../../parts/posts';
-import { CardBlock, displayUrl, hasBlockContent } from '../../parts/Blocks';
+import { CardBlock, CardItemText, displayUrl, hasBlockContent } from '../../parts/Blocks';
 import { CardPortrait, portraitImage } from '../../parts/Portrait';
 import { BreakAtDots, CardName } from '../../parts/Type';
+import { CardBanner, CardBio, CardHero, headerImage, nameStep } from '../../parts/Header';
 
 const linkHost = (target: string) => {
   try {
@@ -49,8 +58,12 @@ const shortHost = (host: string) => {
 
 // A link without a label still goes somewhere; its address becomes the title
 // eslint-disable-next-line react-refresh/only-export-components
-export const isLinkable = (link: CardLink) =>
-  !!link.target?.trim() && !/^\s*(javascript|data|vbscript):/i.test(link.target);
+export const isLinkable = (link: CardLink | CardItem): link is CardLink =>
+  !isCardItem(link) &&
+  !!link.target?.trim() &&
+  !/^\s*(javascript|data|vbscript):/i.test(link.target);
+
+const isShown = (entry: CardLink | CardItem) => isCardItem(entry) || isLinkable(entry);
 
 // Cross-origin pixels cannot be read without CORS, so what is known about hosts that send none lives here:
 // a black mark on transparent or a favicon.ico that decodes to nothing
@@ -186,22 +199,27 @@ const RADII: Record<Portrait['shape'], { tile: string; well: string; hero: strin
   square: { tile: '6px', well: '4px', hero: '8px' },
 };
 
-const isDark = (hex: string) => {
-  const value = parseInt(hex.replace('#', ''), 16);
-  if (Number.isNaN(value)) return false;
-  const [r, g, b] = [(value >> 16) & 255, (value >> 8) & 255, value & 255];
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 110;
-};
-
 // eslint-disable-next-line react-refresh/only-export-components
 export const linksVars = (design: CardDesign) => {
   const radii = RADII[design.portraits[0]?.shape ?? 'circle'];
+  // A photo backdrop's surface is translucent; text on the accent needs it solid
+  const surface = flatten(
+    design.palette.surface,
+    parseColour(design.palette.ground).slice(0, 3) as Rgb
+  );
   return {
     '--links-tile-radius': radii.tile,
     '--links-well-radius': radii.well,
     '--links-hero-radius': radii.hero,
-    // A black mark drawn for a light browser tab turns white on a dark surface
-    '--links-dark-mark': isDark(design.palette.surface) ? 'invert(1)' : 'none',
+    // A black mark drawn for a light browser tab turns white on a dark tile; glass and outline tiles show the ground
+    '--links-dark-mark': isDark(
+      design.buttons?.fill === 'glass' || design.buttons?.fill === 'outline'
+        ? (parseColour(design.palette.ground).slice(0, 3) as Rgb)
+        : surface
+    )
+      ? 'invert(1)'
+      : 'none',
+    '--links-surface-solid': `rgb(${surface.join(',')})`,
   } as CSSProperties;
 };
 
@@ -323,7 +341,7 @@ const external = { target: '_blank', rel: 'noopener noreferrer' } as const;
 
 const TILE_SHADOW =
   'shadow-[0_1px_2px_rgba(0,0,0,0.05),0_0_0_1px_color-mix(in_srgb,var(--card-surface-ink)_8%,transparent)]';
-const TILE = `group flex min-h-[64px] min-w-0 items-center gap-3.5 rounded-[var(--links-tile-radius)] bg-[var(--card-surface)] px-3.5 py-3 text-start text-[color:var(--card-surface-ink)] ${TILE_SHADOW} transition-colors duration-150 hover:bg-[color:color-mix(in_srgb,var(--card-accent)_7%,var(--card-surface))] active:bg-[color:color-mix(in_srgb,var(--card-accent)_12%,var(--card-surface))] ${CARD_FOCUS}`;
+const TILE = `group flex min-h-[64px] min-w-0 items-center gap-3.5 rounded-[var(--card-button-radius,var(--links-tile-radius))] bg-[var(--card-button-bg,var(--card-surface))] px-3.5 py-3 text-start text-[color:var(--card-button-ink,var(--card-surface-ink))] [backdrop-filter:var(--card-button-blur,none)] [box-shadow:var(--card-button-ring,0_0_#0000),var(--card-button-shadow,0_1px_2px_rgba(0,0,0,0.05),0_0_0_1px_color-mix(in_srgb,var(--card-surface-ink)_8%,transparent))] transition-colors duration-150 hover:bg-[var(--card-button-hover,color-mix(in_srgb,var(--card-accent)_7%,var(--card-surface)))] active:bg-[var(--card-button-hover,color-mix(in_srgb,var(--card-accent)_12%,var(--card-surface)))] ${CARD_FOCUS}`;
 
 // dir: a title in a right-to-left script turns the whole tile, favicon to its start
 const FeaturedTile = ({ link }: { link: CardLink }) => (
@@ -331,11 +349,11 @@ const FeaturedTile = ({ link }: { link: CardLink }) => (
     href={link.target}
     {...external}
     dir="auto"
-    className={`group flex min-w-0 items-center gap-4 rounded-[var(--links-hero-radius)] bg-[color:color-mix(in_srgb,var(--card-accent)_9%,var(--card-surface))] px-4 py-5 text-start text-[color:var(--card-surface-ink)] shadow-[0_0_0_1px_color-mix(in_srgb,var(--card-accent)_22%,transparent)] transition-[background-color,box-shadow] duration-150 hover:bg-[color:color-mix(in_srgb,var(--card-accent)_14%,var(--card-surface))] hover:shadow-[0_8px_22px_-12px_color-mix(in_srgb,var(--card-accent)_55%,transparent),0_0_0_1px_color-mix(in_srgb,var(--card-accent)_35%,transparent)] ${CARD_FOCUS}`}
+    className={`group flex min-w-0 items-center gap-4 rounded-[var(--card-button-radius,var(--links-hero-radius))] bg-[var(--card-button-bg,color-mix(in_srgb,var(--card-accent)_9%,var(--card-surface)))] px-4 py-5 text-start text-[color:var(--card-button-ink,var(--card-surface-ink))] transition-[background-color,box-shadow] duration-150 [backdrop-filter:var(--card-button-blur,none)] [box-shadow:var(--card-button-ring,0_0_#0000),var(--card-button-shadow,0_0_0_1px_color-mix(in_srgb,var(--card-accent)_22%,transparent))] hover:bg-[var(--card-button-hover,color-mix(in_srgb,var(--card-accent)_14%,var(--card-surface)))] hover:[box-shadow:var(--card-button-ring,0_0_#0000),var(--card-button-shadow,0_8px_22px_-12px_color-mix(in_srgb,var(--card-accent)_55%,transparent),0_0_0_1px_color-mix(in_srgb,var(--card-accent)_35%,transparent))] ${CARD_FOCUS}`}
   >
     <Favicon link={link} large />
     <LinkText link={link} featured />
-    <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-[var(--links-well-radius)] bg-[color:var(--card-accent)] text-[color:var(--card-surface)] transition-transform duration-150 group-hover:scale-105">
+    <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-[var(--links-well-radius)] bg-[color:var(--card-accent)] text-[color:var(--links-surface-solid)] transition-transform duration-150 group-hover:scale-105">
       <ExternalLink aria-hidden className="h-[18px] w-[18px]" />
     </span>
   </a>
@@ -352,11 +370,13 @@ const LinkTile = ({ link }: { link: CardLink }) => (
 const FLAT_ROW = `group flex min-w-0 items-center gap-3.5 border-t border-[color:color-mix(in_srgb,var(--card-ink)_14%,transparent)] py-3 text-start ${CARD_FOCUS}`;
 
 const LinkList = ({
+  design,
   links,
   flat,
   columns,
 }: {
-  links: CardLink[];
+  design: CardDesign;
+  links: (CardLink | CardItem)[];
   flat: boolean;
   columns?: boolean;
 }) => {
@@ -365,29 +385,47 @@ const LinkList = ({
       <ul className="flex flex-col">
         {links.map((link) => (
           <li key={link.id} className="min-w-0">
-            <a href={link.target} {...external} dir="auto" className={FLAT_ROW}>
-              <Favicon link={link} />
-              <LinkText link={link} />
-              <ExternalLink aria-hidden className={LAUNCH} />
-            </a>
+            {isCardItem(link) ? (
+              <CardItemText item={link} design={design} />
+            ) : (
+              <a href={link.target} {...external} dir="auto" className={FLAT_ROW}>
+                <Favicon link={link} />
+                <LinkText link={link} />
+                <ExternalLink aria-hidden className={LAUNCH} />
+              </a>
+            )}
           </li>
         ))}
       </ul>
     );
-  const [featured, ...rest] = links;
+  const featured = links.find(isLinkable);
+  const at = featured ? links.indexOf(featured) : links.length;
+  const rest = links.slice(at + 1);
+  const tiles = rest.filter(isLinkable);
   // An odd count lets the last tile run the full width, so the grid never ends on a lone cell
-  const twoUp = columns && rest.length > 3;
+  const twoUp = columns && tiles.length > 3;
+  const lastOdd = tiles.length % 2 ? tiles[tiles.length - 1] : undefined;
   return (
     <div className="flex flex-col gap-2">
-      <FeaturedTile link={featured} />
+      {links
+        .slice(0, at)
+        .filter(isCardItem)
+        .map((item) => (
+          <CardItemText key={item.id} item={item} design={design} />
+        ))}
+      {featured ? <FeaturedTile link={featured} /> : null}
       {rest.length ? (
         <ul className={`grid gap-2 ${twoUp ? 'xl:grid-cols-2' : ''}`}>
-          {rest.map((link, index) => (
+          {rest.map((link) => (
             <li
               key={link.id}
-              className={`grid min-w-0 ${twoUp && rest.length % 2 && index === rest.length - 1 ? 'xl:col-span-2' : ''}`}
+              className={`grid min-w-0 ${twoUp && (isCardItem(link) || link === lastOdd) ? 'xl:col-span-2' : ''}`}
             >
-              <LinkTile link={link} />
+              {isCardItem(link) ? (
+                <CardItemText item={link} design={design} />
+              ) : (
+                <LinkTile link={link} />
+              )}
             </li>
           ))}
         </ul>
@@ -445,17 +483,20 @@ const momentsDetail = (data: CardData) =>
 
 const LinksBlock = ({
   block,
+  design,
   data,
   columns,
 }: {
   block: CardDesign['blocks'][number];
+  design: CardDesign;
   data: CardData;
   columns?: boolean;
 }) => {
   if (block.kind === 'links' && (block.presentation === 'boxed' || block.presentation === 'row'))
     return (
       <LinkList
-        links={data.links.filter(isLinkable)}
+        design={design}
+        links={data.links.filter(isShown)}
         flat={block.presentation === 'row'}
         columns={columns}
       />
@@ -470,15 +511,17 @@ const LinksBlock = ({
         internal
       />
     );
-  const links = data.links.filter(isLinkable).map((link) => ({ ...link, text: describe(link).title }));
-  return <CardBlock block={block} data={{ ...data, links }} />;
+  const links = data.links
+    .filter(isShown)
+    .map((link) => (isCardItem(link) ? link : { ...link, text: describe(link).title }));
+  return <CardBlock block={block} design={design} data={{ ...data, links }} />;
 };
 
 const handleOf = (social: CardData['socials'][number]) =>
   typeof social.children === 'string' && social.children ? `@${social.children}` : undefined;
 
 const TONAL =
-  'bg-[color:color-mix(in_srgb,var(--card-accent)_12%,transparent)] text-[color:var(--card-accent)] transition-colors hover:bg-[color:color-mix(in_srgb,var(--card-accent)_22%,transparent)]';
+  'bg-[color:color-mix(in_srgb,var(--card-socials-plate)_12%,var(--card-socials-backing,transparent))] text-[color:var(--card-socials)] transition-colors hover:bg-[color:color-mix(in_srgb,var(--card-socials-plate)_22%,var(--card-socials-backing,transparent))]';
 
 // Glyphs are separate round buttons, bar is one connected pill, handles keep each network's mark
 // beside the name, wordmark is one tile per network with its name
@@ -506,7 +549,7 @@ const SocialButtons = ({ design, data, className }: LayoutProps & { className: s
               aria-label={handle ? `${name} ${handle}` : name}
               className={`flex items-center justify-center ${CARD_FOCUS} ${
                 bar
-                  ? 'h-9 w-9 rounded-full text-[color:var(--card-accent)] transition-colors hover:bg-[color:color-mix(in_srgb,var(--card-accent)_18%,transparent)]'
+                  ? 'h-9 w-9 rounded-full bg-[color:var(--card-socials-backing,transparent)] text-[color:var(--card-socials)] transition-colors hover:bg-[color:color-mix(in_srgb,var(--card-socials-plate)_18%,var(--card-socials-backing,transparent))]'
                   : variant === 'wordmark'
                     ? `h-11 gap-2 rounded-[var(--links-tile-radius)] bg-[var(--card-surface)] pe-4 ps-3 text-[14px] font-semibold text-[color:var(--card-surface-ink)] ${TILE_SHADOW}`
                     : `${TONAL} ${
@@ -545,57 +588,74 @@ const SIZES = {
   card: {
     portrait: 'h-[96px] w-[96px]',
     name: 'text-[26px]',
+    heroName: ['text-[30px]', 'text-[26px]', 'text-[22px]'],
     host: 'text-[13px]',
+    hero: 'h-[400px]',
+    heroText: '-mt-[120px] min-h-[120px]',
+    banner: 'h-[148px]',
+    overlap: '-mt-12 mb-4',
   },
   page: {
     portrait: 'h-[128px] w-[128px]',
     name: 'text-[32px]',
+    heroName: ['text-[34px]', 'text-[30px]', 'text-[24px]'],
     host: 'text-[14px]',
+    hero: 'h-[400px] rounded-[var(--links-hero-radius)]',
+    heroText: '-mt-[120px] min-h-[120px] px-6',
+    banner: 'h-[150px] rounded-[var(--links-hero-radius)]',
+    overlap: '-mt-16 mb-4 lg:ms-6',
   },
 } as const;
 
 type Size = keyof typeof SIZES;
 
+// `bleed` takes a hero or banner out to the card's edges
 export const LinksIdentity = ({
   design,
   data,
   size,
   split,
-}: LayoutProps & { size: Size; split?: boolean }) => {
+  bleed = '',
+}: LayoutProps & { size: Size; split?: boolean; bleed?: string }) => {
   const sizes = SIZES[size];
   const [portrait] = design.portraits;
   const image = portrait ? portraitImage(portrait, data) : undefined;
+  const cover = headerImage(design, data);
+  const layout = cover ? design.header?.layout : undefined;
+  const hero = layout === 'hero';
+  const muted = hero ? '' : 'text-[color:var(--card-muted)]';
   const align = split
     ? 'items-center text-center lg:items-start lg:text-start'
     : 'items-center text-center';
-  return (
-    <div className={`relative flex w-full flex-col ${align}`}>
-      <div aria-hidden className={WASH} />
-      {portrait && image ? (
-        <CardPortrait
-          portrait={portrait}
-          image={image}
-          alt={ownerName(data)}
-          className={`mb-4 flex-shrink-0 ${sizes.portrait}`}
-        />
-      ) : null}
+  const text = (
+    <>
       <CardName
         design={design}
         data={data}
         inline
-        className={`max-w-full text-balance font-semibold leading-tight ${sizes.name}`}
+        className={`max-w-full text-balance font-semibold leading-tight ${
+          hero ? `line-clamp-3 ${nameStep(ownerName(data), sizes.heroName)}` : sizes.name
+        }`}
       />
       {data.headline ? (
         <p
           dir="auto"
-          className="mt-2 line-clamp-3 max-w-full text-[14px] leading-5 text-[color:var(--card-muted)] [overflow-wrap:anywhere]"
+          className={`mt-2 line-clamp-3 max-w-full text-[14px] leading-5 [overflow-wrap:anywhere] ${muted}`}
         >
-          {data.headline}
+          <span className={CARD_TEXT_PLATE}>{data.headline}</span>
         </p>
       ) : null}
+      <CardBio data={data} className={`mt-2 text-[14px] leading-5 ${muted}`} />
       {ownerName(data) !== data.odinId ? (
-        <p dir="ltr" className={`mt-1 max-w-full text-[color:var(--card-muted)] ${sizes.host}`}>
-          <BreakAtDots text={data.odinId} />
+        <p
+          dir="ltr"
+          className={`mt-1 max-w-full ${sizes.host} ${
+            hero ? 'opacity-80' : 'text-[color:var(--card-muted)]'
+          }`}
+        >
+          <span className={CARD_TEXT_PLATE}>
+            <BreakAtDots text={data.odinId} />
+          </span>
         </p>
       ) : null}
       <SocialButtons
@@ -603,12 +663,48 @@ export const LinksIdentity = ({
         data={data}
         className={`mt-4 justify-center ${split ? 'lg:justify-start' : ''}`}
       />
+    </>
+  );
+  if (cover && hero)
+    return (
+      <CardHero
+        image={cover}
+        photoClassName={`${sizes.hero} ${bleed}`}
+        overlap={`${sizes.heroText} ${align}`}
+        className="w-full"
+      >
+        {text}
+      </CardHero>
+    );
+  return (
+    <div className={`relative flex w-full flex-col ${align}`}>
+      {layout === 'banner' && cover ? (
+        <CardBanner
+          image={cover}
+          design={design}
+          data={data}
+          className={`self-stretch ${sizes.banner} ${bleed}`}
+        />
+      ) : (
+        <div aria-hidden className={WASH} />
+      )}
+      {portrait && image ? (
+        <CardPortrait
+          portrait={portrait}
+          image={image}
+          alt={ownerName(data)}
+          className={`relative flex-shrink-0 ${sizes.portrait} ${layout === 'banner' ? sizes.overlap : 'mb-4'}`}
+        />
+      ) : layout === 'banner' ? (
+        <div className="h-5" />
+      ) : null}
+      {text}
     </div>
   );
 };
 
 // eslint-disable-next-line react-refresh/only-export-components
-export const hasLinks = (data: CardData) => data.links.some(isLinkable);
+export const hasLinks = (data: CardData) => data.links.some(isShown);
 
 export const LinksList = ({
   design,
@@ -632,7 +728,7 @@ export const LinksList = ({
   return (
     <nav aria-label={t('Links')} className="flex w-full flex-col gap-3">
       {blocks.map((block) => (
-        <LinksBlock key={block.kind} block={block} data={data} columns={columns} />
+        <LinksBlock key={block.kind} block={block} design={design} data={data} columns={columns} />
       ))}
     </nav>
   );

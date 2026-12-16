@@ -1,19 +1,38 @@
+import { contrastOf, toHex } from './colour';
+import { shownDim, veiled, WALLPAPER_TEXT } from './parts/backdrop';
+import { WALLPAPERS } from './wallpapers';
 import {
+  BACKDROP_KINDS,
   BACKGROUNDS,
   BLOCK_KINDS,
+  BUTTON_CORNERS,
+  BUTTON_FILLS,
+  BUTTON_SHADOWS,
   FONT_STACKS,
+  HEADER_DESIGNS,
+  HEADER_LAYOUTS,
+  HEADER_SOURCES,
+  GRADIENT_DIRECTIONS,
+  isStatement,
+  PATTERN_STRENGTHS,
+  PHOTO_DIMS,
+  PHOTO_SOURCES,
   PORTRAIT_SIZES,
   PRESENTATIONS,
   SHAPES,
   SOCIALS,
+  type Backdrop,
   type BackgroundId,
   type BlockKind,
+  type CardButtons,
   type CardDesign,
+  type CardHeader,
   type FontId,
   type Portrait,
   type Presentation,
   type SocialsVariant,
 } from './CardDesign';
+import type { CardData, CardItem, CardLink } from './useCardData';
 
 /*
  * CardOverrides: the `overrides` object of a profile_card attribute, and of a RenderRequest in app mode.
@@ -22,10 +41,63 @@ import {
  *   type      { display, text, label } each a FONT_STACKS key; displayCase "none"|"upper"|"italic-2nd-line"
  *   portraits [{ size "small"|"medium"|"large" (default medium), source "photo"|"header", shape "circle"|"square"|"rounded"|"ellipse", ring 0..12,
  *               shadow "soft"|"hard", tilt -15..15, tape bool, mono bool }]  (max 2; replaces the preset's list)
- *   blocks    [{ kind "links"|"moments"|"posts", presentation "bare"|"boxed"|"row"|"button" }]
- *             existing kinds only, first mention wins; listed order is the order, unlisted kinds are hidden
+ *   blocks    [{ kind "links"|"moments"|"posts", presentation "bare"|"boxed"|"row"|"button"|"label" }]
+ *             existing kinds only, first mention wins; listed order is the order, unlisted kinds are hidden;
+ *             "label" is a full-width button with only its centred label
  *   socials   "glyphs"|"bar"|"wordmark"|"handles"
- *   background "default"|"none"|"circles"|"blobs"|"dots"|"waves"|"lines"; "default" keeps the preset's own art
+ *   background "default"|"none"|a BACKGROUNDS pattern; "default" keeps the preset's own art, "none" drops it too
+ *              or "gradient"|"photo", drawn as `backdrop` says; not on poster, whose ground is already a photo.
+ *              A plain colour is "none" with palette.ground.
+ *              A STATEMENT_PATTERNS one drops the preset art, is bold (whole) unless backdrop.strength tones it down, and is drawn over the whole card, in the
+ *              ground and a shade of it (statementShade); muted text takes the ink, and ink under AA on the shade gets
+ *              a ground plate behind each text block (textPlateVars), as do socials under 3:1.
+ *   backdrop  a pattern: { strength "subtle"|"medium"|"bold" (default subtle) }; subtle keeps text at AA over it,
+ *               medium and bold draw it stronger whatever that does to the text
+ *             "gradient": { from, to "#rrggbb", direction "down"|"diagonal"|"across"|"glow" (default down),
+ *               stops ["#rrggbb"] (3 or 4), noise bool, animate bool }
+ *               stops draws a mesh: a blend of all of them in the direction, under soft glows of all but the first
+ *               at places the direction sets. from and to stay required, the first and last stop, so an older
+ *               reader draws a two-colour gradient. Stops of another length or with a bad colour are dropped.
+ *               noise true lays a fine still grain over the gradient; it shifts no colour on average, so text reads
+ *               as without. animate true pans the gradient slowly back and forth, not under prefers-reduced-motion.
+ *               Ink and the rest of the palette stay as set (the editor offers only gradients the ink reads on);
+ *               the ground is drawn as the gradient's start (glow: its edge), for the page's edges.
+ *             "photo": { source "photo"|"header"|"own" (default photo), dim "light"|"medium"|"strong" (default medium) }
+ *               The profile photo, the site's header image or the card's own photo (ownPhoto), centre-cropped,
+ *               under a black dim, with white text, translucent white surfaces and a near-black ground (shown
+ *               alone when that image is missing);
+ *               an accent under 3:1 on that ground is drawn as #7FD4E8.
+ *             "wallpaper": { id a WALLPAPERS id, dim "light"|"medium"|"strong" (default medium) }
+ *               A curated image from /cards/wallpapers, centre-cropped under a veil of its tone: black with white text
+ *               on a dark one, white with near-black text on a light one. A dim under which the text would drop below
+ *               4.5:1 is drawn as the next stronger one. Ground, ink and muted follow the tone. A dark one takes the
+ *               photo backdrop's surface, surfaceInk and accent rule; a light one keeps the palette's surfaces, and
+ *               an accent under 3:1 on its ground is drawn in the ink. An unknown id keeps the preset.
+ *             An unknown kind or an incomplete backdrop keeps the preset, as an older reader does for both.
+ *   header    { layout "classic"|"hero"|"banner" (default classic), source "photo"|"header"|"own" (default photo) }
+ *             hero: the image large across the top, fading into the ground, with the name and bio on its faded end.
+ *             banner: the image as a strip across the top, the first portrait overlapping its lower edge.
+ *             source picks the profile photo, the site's header image or the card's own photo; a banner of the
+ *             profile photo blurs it.
+ *             Only links and board draw them (HEADER_DESIGNS); the other designs, a missing image and an unknown
+ *             layout draw the classic header, as an older reader does.
+ *   buttons   { fill "solid"|"glass"|"outline", corners "square"|"slight"|"rounded"|"pill",
+ *               shadow "none"|"soft"|"strong"|"hard" }
+ *             the look of boxed, button and label blocks (not bare or row, not socials); a missing part keeps
+ *             that block's own look. solid is palette.surface with surfaceInk; glass and outline use ink
+ *   ownPhoto  { fileId uuid, key "crd_pht0" }  the card's own photo: a file on the standard profile drive with the
+ *             card's ACL (the public card's anonymous and unencrypted, a circle card's encrypted for its circle).
+ *             Not a design field: it is the image an "own" source draws. Dropped when either part is not a string.
+ *   fields    { order [attribute id], hidden [attribute id], hiddenSections ["posts"] }  not a design field:
+ *             applyFields drops the hidden name, bio summary, links, socials and posts from the site's data, shows
+ *             the next visible status for a hidden one, and puts links and socials in order. App mode sends data
+ *             already filtered and ordered, with links numbered, so nothing matches there.
+ *             items [{ id uuid, kind "header"|"text", text }]  the headers and text blocks this card shows. The
+ *             owner writes each once in the app's library; the id is the library id, the same on every card, and
+ *             a card carries only the items its audience may read. They sit among the links by their ids in
+ *             order (unlisted ones after the links), drop when hidden, and are drawn in the links block.
+ *             At most 20; header up to 60, text up to 280 code points (longer is cut); plain text, never markup.
+ *             App mode sends them in place in data.links instead, as { id, kind, text }.
  */
 export type CardOverrides = {
   palette?: Partial<CardDesign['palette']>;
@@ -33,7 +105,28 @@ export type CardOverrides = {
   portraits?: Partial<Portrait>[];
   blocks?: { kind: BlockKind; presentation?: Presentation }[];
   socials?: SocialsVariant;
-  background?: BackgroundId | 'default';
+  background?: BackgroundId | (typeof BACKDROP_KINDS)[number] | 'default';
+  backdrop?: Partial<{
+    strength: string;
+    from: string;
+    to: string;
+    direction: string;
+    source: string;
+    dim: string;
+    id: string;
+    stops: string[];
+    noise: boolean;
+    animate: boolean;
+  }>;
+  header?: { layout?: string; source?: string };
+  buttons?: CardButtons;
+  ownPhoto?: { fileId?: string; key?: string };
+  fields?: {
+    order?: string[];
+    hidden?: string[];
+    hiddenSections?: string[];
+    items?: CardItem[];
+  };
 };
 
 const DISPLAY_CASES = ['none', 'upper', 'italic-2nd-line'] as const;
@@ -143,6 +236,197 @@ export const applyOverrides = (preset: CardDesign, overrides: unknown): CardDesi
 
   const background = oneOf(BACKGROUNDS, overrides.background);
   if (background) design.background = background;
+  if (background === 'none' || isStatement(background))
+    design.ground = { ...preset.ground, art: undefined };
+  const strength =
+    background && background !== 'none' && isRecord(overrides.backdrop)
+      ? oneOf(PATTERN_STRENGTHS, overrides.backdrop.strength)
+      : undefined;
+  if (strength) design.patternStrength = strength;
+  if (isStatement(background)) {
+    design.patternStrength = strength ?? 'bold';
+    design.palette = { ...design.palette, muted: design.palette.ink };
+  }
 
-  return design;
+  const header = readHeader(preset, overrides.header);
+  if (header) design.header = header;
+
+  if (isRecord(overrides.buttons)) {
+    const b = overrides.buttons;
+    const buttons = defined({
+      fill: oneOf(BUTTON_FILLS, b.fill),
+      corners: oneOf(BUTTON_CORNERS, b.corners),
+      shadow: oneOf(BUTTON_SHADOWS, b.shadow),
+    });
+    if (Object.keys(buttons).length) design.buttons = buttons;
+  }
+
+  const backdrop =
+    preset.layout === 'poster'
+      ? undefined
+      : readBackdrop(oneOf(BACKDROP_KINDS, overrides.background), overrides.backdrop);
+  return backdrop ? withBackdrop(design, backdrop) : design;
+};
+
+// Dark glass over the dimmed photo; an accent too dark for it gives way to a light one
+const PHOTO_ACCENT = '#7FD4E8';
+const PHOTO_PALETTE = {
+  ground: '#141414',
+  ...WALLPAPER_TEXT.dark,
+  surface: 'rgba(255,255,255,0.14)',
+  surfaceInk: '#FFFFFF',
+};
+
+const meshStops = (value: unknown) =>
+  Array.isArray(value) && value.length >= 3 && value.length <= 4 && value.every(colour)
+    ? (value as string[])
+    : undefined;
+
+const readBackdrop = (kind: Backdrop['kind'] | undefined, raw: unknown): Backdrop | undefined => {
+  const b = isRecord(raw) ? raw : {};
+  if (kind === 'gradient') {
+    const from = colour(b.from);
+    const to = colour(b.to);
+    const direction = oneOf(GRADIENT_DIRECTIONS, b.direction) ?? 'down';
+    if (!from || !to) return undefined;
+    const stops = meshStops(b.stops);
+    return {
+      kind,
+      from,
+      to,
+      direction,
+      ...(stops && { stops }),
+      ...(flag(b.noise) && { noise: true as const }),
+      ...(flag(b.animate) && { animate: true as const }),
+    };
+  }
+  if (kind === 'photo')
+    return {
+      kind,
+      source: oneOf(PHOTO_SOURCES, b.source) ?? 'photo',
+      dim: oneOf(PHOTO_DIMS, b.dim) ?? 'medium',
+    };
+  if (kind === 'wallpaper') {
+    const wallpaper = WALLPAPERS.find((w) => w.id === b.id);
+    return wallpaper
+      ? { kind, wallpaper, dim: shownDim(wallpaper, oneOf(PHOTO_DIMS, b.dim) ?? 'medium') }
+      : undefined;
+  }
+  return undefined;
+};
+
+const darkGlass = (palette: CardDesign['palette'], ground: string) => ({
+  ...palette,
+  ...PHOTO_PALETTE,
+  ground,
+  accent: contrastOf(palette.accent, ground) >= 3 ? palette.accent : PHOTO_ACCENT,
+});
+
+const backdropPalette = (palette: CardDesign['palette'], backdrop: Backdrop) => {
+  if (backdrop.kind === 'gradient') {
+    const stops = backdrop.stops ?? [backdrop.from, backdrop.to];
+    return {
+      ...palette,
+      ground: backdrop.direction === 'glow' ? stops[stops.length - 1] : stops[0],
+    };
+  }
+  if (backdrop.kind === 'photo') return darkGlass(palette, PHOTO_PALETTE.ground);
+  const { wallpaper, dim } = backdrop;
+  const ground = toHex(veiled(wallpaper, dim, wallpaper.average));
+  if (wallpaper.tone === 'dark') return darkGlass(palette, ground);
+  const text = WALLPAPER_TEXT.light;
+  return {
+    ...palette,
+    ...text,
+    ground,
+    accent: contrastOf(palette.accent, ground) >= 3 ? palette.accent : text.ink,
+  };
+};
+
+// The ground also colours the page's edges and what layouts mix into it, so it follows the backdrop
+const withBackdrop = (design: CardDesign, backdrop: Backdrop): CardDesign => ({
+  ...design,
+  backdrop,
+  ground: { ...design.ground, art: undefined },
+  palette: backdropPalette(design.palette, backdrop),
+});
+
+const readHeader = (preset: CardDesign, raw: unknown): CardHeader | undefined => {
+  if (!isRecord(raw) || !HEADER_DESIGNS.includes(preset.layout)) return undefined;
+  const layout = oneOf(HEADER_LAYOUTS, raw.layout);
+  if (!layout || layout === 'classic') return undefined;
+  return { layout, source: oneOf(HEADER_SOURCES, raw.source) ?? 'photo' };
+};
+
+export const readOwnPhoto = (overrides: unknown): { fileId: string; key: string } | undefined => {
+  const raw = isRecord(overrides) ? overrides.ownPhoto : undefined;
+  if (!isRecord(raw) || typeof raw.fileId !== 'string' || typeof raw.key !== 'string')
+    return undefined;
+  return { fileId: raw.fileId, key: raw.key };
+};
+
+const MAX_ITEMS = 20;
+const ITEM_MAX: Record<CardItem['kind'], number> = { header: 60, text: 280 };
+const ITEM_KINDS = ['header', 'text'] as const;
+
+const readItem = (raw: unknown): CardItem | undefined => {
+  if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.text !== 'string')
+    return undefined;
+  const kind = oneOf(ITEM_KINDS, raw.kind);
+  if (!kind) return undefined;
+  const text = Array.from(raw.text.trim()).slice(0, ITEM_MAX[kind]).join('').trimEnd();
+  return text ? { id: raw.id, kind, text } : undefined;
+};
+
+const readItems = (raw: unknown): CardItem[] =>
+  (Array.isArray(raw) ? raw : [])
+    .map(readItem)
+    .filter((item): item is CardItem => !!item)
+    .slice(0, MAX_ITEMS);
+
+// App mode: the items arrive already placed among the links
+export const readLinks = (entries: (CardLink | CardItem)[]): (CardLink | CardItem)[] => {
+  let items = 0;
+  return entries.flatMap<CardLink | CardItem>((entry) => {
+    if (!isRecord(entry) || !('kind' in entry)) return [entry];
+    const item = readItem(entry);
+    return item && items++ < MAX_ITEMS ? [item] : [];
+  });
+};
+
+const guid = (id: string) => id.replace(/-/g, '').toLowerCase();
+const guids = (value: unknown) =>
+  Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string').map(guid) : [];
+
+// The app writes dashed ids, the web reads them dashless. Listed ids lead in their order, the rest keep theirs.
+export const applyFields = (
+  data: CardData,
+  overrides: unknown,
+  ids: { name?: string; bio?: string; statuses?: { id: string; status: string }[] }
+): CardData => {
+  if (!isRecord(overrides) || !isRecord(overrides.fields)) return data;
+  const hidden = new Set(guids(overrides.fields.hidden));
+  const order = guids(overrides.fields.order);
+  const sections = Array.isArray(overrides.fields.hiddenSections)
+    ? overrides.fields.hiddenSections
+    : [];
+  const shown = (id?: string) => !id || !hidden.has(guid(id));
+  const rank = (id?: string) => {
+    const index = id ? order.indexOf(guid(id)) : -1;
+    return index < 0 ? order.length : index;
+  };
+  const arrange = <T extends { id?: string }>(list: T[]) =>
+    list.filter((item) => shown(item.id)).sort((a, b) => rank(a.id) - rank(b.id));
+  const name = shown(ids.name);
+  return {
+    ...data,
+    firstName: name ? data.firstName : undefined,
+    surName: name ? data.surName : undefined,
+    displayName: name ? data.displayName : undefined,
+    headline: ids.statuses ? ids.statuses.find((s) => shown(s.id))?.status : data.headline,
+    bio: shown(ids.bio) ? data.bio : undefined,
+    links: arrange([...data.links, ...readItems(overrides.fields.items)]),
+    socials: arrange(data.socials),
+    posts: sections.includes('posts') ? [] : data.posts,
+  };
 };

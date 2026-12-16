@@ -19,6 +19,7 @@ import { HomePageConfig, PostContent } from '@homebase-id/js-lib/public';
 import { EmbeddedThumb, HomebaseFile, TargetDrive } from '@homebase-id/js-lib/core';
 import { cardPost, LOADED_POSTS, usePostHref } from './parts/posts';
 import { useProfileCard } from './useProfileCard';
+import { applyFields, readOwnPhoto } from './overrides';
 
 export type CardImage = {
   fileId?: string;
@@ -31,6 +32,9 @@ export type CardImage = {
 // In app mode the app sends every image as a data URL; the page reads no drive
 export type CardPhoto = CardImage | { src: string };
 export type CardLink = { id: string; text: string; target: string };
+// A header or text block the owner placed among the links; plain text
+export type CardItem = { id: string; kind: 'header' | 'text'; text: string };
+export const isCardItem = (entry: CardLink | CardItem): entry is CardItem => 'kind' in entry;
 export type CardPost = {
   id: string;
   href: string;
@@ -50,7 +54,8 @@ export type CardData = {
   bio?: string;
   photo?: CardPhoto;
   header?: CardPhoto;
-  links: CardLink[];
+  own?: CardPhoto;
+  links: (CardLink | CardItem)[];
   socials: LinkType[];
   posts: CardPost[];
   audience?: CardAudience;
@@ -82,8 +87,9 @@ export const useCardData = (): CardData | undefined => {
   const audience: CardAudience = profileCard
     ? { kind: profileCard.kind, label: profileCard.label }
     : { kind: 'public' };
+  const ownPhoto = readOwnPhoto(profileCard?.overrides);
 
-  return {
+  const data: CardData = {
     odinId,
     firstName: owner?.firstName,
     surName: owner?.surName,
@@ -108,6 +114,14 @@ export const useCardData = (): CardData | undefined => {
           targetDrive: HomePageConfig.HomepageTargetDrive,
         }
       : undefined,
+    own: ownPhoto
+      ? {
+          fileId: ownPhoto.fileId,
+          fileKey: ownPhoto.key,
+          targetDrive: GetTargetDriveFromProfileId(BuiltInProfiles.StandardProfileId),
+          probablyEncrypted: profileCard?.kind === 'circle',
+        }
+      : undefined,
     links: (links ?? []).map(({ id, text, target }) => ({ id, text, target })),
     socials: cardSocials(socials ?? []),
     posts: flattenInfinteData<HomebaseFile<PostContent>>(postPages, BLOG_POST_INFIITE_PAGE_SIZE)
@@ -115,4 +129,9 @@ export const useCardData = (): CardData | undefined => {
       .map((post) => cardPost(post, postHref(post))),
     audience,
   };
+  return applyFields(data, profileCard?.overrides, {
+    name: owner?.nameId,
+    statuses: settings?.tagLine ? undefined : owner?.statuses,
+    bio: biography?.bioSummary?.id,
+  });
 };
