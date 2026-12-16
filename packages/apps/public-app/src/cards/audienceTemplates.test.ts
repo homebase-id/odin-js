@@ -25,7 +25,7 @@ describe('audience templates', () => {
   it('an unstored public card renders the public template, with no write', () => {
     const design = resolveEmbedDesign({});
     expect(design.layout).toBe('links');
-    expect(design.palette.ground).toBe('#DDF0E6');
+    expect(design.palette).toEqual(CARD_PRESETS.links.palette);
   });
 
   it('a stored card and the site theme still win over the template', () => {
