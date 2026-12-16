@@ -276,12 +276,13 @@ const Favicon = ({ link, large }: { link: CardLink; large?: boolean }) => {
 
 // Not mirrored: a mirrored launch arrow reads as "collapse" at this size, and up-and-out reads the same in RTL
 const LAUNCH =
-  'h-4 w-4 flex-shrink-0 text-[color:var(--card-muted)] opacity-60 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100';
+  'h-4 w-4 flex-shrink-0 text-[color:var(--links-muted,var(--card-muted))] opacity-60 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100';
 const CHEVRON =
-  'h-3.5 w-3.5 flex-shrink-0 text-[color:var(--card-muted)] opacity-60 transition-opacity group-hover:opacity-100 [&:dir(rtl)]:[transform:scaleX(-1)]';
+  'h-3.5 w-3.5 flex-shrink-0 text-[color:var(--links-muted,var(--card-muted))] opacity-60 transition-opacity group-hover:opacity-100 [&:dir(rtl)]:[transform:scaleX(-1)]';
 
 const TITLE = 'line-clamp-2 text-[15px] font-semibold leading-5 [overflow-wrap:anywhere]';
-const SUBTITLE = 'mt-0.5 block text-[12.5px] leading-4 text-[color:var(--card-muted)]';
+const SUBTITLE =
+  'mt-0.5 block text-[12.5px] leading-4 text-[color:var(--links-muted,var(--card-muted))]';
 
 // Host and path stay left-to-right; inline, so a right-to-left tile still sets them at its start
 const Where = ({ host, path }: { host?: string; path?: string }) =>
@@ -341,7 +342,8 @@ const external = { target: '_blank', rel: 'noopener noreferrer' } as const;
 
 const TILE_SHADOW =
   'shadow-[0_1px_2px_rgba(0,0,0,0.05),0_0_0_1px_color-mix(in_srgb,var(--card-surface-ink)_8%,transparent)]';
-const TILE = `group flex min-h-[64px] min-w-0 items-center gap-3.5 rounded-[var(--card-button-radius,var(--links-tile-radius))] bg-[var(--card-button-bg,var(--card-surface))] px-3.5 py-3 text-start text-[color:var(--card-button-ink,var(--card-surface-ink))] [backdrop-filter:var(--card-button-blur,none)] [box-shadow:var(--card-button-ring,0_0_#0000),var(--card-button-shadow,0_1px_2px_rgba(0,0,0,0.05),0_0_0_1px_color-mix(in_srgb,var(--card-surface-ink)_8%,transparent))] transition-colors duration-150 hover:bg-[var(--card-button-hover,color-mix(in_srgb,var(--card-accent)_7%,var(--card-surface)))] active:bg-[var(--card-button-hover,color-mix(in_srgb,var(--card-accent)_12%,var(--card-surface)))] ${CARD_FOCUS}`;
+// Only tiles in the owner's button colours set it; flat rows keep the card's muted
+const TILE = `[--links-muted:var(--card-button-muted)] group flex min-h-[64px] min-w-0 items-center gap-3.5 rounded-[var(--card-button-radius,var(--links-tile-radius))] bg-[var(--card-button-bg,var(--card-surface))] px-3.5 py-3 text-start text-[color:var(--card-button-ink,var(--card-surface-ink))] [backdrop-filter:var(--card-button-blur,none)] [box-shadow:var(--card-button-ring,0_0_#0000),var(--card-button-shadow,0_1px_2px_rgba(0,0,0,0.05),0_0_0_1px_color-mix(in_srgb,var(--card-surface-ink)_8%,transparent))] transition-colors duration-150 hover:bg-[var(--card-button-hover,color-mix(in_srgb,var(--card-accent)_7%,var(--card-surface)))] active:bg-[var(--card-button-hover,color-mix(in_srgb,var(--card-accent)_12%,var(--card-surface)))] ${CARD_FOCUS}`;
 
 // dir: a title in a right-to-left script turns the whole tile, favicon to its start
 const FeaturedTile = ({ link }: { link: CardLink }) => (
@@ -349,7 +351,7 @@ const FeaturedTile = ({ link }: { link: CardLink }) => (
     href={link.target}
     {...external}
     dir="auto"
-    className={`group flex min-w-0 items-center gap-4 rounded-[var(--card-button-radius,var(--links-hero-radius))] bg-[var(--card-button-bg,color-mix(in_srgb,var(--card-accent)_9%,var(--card-surface)))] px-4 py-5 text-start text-[color:var(--card-button-ink,var(--card-surface-ink))] transition-[background-color,box-shadow] duration-150 [backdrop-filter:var(--card-button-blur,none)] [box-shadow:var(--card-button-ring,0_0_#0000),var(--card-button-shadow,0_0_0_1px_color-mix(in_srgb,var(--card-accent)_22%,transparent))] hover:bg-[var(--card-button-hover,color-mix(in_srgb,var(--card-accent)_14%,var(--card-surface)))] hover:[box-shadow:var(--card-button-ring,0_0_#0000),var(--card-button-shadow,0_8px_22px_-12px_color-mix(in_srgb,var(--card-accent)_55%,transparent),0_0_0_1px_color-mix(in_srgb,var(--card-accent)_35%,transparent))] ${CARD_FOCUS}`}
+    className={`group flex min-w-0 items-center gap-4 rounded-[var(--card-button-radius,var(--links-hero-radius))] bg-[var(--card-button-bg,color-mix(in_srgb,var(--card-accent)_9%,var(--card-surface)))] px-4 py-5 text-start text-[color:var(--card-button-ink,var(--card-surface-ink))] transition-[background-color,box-shadow] duration-150 [--links-muted:var(--card-button-muted)] [backdrop-filter:var(--card-button-blur,none)] [box-shadow:var(--card-button-ring,0_0_#0000),var(--card-button-shadow,0_0_0_1px_color-mix(in_srgb,var(--card-accent)_22%,transparent))] hover:bg-[var(--card-button-hover,color-mix(in_srgb,var(--card-accent)_14%,var(--card-surface)))] hover:[box-shadow:var(--card-button-ring,0_0_#0000),var(--card-button-shadow,0_8px_22px_-12px_color-mix(in_srgb,var(--card-accent)_55%,transparent),0_0_0_1px_color-mix(in_srgb,var(--card-accent)_35%,transparent))] ${CARD_FOCUS}`}
   >
     <Favicon link={link} large />
     <LinkText link={link} featured />

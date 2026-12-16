@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react';
 import type { CardData } from './useCardData';
 import { outlineNeedsPlate, socialsVars, textPlateVars } from './parts/backdrop';
 import type { Wallpaper } from './wallpapers';
-import { isDark, parseColour, type Rgb } from './colour';
+import { contrastOf, isDark, mix, parseColour, toHex, type Rgb } from './colour';
 
 export type FontId =
   | 'montserrat'
@@ -87,6 +87,8 @@ export type CardButtons = {
   fill?: (typeof BUTTON_FILLS)[number];
   corners?: (typeof BUTTON_CORNERS)[number];
   shadow?: (typeof BUTTON_SHADOWS)[number];
+  colour?: string;
+  textColour?: string;
 };
 
 export const PORTRAIT_SIZES = ['small', 'medium', 'large'] as const;
@@ -201,11 +203,44 @@ const SHADOWS: Record<NonNullable<CardButtons['shadow']>, string> = {
   hard: '4px 4px 0 0 var(--card-button-edge, var(--card-surface-ink))',
 };
 
+const readableOn = (colour: string) =>
+  contrastOf(colour, '#000000') > contrastOf(colour, '#FFFFFF') ? '#000000' : '#FFFFFF';
+
+// The owner's own colours win over every fill and backdrop; glass keeps its frost, tinted with the colour
+const colourVars = ({ fill, colour, textColour }: CardButtons, ground: string) => {
+  const vars: Record<string, string> = {};
+  const behind =
+    colour && fill === 'glass'
+      ? toHex(
+          mix(parseColour(ground).slice(0, 3) as Rgb, parseColour(colour).slice(0, 3) as Rgb, 0.55)
+        )
+      : colour;
+  const ink = textColour ?? (fill === 'outline' || !behind ? colour : readableOn(behind));
+  if (!ink) return vars;
+  vars['--card-button-ink'] = ink;
+  vars['--card-button-muted'] = `color-mix(in srgb, ${ink} 70%, transparent)`;
+  if (!colour) return vars;
+  if (fill === 'outline') {
+    vars['--card-button-ring'] = `inset 0 0 0 1.5px ${colour}`;
+    vars['--card-button-edge'] = colour;
+  } else if (fill === 'glass') {
+    vars['--card-button-bg'] = `color-mix(in srgb, ${colour} 55%, transparent)`;
+    vars['--card-button-hover'] = `color-mix(in srgb, ${colour} 75%, transparent)`;
+  } else {
+    vars['--card-button-bg'] = colour;
+    vars['--card-button-hover'] = `color-mix(in srgb, currentColor 6%, ${colour})`;
+    vars['--card-button-edge'] = ink;
+  }
+  return vars;
+};
+
 // Only the chosen parts are set: every button falls back to its own look for the rest
 const buttonVars = (design: CardDesign) => {
-  const { fill, corners, shadow } = design.buttons ?? {};
+  const buttons = design.buttons ?? {};
+  const { fill, corners, shadow } = buttons;
   return {
     ...(fill ? fillVars(fill, design) : {}),
+    ...colourVars(buttons, design.palette.ground),
     ...(corners ? { '--card-button-radius': CORNER_RADII[corners] } : {}),
     ...(shadow ? { '--card-button-shadow': SHADOWS[shadow] } : {}),
   };
