@@ -7,6 +7,7 @@ import { HomebaseCard } from './HomebaseCard';
 import { CardPage } from './CardPage';
 import { toCardData, type AppData } from './toCardData';
 import { BANNER_DESIGNS, HEADER_DESIGNS, HEADER_LAYOUTS, type LayoutId } from './CardDesign';
+import { WALLPAPERS } from './wallpapers';
 import headersRaw from './__fixtures__/headers.json?raw';
 
 /*
@@ -221,6 +222,32 @@ describe('designs with a banner of their own', () => {
         expect(draw(layout, {}, wide, card({ header: undefined }))).not.toContain(
           'aria-hidden="true" class="relative isolate'
         );
+      }
+    }
+  );
+});
+
+describe('a profile-photo banner over an image backdrop', () => {
+  const BANNER = /<div aria-hidden="true"[^>]*class="relative isolate[^"]*"[^>]*>/g;
+  it.each([...HEADER_DESIGNS, ...BANNER_DESIGNS])(
+    '%s: the band is see-through, so the backdrop shows up to the top',
+    (layout) => {
+      const banner = applyOverrides(CARD_PRESETS[layout], {
+        header: { layout: 'banner', source: 'photo' },
+      });
+      for (const backdrop of [
+        { kind: 'wallpaper', wallpaper: WALLPAPERS[0], dim: 'strong' },
+        { kind: 'photo', source: 'header', dim: 'medium' },
+      ] as const) {
+        const html = renderToStaticMarkup(
+          <MemoryRouter>
+            <HomebaseCard design={{ ...banner, backdrop }} data={card()} />
+          </MemoryRouter>
+        );
+        const bands = html.match(BANNER) ?? [];
+        expect(bands, backdrop.kind).toHaveLength(1);
+        expect(bands[0]).not.toContain('style=');
+        expect(bands[0]).not.toContain('data-card-pending');
       }
     }
   );

@@ -112,9 +112,9 @@ export const CardBanner = ({
       data-card-pending={source && !colours ? '' : undefined}
       className={`relative isolate overflow-hidden ${className ?? ''}`}
       style={
-        fill === 'image'
-          ? undefined
-          : { background: bandGradient(colours ?? []) ?? plainBand(design) }
+        fill === 'colours'
+          ? { background: bandGradient(colours ?? []) ?? plainBand(design) }
+          : undefined
       }
     >
       {fill === 'image' ? (
