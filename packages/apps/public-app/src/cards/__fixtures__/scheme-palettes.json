@@ -491,5 +491,29 @@
                 "#9BD17A"
             ]
         }
+    },
+    "mono": {
+        "vellum": {
+            "ground": "#F4F1EA",
+            "ink": "#26221C",
+            "muted": "#6B6358",
+            "accents": [
+                "#846536",
+                "#2F5D7C",
+                "#7A3B3B",
+                "#3F5F3A"
+            ]
+        },
+        "noir": {
+            "ground": "#0E0E0E",
+            "ink": "#EDE6D8",
+            "muted": "#A8A091",
+            "accents": [
+                "#C9A96E",
+                "#9FB8D6",
+                "#D9A3A3",
+                "#A9C79A"
+            ]
+        }
     }
 }

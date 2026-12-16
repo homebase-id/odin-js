@@ -5,7 +5,7 @@ import { CARD_FOCUS, ON_SURFACE, type LayoutProps } from '../../CardDesign';
 import { ownerName, type CardData } from '../../useCardData';
 import { CardItemText } from '../../parts/Blocks';
 import { CornerPortrait, portraitImage } from '../../parts/Portrait';
-import { BreakAtDots, CardName, shownName } from '../../parts/Type';
+import { BreakAtDots, CardName, firstGrapheme, shownName } from '../../parts/Type';
 import { CardBanner, CardBio, headerImage, nameStep } from '../../parts/Header';
 import { CardSocials, socialHandles, SocialTiles } from '../../parts/Socials';
 import { CardArrow } from '../../parts/Arrow';
@@ -73,8 +73,6 @@ const SIZES = {
   },
 } as const;
 type Size = (typeof SIZES)[keyof typeof SIZES];
-
-const firstGrapheme = (word: string) => [...new Intl.Segmenter().segment(word)][0]?.segment ?? '';
 
 const initials = (data: CardData) => {
   const name = shownName(data);
