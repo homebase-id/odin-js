@@ -10,12 +10,17 @@ const design = (source: CardHeader['source'], photo: boolean): CardDesign => ({
   header: { layout: 'banner', source },
 });
 
-const both = { photo: { src: 'data:,' }, header: { src: 'data:,' } };
+const both = { photo: { src: 'data:,' }, header: { src: 'data:,' }, own: { src: 'data:,' } };
 
 describe('banner fill', () => {
   it('the cover is drawn as itself, behind a photo or not', () => {
     expect(bannerFill(design('header', false), both)).toBe('image');
     expect(bannerFill(design('header', true), both)).toBe('image');
+  });
+
+  it("the card's own photo is drawn as itself, behind a photo or not", () => {
+    expect(bannerFill(design('own', false), both)).toBe('image');
+    expect(bannerFill(design('own', true), both)).toBe('image');
   });
 
   it('the profile photo is its colours, or the theme colour over a photo backdrop', () => {
