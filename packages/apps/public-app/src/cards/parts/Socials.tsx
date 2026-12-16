@@ -10,6 +10,16 @@ export const hostName = (url: string) => {
   }
 };
 
+// eslint-disable-next-line react-refresh/only-export-components
+export const socialLabel = (s: CardData['socials'][number]) => s.type || hostName(s.link) || s.link;
+
+// eslint-disable-next-line react-refresh/only-export-components
+export const socialHandles = (socials: CardData['socials']) =>
+  socials
+    .map((s) => (typeof s.children === 'string' ? `@${s.children}` : null))
+    .filter(Boolean)
+    .join(' · ');
+
 const GlyphList = ({
   variant,
   socials,
@@ -37,7 +47,7 @@ const GlyphList = ({
               href={s.link}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label={s.type || hostName(s.link) || s.link}
+              aria-label={socialLabel(s)}
               className={
                 bar
                   ? `flex h-9 w-9 items-center justify-center rounded-full hover:bg-[color:color-mix(in_srgb,var(--card-socials-plate)_18%,transparent)] ${CARD_FOCUS}`
@@ -71,10 +81,7 @@ export const CardSocials = ({
   if (!socials.length) return null;
 
   if (variant === 'handles') {
-    const handles = socials
-      .map((s) => (typeof s.children === 'string' ? `@${s.children}` : null))
-      .filter(Boolean)
-      .join(' · ');
+    const handles = socialHandles(socials);
     return handles ? (
       <p className={`text-xs text-[color:var(--card-muted)] ${className ?? ''}`}>
         <span className={CARD_TEXT_PLATE}>{handles}</span>

@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react';
 import type { CardData } from './useCardData';
 import { outlineNeedsPlate, socialsVars, textPlateVars } from './parts/backdrop';
 import type { Wallpaper } from './wallpapers';
-import { contrastOf, isDark, mix, parseColour, toHex, type Rgb } from './colour';
+import { contrastOf, isDark, mix, onAccent, parseColour, toHex, type Rgb } from './colour';
 
 export type FontId =
   | 'montserrat'
@@ -246,14 +246,6 @@ const buttonVars = (design: CardDesign) => {
     ...(corners ? { '--card-button-radius': CORNER_RADII[corners] } : {}),
     ...(shadow ? { '--card-button-shadow': SHADOWS[shadow] } : {}),
   };
-};
-
-const strongest = (colours: string[], against: string) =>
-  colours.reduce((best, c) => (contrastOf(c, against) > contrastOf(best, against) ? c : best));
-// Text on the accent: the ground or the ink when one keeps AA on it, else black or white
-export const onAccent = ({ accent, ground, ink }: CardDesign['palette']) => {
-  const themed = strongest([ground, ink], accent);
-  return contrastOf(themed, accent) >= 4.5 ? themed : strongest(['#FFFFFF', '#000000'], accent);
 };
 
 export const cardVars = (design: CardDesign) => {

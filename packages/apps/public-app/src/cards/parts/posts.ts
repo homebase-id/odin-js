@@ -44,6 +44,15 @@ export const postImage = (post: Post): CardImage | undefined => {
 
 export const postDate = (post: CardPost) => new Date(post.date);
 
+const THIS_YEAR = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
+const OTHER_YEAR = new Intl.DateTimeFormat(undefined, {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+});
+export const formatPostDate = (date: Date) =>
+  (date.getFullYear() === new Date().getFullYear() ? THIS_YEAR : OTHER_YEAR).format(date);
+
 export const cardPost = (post: Post, href: string): CardPost => {
   const content = post.fileMetadata.appData.content;
   // Only articles carry a summary and a reading time

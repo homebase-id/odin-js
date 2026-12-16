@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { t } from '@homebase-id/common-app';
 import { CARD_FOCUS, type LayoutProps } from '../../CardDesign';
@@ -7,22 +6,23 @@ import { CardItemText, hasBlockContent, isDrawnEntry, isUsableLink } from '../..
 import { CardPortrait, portraitImage } from '../../parts/Portrait';
 import { BreakAtDots, CardName } from '../../parts/Type';
 import { CardBanner, CardBio, headerImage, nameStep } from '../../parts/Header';
-import { hostName } from '../../parts/Socials';
+import { hostName, socialHandles, socialLabel } from '../../parts/Socials';
 import { CardArrow } from '../../parts/Arrow';
 import { CardImg } from '../../parts/CardImg';
-import { POSTS_HREF, postDate } from '../../parts/posts';
+import { formatPostDate, POSTS_HREF, postDate } from '../../parts/posts';
 
 // The corners are the button corners, so every tile on the grid keeps the one radius
 const TILE = 'relative min-w-0 overflow-hidden rounded-[var(--card-button-radius,20px)]';
 const SURFACE = `${TILE} bg-[var(--card-surface)] text-[color:var(--card-surface-ink)]`;
 const SOFT_INK = 'text-[color:color-mix(in_srgb,var(--card-surface-ink)_68%,var(--card-surface))]';
-const PRESS = 'transition-colors duration-150 motion-reduce:transition-none';
-const LINK = `${TILE} ${PRESS} flex bg-[var(--card-button-bg,var(--card-surface))] text-[color:var(--card-button-ink,var(--card-surface-ink))] [backdrop-filter:var(--card-button-blur,none)] [box-shadow:var(--card-button-ring,0_0_#0000),var(--card-button-shadow,0_0_#0000)] hover:bg-[var(--card-button-hover,color-mix(in_srgb,var(--card-accent)_8%,var(--card-surface)))] ${CARD_FOCUS}`;
-const HERO = `${TILE} ${PRESS} flex bg-[var(--card-accent)] text-[color:var(--card-on-accent)] [box-shadow:var(--card-button-shadow,0_0_#0000)] hover:bg-[color:color-mix(in_srgb,var(--card-on-accent)_12%,var(--card-accent))] ${CARD_FOCUS}`;
+const BUTTON = `${TILE} flex transition-colors duration-150 motion-reduce:transition-none ${CARD_FOCUS}`;
+const LINK = `${BUTTON} bg-[var(--card-button-bg,var(--card-surface))] text-[color:var(--card-button-ink,var(--card-surface-ink))] [backdrop-filter:var(--card-button-blur,none)] [box-shadow:var(--card-button-ring,0_0_#0000),var(--card-button-shadow,0_0_#0000)] hover:bg-[var(--card-button-hover,color-mix(in_srgb,var(--card-accent)_8%,var(--card-surface)))]`;
+const HERO = `${BUTTON} bg-[var(--card-accent)] text-[color:var(--card-on-accent)] [box-shadow:var(--card-button-shadow,0_0_#0000)] hover:bg-[color:color-mix(in_srgb,var(--card-on-accent)_12%,var(--card-accent))]`;
 
 const SIZES = {
   card: {
     grid: 'grid-cols-4 auto-rows-[minmax(86px,auto)] gap-2',
+    row: 2,
     pad: 'p-3.5',
     banner: 'col-span-2 row-span-2',
     identity: 'col-span-2 row-span-2',
@@ -41,11 +41,10 @@ const SIZES = {
     linkText: 'text-[14px]',
     item: 'col-span-4 px-1',
     glyph: 'h-6 w-6',
-    posts: 'col-span-4 p-2.5',
-    thumb: 'h-[92px] rounded-[calc(var(--card-button-radius,20px)*0.6)]',
   },
   page: {
     grid: 'grid-cols-8 auto-rows-[minmax(104px,auto)] gap-3',
+    row: 4,
     pad: 'p-5',
     banner: 'col-span-5 row-span-3',
     identity: 'col-span-3 row-span-3',
@@ -64,8 +63,6 @@ const SIZES = {
     linkText: 'text-[16px]',
     item: 'col-span-8 px-1',
     glyph: 'h-7 w-7',
-    posts: 'h-[340px]',
-    thumb: '',
   },
 } as const;
 type Size = (typeof SIZES)[keyof typeof SIZES];
@@ -165,10 +162,7 @@ const Socials = ({ design, data, s, grow }: LayoutProps & { s: Size; grow: numbe
   const { socials } = data;
   if (!socials.length) return null;
   if (design.socials === 'handles') {
-    const handles = socials
-      .map((social) => (typeof social.children === 'string' ? `@${social.children}` : null))
-      .filter(Boolean)
-      .join(' · ');
+    const handles = socialHandles(socials);
     if (!handles) return null;
     return (
       <p className={`${SURFACE} ${s.pad} ${COLS[4 + 2 * grow]} flex items-center ${SOFT_INK}`}>
@@ -186,8 +180,8 @@ const Socials = ({ design, data, s, grow }: LayoutProps & { s: Size; grow: numbe
               <a
                 href={social.link}
                 {...external}
-                aria-label={social.type || hostName(social.link) || social.link}
-                className={`flex h-11 w-11 items-center justify-center rounded-full ${PRESS} hover:bg-[color:color-mix(in_srgb,var(--card-surface-ink)_8%,transparent)] ${CARD_FOCUS}`}
+                aria-label={socialLabel(social)}
+                className={`flex h-11 w-11 items-center justify-center rounded-full transition-colors duration-150 hover:bg-[color:color-mix(in_srgb,var(--card-surface-ink)_8%,transparent)] motion-reduce:transition-none ${CARD_FOCUS}`}
               >
                 <Icon className="h-5 w-5" />
               </a>
@@ -209,7 +203,7 @@ const Socials = ({ design, data, s, grow }: LayoutProps & { s: Size; grow: numbe
             key={social.link}
             href={social.link}
             {...external}
-            aria-label={named ? undefined : social.type || hostName(social.link) || social.link}
+            aria-label={named ? undefined : socialLabel(social)}
             className={`${LINK} items-center justify-center gap-2.5 font-semibold capitalize ${COLS[cols]}`}
           >
             <Icon className={s.glyph} />
@@ -227,11 +221,11 @@ const FeedTile = ({ span, s }: { span: string; s: Size }) => (
   </Link>
 );
 
-const Thumbs = ({ data, s }: { data: CardData; s: Size }) => {
+const Thumbs = ({ data }: { data: CardData }) => {
   const posts = data.posts.filter((post) => post.image).slice(0, 3);
   if (!posts.length) return null;
   return (
-    <ul className={`${SURFACE} ${s.posts} grid grid-cols-3 gap-1.5`}>
+    <ul className={`${SURFACE} col-span-4 grid grid-cols-3 gap-1.5 p-2.5`}>
       {posts.map((post) => (
         <li key={post.id}>
           <Link
@@ -239,7 +233,11 @@ const Thumbs = ({ data, s }: { data: CardData; s: Size }) => {
             aria-label={post.title || t('Untitled')}
             className={`block ${CARD_FOCUS}`}
           >
-            <CardImg image={post.image!} alt="" className={`w-full ${s.thumb}`} />
+            <CardImg
+              image={post.image!}
+              alt=""
+              className="h-[92px] w-full rounded-[calc(var(--card-button-radius,20px)*0.6)]"
+            />
           </Link>
         </li>
       ))}
@@ -247,15 +245,13 @@ const Thumbs = ({ data, s }: { data: CardData; s: Size }) => {
   );
 };
 
-const DATE = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
-
-const PostTiles = ({ data, s }: { data: CardData; s: Size }) => (
+const PostTiles = ({ data }: { data: CardData }) => (
   <ul className="mt-3 grid grid-cols-4 gap-3">
     {data.posts.slice(0, 4).map((post) => {
       const date = postDate(post);
       return (
         <li key={post.id}>
-          <Link to={post.href} className={`${LINK} ${s.posts} flex-col`}>
+          <Link to={post.href} className={`${LINK} h-[340px] flex-col`}>
             <span className="relative block flex-1 bg-[color:color-mix(in_srgb,var(--card-accent)_24%,var(--card-surface))]">
               {post.image ? (
                 <CardImg image={post.image} alt="" className="absolute inset-0 h-full w-full" />
@@ -264,7 +260,7 @@ const PostTiles = ({ data, s }: { data: CardData; s: Size }) => (
             <span className="block p-4">
               {Number.isNaN(date.getTime()) ? null : (
                 <time dateTime={date.toISOString()} className={`block text-[13px] ${SOFT_INK}`}>
-                  {DATE.format(date)}
+                  {formatPostDate(date)}
                 </time>
               )}
               <span
@@ -285,8 +281,6 @@ const PostTiles = ({ data, s }: { data: CardData; s: Size }) => (
 const socialUnits = (design: LayoutProps['design'], count: number) =>
   design.socials === 'glyphs' ? Math.ceil(count / 2) : design.socials === 'wordmark' ? count : 2;
 
-// The first link is the accent hero; the rest pair up as half-width tiles. Dense flow fills a gap left
-// by a tall tile, and when the tiles don't fill the last row the last ones widen, so no hole is left
 export const BentoGrid = ({
   design,
   data,
@@ -307,24 +301,19 @@ export const BentoGrid = ({
         : []
   );
   const hasAbout = !!(data.headline?.trim() || data.bio?.trim());
-  const row = size === 'card' ? 2 : 4;
   const units =
-    (hasAbout ? row : 0) +
+    (hasAbout ? s.row : 0) +
     (drawn.some((block) => block.kind === 'links') ? (lone ? 4 : 2) : 0) +
     halves.length +
     (data.socials.length ? socialUnits(design, data.socials.length) : 0);
-  // Each of the last tiles takes one more half-width column until the row is whole; the last takes what is left
-  const growing = halves.length ? halves : ['socials'];
-  const grow = new Map<string, number>();
-  for (let i = 0; i < (row - (units % row)) % row; i++) {
-    const key = growing[Math.max(growing.length - 1 - i, 0)];
-    grow.set(key, (grow.get(key) ?? 0) + 1);
-  }
-  const half = (key: string) => COLS[2 + 2 * (grow.get(key) ?? 0)];
+  // The last tile takes what the last row has left, so no hole is left at the end
+  const missing = (s.row - (units % s.row)) % s.row;
+  const last = halves.at(-1) ?? 'socials';
+  const half = (key: string) => COLS[2 + (key === last ? 2 * missing : 0)];
 
-  const blocks: ReactNode[] = drawn.map((block) => {
+  const blocks = drawn.flatMap((block) => {
     if (block.kind === 'moments') return <FeedTile key="moments" span={half('moments')} s={s} />;
-    if (block.kind !== 'links') return null;
+    if (block.kind !== 'links') return [];
     return data.links.filter(isDrawnEntry).map((entry) =>
       isCardItem(entry) ? (
         <div key={entry.id} className={s.item}>
@@ -356,13 +345,13 @@ export const BentoGrid = ({
         <Identity design={design} data={data} s={s} alone={!banner} />
         {hasAbout ? <About data={data} s={s} /> : null}
         {blocks}
-        <Socials design={design} data={data} s={s} grow={grow.get('socials') ?? 0} />
+        <Socials design={design} data={data} s={s} grow={last === 'socials' ? missing : 0} />
         {size === 'card' && drawn.some((block) => block.kind === 'moments') ? (
-          <Thumbs data={data} s={s} />
+          <Thumbs data={data} />
         ) : null}
       </div>
       {size === 'page' && design.blocks.some((block) => block.kind === 'posts') ? (
-        <PostTiles data={data} s={s} />
+        <PostTiles data={data} />
       ) : null}
     </>
   );

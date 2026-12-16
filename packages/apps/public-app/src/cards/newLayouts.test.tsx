@@ -6,8 +6,8 @@ import { CARD_PRESETS } from './presets';
 import { HomebaseCard } from './HomebaseCard';
 import { CardPage } from './CardPage';
 import { toCardData, type AppData } from './toCardData';
-import { BACKGROUNDS, onAccent, SOCIALS, type LayoutId } from './CardDesign';
-import { contrastOf } from './colour';
+import { BACKGROUNDS, SOCIALS, type LayoutId } from './CardDesign';
+import { contrastOf, onAccent } from './colour';
 import specsRaw from './__fixtures__/design-specs.json?raw';
 import schemesRaw from './__fixtures__/scheme-palettes.json?raw';
 
@@ -119,7 +119,8 @@ describe.each(LAYOUTS)('%s', (layout) => {
 
   it('declares the options it draws, and none it ignores', () => {
     for (const [option, [a, b]] of Object.entries(OPTIONS)) {
-      const differs = both(layout, a).some((html, i) => html !== both(layout, b)[i]);
+      const second = both(layout, b);
+      const differs = both(layout, a).some((html, i) => html !== second[i]);
       expect(differs, option).toBe(declared.includes(option));
     }
   });
