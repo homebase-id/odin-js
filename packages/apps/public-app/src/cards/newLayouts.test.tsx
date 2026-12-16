@@ -545,6 +545,13 @@ describe('spine', () => {
     expect(long).not.toMatch(/svh|sticky/);
   });
 
+  it('the spine drops the ground plate, rings focus in its own ink and lays every glyph sideways', () => {
+    const html = draw('spine');
+    expect(html).toMatch(/<aside[^>]*\[--card-text-plate:transparent\]/);
+    expect(html).toContain('[--card-accent:var(--card-on-accent)]');
+    expect(html).toContain('[text-orientation:sideways]');
+  });
+
   it('a wider display face counts each letter wider', () => {
     expect(draw('spine', { type: { display: 'archivo-black' } })).toContain('--letters:11.18');
   });

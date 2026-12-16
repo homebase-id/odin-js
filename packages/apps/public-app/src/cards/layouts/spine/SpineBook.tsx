@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { useLayoutEffect, useRef, type CSSProperties } from 'react';
 import {
   CARD_FOCUS,
   CARD_TEXT_PLATE,
@@ -78,6 +78,18 @@ const SPINE_TILES = 4;
 const spineTiles = (design: CardDesign, data: CardData) =>
   design.socials === 'glyphs' && data.socials.length <= SPINE_TILES;
 
+// The size above is an estimate from letter counts; wide glyphs, plates or a WebView's text zoom can run
+// past it, so shrink the name to the length it really has. Runs after CardName's own width fit.
+const fitLength = (box: HTMLElement) => {
+  const name = box.firstElementChild as HTMLElement | null;
+  if (!name) return;
+  name.style.fontSize = '';
+  const room = box.clientHeight;
+  const length = name.offsetHeight;
+  if (room && length > room)
+    name.style.fontSize = `${(parseFloat(getComputedStyle(name).fontSize) * room) / length}px`;
+};
+
 const Spine = ({ design, data, s }: LayoutProps & { s: Size }) => {
   const name = Array.from(shownName(data));
   // Past the split the first and last names stand in two vertical lines
@@ -87,9 +99,26 @@ const Spine = ({ design, data, s }: LayoutProps & { s: Size }) => {
     : name.length;
   const [portrait] = design.portraits;
   const image = portrait ? portraitImage(portrait, data) : undefined;
+  const nameBox = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const box = nameBox.current;
+    if (!box) return;
+    let live = true;
+    const fit = () => live && fitLength(box);
+    fit();
+    document.fonts.ready.then(fit);
+    window.addEventListener('resize', fit);
+    return () => {
+      live = false;
+      window.removeEventListener('resize', fit);
+    };
+  }, [letters, split, design.type.display]);
   return (
-    <aside className="bg-[var(--card-accent)] text-[color:var(--card-on-accent)]">
-      <div className={`flex h-full flex-col items-center ${s.spine}`}>
+    <aside className="bg-[var(--card-accent)] text-[color:var(--card-on-accent)] [--card-text-pad:0px] [--card-text-plate:transparent]">
+      {/* The focus ring reads the accent, which is this column's own colour */}
+      <div
+        className={`flex h-full flex-col items-center [--card-accent:var(--card-on-accent)] ${s.spine}`}
+      >
         {image ? (
           <CardPortrait
             portrait={{ ...portrait, ring: portrait.ring ?? 3 }}
@@ -99,6 +128,7 @@ const Spine = ({ design, data, s }: LayoutProps & { s: Size }) => {
           />
         ) : null}
         <div
+          ref={nameBox}
           className="flex min-h-0 w-full flex-1 justify-center overflow-hidden [container-type:size]"
           style={
             {
@@ -111,7 +141,7 @@ const Spine = ({ design, data, s }: LayoutProps & { s: Size }) => {
             design={design}
             data={data}
             inline={!split}
-            className={`rotate-180 whitespace-nowrap font-bold leading-[0.9] tracking-[-0.02em] [writing-mode:vertical-rl] ${s.name}`}
+            className={`rotate-180 whitespace-nowrap font-bold leading-[0.9] tracking-[-0.02em] [text-orientation:sideways] [writing-mode:vertical-rl] ${s.name}`}
           />
         </div>
         {spineTiles(design, data) ? (
