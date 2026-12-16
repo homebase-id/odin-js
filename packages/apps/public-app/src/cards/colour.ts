@@ -77,9 +77,9 @@ const fromHsl = ([h, s, l]: [number, number, number]): Rgb => {
   return [f(0), f(8), f(4)];
 };
 
-// c, or the shade of its hue nearest in lightness that keeps 3:1 on the ground and on worst; none if no shade does
+// c when it keeps 3:1 on the ground and on worst, else the shade of its hue nearest in lightness that does
 export const readableShade = (c: string, ground: string, worst = ground) => {
-  if (contrastOf(c, ground) >= 3) return c;
+  if (contrastOf(c, ground) >= 3 && contrastOf(c, worst) >= 3) return c;
   const [h, s, l] = toHsl(flatten(c, [0, 0, 0]));
   for (let i = 1; i <= 100; i++)
     for (const shade of [l + i / 100, l - i / 100]) {

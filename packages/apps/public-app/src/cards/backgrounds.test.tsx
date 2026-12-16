@@ -699,7 +699,7 @@ describe('an accent that does not read on a photo or wallpaper', () => {
         backdrop: { id: w.id },
         palette: { accent },
       });
-      if (contrastOf(accent, palette.ground) >= 3 || backdrop?.kind !== 'wallpaper') continue;
+      if (backdrop?.kind !== 'wallpaper') throw new Error(w.id);
       const worst = toHex(veiled(w, backdrop.dim, w.extreme));
       expect(contrastOf(palette.accent, worst), w.id).toBeGreaterThanOrEqual(3);
     }

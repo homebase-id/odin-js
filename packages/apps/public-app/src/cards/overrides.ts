@@ -79,8 +79,8 @@ import type { CardData, CardItem, CardLink } from './useCardData';
  *               on a dark one, white with near-black text on a light one. A dim under which the text would drop below
  *               4.5:1 is drawn as the next stronger one. Ground, ink and muted follow the tone. A dark one takes the
  *               photo backdrop's surface, surfaceInk and accent rule; a light one keeps the palette's surfaces, and
- *               an accent under 3:1 on its ground takes the same nearest shade. On either, that shade also keeps 3:1
- *               on the veiled block furthest towards the text. An unknown id keeps the preset.
+ *               an accent under 3:1 on its ground takes the same nearest shade. On either, 3:1 is also needed on
+ *               the veiled block furthest towards the text. An unknown id keeps the preset.
  *             An unknown kind or an incomplete backdrop keeps the preset, as an older reader does for both.
  *   header    { layout "classic"|"hero"|"banner" (default classic), source "photo"|"header"|"own"|"none" (default photo) }
  *             hero: the image large across the top, fading into the ground, with the name and bio on its faded end.
