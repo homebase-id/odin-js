@@ -594,12 +594,16 @@ describe('mono', () => {
     const one = card({ links: linkList(1) as never });
     expect(ornaments(draw('mono', {}, false, one))).toBe(2);
     const twelve = draw('mono', {}, false, card({ links: linkList(12) as never }));
-    expect(twelve).toContain('grid-cols-2');
-    expect(draw('mono')).not.toContain('max-w-[320px] grid-cols-2');
+    const list = (html: string) => html.match(/<ul class="grid ([^"]*)"/)?.[1];
+    expect(list(twelve)).toContain('grid-cols-2');
+    expect(list(draw('mono'))).not.toContain('grid-cols-2');
   });
 
   it('no banner: the seal starts at the top with its margin', () => {
-    expect(draw('mono', {}, false, card({ header: undefined }))).toContain('mt-10');
+    const seal = (html: string) =>
+      html.match(/class="relative grid flex-none place-items-center[^"]*"/)?.[0];
+    expect(seal(draw('mono', {}, false, card({ header: undefined })))).toMatch(/ mt-10"$/);
+    expect(seal(draw('mono'))).toContain('-mt-[72px]');
   });
 
   it('hides the posts when their block is hidden', () => {
