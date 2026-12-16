@@ -55,3 +55,37 @@ export const onAccent = ({
   const themed = strongest([ground, ink], accent);
   return contrastOf(themed, accent) >= 4.5 ? themed : strongest(['#FFFFFF', '#000000'], accent);
 };
+
+export const toHsl = (c: Rgb): [number, number, number] => {
+  const [r, g, b] = c.map((v) => v / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  const d = max - min;
+  if (!d) return [0, 0, l];
+  const s = d / (1 - Math.abs(2 * l - 1));
+  const h = max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, s, l];
+};
+
+const fromHsl = ([h, s, l]: [number, number, number]): Rgb => {
+  const a = s * Math.min(l, 1 - l);
+  const f = (n: number) => {
+    const k = (n + h / 30) % 12;
+    return 255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)));
+  };
+  return [f(0), f(8), f(4)];
+};
+
+// c, or the shade of its hue nearest in lightness that keeps 3:1 on the ground; none only if white and black fail
+export const readableShade = (c: string, ground: string) => {
+  if (contrastOf(c, ground) >= 3) return c;
+  const [h, s, l] = toHsl(flatten(c, [0, 0, 0]));
+  for (let i = 1; i <= 100; i++)
+    for (const shade of [l + i / 100, l - i / 100]) {
+      if (shade < 0 || shade > 1) continue;
+      const hex = toHex(fromHsl([h, s, shade]));
+      if (contrastOf(hex, ground) >= 3) return hex;
+    }
+  return undefined;
+};

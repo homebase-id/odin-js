@@ -1,4 +1,4 @@
-import { contrastOf, toHex } from './colour';
+import { readableShade, toHex } from './colour';
 import { PATTERN_STRENGTH_VALUES, shownDim, veiled, WALLPAPER_TEXT } from './parts/backdrop';
 import { WALLPAPERS } from './wallpapers';
 import {
@@ -73,13 +73,13 @@ import type { CardData, CardItem, CardLink } from './useCardData';
  *               The profile photo, the site's header image or the card's own photo (ownPhoto), centre-cropped,
  *               under a black dim, with white text, translucent white surfaces and a near-black ground (shown
  *               alone when that image is missing);
- *               an accent under 3:1 on that ground is drawn as #7FD4E8.
+ *               an accent under 3:1 on that ground is drawn as the nearest shade of its hue that reaches 3:1.
  *             "wallpaper": { id a WALLPAPERS id, dim "light"|"medium"|"strong" (default medium) }
  *               A curated image from /cards/wallpapers, centre-cropped under a veil of its tone: black with white text
  *               on a dark one, white with near-black text on a light one. A dim under which the text would drop below
  *               4.5:1 is drawn as the next stronger one. Ground, ink and muted follow the tone. A dark one takes the
  *               photo backdrop's surface, surfaceInk and accent rule; a light one keeps the palette's surfaces, and
- *               an accent under 3:1 on its ground is drawn in the ink. An unknown id keeps the preset.
+ *               an accent under 3:1 on its ground takes the same nearest shade. An unknown id keeps the preset.
  *             An unknown kind or an incomplete backdrop keeps the preset, as an older reader does for both.
  *   header    { layout "classic"|"hero"|"banner" (default classic), source "photo"|"header"|"own"|"none" (default photo) }
  *             hero: the image large across the top, fading into the ground, with the name and bio on its faded end.
@@ -296,7 +296,7 @@ export const applyOverrides = (preset: CardDesign, overrides: unknown): CardDesi
   return backdrop ? withBackdrop(design, backdrop) : design;
 };
 
-// Dark glass over the dimmed photo; an accent too dark for it gives way to a light one
+// Dark glass over the dimmed photo
 const PHOTO_ACCENT = '#7FD4E8';
 const PHOTO_PALETTE = {
   ground: '#141414',
@@ -347,7 +347,7 @@ const darkGlass = (palette: CardDesign['palette'], ground: string) => ({
   ...palette,
   ...PHOTO_PALETTE,
   ground,
-  accent: contrastOf(palette.accent, ground) >= 3 ? palette.accent : PHOTO_ACCENT,
+  accent: readableShade(palette.accent, ground) ?? PHOTO_ACCENT,
 });
 
 const backdropPalette = (palette: CardDesign['palette'], backdrop: Backdrop) => {
@@ -367,7 +367,7 @@ const backdropPalette = (palette: CardDesign['palette'], backdrop: Backdrop) => 
     ...palette,
     ...text,
     ground,
-    accent: contrastOf(palette.accent, ground) >= 3 ? palette.accent : text.ink,
+    accent: readableShade(palette.accent, ground) ?? text.ink,
   };
 };
 
