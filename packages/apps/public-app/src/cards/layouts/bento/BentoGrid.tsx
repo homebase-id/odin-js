@@ -37,6 +37,7 @@ const SIZES = {
     hero: 'col-span-2 row-span-2 text-[22px]',
     heroAlone: 'col-span-4 row-span-2 text-[22px]',
     heroArrow: 'h-[22px] w-[22px]',
+    arrow: 'end-3.5 top-3.5',
     linkText: 'text-[14px]',
     item: 'col-span-4 px-1',
     glyph: 'h-6 w-6',
@@ -59,6 +60,7 @@ const SIZES = {
     hero: 'col-span-2 row-span-2 text-[26px]',
     heroAlone: 'col-span-4 row-span-2 text-[26px]',
     heroArrow: 'h-7 w-7',
+    arrow: 'end-5 top-5',
     linkText: 'text-[16px]',
     item: 'col-span-8 px-1',
     glyph: 'h-7 w-7',
@@ -105,7 +107,7 @@ const Identity = ({ design, data, s, alone }: LayoutProps & { s: Size; alone: bo
           className={`line-clamp-3 font-bold leading-[1.02] tracking-[-0.02em] [overflow-wrap:anywhere] ${nameStep(name, s.name)}`}
         />
         {name !== data.odinId ? (
-          <p className={`mt-1.5 font-[family-name:var(--card-label)] ${s.handle} ${SOFT_INK}`}>
+          <p className={`mt-2 font-[family-name:var(--card-label)] ${s.handle} ${SOFT_INK}`}>
             <BreakAtDots text={data.odinId} />
           </p>
         ) : null}
@@ -154,9 +156,7 @@ const LinkTile = ({
     >
       {link.text}
     </span>
-    <CardArrow
-      className={`absolute end-3.5 top-3.5 ${hero ? s.heroArrow : 'h-4 w-4 opacity-60'}`}
-    />
+    <CardArrow className={`absolute ${s.arrow} ${hero ? s.heroArrow : 'h-4 w-4 opacity-60'}`} />
   </a>
 );
 
@@ -224,7 +224,6 @@ const Socials = ({ design, data, s, grow }: LayoutProps & { s: Size; grow: numbe
 const FeedTile = ({ span, s }: { span: string; s: Size }) => (
   <Link to={POSTS_HREF} className={`${LINK} ${s.pad} ${s.linkText} items-end ${span}`}>
     <span className="font-semibold">{t('Feed')}</span>
-    <CardArrow className="absolute end-3.5 top-3.5 h-4 w-4 opacity-60" />
   </Link>
 );
 
