@@ -70,6 +70,10 @@ export const opacityOf = (design: CardDesign) =>
     ? (design.patternStrength ?? BOLD)
     : lineOpacity(design, design.patternStrength ?? SUBTLE);
 
+// Line art stronger than subtle clears the header; a statement pattern runs under it, the text plated if need be
+export const fadesBehindHeader = (design: CardDesign) =>
+  !isStatement(design.background) && (design.patternStrength ?? SUBTLE) > SUBTLE;
+
 // A statement pattern is drawn whole; ink that can't read on its shade gets a ground plate behind each text block
 const STATEMENT_PLATE = 'color-mix(in srgb, var(--card-ground) 75%, transparent)';
 // The shade as drawn: toned down, it sits between the ground and statementShade
