@@ -33,7 +33,7 @@ const SIZES = {
     tear: 'absolute inset-x-5 top-0 border-t-2',
     pad: 'px-5',
     header: 'h-[118px]',
-    avatar: 'h-[68px] w-[68px] end-4 -bottom-8',
+    avatar: 'h-[68px] w-[68px] end-5 -bottom-8',
     initials: 'text-[56px]',
     name: ['text-[25px]', 'text-[22px]', 'text-[20px]'],
     nameBox: 'mt-4 max-w-[220px]',
@@ -110,7 +110,7 @@ const Elsewhere = ({ design, data }: LayoutProps) => {
     <div>
       <span className={LABEL}>{t('Elsewhere')}</span>
       {design.socials === 'glyphs' ? (
-        <ul className="flex flex-wrap gap-1.5">
+        <ul className="flex flex-wrap gap-2">
           {data.socials.map((social) => {
             const Icon = social.icon;
             return (
@@ -149,7 +149,7 @@ const Gates = ({
   return (
     <div className={s.pad}>
       <span className={LABEL}>{t('Gates')}</span>
-      <ol>
+      <ul>
         {lines.map(({ entry, n }) => (
           <li key={entry.id}>
             {'kind' in entry ? (
@@ -159,7 +159,7 @@ const Gates = ({
             )}
           </li>
         ))}
-      </ol>
+      </ul>
     </div>
   );
 };
@@ -176,7 +176,10 @@ const GateLink = ({
   const cls = `grid min-h-11 grid-cols-[32px_1fr_auto] items-center gap-2 border-b py-2 font-semibold ${DASH} ${PRESS} hover:text-[color:var(--card-accent)] ${CARD_FOCUS} ${className}`;
   const inner = (
     <>
-      <span className="font-[family-name:var(--card-label)] text-[10px] font-bold text-[color:var(--card-accent)]">
+      <span
+        aria-hidden
+        className="font-[family-name:var(--card-label)] text-[10px] font-bold text-[color:var(--card-accent)]"
+      >
         {String(n).padStart(2, '0')}
       </span>
       <span dir="auto" className="min-w-0 [overflow-wrap:anywhere]">
@@ -229,15 +232,12 @@ const Recent = ({ data, s, page }: { data: CardData; s: Size; page: boolean }) =
 };
 
 // Bars of a fixed rhythm; it only looks like a barcode
-const Barcode = ({ data, s }: { data: CardData; s: Size }) => (
-  <div className={`mt-auto flex items-center gap-3 pb-4 pt-3 ${s.pad}`}>
+const Barcode = ({ s }: { s: Size }) => (
+  <div className={`mt-auto pb-4 pt-3 ${s.pad}`}>
     <i
       aria-hidden
-      className="h-8 flex-1 [background:repeating-linear-gradient(90deg,var(--card-surface-ink)_0_2px,transparent_2px_4px,var(--card-surface-ink)_4px_5px,transparent_5px_8px,var(--card-surface-ink)_8px_11px,transparent_11px_12px,var(--card-surface-ink)_12px_13px,transparent_13px_17px)]"
+      className="block h-8 [background:repeating-linear-gradient(90deg,var(--card-surface-ink)_0_2px,transparent_2px_4px,var(--card-surface-ink)_4px_5px,transparent_5px_8px,var(--card-surface-ink)_8px_11px,transparent_11px_12px,var(--card-surface-ink)_12px_13px,transparent_13px_17px)]"
     />
-    <span className={`font-[family-name:var(--card-label)] text-[10px] ${SOFT}`}>
-      <BreakAtDots text={data.odinId} />
-    </span>
   </div>
 );
 
@@ -294,7 +294,7 @@ export const PassTicket = ({ design, data, size }: LayoutProps & { size: keyof t
           <div aria-hidden className={`${s.tear} ${DASH}`} />
           <Gates design={design} lines={lines} s={s} />
           {!page && recent ? <Recent data={data} s={s} page={false} /> : null}
-          <Barcode data={data} s={s} />
+          <Barcode s={s} />
         </div>
       </div>
     </div>
