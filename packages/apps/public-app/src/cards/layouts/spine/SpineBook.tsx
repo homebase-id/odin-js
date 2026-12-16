@@ -12,6 +12,9 @@ import { PostThumbs, showsPosts } from '../../parts/PostThumbs';
 const PRESS = 'transition-colors duration-150 motion-reduce:transition-none';
 const RULE = 'border-[color:color-mix(in_srgb,var(--card-ink)_16%,transparent)]';
 
+// On the card, one link (and the feed) leaves room, so the posts grow into a larger grid
+const ROOMY = { posts: 'mt-6 grid-cols-2', count: 4 };
+
 const SIZES = {
   card: {
     grid: 'grid-cols-[88px_1fr]',
@@ -23,16 +26,13 @@ const SIZES = {
     banner: 'h-[200px] rounded-[18px]',
     handle: 'mt-4 text-[11px]',
     headline: 'mt-1.5 text-[25px]',
-    headlineAlone: 'text-[32px]',
+    headlineAlone: 'mt-1.5 text-[32px]',
     bio: 'mt-2 text-[12.5px] leading-[1.45]',
     body: '',
     links: 'mt-4',
     link: 'py-3 text-[17px]',
     posts: 'mt-6 grid-cols-3',
     count: 3,
-    // One link (and the feed) leaves room, so the posts grow into a larger grid
-    postsRoomy: 'mt-6 grid-cols-2',
-    countRoomy: 4,
     split: 14,
   },
   page: {
@@ -44,15 +44,13 @@ const SIZES = {
     banner: 'h-[320px] rounded-[28px]',
     handle: 'mt-8 text-[13px]',
     headline: 'mt-2 text-[44px]',
-    headlineAlone: 'text-[52px]',
+    headlineAlone: 'mt-2 text-[52px]',
     bio: 'mt-3 max-w-[60ch] text-[17px] leading-[1.5]',
     body: 'grid gap-12 lg:grid-cols-[1fr_340px]',
     links: 'mt-8',
     link: 'py-4 text-[24px]',
     posts: 'mt-8 grid-cols-2 content-start lg:mt-10',
     count: 4,
-    postsRoomy: 'mt-8 grid-cols-2 content-start lg:mt-10',
-    countRoomy: 4,
     split: 16,
   },
 } as const;
@@ -102,13 +100,27 @@ const Spine = ({ design, data, s }: LayoutProps & { s: Size }) => {
   );
 };
 
+const SpineLink = ({ line, className }: { line: NumberedLine; className: string }) => (
+  <EntryLink
+    line={line}
+    className={`flex min-h-11 items-center justify-between gap-3 font-[family-name:var(--card-display)] font-semibold leading-[1.2] tracking-[-0.01em] ${PRESS} hover:text-[color:var(--card-accent)] ${CARD_FOCUS} ${className}`}
+  >
+    <span dir="auto" className="min-w-0 [overflow-wrap:anywhere]">
+      <span className={CARD_TEXT_PLATE}>{line.text}</span>
+    </span>
+    {line.internal ? null : (
+      <CardArrow className="h-4 w-4 flex-none text-[color:var(--card-accent)]" />
+    )}
+  </EntryLink>
+);
+
 export const SpineBook = ({ design, data, size }: LayoutProps & { size: keyof typeof SIZES }) => {
   const s = SIZES[size];
   const page = size === 'page';
   const banner = headerImage(design, data);
   const headline = data.headline?.trim();
   const lines = numberedEntries(design, data);
-  const roomy = lines.length <= 2;
+  const roomy = !page && lines.length <= 2;
   return (
     <div
       className={`grid text-[color:var(--card-ink)] ${page ? 'flex-1' : 'min-h-[inherit]'} ${s.grid}`}
@@ -133,7 +145,7 @@ export const SpineBook = ({ design, data, size }: LayoutProps & { size: keyof ty
         {headline ? (
           <p
             dir="auto"
-            className={`font-medium leading-[1.08] tracking-[-0.01em] [overflow-wrap:anywhere] ${banner ? s.headline : `mt-1.5 ${s.headlineAlone}`}`}
+            className={`font-medium leading-[1.08] tracking-[-0.01em] [overflow-wrap:anywhere] ${banner ? s.headline : s.headlineAlone}`}
           >
             <span className={CARD_TEXT_PLATE}>{headline}</span>
           </p>
@@ -162,8 +174,8 @@ export const SpineBook = ({ design, data, size }: LayoutProps & { size: keyof ty
             <div className={page ? '' : 'mt-auto'}>
               <PostThumbs
                 data={data}
-                count={roomy ? s.countRoomy : s.count}
-                className={roomy ? s.postsRoomy : s.posts}
+                count={roomy ? ROOMY.count : s.count}
+                className={roomy ? ROOMY.posts : s.posts}
                 item="aspect-square rounded-lg"
               />
             </div>
@@ -173,17 +185,3 @@ export const SpineBook = ({ design, data, size }: LayoutProps & { size: keyof ty
     </div>
   );
 };
-
-const SpineLink = ({ line, className }: { line: NumberedLine; className: string }) => (
-  <EntryLink
-    line={line}
-    className={`flex min-h-11 items-center justify-between gap-3 font-[family-name:var(--card-display)] font-semibold leading-[1.2] tracking-[-0.01em] ${PRESS} hover:text-[color:var(--card-accent)] ${CARD_FOCUS} ${className}`}
-  >
-    <span dir="auto" className="min-w-0 [overflow-wrap:anywhere]">
-      <span className={CARD_TEXT_PLATE}>{line.text}</span>
-    </span>
-    {line.internal ? null : (
-      <CardArrow className="h-4 w-4 flex-none text-[color:var(--card-accent)]" />
-    )}
-  </EntryLink>
-);
