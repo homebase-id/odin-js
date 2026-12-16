@@ -419,5 +419,29 @@
                 "#9BB4FF"
             ]
         }
+    },
+    "pass": {
+        "runway": {
+            "ground": "#D7E2EC",
+            "ink": "#12202E",
+            "muted": "#4F5B66",
+            "accents": [
+                "#B4472A",
+                "#1F5F8F",
+                "#2F6B4F",
+                "#7A2F5F"
+            ]
+        },
+        "redeye": {
+            "ground": "#18181C",
+            "ink": "#F1F1F1",
+            "muted": "#A3A3AD",
+            "accents": [
+                "#7FD4C1",
+                "#E8B04B",
+                "#F26B5B",
+                "#8EC5FF"
+            ]
+        }
     }
 }

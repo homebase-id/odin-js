@@ -36,7 +36,7 @@ vi.mock('@homebase-id/common-app', () => ({
 }));
 vi.mock('./parts/SignIn', () => ({ CardSignIn: () => <button type="button">Sign in</button> }));
 
-const LAYOUTS: LayoutId[] = ['bento', 'cover'];
+const LAYOUTS: LayoutId[] = ['bento', 'cover', 'pass'];
 const specs = JSON.parse(specsRaw).specs as Record<string, { options: string[] }>;
 const schemes = JSON.parse(schemesRaw) as Record<
   string,
@@ -416,5 +416,29 @@ describe('cover', () => {
       draw('cover', {}, false, card({ firstName: undefined, surName: undefined }))
     );
     expect(words(html).split('frodo.dotyou.cloud').length - 1).toBe(1);
+  });
+});
+
+describe('pass', () => {
+  it('the profile is labelled fields, the links numbered gates', () => {
+    const text = words(plain(draw('pass')));
+    for (const label of ['Passenger', 'Handle', 'Elsewhere', 'Status', 'Gates'])
+      expect(text).toContain(label);
+    expect(text).toContain('01 Link number 1');
+    expect(text).toContain('04 Feed');
+  });
+
+  it('no banner: the header is the accent with the initials', () => {
+    const html = draw('pass', {}, false, card({ header: undefined }));
+    expect(html).toMatch(/bg-\[var\(--card-accent\)\][^"]*">FB</);
+  });
+
+  it('the barcode is hidden from screen readers', () => {
+    expect(draw('pass')).toMatch(/<i aria-hidden="true"[^>]*repeating-linear-gradient/);
+  });
+
+  it('hides the posts when their block is hidden', () => {
+    for (const html of both('pass', { blocks: [{ kind: 'links' }] }))
+      expect(html).not.toContain(POST);
   });
 });

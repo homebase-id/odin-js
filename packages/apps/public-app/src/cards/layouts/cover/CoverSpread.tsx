@@ -1,14 +1,9 @@
 import { Link } from 'react-router-dom';
 import { t } from '@homebase-id/common-app';
 import { CARD_FOCUS, CARD_TEXT_PLATE, type LayoutProps } from '../../CardDesign';
-import {
-  isCardItem,
-  ownerName,
-  type CardData,
-  type CardItem,
-  type CardPhoto,
-} from '../../useCardData';
-import { CardItemText, drawnBlocks, isDrawnEntry } from '../../parts/Blocks';
+import { ownerName, type CardData, type CardPhoto } from '../../useCardData';
+import { CardItemText } from '../../parts/Blocks';
+import { numberedEntries, type NumberedEntry, type NumberedLine } from '../../parts/numbered';
 import { CardPortrait, portraitImage } from '../../parts/Portrait';
 import { BreakAtDots, CardName } from '../../parts/Type';
 import { CardBanner, CardBio, headerImage } from '../../parts/Header';
@@ -101,15 +96,13 @@ const Arch = ({
   );
 };
 
-type Entry = CardItem | { id: string; text: string; href: string; internal: boolean };
-
 const CoverLine = ({
   line,
   n,
   s,
   lone,
 }: {
-  line: Exclude<Entry, CardItem>;
+  line: NumberedLine;
   n: number;
   s: Size;
   lone: boolean;
@@ -139,21 +132,6 @@ const CoverLine = ({
   );
 };
 
-const coverEntries = (design: LayoutProps['design'], data: CardData): Entry[] =>
-  drawnBlocks(design, data).flatMap((block): Entry[] =>
-    block.kind === 'moments'
-      ? [{ id: 'feed', text: t('Feed'), href: POSTS_HREF, internal: true }]
-      : data.links
-          .filter(isDrawnEntry)
-          .map((entry) =>
-            isCardItem(entry)
-              ? entry
-              : { id: entry.id, text: entry.text, href: entry.target, internal: false }
-          )
-  );
-
-type Numbered = { entry: Entry; n: number };
-
 const Lines = ({
   lines,
   design,
@@ -161,7 +139,7 @@ const Lines = ({
   lone,
   className,
 }: {
-  lines: Numbered[];
+  lines: NumberedEntry[];
   design: LayoutProps['design'];
   s: Size;
   lone: boolean;
@@ -267,12 +245,8 @@ export const CoverSpread = ({ design, data, size }: LayoutProps & { size: keyof 
   const [portrait] = design.portraits;
   const image = portrait ? portraitImage(portrait, data) : undefined;
   const hasArch = !!(banner || image);
-  let n = 0;
-  const lines = coverEntries(design, data).map((entry) => ({
-    entry,
-    n: 'kind' in entry ? n : ++n,
-  }));
-  const lone = n === 1;
+  const lines = numberedEntries(design, data);
+  const lone = lines.at(-1)?.n === 1;
   // Cut after the last numbered line that fits, so a header is never left without its links
   const cut = hasArch ? lines.findIndex((l) => !('kind' in l.entry) && l.n === s.beside) + 1 : 0;
   const beside = cut ? lines.slice(0, cut) : lines;
