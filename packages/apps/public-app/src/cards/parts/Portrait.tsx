@@ -16,6 +16,9 @@ const SHADOWS = {
   soft: 'shadow-[0_10px_24px_-10px_rgba(0,0,0,0.35)]',
 };
 
+const zoomFor = (size: Portrait['size']) =>
+  size && size !== 'medium' ? { zoom: portraitZoom(size) } : undefined;
+
 // eslint-disable-next-line react-refresh/only-export-components
 export const portraitImage = (portrait: Portrait, data: CardData) =>
   portrait.source === 'photo' ? data.photo : data.header;
@@ -40,9 +43,7 @@ export const CardPortrait = ({
       style={{
         ...style,
         ...(portrait.tilt ? { transform: `rotate(${portrait.tilt}deg)` } : null),
-        ...(portrait.size && portrait.size !== 'medium'
-          ? { zoom: portraitZoom(portrait.size) }
-          : null),
+        ...zoomFor(portrait.size),
       }}
     >
       {portrait.tape ? (
@@ -73,7 +74,8 @@ export const CardPortrait = ({
   );
 };
 
-// CardPortrait is always relative, so a wrapper places it; the ring parts it from the banner under it
+// CardPortrait is always relative, so a wrapper places it; the ring parts it from the banner under it.
+// The fixed-size wrapper takes the zoom: on the h-full w-full portrait it would scale only the ring.
 export const CornerPortrait = ({
   portrait,
   image,
@@ -85,9 +87,9 @@ export const CornerPortrait = ({
   alt: string;
   className: string;
 }) => (
-  <div className={`absolute ${className}`}>
+  <div className={`absolute ${className}`} style={zoomFor(portrait.size)}>
     <CardPortrait
-      portrait={{ ...portrait, ring: portrait.ring ?? 4 }}
+      portrait={{ ...portrait, size: undefined, ring: portrait.ring ?? 4 }}
       image={image}
       alt={alt}
       className="h-full w-full"

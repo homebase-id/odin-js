@@ -503,7 +503,7 @@ describe('tabs', () => {
   it('the name clears the corner avatar by its size, and only when there is one', () => {
     const indent = (html: string) => html.match(/padding-inline-start:(\d+)px/)?.[1];
     expect(indent(draw('tabs'))).toBe('112');
-    expect(indent(draw('tabs', { portraits: [{ size: 'large' }] }))).toBe('132');
+    expect(indent(draw('tabs', { portraits: [{ size: 'large' }] }))).toBe('137');
     expect(indent(draw('tabs', {}, false, card({ photo: undefined })))).toBeUndefined();
   });
 

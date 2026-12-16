@@ -74,11 +74,14 @@ const SIZES = {
 } as const;
 type Size = (typeof SIZES)[keyof typeof SIZES];
 
-// Room for the corner avatar, scaled with its size, since zoom grows it past its box
+// Room for the corner avatar; zoom scales its inset with its box, so it stays centred on the edge
 const clearAvatar = (s: Size, portrait: Portrait): CSSProperties => {
   const [start, width, gap, below] = s.clear;
-  const avatar = width * portraitZoom(portrait.size);
-  return { paddingInlineStart: start + avatar + gap, minHeight: avatar - width / 2 + below };
+  const zoom = portraitZoom(portrait.size);
+  return {
+    paddingInlineStart: (start + width) * zoom + gap,
+    minHeight: (width * zoom) / 2 + below,
+  };
 };
 
 const rgb = (hex: string) => parseColour(hex).slice(0, 3) as Rgb;
