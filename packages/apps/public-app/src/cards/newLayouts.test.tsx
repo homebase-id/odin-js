@@ -36,7 +36,7 @@ vi.mock('@homebase-id/common-app', () => ({
 }));
 vi.mock('./parts/SignIn', () => ({ CardSignIn: () => <button type="button">Sign in</button> }));
 
-const LAYOUTS: LayoutId[] = ['bento', 'cover', 'pass', 'tabs'];
+const LAYOUTS: LayoutId[] = ['bento', 'cover', 'pass', 'tabs', 'spine'];
 const specs = JSON.parse(specsRaw).specs as Record<string, { options: string[] }>;
 const schemes = JSON.parse(schemesRaw) as Record<
   string,
@@ -516,6 +516,40 @@ describe('tabs', () => {
 
   it('hides the posts when their block is hidden', () => {
     for (const html of both('tabs', { blocks: [{ kind: 'links' }] }))
+      expect(html).not.toContain(POST);
+  });
+});
+
+describe('spine', () => {
+  it('sizes the name by its longest line, splitting first and last names when long', () => {
+    expect(draw('spine')).toContain('--letters:9.62');
+    const long = draw(
+      'spine',
+      {},
+      false,
+      card({ firstName: 'Peregrin Fallohide', surName: 'Took-Brandybuck of Tuckborough' } as never)
+    );
+    expect(long).toContain('--letters:22.2');
+    expect(long).toMatch(/<span class="block"><span[^>]*>Peregrin Fallohide/);
+  });
+
+  it('keeps the spine in view beside a long right column', () => {
+    expect(draw('spine')).toMatch(/class="sticky top-0 flex h-full max-h-svh/);
+  });
+
+  it('one link gives the posts the larger grid', () => {
+    expect(draw('spine', {}, false, card({ links: linkList(1) as never }))).toContain(
+      'mt-6 grid-cols-2'
+    );
+    expect(draw('spine')).toContain('mt-6 grid-cols-3');
+  });
+
+  it('no banner: the headline grows to anchor the column', () => {
+    expect(draw('spine', {}, false, card({ header: undefined }))).toContain('text-[32px]');
+  });
+
+  it('hides the posts when their block is hidden', () => {
+    for (const html of both('spine', { blocks: [{ kind: 'links' }] }))
       expect(html).not.toContain(POST);
   });
 });

@@ -467,5 +467,29 @@
                 "#F28B82"
             ]
         }
+    },
+    "spine": {
+        "folio": {
+            "ground": "#FAFAF7",
+            "ink": "#121212",
+            "muted": "#5A5A57",
+            "accents": [
+                "#2445C9",
+                "#B3261E",
+                "#1F6B4A",
+                "#8A4B00"
+            ]
+        },
+        "ember": {
+            "ground": "#1A1310",
+            "ink": "#F5EBDD",
+            "muted": "#B8AA98",
+            "accents": [
+                "#E36A3D",
+                "#E8B04B",
+                "#7FC8E0",
+                "#9BD17A"
+            ]
+        }
     }
 }
