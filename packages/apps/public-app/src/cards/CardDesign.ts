@@ -137,6 +137,7 @@ export type CardDesign = {
   background?: BackgroundId;
   buttons?: CardButtons;
   patternStrength?: number;
+  patternColour?: string;
   backdrop?: Backdrop;
   header?: CardHeader;
 };

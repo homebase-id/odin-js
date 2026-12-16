@@ -57,6 +57,9 @@ import type { CardData, CardItem, CardLink } from './useCardData';
  *               0.6 and 0.4 at 1, in straight lines between and down to none at 0; above 0.3 it fades out behind
  *               the header, and above 0.6 outline buttons get a ground plate. A statement pattern's opacity is
  *               the strength itself.
+ *               colour "#rrggbb" draws the pattern's marks in it, at the same strength; without it, or with
+ *               a bad one, line art takes the accent and a statement pattern the shade. Every contrast check
+ *               (subtle's AA-safe opacity, text plates, socials, outline plates) judges the colour as drawn.
  *             "gradient": { from, to "#rrggbb", direction "down"|"diagonal"|"across"|"glow" (default down),
  *               stops ["#rrggbb"] (3 or 4), noise bool, animate bool }
  *               stops draws a mesh: a blend of all of them in the direction, under soft glows of all but the first
@@ -112,6 +115,7 @@ export type CardOverrides = {
   background?: BackgroundId | (typeof BACKDROP_KINDS)[number] | 'default';
   backdrop?: Partial<{
     strength: string | number;
+    colour: string;
     from: string;
     to: string;
     direction: string;
@@ -249,11 +253,14 @@ export const applyOverrides = (preset: CardDesign, overrides: unknown): CardDesi
   if (background) design.background = background;
   if (background === 'none' || isStatement(background))
     design.ground = { ...preset.ground, art: undefined };
-  const strength =
+  const pattern =
     background && background !== 'none' && isRecord(overrides.backdrop)
-      ? patternStrength(overrides.backdrop.strength)
+      ? overrides.backdrop
       : undefined;
+  const strength = patternStrength(pattern?.strength);
   if (strength) design.patternStrength = strength;
+  const patternColour = colour(pattern?.colour);
+  if (patternColour) design.patternColour = patternColour;
   if (isStatement(background)) {
     design.patternStrength = strength ?? PATTERN_STRENGTH_VALUES.bold;
     design.palette = { ...design.palette, muted: design.palette.ink };

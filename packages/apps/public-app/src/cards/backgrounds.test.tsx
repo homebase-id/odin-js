@@ -517,6 +517,51 @@ describe('pattern strength', () => {
   });
 });
 
+describe('pattern colour', () => {
+  const dots = (backdrop: object) => draw('links', { background: 'dots', backdrop });
+
+  it('draws line art in the colour, at the strength', () => {
+    const markup = dots({ colour: '#3D5AFE', strength: 0.8 });
+    expect(markup).toContain('color:#3D5AFE');
+    expect(markup).toContain('opacity:0.28');
+  });
+
+  it.each(STATEMENT_PATTERNS)('draws %s in the colour', (background) => {
+    expect(draw('links', { background, backdrop: { colour: '#3D5AFE' } })).toContain(
+      'color:#3D5AFE'
+    );
+  });
+
+  it.each(['red', '#12345', '#1234567', 123, null])('drops %s', (colour) => {
+    expect(dots({ colour, strength: 'medium' })).toBe(dots({ strength: 'medium' }));
+  });
+
+  it('is ignored on no pattern and on the other backdrops', () => {
+    for (const background of ['none', 'gradient', 'photo', 'default'])
+      expect(
+        applyOverrides(CARD_PRESETS.links, { background, backdrop: { colour: '#3D5AFE' } })
+          .patternColour
+      ).toBeUndefined();
+  });
+
+  it('subtle keeps text at AA over the colour, not the accent', () => {
+    const palette = { ground: '#000000', ink: '#777777', muted: '#777777', accent: '#FFFFFF' };
+    const at = (backdrop: object) =>
+      opacityOf(applyOverrides(CARD_PRESETS.links, { background: 'dots', palette, backdrop }));
+    expect(at({ colour: '#000000' })).toBe(0.06);
+    expect(at({})).toBeLessThan(0.06);
+  });
+
+  it('a statement pattern plates the text only if the ink fails on the colour', () => {
+    const palette = { ground: '#E8A145', ink: '#141414' };
+    const vars = (backdrop: object) =>
+      cardVars(applyOverrides(CARD_PRESETS.links, { background: 'bold-blobs', palette, backdrop }));
+    expect(vars({})).toHaveProperty('--card-text-plate');
+    expect(vars({ colour: '#F5C77E' })).not.toHaveProperty('--card-text-plate');
+    expect(vars({ colour: '#202020' })).toHaveProperty('--card-text-plate');
+  });
+});
+
 describe('statement patterns', () => {
   const vars = (overrides: unknown) =>
     cardVars(applyOverrides(CARD_PRESETS.links, overrides)) as Record<string, string>;

@@ -13,6 +13,7 @@ import storedSetRaw from './__fixtures__/stored-card-set.json?raw';
 import saveGradientRaw from './__fixtures__/save-public-card-gradient.json?raw';
 import saveMeshRaw from './__fixtures__/save-public-card-mesh.json?raw';
 import savePatternStrengthRaw from './__fixtures__/save-public-card-pattern-strength.json?raw';
+import savePatternColourRaw from './__fixtures__/save-public-card-pattern-colour.json?raw';
 
 /*
  * The fixtures are written by chat-kmp (CardContractGoldenTest) and are byte-identical copies of the ones
@@ -227,6 +228,15 @@ describe('pattern strength chat-kmp stores', () => {
     const { data } = JSON.parse(savePatternStrengthRaw);
     const design = applyOverrides(CARD_PRESETS[data.design as 'links'], data.overrides);
     expect(design.background).toBe('dots');
+    expect(design.patternStrength).toBe(0.45);
+  });
+});
+
+describe('pattern colour chat-kmp stores', () => {
+  it('keeps the colour beside the strength', () => {
+    const { data } = JSON.parse(savePatternColourRaw);
+    const design = applyOverrides(CARD_PRESETS[data.design as 'links'], data.overrides);
+    expect(design.patternColour).toBe('#3D5AFE');
     expect(design.patternStrength).toBe(0.45);
   });
 });

@@ -383,9 +383,11 @@ export const CardBackground = ({ design, data }: { design: CardDesign; data?: Ca
   const opacity = opacityOf(design);
   const statement = isStatement(design.background);
   const fade = fadesBehindHeader(design);
-  const color = statement
-    ? `rgb(${statementShade(design.palette.ground).map(Math.round).join(',')})`
-    : undefined;
+  const color =
+    design.patternColour ??
+    (statement
+      ? `rgb(${statementShade(design.palette.ground).map(Math.round).join(',')})`
+      : undefined);
   return (
     <svg
       aria-hidden

@@ -16,14 +16,15 @@ const BOLD_OPACITY = 0.4;
 const AA = 4.5;
 
 // Strongest pattern opacity under which ink and muted text keep AA over it (when they pass AA bare).
-const patternOpacity = ({ palette }: CardDesign) => {
+const patternOpacity = (design: CardDesign) => {
+  const { palette } = design;
   const ground = parseColour(palette.ground).slice(0, 3) as Rgb;
-  const accent = flatten(palette.accent, ground);
+  const marks = patternColour(design);
   const text = [palette.ink, palette.muted].filter(
     (t) => contrast(flatten(t, ground), ground) >= AA
   );
   const passes = (op: number) => {
-    const under = mix(ground, accent, op);
+    const under = mix(ground, marks, op);
     return text.every((t) => contrast(flatten(t, under), under) >= AA);
   };
   let op = MAX_OPACITY;
@@ -41,6 +42,7 @@ export const statementShade = (ground: string): Rgb => {
 
 const patternColour = (design: CardDesign): Rgb => {
   const ground = parseColour(design.palette.ground).slice(0, 3) as Rgb;
+  if (design.patternColour) return flatten(design.patternColour, ground);
   return isStatement(design.background)
     ? statementShade(design.palette.ground)
     : flatten(design.palette.accent, ground);
