@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { CARD_TEXT_PLATE, type CardDesign } from '../CardDesign';
+import { BANNER_DESIGNS, CARD_TEXT_PLATE, type CardDesign } from '../CardDesign';
 import type { CardData } from '../useCardData';
 import { CardImg } from './CardImg';
 import { bandGradient, bannerFill, colourSource, dominantColours, plainBand } from './banner';
@@ -11,9 +11,12 @@ const truncateCodePoints = (text: string, max: number) => {
   return points.length > max ? `${points.slice(0, max).join('').trimEnd()}…` : text;
 };
 
+// A banner design with no band to draw has nothing on it either, so it takes its no-banner layout
 // eslint-disable-next-line react-refresh/only-export-components
 export const headerImage = (design: CardDesign, data: CardData) =>
-  design.header ? data[design.header.source] : undefined;
+  !design.header || (BANNER_DESIGNS.includes(design.layout) && bannerFill(design, data) === 'none')
+    ? undefined
+    : data[design.header.source];
 
 // Picks one of three sizes, large to small, by the name's length in code points
 // eslint-disable-next-line react-refresh/only-export-components

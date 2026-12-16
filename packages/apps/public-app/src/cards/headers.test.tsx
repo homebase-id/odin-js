@@ -227,22 +227,31 @@ describe('designs with a banner of their own', () => {
 });
 
 describe('a profile-photo banner over an image backdrop', () => {
-  it.each([...HEADER_DESIGNS, ...BANNER_DESIGNS])(
+  const backdrops = [
+    { background: 'wallpaper', backdrop: { id: WALLPAPERS[0].id } },
+    { background: 'photo', backdrop: { source: 'photo' } },
+  ] as const;
+
+  it.each(HEADER_DESIGNS)(
     '%s: the band is see-through, so the backdrop shows up to the top',
     (layout) => {
-      for (const [background, backdrop] of [
-        ['wallpaper', { id: WALLPAPERS[0].id }],
-        ['photo', { source: 'header' }],
-      ] as const) {
-        const html = draw(layout, {
-          header: { layout: 'banner', source: 'photo' },
-          background,
-          backdrop,
-        });
+      for (const behind of backdrops) {
+        const html = draw(layout, { header: { layout: 'banner', source: 'photo' }, ...behind });
         const bands = html.split(BANNER).slice(1);
-        expect(bands, background).toHaveLength(1);
+        expect(bands, behind.background).toHaveLength(1);
         expect(bands[0].slice(0, bands[0].indexOf('>'))).not.toContain('style=');
       }
+    }
+  );
+
+  it.each(BANNER_DESIGNS)(
+    "%s: nothing sits on the band, so it is the design's no-banner layout",
+    (layout) => {
+      for (const behind of backdrops)
+        for (const wide of [false, true])
+          expect(draw(layout, { header: { source: 'photo' }, ...behind }, wide)).toBe(
+            draw(layout, behind, wide, card({ header: undefined }))
+          );
     }
   );
 });
