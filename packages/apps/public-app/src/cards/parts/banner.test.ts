@@ -20,9 +20,9 @@ describe('banner fill', () => {
     }
   });
 
-  it('the profile photo is its colours, or the theme colour over a photo backdrop', () => {
+  it('the profile photo is its colours, or no band at all over a photo backdrop', () => {
     expect(bannerFill(design('photo', false), both)).toBe('colours');
-    expect(bannerFill(design('photo', true), both)).toBe('plain');
+    expect(bannerFill(design('photo', true), both)).toBe('none');
   });
 
   it('a photo or wallpaper backdrop is a photo behind; a gradient is not', () => {
@@ -31,7 +31,7 @@ describe('banner fill', () => {
       { kind: 'photo', source: 'header', dim: 'medium' },
       { kind: 'wallpaper', wallpaper, dim: 'strong' },
     ] as const) {
-      expect(bannerFill({ ...design('photo', false), backdrop }, both)).toBe('plain');
+      expect(bannerFill({ ...design('photo', false), backdrop }, both)).toBe('none');
       expect(bannerFill({ ...design('header', false), backdrop }, both)).toBe('image');
     }
     expect(

@@ -7,6 +7,7 @@ import { HomebaseCard } from './HomebaseCard';
 import { CardPage } from './CardPage';
 import { toCardData, type AppData } from './toCardData';
 import { BANNER_DESIGNS, HEADER_DESIGNS, HEADER_LAYOUTS, type LayoutId } from './CardDesign';
+import { WALLPAPERS } from './wallpapers';
 import headersRaw from './__fixtures__/headers.json?raw';
 
 /*
@@ -65,6 +66,7 @@ const draw = (layout: LayoutId, overrides: unknown, wide = false, data = card())
 };
 const LAYOUTS = Object.keys(CARD_PRESETS) as LayoutId[];
 const FADE = 'mask-image:linear-gradient(to bottom, #000 30%';
+const BANNER = 'aria-hidden="true" class="relative isolate';
 const imgs = (html: string, src: string) => html.split(`src="${src}"`).length - 1;
 
 describe('header layouts chat-kmp offers', () => {
@@ -218,10 +220,71 @@ describe('designs with a banner of their own', () => {
         const photo = draw(layout, { header: { source: 'photo' } }, wide);
         expect(imgs(photo, HEADER)).toBe(0);
         expect(photo).toContain('data-card-pending');
-        expect(draw(layout, {}, wide, card({ header: undefined }))).not.toContain(
-          'aria-hidden="true" class="relative isolate'
-        );
+        expect(draw(layout, {}, wide, card({ header: undefined }))).not.toContain(BANNER);
       }
     }
   );
+});
+
+describe('a profile-photo banner over an image backdrop', () => {
+  const backdrops = [
+    { background: 'wallpaper', backdrop: { id: WALLPAPERS[0].id } },
+    { background: 'photo', backdrop: { source: 'photo' } },
+  ] as const;
+
+  it.each(HEADER_DESIGNS)(
+    '%s: the band is see-through, so the backdrop shows up to the top',
+    (layout) => {
+      for (const behind of backdrops) {
+        const html = draw(layout, { header: { layout: 'banner', source: 'photo' }, ...behind });
+        const bands = html.split(BANNER).slice(1);
+        expect(bands, behind.background).toHaveLength(1);
+        expect(bands[0].slice(0, bands[0].indexOf('>'))).not.toContain('style=');
+      }
+    }
+  );
+
+  it.each(BANNER_DESIGNS)(
+    "%s: nothing sits on the band, so it is the design's no-banner layout",
+    (layout) => {
+      for (const behind of backdrops)
+        for (const wide of [false, true])
+          expect(draw(layout, { header: { source: 'photo' }, ...behind }, wide)).toBe(
+            draw(layout, behind, wide, card({ header: undefined }))
+          );
+    }
+  );
+});
+
+describe('no banner', () => {
+  it('"none" is a source; an unknown one still falls back', () => {
+    expect(
+      applyOverrides(CARD_PRESETS.links, { header: { layout: 'banner', source: 'none' } }).header
+    ).toEqual({ layout: 'banner', source: 'none' });
+    for (const layout of BANNER_DESIGNS)
+      expect(applyOverrides(CARD_PRESETS[layout], { header: { source: 'none' } }).header).toEqual({
+        layout: 'banner',
+        source: 'none',
+      });
+    expect(applyOverrides(CARD_PRESETS.bento, { header: { source: 'video' } })).toEqual(
+      CARD_PRESETS.bento
+    );
+  });
+
+  it.each(HEADER_DESIGNS)('%s: none draws the classic header', (layout) => {
+    for (const header of HEADER_LAYOUTS.filter((l) => l !== 'classic'))
+      for (const wide of [false, true]) {
+        const html = draw(layout, { header: { layout: header, source: 'none' } }, wide);
+        expect(html).not.toContain(BANNER);
+        expect(html).toBe(draw(layout, {}, wide));
+      }
+  });
+
+  it.each(BANNER_DESIGNS)("%s: none is the design's no-banner layout", (layout) => {
+    for (const wide of [false, true]) {
+      const html = draw(layout, { header: { source: 'none' } }, wide);
+      expect(html).not.toContain(BANNER);
+      expect(html).toBe(draw(layout, {}, wide, card({ header: undefined })));
+    }
+  });
 });
