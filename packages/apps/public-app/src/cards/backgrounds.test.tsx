@@ -195,6 +195,68 @@ describe('gradient noise and animate', () => {
   });
 });
 
+describe('gradient mesh', () => {
+  const STOPS = ['#C8B6FF', '#FFC8DD', '#FFAFCC', '#FFD6A5'];
+  const mesh = (backdrop: Record<string, unknown>) => ({
+    background: 'gradient',
+    backdrop: { ...gradients[0].backdrop, ...backdrop },
+  });
+  const radials = (html: string) => html.match(/radial-gradient\(\d/g)?.length ?? 0;
+  const DIRECTIONS = ['down', 'diagonal', 'across', 'glow'] as const;
+
+  it.each(DIRECTIONS)('%s blends every stop under glows of all but the first', (direction) => {
+    for (const stops of [STOPS, STOPS.slice(0, 3)]) {
+      const base = direction === 'glow' ? 1 : 0;
+      const html = draw('links', mesh({ direction, stops }));
+      expect(radials(html)).toBe(base + stops.length - 1);
+      for (const c of stops) expect(html).toContain(c);
+      expect(radials(draw('links', mesh({ direction })))).toBe(base);
+    }
+  });
+
+  it('places the glows differently in each direction', () => {
+    const glows = DIRECTIONS.map((direction) =>
+      [...draw('links', mesh({ direction, stops: STOPS })).matchAll(/at (\d+% \d+%)/g)]
+        .map((m) => m[1])
+        .join()
+    );
+    expect(new Set(glows).size).toBe(DIRECTIONS.length);
+  });
+
+  it('drifts and takes the grain as a whole', () => {
+    const html = draw('links', mesh({ stops: STOPS, noise: true, animate: true }), true);
+    expect(html).toMatch(
+      /class="card-drift" style="background-image:(radial-gradient[^;"]*){3}linear-gradient/
+    );
+    expect(html).toContain('mix-blend-soft-light');
+  });
+
+  it('drops stops of another length or with a bad colour, drawing from and to', () => {
+    const plain = applyOverrides(CARD_PRESETS.links, gradients[0]).backdrop;
+    for (const stops of [
+      STOPS.slice(0, 2),
+      [...STOPS, '#000000'],
+      ['#C8B6FF', '#FFC8DD', 'pink'],
+      ['#C8B6FF', '#FFC8DD', '#FFF'],
+      '#C8B6FF,#FFC8DD,#FFD6A5',
+    ]) {
+      expect(applyOverrides(CARD_PRESETS.links, mesh({ stops })).backdrop).toStrictEqual(plain);
+      expect(draw('links', mesh({ stops }))).toBe(draw('links', gradients[0]));
+    }
+  });
+
+  it('keeps socials at 3:1 on every stop, not only the first and last', () => {
+    const overrides = (stops?: string[]) => ({
+      palette: { accent: '#FFFFFF', ink: '#111111' },
+      ...mesh({ from: '#1A1A40', to: '#202050', stops }),
+    });
+    const vars = (stops?: string[]) =>
+      cardVars(applyOverrides(CARD_PRESETS.links, overrides(stops))) as Record<string, string>;
+    expect(vars()['--card-socials']).toBe('#FFFFFF');
+    expect(vars(['#1A1A40', '#FFF4E0', '#202050'])['--card-socials']).toBe('#111111');
+  });
+});
+
 describe('photo', () => {
   it.each(photos.map((s) => [s.backdrop!.dim, s] as const))(
     '%s: the chosen photo, centre-cropped and dimmed, under white text',

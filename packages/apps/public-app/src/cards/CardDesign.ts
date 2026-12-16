@@ -66,6 +66,7 @@ export type Backdrop =
       from: string;
       to: string;
       direction: (typeof GRADIENT_DIRECTIONS)[number];
+      stops?: string[];
       noise?: true;
       animate?: true;
     }

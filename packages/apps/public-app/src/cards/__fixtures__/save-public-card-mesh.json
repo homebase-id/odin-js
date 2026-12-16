@@ -1,0 +1,22 @@
+{
+    "type": "9832dc5dd4ba12dd60acb853e7588f49",
+    "visibility": "anonymous",
+    "data": {
+        "design": "links",
+        "overrides": {
+            "background": "gradient",
+            "backdrop": {
+                "from": "#C8B6FF",
+                "to": "#FFD6A5",
+                "direction": "diagonal",
+                "stops": [
+                    "#C8B6FF",
+                    "#FFC8DD",
+                    "#FFD6A5"
+                ],
+                "noise": true
+            }
+        }
+    },
+    "priority": 1000
+}

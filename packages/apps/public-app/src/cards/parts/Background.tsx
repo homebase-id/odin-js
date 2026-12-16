@@ -297,10 +297,27 @@ const LAYER = 'pointer-events-none absolute inset-0 -z-10 overflow-hidden';
 const HEADER_FADE = 'linear-gradient(to bottom, transparent 300px, #000 440px)';
 const LINEAR = { down: 'to bottom', diagonal: '135deg', across: 'to right' };
 
-const gradient = ({ from, to, direction }: Extract<Backdrop, { kind: 'gradient' }>) =>
-  direction === 'glow'
-    ? `radial-gradient(130% 90% at 50% 0%, ${from}, ${to})`
-    : `linear-gradient(${LINEAR[direction]}, ${from}, ${to})`;
+// Where a mesh's glows sit: each direction is its own composition
+const GLOWS = {
+  down: ['15% 18%', '85% 52%', '25% 88%'],
+  diagonal: ['88% 12%', '12% 58%', '72% 92%'],
+  across: ['22% 82%', '58% 14%', '94% 68%'],
+  glow: ['18% 12%', '84% 28%', '50% 86%'],
+};
+
+const gradient = ({ from, to, direction, stops }: Extract<Backdrop, { kind: 'gradient' }>) => {
+  const colours = (stops ?? [from, to]).join(', ');
+  const base =
+    direction === 'glow'
+      ? `radial-gradient(130% 90% at 50% 0%, ${colours})`
+      : `linear-gradient(${LINEAR[direction]}, ${colours})`;
+  if (!stops) return base;
+  // A glow fades to its own colour at zero alpha, so its edge doesn't grey on the way out
+  const glows = stops
+    .slice(1)
+    .map((c, i) => `radial-gradient(60% 50% at ${GLOWS[direction][i]}, ${c}, ${c}00 70%)`);
+  return [...glows, base].join(', ');
+};
 
 // Grey fractal noise, soft-light blended: lightens and darkens a few percent around the gradient's own colour.
 // Its own layer, so it stays still while the gradient drifts
