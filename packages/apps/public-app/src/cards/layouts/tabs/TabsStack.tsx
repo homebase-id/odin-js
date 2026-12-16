@@ -1,0 +1,257 @@
+import type { CSSProperties } from 'react';
+import { Link } from 'react-router-dom';
+import { t } from '@homebase-id/common-app';
+import { CARD_FOCUS, ON_SURFACE, type CardDesign, type LayoutProps } from '../../CardDesign';
+import { contrast, mix, parseColour, toHex, type Rgb } from '../../colour';
+import { ownerName, type CardData } from '../../useCardData';
+import { CardItemText } from '../../parts/Blocks';
+import { CardPortrait, CornerPortrait, portraitImage } from '../../parts/Portrait';
+import { BreakAtDots, CardName } from '../../parts/Type';
+import { CardBanner, CardBio, headerImage, nameStep } from '../../parts/Header';
+import { CardSocials, SocialTiles } from '../../parts/Socials';
+import { CardArrow } from '../../parts/Arrow';
+import { CardImg } from '../../parts/CardImg';
+import { numberedEntries, type NumberedEntry } from '../../parts/numbered';
+import { formatPostDate, imagePosts, postDate } from '../../parts/posts';
+
+const PRESS = 'transition-colors duration-150 motion-reduce:transition-none';
+// Where each tab sits along its folder, in turn, so neighbouring tabs never line up
+const OFFSETS = ['0%', '22%', '12%', '40%'];
+// The accent in the surface, deeper towards the back; past four the last two alternate so folders stay apart
+const TINTS = [0.11, 0.22, 0.34, 0.46];
+
+const SIZES = {
+  card: {
+    banner: 'h-[136px]',
+    who: 'px-5 pb-5',
+    whoBanner: 'ps-[112px] min-h-[86px]',
+    avatar: 'h-20 w-20 start-5 -top-10',
+    avatarAlone: 'h-20 w-20 flex-none',
+    name: ['text-[23px]', 'text-[20px]', 'text-[18px]'],
+    headline: 'mt-1 text-[13px]',
+    stack: 'px-3',
+    fold: 'h-[42px]',
+    tab: 'h-8 px-3.5 text-[13.5px] max-w-[60%]',
+    body: 'top-[31px] h-[60px]',
+    paneTop: 'pt-[31px]',
+    pane: 'px-4 pt-4 pb-5',
+    paneGrid: '',
+    thumbs: 'grid-cols-3 h-24',
+    bio: 'text-[13px] leading-[1.45]',
+    posts: 3,
+  },
+  page: {
+    banner: 'h-[280px]',
+    who: 'px-10 pb-8',
+    whoBanner: 'ps-[184px] min-h-[110px]',
+    avatar: 'h-[136px] w-[136px] start-10 -top-[68px]',
+    avatarAlone: 'h-[136px] w-[136px] flex-none',
+    name: ['text-[44px]', 'text-[36px]', 'text-[30px]'],
+    headline: 'mt-2 text-[17px]',
+    stack: 'px-8',
+    fold: 'h-[56px]',
+    tab: 'h-11 px-5 text-[16px] max-w-[45%]',
+    body: 'top-[43px] h-[80px]',
+    paneTop: 'pt-[43px]',
+    pane: 'px-8 pt-8 pb-10',
+    paneGrid: 'grid gap-10 lg:grid-cols-[1fr_1.4fr]',
+    thumbs: 'grid-cols-4 h-40',
+    bio: 'text-[17px] leading-[1.5]',
+    posts: 4,
+  },
+} as const;
+type Size = (typeof SIZES)[keyof typeof SIZES];
+
+const rgb = (hex: string) => parseColour(hex).slice(0, 3) as Rgb;
+
+// A folder's colour and the most readable of the palette's inks on it
+const folderStyle = (design: CardDesign, depth: number): CSSProperties => {
+  const { accent, surface, surfaceInk, ink } = design.palette;
+  const fill = mix(
+    rgb(surface),
+    rgb(accent),
+    TINTS[depth < TINTS.length ? depth : 2 + (depth % 2)]
+  );
+  const text = [surfaceInk, ink, '#000000', '#FFFFFF'].find((c) => contrast(rgb(c), fill) >= 4.5);
+  return { background: toHex(fill), color: text ?? surfaceInk };
+};
+
+const Folder = ({
+  design,
+  line,
+  depth,
+  z,
+  s,
+}: {
+  design: CardDesign;
+  line: NumberedEntry;
+  depth: number;
+  z: number;
+  s: Size;
+}) => {
+  const style = folderStyle(design, depth);
+  const { entry } = line;
+  if ('kind' in entry)
+    return (
+      <li className="relative rounded-t-[14px] px-4 pb-3 pt-2" style={{ ...style, zIndex: z }}>
+        <CardItemText item={entry} design={design} />
+      </li>
+    );
+  const cls = `absolute top-0 flex items-center gap-2 rounded-t-xl font-semibold ${PRESS} hover:brightness-95 before:absolute before:inset-x-0 before:-inset-y-1.5 ${CARD_FOCUS} ${s.tab}`;
+  const tabStyle = { ...style, insetInlineStart: OFFSETS[(z - 1) % OFFSETS.length] };
+  const inner = (
+    <>
+      <span dir="auto" className="truncate">
+        {entry.text}
+      </span>
+      {entry.internal ? null : <CardArrow className="h-3.5 w-3.5 opacity-60" />}
+    </>
+  );
+  return (
+    <li className={`relative ${s.fold}`} style={{ zIndex: z }}>
+      {entry.internal ? (
+        <Link to={entry.href} className={cls} style={tabStyle}>
+          {inner}
+        </Link>
+      ) : (
+        <a
+          href={entry.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={cls}
+          style={tabStyle}
+        >
+          {inner}
+        </a>
+      )}
+      <i
+        aria-hidden
+        className={`absolute inset-x-0 rounded-t-[14px] shadow-[0_-1px_0_color-mix(in_srgb,var(--card-ink)_10%,transparent)] ${s.body}`}
+        style={style}
+      />
+    </li>
+  );
+};
+
+const Posts = ({ data, s, page }: { data: CardData; s: Size; page: boolean }) => {
+  const posts = imagePosts(data, s.posts);
+  if (!posts.length) return null;
+  return (
+    <ul className={`grid gap-2 ${page ? '' : 'mt-4'} ${s.thumbs}`}>
+      {posts.map((post) => {
+        const date = postDate(post);
+        return (
+          <li key={post.id} className="h-full overflow-hidden rounded-xl">
+            <Link
+              to={post.href}
+              aria-label={post.title || t('Untitled')}
+              title={Number.isNaN(date.getTime()) ? undefined : formatPostDate(date)}
+              className={`block h-full ${CARD_FOCUS}`}
+            >
+              <CardImg image={post.image} alt="" className="h-full w-full" />
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+};
+
+export const TabsStack = ({ design, data, size }: LayoutProps & { size: keyof typeof SIZES }) => {
+  const s = SIZES[size];
+  const page = size === 'page';
+  const name = ownerName(data);
+  const headline = data.headline?.trim();
+  const banner = headerImage(design, data);
+  const [portrait] = design.portraits;
+  const image = portrait ? portraitImage(portrait, data) : undefined;
+  const lines = numberedEntries(design, data);
+  const posts = design.blocks.some((block) => block.kind === (page ? 'posts' : 'moments'));
+  const who = (
+    <div className="min-w-0">
+      <CardName
+        design={design}
+        data={data}
+        inline
+        className={`font-bold leading-[1.05] tracking-[-0.02em] ${nameStep(name, s.name)}`}
+      />
+      {headline ? (
+        <p dir="auto" className={`text-[color:var(--card-muted)] ${s.headline}`}>
+          {headline}
+        </p>
+      ) : null}
+    </div>
+  );
+  return (
+    <div
+      className={`flex min-h-[inherit] flex-col text-[color:var(--card-ink)] ${page ? 'mx-auto w-full max-w-[1160px]' : ''}`}
+    >
+      {banner ? (
+        <>
+          <CardBanner
+            design={design}
+            data={data}
+            image={banner}
+            className={`flex-none ${s.banner}`}
+          />
+          <div className={`relative ${s.who} ${s.whoBanner}`}>
+            {image ? (
+              <CornerPortrait portrait={portrait} image={image} alt={name} className={s.avatar} />
+            ) : null}
+            <div className="pt-3">{who}</div>
+          </div>
+        </>
+      ) : (
+        <div className={`flex items-center gap-4 pt-6 ${s.who}`}>
+          {image ? (
+            <CardPortrait portrait={portrait} image={image} alt={name} className={s.avatarAlone} />
+          ) : null}
+          {who}
+        </div>
+      )}
+      <ol className={`flex flex-1 flex-col ${s.stack}`}>
+        {lines.map((line, i) => (
+          <Folder
+            key={line.entry.id}
+            design={design}
+            line={line}
+            depth={lines.length - 1 - i}
+            z={i + 1}
+            s={s}
+          />
+        ))}
+        <li
+          className={`relative flex flex-1 flex-col ${s.paneTop}`}
+          style={{ zIndex: lines.length + 1 }}
+        >
+          <span
+            className={`absolute end-0 top-0 flex max-w-[60%] items-center rounded-t-xl bg-[var(--card-surface)] font-[family-name:var(--card-label)] text-[color:var(--card-surface-ink)] ${s.tab}`}
+          >
+            <span className="truncate">
+              <BreakAtDots text={data.odinId} />
+            </span>
+          </span>
+          <div
+            className={`flex-1 rounded-ss-[14px] bg-[var(--card-surface)] text-[color:var(--card-surface-ink)] shadow-[0_-6px_16px_-10px_rgba(0,0,0,0.25)] ${ON_SURFACE} ${s.pane}`}
+          >
+            <div className={s.paneGrid}>
+              <div className="min-w-0">
+                <CardBio data={data} className={`text-[color:var(--card-muted)] ${s.bio}`} />
+                {design.socials === 'glyphs' ? (
+                  <SocialTiles
+                    socials={data.socials}
+                    className="mt-3 flex-wrap"
+                    tile="rounded-full border border-[color:color-mix(in_srgb,var(--card-surface-ink)_24%,transparent)] hover:bg-[color:color-mix(in_srgb,var(--card-surface-ink)_8%,transparent)]"
+                  />
+                ) : (
+                  <CardSocials variant={design.socials} data={data} className="mt-3" />
+                )}
+              </div>
+              {posts ? <Posts data={data} s={s} page={page} /> : null}
+            </div>
+          </div>
+        </li>
+      </ol>
+    </div>
+  );
+};

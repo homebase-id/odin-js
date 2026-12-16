@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { t } from '@homebase-id/common-app';
 import type { CSSProperties } from 'react';
-import { CARD_FOCUS, type LayoutProps } from '../../CardDesign';
+import { CARD_FOCUS, ON_SURFACE, type LayoutProps } from '../../CardDesign';
 import { ownerName, type CardData } from '../../useCardData';
 import { CardItemText } from '../../parts/Blocks';
 import { CornerPortrait, portraitImage } from '../../parts/Portrait';
@@ -17,9 +17,6 @@ const LABEL =
   'mb-1 block font-[family-name:var(--card-label)] text-[10px] uppercase tracking-[0.16em] text-[color:color-mix(in_srgb,var(--card-surface-ink)_68%,var(--card-surface))]';
 const DASH =
   'border-dashed border-[color:color-mix(in_srgb,var(--card-surface-ink)_24%,transparent)]';
-// Points the ground roles the shared parts read at the ticket's surface
-const ON_SURFACE =
-  '[--card-ink:var(--card-surface-ink)] [--card-muted:color-mix(in_srgb,var(--card-surface-ink)_72%,var(--card-surface))] [--card-socials:var(--card-surface-ink)] [--card-socials-plate:var(--card-surface-ink)] [--card-socials-backing:transparent] [--card-text-plate:transparent] [--card-text-pad:0px]';
 const PRESS = 'transition-colors duration-150 motion-reduce:transition-none';
 const SOFT = 'text-[color:color-mix(in_srgb,var(--card-surface-ink)_68%,var(--card-surface))]';
 // Half-circle bites out of the ticket's edge at the tear line, so the backdrop shows through

@@ -443,5 +443,29 @@
                 "#8EC5FF"
             ]
         }
+    },
+    "tabs": {
+        "kraft": {
+            "ground": "#F6EFE6",
+            "ink": "#2B2118",
+            "muted": "#6B5E52",
+            "accents": [
+                "#C46A1E",
+                "#2F7D6D",
+                "#B5523B",
+                "#4A6FA5"
+            ]
+        },
+        "archive": {
+            "ground": "#131C18",
+            "ink": "#E8EFE9",
+            "muted": "#A3B1A8",
+            "accents": [
+                "#9BD17A",
+                "#F2B66D",
+                "#7FC8E0",
+                "#F28B82"
+            ]
+        }
     }
 }
