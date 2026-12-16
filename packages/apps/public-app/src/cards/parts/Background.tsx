@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { isStatement, type Backdrop, type BackgroundId, type CardDesign } from '../CardDesign';
 import type { CardData } from '../useCardData';
 import { CardImg } from './CardImg';
-import { DIM, fadesBehindHeader, opacityOf, statementShade, VEIL, type Dim } from './backdrop';
+import { DIM, fadesBehindHeader, opacityOf, patternColour, VEIL, type Dim } from './backdrop';
 import type { Rgb } from '../colour';
 import { wallpaperUrl } from '../wallpapers';
 import './drift.css';
@@ -383,9 +383,11 @@ export const CardBackground = ({ design, data }: { design: CardDesign; data?: Ca
   const opacity = opacityOf(design);
   const statement = isStatement(design.background);
   const fade = fadesBehindHeader(design);
-  const color = statement
-    ? `rgb(${statementShade(design.palette.ground).map(Math.round).join(',')})`
-    : undefined;
+  // Line art in the accent is left to the class, so it follows --card-accent
+  const color =
+    design.patternColour || statement
+      ? `rgb(${patternColour(design).map(Math.round).join(',')})`
+      : undefined;
   return (
     <svg
       aria-hidden
