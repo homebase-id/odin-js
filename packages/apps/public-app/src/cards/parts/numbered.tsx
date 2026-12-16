@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { t } from '@homebase-id/common-app';
 import { CARD_TEXT_PLATE, type CardDesign } from '../CardDesign';
@@ -28,6 +28,33 @@ export const numberedEntries = (design: CardDesign, data: CardData): NumberedEnt
     .map((entry) => ({ entry, n: 'kind' in entry ? n : ++n }));
 };
 
+export const EntryLink = ({
+  line,
+  className,
+  style,
+  children,
+}: {
+  line: NumberedLine;
+  className: string;
+  style?: CSSProperties;
+  children: ReactNode;
+}) =>
+  line.internal ? (
+    <Link to={line.href} className={className} style={style}>
+      {children}
+    </Link>
+  ) : (
+    <a
+      href={line.href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={className}
+      style={style}
+    >
+      {children}
+    </a>
+  );
+
 export const NumberedLink = ({
   line,
   n,
@@ -40,25 +67,14 @@ export const NumberedLink = ({
   className: string;
   numberClassName: string;
   children?: ReactNode;
-}) => {
-  const inner = (
-    <>
-      <span aria-hidden className={numberClassName}>
-        <span className={CARD_TEXT_PLATE}>{String(n).padStart(2, '0')}</span>
-      </span>
-      <span dir="auto" className="min-w-0 [overflow-wrap:anywhere]">
-        <span className={CARD_TEXT_PLATE}>{line.text}</span>
-      </span>
-      {children}
-    </>
-  );
-  return line.internal ? (
-    <Link to={line.href} className={className}>
-      {inner}
-    </Link>
-  ) : (
-    <a href={line.href} target="_blank" rel="noopener noreferrer" className={className}>
-      {inner}
-    </a>
-  );
-};
+}) => (
+  <EntryLink line={line} className={className}>
+    <span aria-hidden className={numberClassName}>
+      <span className={CARD_TEXT_PLATE}>{String(n).padStart(2, '0')}</span>
+    </span>
+    <span dir="auto" className="min-w-0 [overflow-wrap:anywhere]">
+      <span className={CARD_TEXT_PLATE}>{line.text}</span>
+    </span>
+    {children}
+  </EntryLink>
+);

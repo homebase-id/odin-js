@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { t } from '@homebase-id/common-app';
 import type { CSSProperties } from 'react';
-import { CARD_FOCUS, type LayoutProps } from '../../CardDesign';
+import { CARD_FOCUS, ON_SURFACE, type LayoutProps } from '../../CardDesign';
 import { ownerName, type CardData } from '../../useCardData';
 import { CardItemText } from '../../parts/Blocks';
 import { CornerPortrait, portraitImage } from '../../parts/Portrait';
@@ -9,17 +9,14 @@ import { BreakAtDots, CardName, shownName } from '../../parts/Type';
 import { CardBanner, CardBio, headerImage, nameStep } from '../../parts/Header';
 import { CardSocials, socialHandles, SocialTiles } from '../../parts/Socials';
 import { CardArrow } from '../../parts/Arrow';
-import { CardImg } from '../../parts/CardImg';
 import { NumberedLink, numberedEntries, type NumberedEntry } from '../../parts/numbered';
-import { formatPostDate, imagePosts, POSTS_HREF, postDate } from '../../parts/posts';
+import { imagePosts, POSTS_HREF } from '../../parts/posts';
+import { PostThumbs, showsPosts } from '../../parts/PostThumbs';
 
 const LABEL =
   'mb-1 block font-[family-name:var(--card-label)] text-[10px] uppercase tracking-[0.16em] text-[color:color-mix(in_srgb,var(--card-surface-ink)_68%,var(--card-surface))]';
 const DASH =
   'border-dashed border-[color:color-mix(in_srgb,var(--card-surface-ink)_24%,transparent)]';
-// Points the ground roles the shared parts read at the ticket's surface
-const ON_SURFACE =
-  '[--card-ink:var(--card-surface-ink)] [--card-muted:color-mix(in_srgb,var(--card-surface-ink)_72%,var(--card-surface))] [--card-socials:var(--card-surface-ink)] [--card-socials-plate:var(--card-surface-ink)] [--card-socials-backing:transparent] [--card-text-plate:transparent] [--card-text-pad:0px]';
 const PRESS = 'transition-colors duration-150 motion-reduce:transition-none';
 const SOFT = 'text-[color:color-mix(in_srgb,var(--card-surface-ink)_68%,var(--card-surface))]';
 // Half-circle bites out of the ticket's edge at the tear line, so the backdrop shows through
@@ -52,6 +49,7 @@ const SIZES = {
     gate: 'text-[15px]',
     gateLone: 'text-[20px] min-h-14',
     thumbs: 'grid-cols-3 h-[74px]',
+    posts: 3,
   },
   page: {
     outer: 'mx-auto max-w-[1080px] px-6 pt-6 pb-20 lg:px-10',
@@ -71,6 +69,7 @@ const SIZES = {
     gate: 'text-[17px]',
     gateLone: 'text-[22px] min-h-16',
     thumbs: 'grid-cols-4 h-[140px]',
+    posts: 4,
   },
 } as const;
 type Size = (typeof SIZES)[keyof typeof SIZES];
@@ -170,37 +169,17 @@ const Gates = ({
   );
 };
 
-const Recent = ({ data, s, page }: { data: CardData; s: Size; page: boolean }) => {
-  const posts = imagePosts(data, page ? 4 : 3);
-  if (!posts.length) return null;
-  return (
-    <div className={`mt-4 ${s.pad}`}>
-      <Link
-        to={POSTS_HREF}
-        className={`${LABEL} w-fit ${PRESS} hover:text-[color:var(--card-accent)] ${CARD_FOCUS}`}
-      >
-        {t('Recent')}
-      </Link>
-      <ul className={`grid gap-2 ${s.thumbs}`}>
-        {posts.map((post) => {
-          const date = postDate(post);
-          return (
-            <li key={post.id} className="h-full overflow-hidden rounded-lg">
-              <Link
-                to={post.href}
-                aria-label={post.title || t('Untitled')}
-                title={Number.isNaN(date.getTime()) ? undefined : formatPostDate(date)}
-                className={`block h-full ${CARD_FOCUS}`}
-              >
-                <CardImg image={post.image} alt="" className="h-full w-full rounded-lg" />
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
-};
+const Recent = ({ data, s }: { data: CardData; s: Size }) => (
+  <div className={`mt-4 ${s.pad}`}>
+    <Link
+      to={POSTS_HREF}
+      className={`${LABEL} w-fit ${PRESS} hover:text-[color:var(--card-accent)] ${CARD_FOCUS}`}
+    >
+      {t('Recent')}
+    </Link>
+    <PostThumbs data={data} count={s.posts} className={s.thumbs} item="h-full rounded-lg" />
+  </div>
+);
 
 // Bars of a fixed rhythm; it only looks like a barcode
 const Barcode = ({ s }: { s: Size }) => (
@@ -218,7 +197,7 @@ export const PassTicket = ({ design, data, size }: LayoutProps & { size: keyof t
   const name = shownName(data);
   const headline = data.headline?.trim();
   const lines = numberedEntries(design, data);
-  const recent = design.blocks.some((block) => block.kind === (page ? 'posts' : 'moments'));
+  const recent = showsPosts(design, page) && imagePosts(data, 1).length > 0;
   const surface = 'bg-[var(--card-surface)] text-[color:var(--card-surface-ink)]';
   return (
     <div className={s.outer}>
@@ -259,12 +238,12 @@ export const PassTicket = ({ design, data, size }: LayoutProps & { size: keyof t
             ) : null}
             <CardBio data={data} className={`mt-1 text-[12px] leading-[1.4] ${SOFT}`} />
           </div>
-          {page && recent ? <Recent data={data} s={s} page /> : null}
+          {page && recent ? <Recent data={data} s={s} /> : null}
         </div>
         <div className={`relative flex flex-col ${surface} ${MASK} ${s.stub}`} style={s.stubMask}>
           <div aria-hidden className={`${s.tear} ${DASH}`} />
           <Gates design={design} lines={lines} s={s} />
-          {!page && recent ? <Recent data={data} s={s} page={false} /> : null}
+          {!page && recent ? <Recent data={data} s={s} /> : null}
           <Barcode s={s} />
         </div>
       </div>

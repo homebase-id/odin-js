@@ -36,7 +36,7 @@ vi.mock('@homebase-id/common-app', () => ({
 }));
 vi.mock('./parts/SignIn', () => ({ CardSignIn: () => <button type="button">Sign in</button> }));
 
-const LAYOUTS: LayoutId[] = ['bento', 'cover', 'pass'];
+const LAYOUTS: LayoutId[] = ['bento', 'cover', 'pass', 'tabs'];
 const specs = JSON.parse(specsRaw).specs as Record<string, { options: string[] }>;
 const schemes = JSON.parse(schemesRaw) as Record<
   string,
@@ -457,5 +457,65 @@ describe('pass', () => {
     expect(html).toContain('rtl:[mask:var(--tear-rtl)]');
     expect(html).toMatch(/--tear:radial-gradient\(circle at 100% 0/);
     expect(html).toMatch(/--tear-rtl:radial-gradient\(circle at 0 0/);
+  });
+});
+
+describe('tabs', () => {
+  it('every link is a folder tab, the feed among them, the bio in the open folder', () => {
+    const text = words(plain(draw('tabs')));
+    for (const label of ['Link number 1', 'Link number 2', 'Link number 3', 'Feed'])
+      expect(text).toContain(label);
+    expect(text).toMatch(/frodo\.dotyou\.cloud Home from a long walk east\./);
+  });
+
+  it('folder labels keep AA on their tint in every scheme and accent', () => {
+    let seen = 0;
+    for (const scheme of Object.values(schemes.tabs))
+      for (const accent of scheme.accents) {
+        const palette = { ground: scheme.ground, ink: scheme.ink, muted: scheme.muted, accent };
+        for (const html of both('tabs', { palette }))
+          for (const [, background, color] of html.matchAll(
+            /style="background:(#[0-9a-f]{6});color:(#[0-9a-f]{6})/gi
+          )) {
+            seen += 1;
+            expect(contrastOf(color, background), `${accent} ${background}`).toBeGreaterThanOrEqual(
+              4.5
+            );
+          }
+      }
+    expect(seen).toBeGreaterThan(0);
+  });
+
+  it('no banner: the portrait sits beside the name, not over a banner', () => {
+    const html = draw('tabs', {}, false, card({ header: undefined }));
+    expect(html).not.toContain(HEADER);
+    expect(html).not.toMatch(/class="absolute h-20 w-20/);
+  });
+
+  it('a text folder reads in its folder ink, not the ground roles', () => {
+    const links = [...linkList(2), { id: 't', kind: 'text', text: 'Some words' }, ...linkList(1)];
+    const html = draw('tabs', {}, false, card({ links: links as never }));
+    const li = html.match(/<li[^>]*style="([^"]*)"[^>]*><p[^>]*>(?:<span[^>]*>)?Some words/);
+    expect(li?.[1]).toMatch(/--card-muted:#[0-9a-f]{6}/i);
+    expect(li?.[1]).toContain('--card-text-plate:transparent');
+  });
+
+  it('the name clears the corner avatar by its size, and only when there is one', () => {
+    const indent = (html: string) => html.match(/padding-inline-start:(\d+)px/)?.[1];
+    expect(indent(draw('tabs'))).toBe('112');
+    expect(indent(draw('tabs', { portraits: [{ size: 'large' }] }))).toBe('132');
+    expect(indent(draw('tabs', {}, false, card({ photo: undefined })))).toBeUndefined();
+  });
+
+  it('the page keeps one column when no thumbnails draw', () => {
+    expect(draw('tabs', {}, true)).toContain('lg:grid-cols-[1fr_1.4fr]');
+    expect(draw('tabs', { blocks: [{ kind: 'links' }] }, true)).not.toContain(
+      'lg:grid-cols-[1fr_1.4fr]'
+    );
+  });
+
+  it('hides the posts when their block is hidden', () => {
+    for (const html of both('tabs', { blocks: [{ kind: 'links' }] }))
+      expect(html).not.toContain(POST);
   });
 });

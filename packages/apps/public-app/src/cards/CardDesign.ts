@@ -33,7 +33,8 @@ export type LayoutId =
   | 'links'
   | 'bento'
   | 'cover'
-  | 'pass';
+  | 'pass'
+  | 'tabs';
 export const BLOCK_KINDS = ['links', 'moments', 'posts'] as const;
 export const PRESENTATIONS = ['bare', 'boxed', 'row', 'button', 'label'] as const;
 export const BUTTON_FILLS = ['solid', 'glass', 'outline'] as const;
@@ -106,9 +107,9 @@ export const HEADER_SOURCES = ['photo', 'header', 'own'] as const;
 // The designs whose header can be a hero or a banner; the others draw their own header whatever is set
 export const HEADER_DESIGNS: readonly LayoutId[] = ['links', 'board'];
 // The designs built round a banner of their own: the header's source picks its image, its layout is theirs
-export const BANNER_DESIGNS: readonly LayoutId[] = ['bento', 'cover', 'pass'];
+export const BANNER_DESIGNS: readonly LayoutId[] = ['bento', 'cover', 'pass', 'tabs'];
 // The designs with no buttons: their buttons are kept but set nothing
-export const BUTTONLESS_DESIGNS: readonly LayoutId[] = ['cover', 'pass'];
+export const BUTTONLESS_DESIGNS: readonly LayoutId[] = ['cover', 'pass', 'tabs'];
 export type CardHeader = {
   layout: Exclude<(typeof HEADER_LAYOUTS)[number], 'classic'>;
   source: (typeof HEADER_SOURCES)[number];
@@ -284,6 +285,10 @@ export const cardVars = (design: CardDesign) => {
 // Hugs each line of a text block; transparent and unpadded unless textPlateVars turns it on
 export const CARD_TEXT_PLATE =
   'rounded-md bg-[color:var(--card-text-plate,transparent)] px-[var(--card-text-pad,0px)] py-[calc(var(--card-text-pad,0px)/3)] [-webkit-box-decoration-break:clone] [box-decoration-break:clone]';
+
+// Points the ground roles the shared parts read at the surface, for a layout's surface panel
+export const ON_SURFACE =
+  '[--card-ink:var(--card-surface-ink)] [--card-muted:color-mix(in_srgb,var(--card-surface-ink)_72%,var(--card-surface))] [--card-socials:var(--card-surface-ink)] [--card-socials-plate:var(--card-surface-ink)] [--card-socials-backing:transparent] [--card-text-plate:transparent] [--card-text-pad:0px]';
 
 // The one keyboard focus ring every card link and button draws
 export const CARD_FOCUS =

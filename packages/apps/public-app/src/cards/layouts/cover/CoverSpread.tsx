@@ -10,6 +10,7 @@ import { CardBanner, CardBio, headerImage } from '../../parts/Header';
 import { CardSocials, SocialTiles } from '../../parts/Socials';
 import { CardImg } from '../../parts/CardImg';
 import { formatPostDate, imagePosts, POSTS_HREF, postDate } from '../../parts/posts';
+import { showsPosts } from '../../parts/PostThumbs';
 
 const LABEL = 'font-[family-name:var(--card-label)] uppercase tracking-[0.12em]';
 const RULE = 'border-[color:color-mix(in_srgb,var(--card-ink)_20%,transparent)]';
@@ -246,9 +247,7 @@ export const CoverSpread = ({ design, data, size }: LayoutProps & { size: keyof 
         <Lines lines={more} design={design} s={s} lone={false} className={`grid ${s.more}`} />
       </div>
       <div className="mt-8 flex items-end justify-between gap-4">
-        {design.blocks.some((block) => block.kind === (page ? 'posts' : 'moments')) ? (
-          <Inside data={data} s={s} page={page} />
-        ) : null}
+        {showsPosts(design, page) ? <Inside data={data} s={s} page={page} /> : null}
         <Socials design={design} data={data} s={s} />
       </div>
     </div>
