@@ -28,12 +28,12 @@ export const PostThumbs = ({
       {posts.map((post) => {
         const date = postDate(post);
         return (
-          <li key={post.id} className={`overflow-hidden ${item}`}>
+          <li key={post.id} className={item}>
             <Link
               to={post.href}
               aria-label={post.title || t('Untitled')}
               title={Number.isNaN(date.getTime()) ? undefined : formatPostDate(date)}
-              className={`block h-full ${CARD_FOCUS}`}
+              className={`block h-full overflow-hidden rounded-[inherit] ${CARD_FOCUS}`}
             >
               <CardImg image={post.image} alt="" className="h-full w-full" />
             </Link>

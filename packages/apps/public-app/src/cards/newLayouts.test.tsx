@@ -492,6 +492,21 @@ describe('tabs', () => {
     expect(html).not.toMatch(/class="absolute h-20 w-20/);
   });
 
+  it('a text folder reads in its folder ink, not the ground roles', () => {
+    const links = [...linkList(2), { id: 't', kind: 'text', text: 'Some words' }, ...linkList(1)];
+    const html = draw('tabs', {}, false, card({ links: links as never }));
+    const li = html.match(/<li[^>]*style="([^"]*)"[^>]*><p[^>]*>(?:<span[^>]*>)?Some words/);
+    expect(li?.[1]).toMatch(/--card-muted:#[0-9a-f]{6}/i);
+    expect(li?.[1]).toContain('--card-text-plate:transparent');
+  });
+
+  it('the name clears the corner avatar by its size, and only when there is one', () => {
+    const indent = (html: string) => html.match(/padding-inline-start:(\d+)px/)?.[1];
+    expect(indent(draw('tabs'))).toBe('112');
+    expect(indent(draw('tabs', { portraits: [{ size: 'large' }] }))).toBe('132');
+    expect(indent(draw('tabs', {}, false, card({ photo: undefined })))).toBeUndefined();
+  });
+
   it('hides the posts when their block is hidden', () => {
     for (const html of both('tabs', { blocks: [{ kind: 'links' }] }))
       expect(html).not.toContain(POST);

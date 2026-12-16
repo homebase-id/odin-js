@@ -1,6 +1,13 @@
 import type { CSSProperties } from 'react';
-import { CARD_FOCUS, ON_SURFACE, type CardDesign, type LayoutProps } from '../../CardDesign';
-import { contrast, mix, parseColour, toHex, type Rgb } from '../../colour';
+import {
+  CARD_FOCUS,
+  ON_SURFACE,
+  portraitZoom,
+  type CardDesign,
+  type LayoutProps,
+  type Portrait,
+} from '../../CardDesign';
+import { contrast, flatten, mix, parseColour, toHex, type Rgb } from '../../colour';
 import { ownerName } from '../../useCardData';
 import { CardItemText } from '../../parts/Blocks';
 import { CardPortrait, CornerPortrait, portraitImage } from '../../parts/Portrait';
@@ -21,7 +28,8 @@ const SIZES = {
   card: {
     banner: 'h-[136px]',
     who: 'px-5 pb-5',
-    whoBanner: 'ps-[112px] min-h-[86px]',
+    // The avatar's start inset, width, the gap to the name and the room below it, in px
+    clear: [20, 80, 12, 46],
     avatar: 'h-20 w-20 start-5 -top-10',
     avatarAlone: 'h-20 w-20 flex-none',
     name: ['text-[23px]', 'text-[20px]', 'text-[18px]'],
@@ -30,6 +38,7 @@ const SIZES = {
     fold: 'h-[42px]',
     tab: 'h-8 px-3 text-[13.5px] max-w-[60%]',
     body: 'top-[31px] h-[60px]',
+    under: 'h-[31px]',
     paneTop: 'pt-[31px]',
     pane: 'px-3 pt-4 pb-5',
     item: 'px-3',
@@ -41,7 +50,7 @@ const SIZES = {
   page: {
     banner: 'h-[280px]',
     who: 'px-10 pb-8',
-    whoBanner: 'ps-[184px] min-h-[110px]',
+    clear: [40, 136, 8, 42],
     avatar: 'h-[136px] w-[136px] start-10 -top-[68px]',
     avatarAlone: 'h-[136px] w-[136px] flex-none',
     name: ['text-[44px]', 'text-[36px]', 'text-[30px]'],
@@ -50,6 +59,7 @@ const SIZES = {
     fold: 'h-[56px]',
     tab: 'h-11 px-5 text-[16px] max-w-[45%]',
     body: 'top-[43px] h-[80px]',
+    under: 'h-[43px]',
     paneTop: 'pt-[43px]',
     pane: 'px-5 pt-8 pb-10',
     item: 'px-5',
@@ -61,13 +71,20 @@ const SIZES = {
 } as const;
 type Size = (typeof SIZES)[keyof typeof SIZES];
 
+// Room for the corner avatar, scaled with its size, since zoom grows it past its box
+const clearAvatar = (s: Size, portrait: Portrait): CSSProperties => {
+  const [start, width, gap, below] = s.clear;
+  const avatar = width * portraitZoom(portrait.size);
+  return { paddingInlineStart: start + avatar + gap, minHeight: avatar - width / 2 + below };
+};
+
 const rgb = (hex: string) => parseColour(hex).slice(0, 3) as Rgb;
 
 // A folder's colour and the most readable of the palette's inks on it
 const folderStyle = (design: CardDesign, depth: number): CSSProperties => {
-  const { accent, surface, surfaceInk, ink } = design.palette;
+  const { accent, surface, surfaceInk, ink, ground } = design.palette;
   const fill = mix(
-    rgb(surface),
+    flatten(surface, rgb(ground)),
     rgb(accent),
     TINTS[depth < TINTS.length ? depth : 2 + (depth % 2)]
   );
@@ -94,26 +111,41 @@ const Folder = ({
     return (
       <li
         className={`relative rounded-t-[14px] pb-3 pt-2 ${s.item}`}
-        style={{ ...style, zIndex: z }}
+        style={
+          {
+            ...style,
+            zIndex: z,
+            '--card-ink': style.color,
+            '--card-muted': style.color,
+            '--card-text-plate': 'transparent',
+            '--card-text-pad': '0px',
+          } as CSSProperties
+        }
       >
         <CardItemText item={entry} design={design} />
+        {/* Fills in beside the next folder's tab, as a link folder's body does */}
+        <i
+          aria-hidden
+          className={`pointer-events-none absolute inset-x-0 top-full ${s.under}`}
+          style={style}
+        />
       </li>
     );
   const cls = `absolute top-0 flex items-center gap-2 rounded-t-xl font-semibold ${PRESS} hover:brightness-95 before:absolute before:inset-x-0 before:-inset-y-1.5 ${CARD_FOCUS} ${s.tab}`;
   const tabStyle = { ...style, insetInlineStart: OFFSETS[(z - 1) % OFFSETS.length] };
   return (
     <li className={`relative ${s.fold}`} style={{ zIndex: z }}>
+      <i
+        aria-hidden
+        className={`pointer-events-none absolute inset-x-0 rounded-t-[14px] shadow-[0_-1px_0_color-mix(in_srgb,var(--card-ink)_10%,transparent)] ${s.body}`}
+        style={style}
+      />
       <EntryLink line={entry} className={cls} style={tabStyle}>
         <span dir="auto" className="truncate">
           {entry.text}
         </span>
         {entry.internal ? null : <CardArrow className="h-3.5 w-3.5 opacity-60" />}
       </EntryLink>
-      <i
-        aria-hidden
-        className={`absolute inset-x-0 rounded-t-[14px] shadow-[0_-1px_0_color-mix(in_srgb,var(--card-ink)_10%,transparent)] ${s.body}`}
-        style={style}
-      />
     </li>
   );
 };
@@ -144,7 +176,7 @@ export const TabsStack = ({ design, data, size }: LayoutProps & { size: keyof ty
   );
   return (
     <div
-      className={`flex min-h-[inherit] flex-col text-[color:var(--card-ink)] ${page ? 'mx-auto w-full max-w-[1160px]' : ''}`}
+      className={`flex flex-col text-[color:var(--card-ink)] ${page ? 'mx-auto w-full max-w-[1160px] flex-1' : 'min-h-[inherit]'}`}
     >
       {banner ? (
         <>
@@ -154,7 +186,7 @@ export const TabsStack = ({ design, data, size }: LayoutProps & { size: keyof ty
             image={banner}
             className={`flex-none ${s.banner}`}
           />
-          <div className={`relative ${s.who} ${s.whoBanner}`}>
+          <div className={`relative ${s.who}`} style={image ? clearAvatar(s, portrait) : undefined}>
             {image ? (
               <CornerPortrait portrait={portrait} image={image} alt={name} className={s.avatar} />
             ) : null}
