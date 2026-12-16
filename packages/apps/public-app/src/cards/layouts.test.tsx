@@ -17,6 +17,7 @@ import renderPayloadRaw from './__fixtures__/render-payload.json?raw';
 import renderPublicRaw from './__fixtures__/render-payload-public.json?raw';
 import renderCircleRaw from './__fixtures__/render-payload-circle.json?raw';
 import saveFieldsRaw from './__fixtures__/save-circle-card-fields.json?raw';
+import saveItemsRaw from './__fixtures__/save-circle-card-items.json?raw';
 
 type Scheme = { ground: string; ink: string; muted: string; accents: string[] };
 
@@ -146,6 +147,105 @@ describe('fields override on the site card', () => {
       }
     }
   );
+});
+
+describe('headers and text blocks on the card', () => {
+  const site = {
+    odinId: 'frodo.dotyou.cloud',
+    firstName: 'Frodo',
+    links: [
+      {
+        id: 'bbbbbbbb000040008000000000000003',
+        text: 'Shire Weekly',
+        target: 'https://shire.example/weekly',
+      },
+      {
+        id: 'bbbbbbbb000040008000000000000004',
+        text: 'Bree Times',
+        target: 'https://bree.example/times',
+      },
+    ],
+    socials: [],
+    posts: [],
+  } as unknown as CardData;
+  const overrides = JSON.parse(saveItemsRaw).data.overrides;
+  const shown = applyFields(site, overrides, {});
+  const pages = (layout: keyof typeof CARD_PRESETS, data: CardData) => {
+    const design = applyOverrides(CARD_PRESETS[layout], overrides);
+    return [
+      renderToStaticMarkup(
+        <MemoryRouter>
+          <HomebaseCard design={design} data={data} />
+        </MemoryRouter>
+      ),
+      renderToStaticMarkup(
+        <MemoryRouter>
+          <CardPage design={design} data={data} />
+        </MemoryRouter>
+      ),
+    ];
+  };
+
+  it.each(['poster', 'board', 'collage', 'dossier', 'links'] as const)(
+    '%s places them among the links as the order says, on the card and the wide page',
+    (layout) => {
+      pages(layout, shown).forEach((html, page) => {
+        const header = html.indexOf('Reading');
+        const text = html.indexOf('Papers I still read');
+        expect(header).toBeGreaterThan(-1);
+        expect(header).toBeLessThan(text);
+        expect(text).toBeLessThan(html.lastIndexOf('Shire Weekly'));
+        // the collage page carries the first link in its top bar only
+        if (!(layout === 'collage' && page)) {
+          expect(html.lastIndexOf('Bree Times')).toBeGreaterThan(header);
+          expect(html.lastIndexOf('Bree Times')).toBeLessThan(text);
+        }
+      });
+    }
+  );
+
+  it.each(['poster', 'board', 'collage', 'dossier', 'links'] as const)(
+    '%s drops a hidden item and draws markup as text',
+    (layout) => {
+      for (const html of pages(layout, shown)) {
+        expect(html).not.toContain('Only for the Fellowship');
+        expect(html).not.toContain('<b>every</b>');
+        expect(html).toContain('&lt;b&gt;every&lt;/b&gt;');
+      }
+    }
+  );
+
+  it.each(['poster', 'board', 'collage', 'dossier', 'links'] as const)(
+    '%s draws items on a card without links',
+    (layout) => {
+      const itemsOnly = applyFields({ ...site, links: [] }, overrides, {});
+      for (const html of pages(layout, itemsOnly)) expect(html).toContain('Reading');
+    }
+  );
+
+  it('the header is a heading in the design font, the text block a paragraph', () => {
+    const [html] = pages('dossier', shown);
+    expect(html).toMatch(/<h2[^>]*var\(--card-display\)[^>]*uppercase[^>]*><span[^>]*>Reading</);
+    expect(html).toMatch(/<p[^>]*><span[^>]*>Papers I still read/);
+  });
+
+  it('app mode draws the items the app placed in data.links', () => {
+    const data = toCardData(
+      {
+        odinId: 'frodo.dotyou.cloud',
+        links: [
+          { id: 'h', kind: 'header', text: 'Reading' },
+          { id: '1', text: 'Shire Weekly', target: 'https://shire.example/weekly' },
+          { id: 't', kind: 'text', text: 'Papers' },
+        ],
+      },
+      () => {}
+    );
+    for (const html of pages('board', data)) {
+      expect(html.indexOf('Reading')).toBeLessThan(html.lastIndexOf('Shire Weekly'));
+      expect(html.lastIndexOf('Shire Weekly')).toBeLessThan(html.indexOf('Papers'));
+    }
+  });
 });
 
 describe('socials variants', () => {

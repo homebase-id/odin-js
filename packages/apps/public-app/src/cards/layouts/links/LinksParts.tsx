@@ -9,10 +9,16 @@ import {
   type LayoutProps,
   type Portrait,
 } from '../../CardDesign';
-import { ownerName, type CardData, type CardLink } from '../../useCardData';
+import {
+  isCardItem,
+  ownerName,
+  type CardData,
+  type CardItem,
+  type CardLink,
+} from '../../useCardData';
 import { flatten, isDark, parseColour, type Rgb } from '../../colour';
 import { LOADED_POSTS, POSTS_HREF } from '../../parts/posts';
-import { CardBlock, displayUrl, hasBlockContent } from '../../parts/Blocks';
+import { CardBlock, CardItemText, displayUrl, hasBlockContent } from '../../parts/Blocks';
 import { CardPortrait, portraitImage } from '../../parts/Portrait';
 import { BreakAtDots, CardName } from '../../parts/Type';
 import { CardBanner, CardBio, CardHero, headerImage, nameStep } from '../../parts/Header';
@@ -52,8 +58,12 @@ const shortHost = (host: string) => {
 
 // A link without a label still goes somewhere; its address becomes the title
 // eslint-disable-next-line react-refresh/only-export-components
-export const isLinkable = (link: CardLink) =>
-  !!link.target?.trim() && !/^\s*(javascript|data|vbscript):/i.test(link.target);
+export const isLinkable = (link: CardLink | CardItem): link is CardLink =>
+  !isCardItem(link) &&
+  !!link.target?.trim() &&
+  !/^\s*(javascript|data|vbscript):/i.test(link.target);
+
+const isShown = (entry: CardLink | CardItem) => isCardItem(entry) || isLinkable(entry);
 
 // Cross-origin pixels cannot be read without CORS, so what is known about hosts that send none lives here:
 // a black mark on transparent or a favicon.ico that decodes to nothing
@@ -360,11 +370,13 @@ const LinkTile = ({ link }: { link: CardLink }) => (
 const FLAT_ROW = `group flex min-w-0 items-center gap-3.5 border-t border-[color:color-mix(in_srgb,var(--card-ink)_14%,transparent)] py-3 text-start ${CARD_FOCUS}`;
 
 const LinkList = ({
+  design,
   links,
   flat,
   columns,
 }: {
-  links: CardLink[];
+  design: CardDesign;
+  links: (CardLink | CardItem)[];
   flat: boolean;
   columns?: boolean;
 }) => {
@@ -373,29 +385,47 @@ const LinkList = ({
       <ul className="flex flex-col">
         {links.map((link) => (
           <li key={link.id} className="min-w-0">
-            <a href={link.target} {...external} dir="auto" className={FLAT_ROW}>
-              <Favicon link={link} />
-              <LinkText link={link} />
-              <ExternalLink aria-hidden className={LAUNCH} />
-            </a>
+            {isCardItem(link) ? (
+              <CardItemText item={link} design={design} />
+            ) : (
+              <a href={link.target} {...external} dir="auto" className={FLAT_ROW}>
+                <Favicon link={link} />
+                <LinkText link={link} />
+                <ExternalLink aria-hidden className={LAUNCH} />
+              </a>
+            )}
           </li>
         ))}
       </ul>
     );
-  const [featured, ...rest] = links;
+  const featured = links.find(isLinkable);
+  const at = featured ? links.indexOf(featured) : links.length;
+  const rest = links.slice(at + 1);
+  const tiles = rest.filter(isLinkable);
   // An odd count lets the last tile run the full width, so the grid never ends on a lone cell
-  const twoUp = columns && rest.length > 3;
+  const twoUp = columns && tiles.length > 3;
+  const lastOdd = tiles.length % 2 ? tiles[tiles.length - 1] : undefined;
   return (
     <div className="flex flex-col gap-2">
-      <FeaturedTile link={featured} />
+      {links
+        .slice(0, at)
+        .filter(isCardItem)
+        .map((item) => (
+          <CardItemText key={item.id} item={item} design={design} />
+        ))}
+      {featured ? <FeaturedTile link={featured} /> : null}
       {rest.length ? (
         <ul className={`grid gap-2 ${twoUp ? 'xl:grid-cols-2' : ''}`}>
-          {rest.map((link, index) => (
+          {rest.map((link) => (
             <li
               key={link.id}
-              className={`grid min-w-0 ${twoUp && rest.length % 2 && index === rest.length - 1 ? 'xl:col-span-2' : ''}`}
+              className={`grid min-w-0 ${twoUp && (isCardItem(link) || link === lastOdd) ? 'xl:col-span-2' : ''}`}
             >
-              <LinkTile link={link} />
+              {isCardItem(link) ? (
+                <CardItemText item={link} design={design} />
+              ) : (
+                <LinkTile link={link} />
+              )}
             </li>
           ))}
         </ul>
@@ -453,17 +483,20 @@ const momentsDetail = (data: CardData) =>
 
 const LinksBlock = ({
   block,
+  design,
   data,
   columns,
 }: {
   block: CardDesign['blocks'][number];
+  design: CardDesign;
   data: CardData;
   columns?: boolean;
 }) => {
   if (block.kind === 'links' && (block.presentation === 'boxed' || block.presentation === 'row'))
     return (
       <LinkList
-        links={data.links.filter(isLinkable)}
+        design={design}
+        links={data.links.filter(isShown)}
         flat={block.presentation === 'row'}
         columns={columns}
       />
@@ -479,9 +512,9 @@ const LinksBlock = ({
       />
     );
   const links = data.links
-    .filter(isLinkable)
-    .map((link) => ({ ...link, text: describe(link).title }));
-  return <CardBlock block={block} data={{ ...data, links }} />;
+    .filter(isShown)
+    .map((link) => (isCardItem(link) ? link : { ...link, text: describe(link).title }));
+  return <CardBlock block={block} design={design} data={{ ...data, links }} />;
 };
 
 const handleOf = (social: CardData['socials'][number]) =>
@@ -671,7 +704,7 @@ export const LinksIdentity = ({
 };
 
 // eslint-disable-next-line react-refresh/only-export-components
-export const hasLinks = (data: CardData) => data.links.some(isLinkable);
+export const hasLinks = (data: CardData) => data.links.some(isShown);
 
 export const LinksList = ({
   design,
@@ -695,7 +728,7 @@ export const LinksList = ({
   return (
     <nav aria-label={t('Links')} className="flex w-full flex-col gap-3">
       {blocks.map((block) => (
-        <LinksBlock key={block.kind} block={block} data={data} columns={columns} />
+        <LinksBlock key={block.kind} block={block} design={design} data={data} columns={columns} />
       ))}
     </nav>
   );
