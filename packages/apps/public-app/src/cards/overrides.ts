@@ -32,7 +32,7 @@ import {
   type Presentation,
   type SocialsVariant,
 } from './CardDesign';
-import type { CardData } from './useCardData';
+import type { CardData, CardItem, CardLink } from './useCardData';
 
 /*
  * CardOverrides: the `overrides` object of a profile_card attribute, and of a RenderRequest in app mode.
@@ -86,6 +86,12 @@ import type { CardData } from './useCardData';
  *             applyFields drops the hidden name, bio summary, links, socials and posts from the site's data, shows
  *             the next visible status for a hidden one, and puts links and socials in order. App mode sends data
  *             already filtered and ordered, with links numbered, so nothing matches there.
+ *             items [{ id uuid, kind "header"|"text", text }]  the headers and text blocks this card shows. The
+ *             owner writes each once in the app's library; the id is the library id, the same on every card, and
+ *             a card carries only the items its audience may read. They sit among the links by their ids in
+ *             order (unlisted ones after the links), drop when hidden, and are drawn in the links block.
+ *             At most 20; header up to 60, text up to 280 code points (longer is cut); plain text, never markup.
+ *             App mode sends them in place in data.links instead, as { id, kind, text }.
  */
 export type CardOverrides = {
   palette?: Partial<CardDesign['palette']>;
@@ -106,7 +112,12 @@ export type CardOverrides = {
   header?: { layout?: string; source?: string };
   buttons?: CardButtons;
   ownPhoto?: { fileId?: string; key?: string };
-  fields?: { order?: string[]; hidden?: string[]; hiddenSections?: string[] };
+  fields?: {
+    order?: string[];
+    hidden?: string[];
+    hiddenSections?: string[];
+    items?: CardItem[];
+  };
 };
 
 const DISPLAY_CASES = ['none', 'upper', 'italic-2nd-line'] as const;
@@ -325,6 +336,35 @@ export const readOwnPhoto = (overrides: unknown): { fileId: string; key: string 
   return { fileId: raw.fileId, key: raw.key };
 };
 
+const MAX_ITEMS = 20;
+const ITEM_MAX: Record<CardItem['kind'], number> = { header: 60, text: 280 };
+const ITEM_KINDS = ['header', 'text'] as const;
+
+const readItem = (raw: unknown): CardItem | undefined => {
+  if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.text !== 'string')
+    return undefined;
+  const kind = oneOf(ITEM_KINDS, raw.kind);
+  if (!kind) return undefined;
+  const text = Array.from(raw.text.trim()).slice(0, ITEM_MAX[kind]).join('').trimEnd();
+  return text ? { id: raw.id, kind, text } : undefined;
+};
+
+const readItems = (raw: unknown): CardItem[] =>
+  (Array.isArray(raw) ? raw : [])
+    .map(readItem)
+    .filter((item): item is CardItem => !!item)
+    .slice(0, MAX_ITEMS);
+
+// App mode: the items arrive already placed among the links
+export const readLinks = (entries: (CardLink | CardItem)[]): (CardLink | CardItem)[] => {
+  let items = 0;
+  return entries.flatMap<CardLink | CardItem>((entry) => {
+    if (!isRecord(entry) || !('kind' in entry)) return [entry];
+    const item = readItem(entry);
+    return item && items++ < MAX_ITEMS ? [item] : [];
+  });
+};
+
 const guid = (id: string) => id.replace(/-/g, '').toLowerCase();
 const guids = (value: unknown) =>
   Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string').map(guid) : [];
@@ -356,7 +396,7 @@ export const applyFields = (
     displayName: name ? data.displayName : undefined,
     headline: ids.statuses ? ids.statuses.find((s) => shown(s.id))?.status : data.headline,
     bio: shown(ids.bio) ? data.bio : undefined,
-    links: arrange(data.links),
+    links: arrange([...data.links, ...readItems(overrides.fields.items)]),
     socials: arrange(data.socials),
     posts: sections.includes('posts') ? [] : data.posts,
   };

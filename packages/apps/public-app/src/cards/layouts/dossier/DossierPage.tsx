@@ -3,8 +3,14 @@ import { Link } from 'react-router-dom';
 import { t } from '@homebase-id/common-app';
 import { Globe, ImageIcon, type IconProps } from '@homebase-id/common-app/icons';
 import { CARD_FOCUS, CARD_TEXT_PLATE, type LayoutProps } from '../../CardDesign';
-import { ownerName, type CardData, type CardPost } from '../../useCardData';
-import { displayUrl, isUsableLink } from '../../parts/Blocks';
+import {
+  isCardItem,
+  ownerName,
+  type CardData,
+  type CardItem,
+  type CardPost,
+} from '../../useCardData';
+import { CardItemText, displayUrl, isDrawnEntry, isUsableLink } from '../../parts/Blocks';
 import { CardPortrait, portraitImage } from '../../parts/Portrait';
 import { POSTS_HREF, postDate } from '../../parts/posts';
 import { CardSignIn } from '../../parts/SignIn';
@@ -132,7 +138,8 @@ const Identity = ({ design, data }: LayoutProps) => {
   );
 };
 
-type ElsewhereItem = { id: string; href: string; label: string; url: string; icon: FC<IconProps> };
+type ElsewhereLink = { id: string; href: string; label: string; url: string; icon: FC<IconProps> };
+type ElsewhereItem = ElsewhereLink | CardItem;
 
 const Elsewhere = ({ design, data }: LayoutProps) => {
   const id = useId();
@@ -151,13 +158,17 @@ const Elsewhere = ({ design, data }: LayoutProps) => {
           ]
         : [];
     if (block.kind === 'links')
-      return data.links.filter(isUsableLink).map((link) => ({
-        id: link.id,
-        href: link.target,
-        label: link.text,
-        url: displayUrl(link.target),
-        icon: Globe,
-      }));
+      return data.links.filter(isDrawnEntry).map((link) =>
+        isCardItem(link)
+          ? link
+          : {
+              id: link.id,
+              href: link.target,
+              label: link.text,
+              url: displayUrl(link.target),
+              icon: Globe,
+            }
+      );
     return [];
   });
   const hasSocials = data.socials.length > 0;
@@ -173,11 +184,17 @@ const Elsewhere = ({ design, data }: LayoutProps) => {
         <ul
           className={`grid grid-cols-[18px_fit-content(45%)_minmax(0,1fr)] gap-x-3.5 border-b ${hairline}`}
         >
-          {items.map(({ id: key, ...item }) => (
-            <li key={key} className="col-span-3 grid grid-cols-subgrid">
-              <ElsewhereRow {...item} />
-            </li>
-          ))}
+          {items.map((item) =>
+            'kind' in item ? (
+              <li key={item.id} className={`col-span-3 border-t ${hairline} py-3.5`}>
+                <CardItemText item={item} design={design} />
+              </li>
+            ) : (
+              <li key={item.id} className="col-span-3 grid grid-cols-subgrid">
+                <ElsewhereRow {...item} />
+              </li>
+            )
+          )}
         </ul>
       ) : null}
       <CardSocials
@@ -189,7 +206,7 @@ const Elsewhere = ({ design, data }: LayoutProps) => {
   );
 };
 
-const ElsewhereRow = ({ href, label, url, icon: Icon }: Omit<ElsewhereItem, 'id'>) => {
+const ElsewhereRow = ({ href, label, url, icon: Icon }: ElsewhereLink) => {
   const className = `group col-span-3 grid grid-cols-subgrid items-center border-t ${hairline} py-3.5 ${CARD_FOCUS}`;
   const content = (
     <>

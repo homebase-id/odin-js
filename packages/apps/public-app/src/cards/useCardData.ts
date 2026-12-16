@@ -32,6 +32,9 @@ export type CardImage = {
 // In app mode the app sends every image as a data URL; the page reads no drive
 export type CardPhoto = CardImage | { src: string };
 export type CardLink = { id: string; text: string; target: string };
+// A header or text block the owner placed among the links; plain text
+export type CardItem = { id: string; kind: 'header' | 'text'; text: string };
+export const isCardItem = (entry: CardLink | CardItem): entry is CardItem => 'kind' in entry;
 export type CardPost = {
   id: string;
   href: string;
@@ -52,7 +55,7 @@ export type CardData = {
   photo?: CardPhoto;
   header?: CardPhoto;
   own?: CardPhoto;
-  links: CardLink[];
+  links: (CardLink | CardItem)[];
   socials: LinkType[];
   posts: CardPost[];
   audience?: CardAudience;

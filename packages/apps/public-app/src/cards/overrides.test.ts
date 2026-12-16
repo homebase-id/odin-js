@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cardVars, PRESENTATIONS } from './CardDesign';
-import { applyOverrides, readOwnPhoto } from './overrides';
+import { applyFields, applyOverrides, readLinks, readOwnPhoto } from './overrides';
+import type { CardData } from './useCardData';
 import { CARD_PRESETS } from './presets';
 import { pickCard } from './pickCard';
 import { resolveEmbedDesign, resolveRequestDesign } from './resolveDesign';
@@ -323,5 +324,86 @@ describe('own photo', () => {
     expect(
       applyOverrides(board, { portraits: [{ source: 'own', shape: 'square' }] }).portraits[0].source
     ).toBe(board.portraits[0].source);
+  });
+});
+
+describe('card items', () => {
+  const link = { id: 'l1', text: 'Shire Weekly', target: 'https://shire.example/weekly' };
+  const site = {
+    odinId: 'frodo.dotyou.cloud',
+    links: [link],
+    socials: [],
+    posts: [],
+  } as unknown as CardData;
+  const withItems = (items: unknown, fields: Record<string, unknown> = {}) =>
+    applyFields(site, { fields: { ...fields, items } }, {}).links;
+  const smiles = (n: number) => '😀'.repeat(n);
+
+  it('places items by fields.order among the links, unlisted ones after them', () => {
+    const items = [
+      { id: 'a', kind: 'text', text: 'After' },
+      { id: 'b', kind: 'header', text: 'Before' },
+      { id: 'c', kind: 'text', text: 'Unlisted' },
+    ];
+    expect(withItems(items, { order: ['b', 'l1', 'a'] }).map((e) => e.id)).toEqual([
+      'b',
+      'l1',
+      'a',
+      'c',
+    ]);
+  });
+
+  it('drops hidden items', () => {
+    const shown = { id: 'cc', kind: 'text', text: 'Shown' };
+    const items = [{ id: 'aaaa-bb', kind: 'text', text: 'Secret' }, shown];
+    expect(withItems(items, { hidden: ['AAAABB'] })).toEqual([link, shown]);
+  });
+
+  it('cuts headers at 60 and text at 280 code points, not UTF-16 units', () => {
+    const [header, text] = withItems([
+      { id: 'h', kind: 'header', text: smiles(61) },
+      { id: 't', kind: 'text', text: smiles(281) },
+    ]).slice(1);
+    expect(header.text).toBe(smiles(60));
+    expect(text.text).toBe(smiles(280));
+  });
+
+  it('keeps at most 20 items', () => {
+    const items = Array.from({ length: 25 }, (_, i) => ({
+      id: `${i}`,
+      kind: 'text',
+      text: `${i}`,
+    }));
+    expect(withItems(items)).toHaveLength(21);
+  });
+
+  it('drops unknown kinds, blank or non-string text and non-records', () => {
+    const items = [
+      { id: 'x', kind: 'link', text: 'Nope' },
+      { id: 'y', kind: 'text', text: '   ' },
+      { id: 'z', kind: 'header', text: 3 },
+      { kind: 'header', text: 'No id' },
+      'header',
+      { id: 'ok', kind: 'header', text: ' Kept ' },
+    ];
+    expect(withItems(items)).toEqual([link, { id: 'ok', kind: 'header', text: 'Kept' }]);
+  });
+
+  it('leaves a payload without items as it was', () => {
+    expect(applyFields(site, { fields: { order: ['l1'] } }, {})).toEqual(site);
+    expect(withItems('nope')).toEqual([link]);
+  });
+
+  it('app mode applies the same limits to items placed in data.links and keeps their place', () => {
+    const links = [
+      { id: 'h', kind: 'header', text: smiles(61) },
+      link,
+      ...Array.from({ length: 25 }, (_, i) => ({ id: `t${i}`, kind: 'text', text: `${i}` })),
+      { id: 'bad', kind: 'quote', text: 'x' },
+    ] as CardData['links'];
+    const read = readLinks(links);
+    expect(read[0]).toEqual({ id: 'h', kind: 'header', text: smiles(60) });
+    expect(read[1]).toBe(link);
+    expect(read).toHaveLength(21);
   });
 });

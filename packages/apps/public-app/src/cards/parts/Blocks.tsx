@@ -4,12 +4,19 @@ import { t } from '@homebase-id/common-app';
 import { Chevron, Globe, ImageIcon, IconProps } from '@homebase-id/common-app/icons';
 import {
   CARD_FOCUS as focus,
+  CARD_TEXT_PLATE,
   type BlockKind,
   type CardDesign,
   type LayoutProps,
   type Presentation,
 } from '../CardDesign';
-import type { CardData, CardLink, CardPost } from '../useCardData';
+import {
+  isCardItem,
+  type CardData,
+  type CardItem,
+  type CardLink,
+  type CardPost,
+} from '../useCardData';
 import { POSTS_HREF } from './posts';
 import { CardImg } from './CardImg';
 
@@ -165,8 +172,35 @@ const Item = ({
 // A link only counts once it has both something to say and somewhere to go, and only if it
 // won't run script in the chat-kmp WebView that renders these
 // eslint-disable-next-line react-refresh/only-export-components
-export const isUsableLink = (link: CardLink) =>
-  !!link.text && !!link.target && !/^\s*(javascript|data|vbscript):/i.test(link.target);
+export const isUsableLink = (link: CardLink | CardItem): link is CardLink =>
+  !isCardItem(link) &&
+  !!link.text &&
+  !!link.target &&
+  !/^\s*(javascript|data|vbscript):/i.test(link.target);
+
+// eslint-disable-next-line react-refresh/only-export-components
+export const isDrawnEntry = (entry: CardLink | CardItem) =>
+  isCardItem(entry) || isUsableLink(entry);
+
+// A header reads like the design's section headings, a text block like its bio
+export const CardItemText = ({ item, design }: { item: CardItem; design: CardDesign }) =>
+  item.kind === 'header' ? (
+    <h2
+      dir="auto"
+      className={`pt-3 font-[family-name:var(--card-display)] text-lg font-semibold leading-6 [overflow-wrap:anywhere] ${
+        design.type.displayCase === 'upper' ? 'uppercase' : ''
+      }`}
+    >
+      <span className={CARD_TEXT_PLATE}>{item.text}</span>
+    </h2>
+  ) : (
+    <p
+      dir="auto"
+      className="text-pretty text-[15px] leading-6 text-[color:var(--card-muted)] [overflow-wrap:anywhere]"
+    >
+      <span className={CARD_TEXT_PLATE}>{item.text}</span>
+    </p>
+  );
 
 // Whether a block would render anything at all, so callers can drop it (and CardBlocks itself,
 // or a layout's own section heading) instead of showing an empty nav or an orphaned title.
@@ -174,7 +208,7 @@ export const isUsableLink = (link: CardLink) =>
 export const hasBlockContent = (kind: BlockKind, data: CardData) => {
   // A phone visitor should be able to reach posts even before any post has an image
   if (kind === 'moments') return data.posts.length > 0;
-  if (kind === 'links') return data.links.some(isUsableLink);
+  if (kind === 'links') return data.links.some(isDrawnEntry);
   return false; // posts are rendered by desktop pages
 };
 
@@ -194,9 +228,11 @@ export const hairlineBlocks = (design: CardDesign, data: CardData, kinds?: Block
 
 export const CardBlock = ({
   block,
+  design,
   data,
 }: {
   block: { kind: BlockKind; presentation: Presentation };
+  design: CardDesign;
   data: CardData;
 }) => {
   if (block.kind === 'moments') {
@@ -219,17 +255,23 @@ export const CardBlock = ({
   if (block.kind === 'links')
     return (
       <>
-        {data.links.filter(isUsableLink).map((link) => (
-          <Item
-            key={link.id}
-            presentation={block.presentation}
-            href={link.target}
-            label={link.text}
-            url={link.target}
-            icon={Globe}
-            external
-          />
-        ))}
+        {data.links
+          .filter(isDrawnEntry)
+          .map((link) =>
+            isCardItem(link) ? (
+              <CardItemText key={link.id} item={link} design={design} />
+            ) : (
+              <Item
+                key={link.id}
+                presentation={block.presentation}
+                href={link.target}
+                label={link.text}
+                url={link.target}
+                icon={Globe}
+                external
+              />
+            )
+          )}
       </>
     );
 
@@ -248,7 +290,7 @@ export const CardBlocks = ({
   return (
     <nav aria-label={label ?? t('Links')} className={`flex flex-col gap-2 ${className ?? ''}`}>
       {blocks.map((block) => (
-        <CardBlock key={block.kind} block={block} data={data} />
+        <CardBlock key={block.kind} block={block} design={design} data={data} />
       ))}
     </nav>
   );
