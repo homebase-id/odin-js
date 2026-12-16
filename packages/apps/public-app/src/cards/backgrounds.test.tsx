@@ -13,7 +13,7 @@ import {
   STATEMENT_PATTERNS,
   type LayoutId,
 } from './CardDesign';
-import { contrast, contrastOf, flatten, toHsl, type Rgb } from './colour';
+import { contrast, contrastOf, flatten, toHex, toHsl, type Rgb } from './colour';
 import { opacityOf, readableDims, statementShade, veiled, WALLPAPER_TEXT } from './parts/backdrop';
 import { WALLPAPERS } from './wallpapers';
 import { readFileSync, statSync } from 'node:fs';
@@ -401,7 +401,7 @@ describe('wallpaper', () => {
         expect(palette.accent, w.id).not.toBe(palette.surface);
         expect(contrastOf(palette.accent, palette.ground), w.id).toBeGreaterThanOrEqual(3);
       }
-    expect(onWallpaper('collage', 'pool').palette.accent).toBe('#D6927E');
+    expect(onWallpaper('collage', 'pool').palette.accent).toBe('#E0AC9D');
     expect(
       applyOverrides(CARD_PRESETS.links, { ...wallpapers[1], palette: { accent: '#F2B84B' } })
         .palette.accent
@@ -431,7 +431,7 @@ describe('wallpaper', () => {
         backdrop: { id: 'paper' },
         palette: { accent: '#F4F4F4' },
       }).palette.accent
-    ).toBe('#898989');
+    ).toBe('#848484');
   });
 
   it('an unknown or missing id keeps the preset', () => {
@@ -690,6 +690,20 @@ describe('an accent that does not read on a photo or wallpaper', () => {
 
   it('takes the nearest shade of its hue that reads on a light wallpaper', () =>
     keepsHue('#FF9A7A', { background: 'wallpaper', backdrop: { id: 'paper' } }));
+
+  it('reaches 3:1 on the wallpaper block furthest towards the text, as the ink does', () => {
+    for (const w of WALLPAPERS) {
+      const accent = w.tone === 'dark' ? '#8A2A10' : '#FF9A7A';
+      const { palette, backdrop } = applyOverrides(CARD_PRESETS.collage, {
+        background: 'wallpaper',
+        backdrop: { id: w.id },
+        palette: { accent },
+      });
+      if (contrastOf(accent, palette.ground) >= 3 || backdrop?.kind !== 'wallpaper') continue;
+      const worst = toHex(veiled(w, backdrop.dim, w.extreme));
+      expect(contrastOf(palette.accent, worst), w.id).toBeGreaterThanOrEqual(3);
+    }
+  });
 
   it('keeps an accent that already reads', () =>
     expect(

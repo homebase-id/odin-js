@@ -79,7 +79,8 @@ import type { CardData, CardItem, CardLink } from './useCardData';
  *               on a dark one, white with near-black text on a light one. A dim under which the text would drop below
  *               4.5:1 is drawn as the next stronger one. Ground, ink and muted follow the tone. A dark one takes the
  *               photo backdrop's surface, surfaceInk and accent rule; a light one keeps the palette's surfaces, and
- *               an accent under 3:1 on its ground takes the same nearest shade. An unknown id keeps the preset.
+ *               an accent under 3:1 on its ground takes the same nearest shade. On either, that shade also keeps 3:1
+ *               on the veiled block furthest towards the text. An unknown id keeps the preset.
  *             An unknown kind or an incomplete backdrop keeps the preset, as an older reader does for both.
  *   header    { layout "classic"|"hero"|"banner" (default classic), source "photo"|"header"|"own"|"none" (default photo) }
  *             hero: the image large across the top, fading into the ground, with the name and bio on its faded end.
@@ -343,11 +344,11 @@ const readBackdrop = (kind: Backdrop['kind'] | undefined, raw: unknown): Backdro
   return undefined;
 };
 
-const darkGlass = (palette: CardDesign['palette'], ground: string) => ({
+const darkGlass = (palette: CardDesign['palette'], ground: string, worst = ground) => ({
   ...palette,
   ...PHOTO_PALETTE,
   ground,
-  accent: readableShade(palette.accent, ground) ?? PHOTO_ACCENT,
+  accent: readableShade(palette.accent, ground, worst) ?? PHOTO_ACCENT,
 });
 
 const backdropPalette = (palette: CardDesign['palette'], backdrop: Backdrop) => {
@@ -361,13 +362,14 @@ const backdropPalette = (palette: CardDesign['palette'], backdrop: Backdrop) => 
   if (backdrop.kind === 'photo') return darkGlass(palette, PHOTO_PALETTE.ground);
   const { wallpaper, dim } = backdrop;
   const ground = toHex(veiled(wallpaper, dim, wallpaper.average));
-  if (wallpaper.tone === 'dark') return darkGlass(palette, ground);
+  const worst = toHex(veiled(wallpaper, dim, wallpaper.extreme));
+  if (wallpaper.tone === 'dark') return darkGlass(palette, ground, worst);
   const text = WALLPAPER_TEXT.light;
   return {
     ...palette,
     ...text,
     ground,
-    accent: readableShade(palette.accent, ground) ?? text.ink,
+    accent: readableShade(palette.accent, ground, worst) ?? text.ink,
   };
 };
 

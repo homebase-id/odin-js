@@ -77,15 +77,15 @@ const fromHsl = ([h, s, l]: [number, number, number]): Rgb => {
   return [f(0), f(8), f(4)];
 };
 
-// c, or the shade of its hue nearest in lightness that keeps 3:1 on the ground; none only if white and black fail
-export const readableShade = (c: string, ground: string) => {
+// c, or the shade of its hue nearest in lightness that keeps 3:1 on the ground and on worst; none if no shade does
+export const readableShade = (c: string, ground: string, worst = ground) => {
   if (contrastOf(c, ground) >= 3) return c;
   const [h, s, l] = toHsl(flatten(c, [0, 0, 0]));
   for (let i = 1; i <= 100; i++)
     for (const shade of [l + i / 100, l - i / 100]) {
       if (shade < 0 || shade > 1) continue;
       const hex = toHex(fromHsl([h, s, shade]));
-      if (contrastOf(hex, ground) >= 3) return hex;
+      if (contrastOf(hex, ground) >= 3 && contrastOf(hex, worst) >= 3) return hex;
     }
   return undefined;
 };
