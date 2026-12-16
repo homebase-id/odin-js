@@ -266,11 +266,14 @@ describe('buttons', () => {
     expect(bg({})).toBe('transparent');
     expect(bg({ background: 'circles', backdrop: { strength: 'subtle' } })).toBe('transparent');
     expect(bg({ background: 'circles', backdrop: { strength: 'bold' } })).toBe(plate);
+    expect(bg({ background: 'circles', backdrop: { strength: 0.7 } })).toBe(plate);
     expect(bg({ background: 'photo', backdrop: { source: 'photo' } })).toBe('transparent');
     expect(bg({ background: 'gradient' })).toBe('transparent');
     // grey ink is 6.1:1 on black, but 4.2:1 once a medium white pattern lifts the ground
     const grey = { palette: { ground: '#000000', ink: '#8A8A8A', accent: '#FFFFFF' } };
     expect(bg({ ...grey, background: 'dots', backdrop: { strength: 'medium' } })).toBe(plate);
+    expect(bg({ ...grey, background: 'dots', backdrop: { strength: 0.55 } })).toBe(plate);
+    expect(bg({ ...grey, background: 'dots', backdrop: { strength: 0.5 } })).toBe('transparent');
     expect(bg({ ...grey, background: 'dots', backdrop: { strength: 'subtle' } })).toBe(
       'transparent'
     ); // muted in the button's subtitle counts too, when it reads on the bare ground

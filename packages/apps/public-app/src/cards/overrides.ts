@@ -1,5 +1,5 @@
 import { contrastOf, toHex } from './colour';
-import { shownDim, veiled, WALLPAPER_TEXT } from './parts/backdrop';
+import { PATTERN_STRENGTH_VALUES, shownDim, veiled, WALLPAPER_TEXT } from './parts/backdrop';
 import { WALLPAPERS } from './wallpapers';
 import {
   BACKDROP_KINDS,
@@ -51,8 +51,14 @@ import type { CardData, CardItem, CardLink } from './useCardData';
  *              A STATEMENT_PATTERNS one drops the preset art, is bold (whole) unless backdrop.strength tones it down, and is drawn over the whole card, in the
  *              ground and a shade of it (statementShade); muted text takes the ink, and ink under AA on the shade gets
  *              a ground plate behind each text block (textPlateVars), as do socials under 3:1.
- *   backdrop  a pattern: { strength "subtle"|"medium"|"bold" (default subtle) }; subtle keeps text at AA over it,
- *               medium and bold draw it stronger whatever that does to the text
+ *   backdrop  a pattern: { strength 0..1 or "subtle"|"medium"|"bold" (default subtle) }; the names are 0.3, 0.6 and 1.
+ *               A number is clamped to 0.1..1 (Plain is the way to no pattern) and rounded to 2 decimals; anything
+ *               else is the default. Line art is drawn at the opacity under which text keeps AA at 0.3, 0.16 at
+ *               0.6 and 0.4 at 1, in straight lines between and down to none at 0; above 0.3 it fades out behind
+ *               the header, and above 0.6 outline buttons get a ground plate. A statement pattern's opacity is
+ *               the strength itself.
+ *               colour "#rrggbb" draws the pattern's marks in it, at the same strength, and the contrast checks
+ *               judge it; absent or bad, line art takes the accent and a statement pattern the shade.
  *             "gradient": { from, to "#rrggbb", direction "down"|"diagonal"|"across"|"glow" (default down),
  *               stops ["#rrggbb"] (3 or 4), noise bool, animate bool }
  *               stops draws a mesh: a blend of all of them in the direction, under soft glows of all but the first
@@ -112,7 +118,8 @@ export type CardOverrides = {
   socials?: SocialsVariant;
   background?: BackgroundId | (typeof BACKDROP_KINDS)[number] | 'default';
   backdrop?: Partial<{
-    strength: string;
+    strength: string | number;
+    colour: string;
     from: string;
     to: string;
     direction: string;
@@ -145,6 +152,13 @@ const oneOf = <T extends string>(list: readonly T[], value: unknown): T | undefi
   typeof value === 'string' && (list as readonly string[]).includes(value)
     ? (value as T)
     : undefined;
+const MIN_PATTERN_STRENGTH = 0.1;
+const patternStrength = (value: unknown) => {
+  if (typeof value === 'number' && Number.isFinite(value))
+    return Math.round(Math.min(Math.max(value, MIN_PATTERN_STRENGTH), 1) * 100) / 100;
+  const name = oneOf(PATTERN_STRENGTHS, value);
+  return name && PATTERN_STRENGTH_VALUES[name];
+};
 const colour = (value: unknown) =>
   typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value) ? value : undefined;
 const font = (value: unknown): FontId | undefined =>
@@ -243,13 +257,16 @@ export const applyOverrides = (preset: CardDesign, overrides: unknown): CardDesi
   if (background) design.background = background;
   if (background === 'none' || isStatement(background))
     design.ground = { ...preset.ground, art: undefined };
-  const strength =
+  const pattern =
     background && background !== 'none' && isRecord(overrides.backdrop)
-      ? oneOf(PATTERN_STRENGTHS, overrides.backdrop.strength)
+      ? overrides.backdrop
       : undefined;
+  const strength = patternStrength(pattern?.strength);
   if (strength) design.patternStrength = strength;
+  const patternColour = colour(pattern?.colour);
+  if (patternColour) design.patternColour = patternColour;
   if (isStatement(background)) {
-    design.patternStrength = strength ?? 'bold';
+    design.patternStrength = strength ?? PATTERN_STRENGTH_VALUES.bold;
     design.palette = { ...design.palette, muted: design.palette.ink };
   }
 
