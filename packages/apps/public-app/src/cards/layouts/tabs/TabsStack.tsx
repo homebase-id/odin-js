@@ -29,12 +29,13 @@ const SIZES = {
     avatarAlone: 'h-20 w-20 flex-none',
     name: ['text-[23px]', 'text-[20px]', 'text-[18px]'],
     headline: 'mt-1 text-[13px]',
-    stack: 'px-3',
+    stack: 'px-2',
     fold: 'h-[42px]',
-    tab: 'h-8 px-3.5 text-[13.5px] max-w-[60%]',
+    tab: 'h-8 px-3 text-[13.5px] max-w-[60%]',
     body: 'top-[31px] h-[60px]',
     paneTop: 'pt-[31px]',
-    pane: 'px-4 pt-4 pb-5',
+    pane: 'px-3 pt-4 pb-5',
+    item: 'px-3',
     paneGrid: '',
     thumbs: 'grid-cols-3 h-24',
     bio: 'text-[13px] leading-[1.45]',
@@ -48,12 +49,13 @@ const SIZES = {
     avatarAlone: 'h-[136px] w-[136px] flex-none',
     name: ['text-[44px]', 'text-[36px]', 'text-[30px]'],
     headline: 'mt-2 text-[17px]',
-    stack: 'px-8',
+    stack: 'px-5',
     fold: 'h-[56px]',
     tab: 'h-11 px-5 text-[16px] max-w-[45%]',
     body: 'top-[43px] h-[80px]',
     paneTop: 'pt-[43px]',
-    pane: 'px-8 pt-8 pb-10',
+    pane: 'px-5 pt-8 pb-10',
+    item: 'px-5',
     paneGrid: 'grid gap-10 lg:grid-cols-[1fr_1.4fr]',
     thumbs: 'grid-cols-4 h-40',
     bio: 'text-[17px] leading-[1.5]',
@@ -93,7 +95,10 @@ const Folder = ({
   const { entry } = line;
   if ('kind' in entry)
     return (
-      <li className="relative rounded-t-[14px] px-4 pb-3 pt-2" style={{ ...style, zIndex: z }}>
+      <li
+        className={`relative rounded-t-[14px] pb-3 pt-2 ${s.item}`}
+        style={{ ...style, zIndex: z }}
+      >
         <CardItemText item={entry} design={design} />
       </li>
     );
@@ -232,7 +237,7 @@ export const TabsStack = ({ design, data, size }: LayoutProps & { size: keyof ty
             </span>
           </span>
           <div
-            className={`flex-1 rounded-ss-[14px] bg-[var(--card-surface)] text-[color:var(--card-surface-ink)] shadow-[0_-6px_16px_-10px_rgba(0,0,0,0.25)] ${ON_SURFACE} ${s.pane}`}
+            className={`flex-1 rounded-ss-[14px] bg-[var(--card-surface)] text-[color:var(--card-surface-ink)] shadow-[0_-1px_0_color-mix(in_srgb,var(--card-ink)_10%,transparent)] ${ON_SURFACE} ${s.pane}`}
           >
             <div className={s.paneGrid}>
               <div className="min-w-0">
