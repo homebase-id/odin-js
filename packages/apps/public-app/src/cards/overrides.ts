@@ -85,6 +85,10 @@ import type { CardData, CardItem, CardLink } from './useCardData';
  *               shadow "none"|"soft"|"strong"|"hard" }
  *             the look of boxed, button and label blocks (not bare or row, not socials); a missing part keeps
  *             that block's own look. solid is palette.surface with surfaceInk; glass and outline use ink
+ *             colour, textColour "#rrggbb": the owner's button colours, over any fill, backdrop and block look:
+ *               solid (or no fill) is the colour with the text colour; glass is frost tinted with the colour;
+ *               outline draws its ring in the colour and its label in the text colour, else the colour.
+ *               Missing, the fill's own colours stay, as an older reader draws them.
  *   ownPhoto  { fileId uuid, key "crd_pht0" }  the card's own photo: a file on the standard profile drive with the
  *             card's ACL (the public card's anonymous and unencrypted, a circle card's encrypted for its circle).
  *             Not a design field: it is the image an "own" source draws. Dropped when either part is not a string.
@@ -257,6 +261,8 @@ export const applyOverrides = (preset: CardDesign, overrides: unknown): CardDesi
       fill: oneOf(BUTTON_FILLS, b.fill),
       corners: oneOf(BUTTON_CORNERS, b.corners),
       shadow: oneOf(BUTTON_SHADOWS, b.shadow),
+      colour: colour(b.colour),
+      textColour: colour(b.textColour),
     });
     if (Object.keys(buttons).length) design.buttons = buttons;
   }

@@ -407,3 +407,94 @@ describe('card items', () => {
     expect(read).toHaveLength(21);
   });
 });
+
+describe('button colours', () => {
+  const COLOUR = '#C0FFEE';
+  const TEXT = '#BADA55';
+  // Each block's own fallbacks, as Blocks.tsx and LinksParts.tsx draw them
+  const LOOKS = {
+    boxed: { bg: 'var(--card-surface)', ink: 'var(--card-surface-ink)' },
+    button: { bg: 'var(--card-ink)', ink: 'var(--card-ground)' },
+  };
+  const BACKGROUNDS: Record<string, object> = {
+    plain: { background: 'none' },
+    pattern: { background: 'circles', backdrop: { strength: 'bold' } },
+    gradient: { background: 'gradient', backdrop: { from: '#223344', to: '#445566' } },
+    darkWallpaper: { background: 'wallpaper', backdrop: { id: 'pool' } },
+    lightWallpaper: { background: 'wallpaper', backdrop: { id: 'paper' } },
+    photo: { background: 'photo', backdrop: { source: 'photo' } },
+  };
+  // Only a var() whose fallback has no var() left in it is resolved, so this runs inside out
+  const resolve = (vars: Record<string, string>, expr: string) => {
+    let out = expr;
+    for (let i = 0; i < 4; i++)
+      out = out.replace(
+        /var\((--[\w-]+)(?:,\s*((?:[^()]|\([^()]*\))*))?\)/g,
+        (_, name, fallback) => vars[name] ?? fallback
+      );
+    return out.toUpperCase();
+  };
+  const shown = (layout: keyof typeof CARD_PRESETS, overrides: object) => {
+    const vars = cardVars(applyOverrides(CARD_PRESETS[layout], overrides)) as Record<
+      string,
+      string
+    >;
+    return (look: keyof typeof LOOKS) => ({
+      bg: resolve(vars, `var(--card-button-bg, ${LOOKS[look].bg})`),
+      ink: resolve(vars, `var(--card-button-ink, ${LOOKS[look].ink})`),
+      ring: resolve(vars, 'var(--card-button-ring, none)'),
+      blur: vars['--card-button-blur'],
+    });
+  };
+
+  it('reads the two colours as #rrggbb and drops anything else', () => {
+    expect(
+      applyOverrides(board, { buttons: { colour: COLOUR, textColour: 'red' } }).buttons
+    ).toEqual({ colour: COLOUR });
+    expect(applyOverrides(board, { buttons: { colour: 3 } })).toEqual(board);
+  });
+
+  for (const layout of ['links', 'board', 'collage', 'dossier', 'poster'] as const)
+    for (const [name, background] of Object.entries(BACKGROUNDS))
+      for (const look of ['boxed', 'button'] as const)
+        it(`paints ${layout} ${look} buttons over a ${name} background in the owner's colours`, () => {
+          const colours = { colour: COLOUR, textColour: TEXT };
+          for (const fill of [undefined, 'solid'])
+            expect(
+              shown(layout, { ...background, buttons: { ...colours, fill } })(look)
+            ).toMatchObject({
+              bg: COLOUR,
+              ink: TEXT,
+            });
+
+          const glass = shown(layout, { ...background, buttons: { ...colours, fill: 'glass' } })(
+            look
+          );
+          expect(glass.bg).toContain(COLOUR);
+          expect(glass.bg).not.toBe(COLOUR);
+          expect(glass.blur).toBeDefined();
+          expect(glass.ink).toBe(TEXT);
+
+          const outline = shown(layout, {
+            ...background,
+            buttons: { colour: COLOUR, fill: 'outline' },
+          })(look);
+          expect(outline.ring).toContain(COLOUR);
+          expect(outline.bg).not.toContain(COLOUR);
+          expect(outline.ink).toBe(COLOUR);
+          expect(
+            shown(layout, { ...background, buttons: { ...colours, fill: 'outline' } })(look).ink
+          ).toBe(TEXT);
+        });
+
+  it('leaves a card without them as it was, palette surfaces and backdrop included', () => {
+    const palette = { surface: COLOUR, surfaceInk: TEXT };
+    for (const background of Object.values(BACKGROUNDS))
+      for (const fill of ['solid', 'glass', 'outline'])
+        expect(
+          cardVars(applyOverrides(board, { palette, ...background, buttons: { fill } }))
+        ).toEqual(
+          cardVars(applyOverrides(board, { palette, ...background, buttons: { fill, colour: 3 } }))
+        );
+  });
+});
