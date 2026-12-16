@@ -124,7 +124,7 @@ export const SpineBook = ({ design, data, size }: LayoutProps & { size: keyof ty
           />
         ) : null}
         <p
-          className={`font-[family-name:var(--card-label)] uppercase tracking-[0.1em] text-[color:var(--card-muted)] ${s.handle}`}
+          className={`font-[family-name:var(--card-label)] text-[color:var(--card-muted)] ${s.handle}`}
         >
           <span className={CARD_TEXT_PLATE}>
             <BreakAtDots text={data.odinId} />
