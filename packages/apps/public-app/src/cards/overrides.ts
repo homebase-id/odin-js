@@ -32,6 +32,7 @@ import {
   type Presentation,
   type SocialsVariant,
 } from './CardDesign';
+import type { CardData } from './useCardData';
 
 /*
  * CardOverrides: the `overrides` object of a profile_card attribute, and of a RenderRequest in app mode.
@@ -81,6 +82,9 @@ import {
  *   ownPhoto  { fileId uuid, key "crd_pht0" }  the card's own photo: a file on the standard profile drive with the
  *             card's ACL (the public card's anonymous and unencrypted, a circle card's encrypted for its circle).
  *             Not a design field: it is the image an "own" source draws. Dropped when either part is not a string.
+ *   fields    { order [attribute id], hidden [attribute id] }  not a design field: applyFields drops the hidden
+ *             name, status, bio summary, links and socials from the site's data and puts links and socials in
+ *             order. App mode sends data already filtered and ordered, with links numbered, so nothing matches there.
  */
 export type CardOverrides = {
   palette?: Partial<CardDesign['palette']>;
@@ -101,6 +105,7 @@ export type CardOverrides = {
   header?: { layout?: string; source?: string };
   buttons?: CardButtons;
   ownPhoto?: { fileId?: string; key?: string };
+  fields?: { order?: string[]; hidden?: string[] };
 };
 
 const DISPLAY_CASES = ['none', 'upper', 'italic-2nd-line'] as const;
@@ -317,4 +322,37 @@ export const readOwnPhoto = (overrides: unknown): { fileId: string; key: string 
   if (!isRecord(raw) || typeof raw.fileId !== 'string' || typeof raw.key !== 'string')
     return undefined;
   return { fileId: raw.fileId, key: raw.key };
+};
+
+const guid = (id: string) => id.replace(/-/g, '').toLowerCase();
+const guids = (value: unknown) =>
+  Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string').map(guid) : [];
+
+// The app writes dashed ids, the web reads them dashless. Listed ids lead in their order, the rest keep theirs.
+export const applyFields = (
+  data: CardData,
+  overrides: unknown,
+  ids: { name?: string; headline?: string; bio?: string }
+): CardData => {
+  if (!isRecord(overrides) || !isRecord(overrides.fields)) return data;
+  const hidden = new Set(guids(overrides.fields.hidden));
+  const order = guids(overrides.fields.order);
+  const shown = (id?: string) => !id || !hidden.has(guid(id));
+  const rank = (id?: string) => {
+    const index = id ? order.indexOf(guid(id)) : -1;
+    return index < 0 ? order.length : index;
+  };
+  const arrange = <T extends { id?: string }>(list: T[]) =>
+    list.filter((item) => shown(item.id)).sort((a, b) => rank(a.id) - rank(b.id));
+  const name = shown(ids.name);
+  return {
+    ...data,
+    firstName: name ? data.firstName : undefined,
+    surName: name ? data.surName : undefined,
+    displayName: name ? data.displayName : undefined,
+    headline: shown(ids.headline) ? data.headline : undefined,
+    bio: shown(ids.bio) ? data.bio : undefined,
+    links: arrange(data.links),
+    socials: arrange(data.socials),
+  };
 };

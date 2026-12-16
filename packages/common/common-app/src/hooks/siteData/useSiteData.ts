@@ -59,6 +59,8 @@ export type TemplateSettings =
   | undefined;
 
 type OwnerSiteData = {
+  nameId?: string;
+  statusId?: string;
   displayName?: string;
   firstName?: string;
   surName?: string;
@@ -105,6 +107,8 @@ export const useSiteData = () => {
       const statusAttr = statusDsr?.fileMetadata.appData.content;
 
       return {
+        nameId: nameAttr?.id,
+        statusId: statusAttr?.id,
         displayName: nameAttr?.data?.displayName ?? window.location.hostname,
         firstName: nameAttr?.data?.givenName,
         surName: nameAttr?.data?.surname,
@@ -250,6 +254,8 @@ const getOwnerDataStatic = (fileData: Map<string, ResponseEntry[]>): OwnerSiteDa
 
     if (nameAttr && photoAttr) {
       return {
+        nameId: nameAttr?.id,
+        statusId: statusAttr?.id,
         displayName: nameAttr?.data?.displayName,
         firstName: nameAttr?.data?.givenName,
         surName: nameAttr?.data?.surname,
