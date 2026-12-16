@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { isStatement, type Backdrop, type BackgroundId, type CardDesign } from '../CardDesign';
 import type { CardData } from '../useCardData';
 import { CardImg } from './CardImg';
-import { DIM, opacityOf, statementShade, VEIL, type Dim } from './backdrop';
+import { DIM, fadesBehindHeader, opacityOf, statementShade, VEIL, type Dim } from './backdrop';
 import type { Rgb } from '../colour';
 import { wallpaperUrl } from '../wallpapers';
 import './drift.css';
@@ -382,8 +382,7 @@ export const CardBackground = ({ design, data }: { design: CardDesign; data?: Ca
   if (!shapes) return null;
   const opacity = opacityOf(design);
   const statement = isStatement(design.background);
-  // Medium and bold line art clears the header; a statement pattern runs under it, the text plated if need be
-  const fade = !statement && (design.patternStrength ?? 'subtle') !== 'subtle';
+  const fade = fadesBehindHeader(design);
   const color = statement
     ? `rgb(${statementShade(design.palette.ground).map(Math.round).join(',')})`
     : undefined;
