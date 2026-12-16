@@ -1,4 +1,3 @@
-// A failed image paints as the plain ground behind it; it stays hidden until React gives it a source that loads
 export const decodeImages = (element: ParentNode, onFailed: (src: string) => void) =>
   Promise.all(
     Array.from(element.querySelectorAll<HTMLImageElement>('img:not([data-card-optional])')).map(
