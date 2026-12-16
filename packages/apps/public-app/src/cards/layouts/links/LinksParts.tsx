@@ -355,7 +355,7 @@ const FeaturedTile = ({ link }: { link: CardLink }) => (
   >
     <Favicon link={link} large />
     <LinkText link={link} featured />
-    <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-[var(--links-well-radius)] bg-[color:var(--card-accent)] text-[color:var(--links-surface-solid)] transition-transform duration-150 group-hover:scale-105">
+    <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-[var(--links-well-radius)] bg-[color:var(--card-accent)] text-[color:var(--card-on-accent)] transition-transform duration-150 group-hover:scale-105">
       <ExternalLink aria-hidden className="h-[18px] w-[18px]" />
     </span>
   </a>
