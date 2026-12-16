@@ -40,9 +40,9 @@ export const statementShade = (ground: string): Rgb => {
   return mix(g, light ? [0, 0, 0] : [255, 255, 255], SHADE);
 };
 
-const patternColour = (design: CardDesign): Rgb => {
+export const patternColour = (design: CardDesign): Rgb => {
+  if (design.patternColour) return parseColour(design.patternColour).slice(0, 3) as Rgb;
   const ground = parseColour(design.palette.ground).slice(0, 3) as Rgb;
-  if (design.patternColour) return flatten(design.patternColour, ground);
   return isStatement(design.background)
     ? statementShade(design.palette.ground)
     : flatten(design.palette.accent, ground);

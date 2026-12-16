@@ -57,9 +57,8 @@ import type { CardData, CardItem, CardLink } from './useCardData';
  *               0.6 and 0.4 at 1, in straight lines between and down to none at 0; above 0.3 it fades out behind
  *               the header, and above 0.6 outline buttons get a ground plate. A statement pattern's opacity is
  *               the strength itself.
- *               colour "#rrggbb" draws the pattern's marks in it, at the same strength; without it, or with
- *               a bad one, line art takes the accent and a statement pattern the shade. Every contrast check
- *               (subtle's AA-safe opacity, text plates, socials, outline plates) judges the colour as drawn.
+ *               colour "#rrggbb" draws the pattern's marks in it, at the same strength, and the contrast checks
+ *               judge it; absent or bad, line art takes the accent and a statement pattern the shade.
  *             "gradient": { from, to "#rrggbb", direction "down"|"diagonal"|"across"|"glow" (default down),
  *               stops ["#rrggbb"] (3 or 4), noise bool, animate bool }
  *               stops draws a mesh: a blend of all of them in the direction, under soft glows of all but the first

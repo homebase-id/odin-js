@@ -522,13 +522,13 @@ describe('pattern colour', () => {
 
   it('draws line art in the colour, at the strength', () => {
     const markup = dots({ colour: '#3D5AFE', strength: 0.8 });
-    expect(markup).toContain('color:#3D5AFE');
+    expect(markup).toContain('color:rgb(61,90,254)');
     expect(markup).toContain('opacity:0.28');
   });
 
   it.each(STATEMENT_PATTERNS)('draws %s in the colour', (background) => {
     expect(draw('links', { background, backdrop: { colour: '#3D5AFE' } })).toContain(
-      'color:#3D5AFE'
+      'color:rgb(61,90,254)'
     );
   });
 
