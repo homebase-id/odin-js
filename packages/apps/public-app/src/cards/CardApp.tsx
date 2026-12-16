@@ -57,7 +57,8 @@ const untilFrame = (work: Promise<unknown>, ms: number) =>
 const nextFrame = () => untilFrame(new Promise((resolve) => requestAnimationFrame(resolve)), 100);
 
 // One image failing is not the card failing: the host shows an error for every error event
-const imageFailed = (src: string) => console.warn(`card image ${src.slice(0, 80)} failed to decode`);
+const imageFailed = (src: string) =>
+  console.warn(`card image ${src.slice(0, 80)} failed to decode`);
 
 const whenPainted = async (element: HTMLElement) => {
   await document.fonts.ready;
