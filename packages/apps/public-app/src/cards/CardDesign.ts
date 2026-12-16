@@ -223,10 +223,11 @@ const colourVars = ({ fill, colour, textColour }: CardButtons) => {
 
 // Only the chosen parts are set: every button falls back to its own look for the rest
 const buttonVars = (design: CardDesign) => {
-  const { fill, corners, shadow } = design.buttons ?? {};
+  const buttons = design.buttons ?? {};
+  const { fill, corners, shadow } = buttons;
   return {
     ...(fill ? fillVars(fill, design) : {}),
-    ...colourVars(design.buttons ?? {}),
+    ...colourVars(buttons),
     ...(corners ? { '--card-button-radius': CORNER_RADII[corners] } : {}),
     ...(shadow ? { '--card-button-shadow': SHADOWS[shadow] } : {}),
   };

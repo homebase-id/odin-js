@@ -202,24 +202,19 @@ const RADII: Record<Portrait['shape'], { tile: string; well: string; hero: strin
 // eslint-disable-next-line react-refresh/only-export-components
 export const linksVars = (design: CardDesign) => {
   const radii = RADII[design.portraits[0]?.shape ?? 'circle'];
-  const { fill, colour } = design.buttons ?? {};
   // A photo backdrop's surface is translucent; text on the accent needs it solid
   const surface = flatten(
     design.palette.surface,
     parseColour(design.palette.ground).slice(0, 3) as Rgb
   );
+  const { fill, colour } = design.buttons ?? {};
+  const tile = fill === 'outline' || (fill === 'glass' && !colour) ? design.palette.ground : colour;
   return {
     '--links-tile-radius': radii.tile,
     '--links-well-radius': radii.well,
     '--links-hero-radius': radii.hero,
     // A black mark drawn for a light browser tab turns white on a dark tile; glass and outline tiles show the ground
-    '--links-dark-mark': isDark(
-      fill === 'outline' || (fill === 'glass' && !colour)
-        ? (parseColour(design.palette.ground).slice(0, 3) as Rgb)
-        : colour
-          ? (parseColour(colour).slice(0, 3) as Rgb)
-          : surface
-    )
+    '--links-dark-mark': isDark(tile ? (parseColour(tile).slice(0, 3) as Rgb) : surface)
       ? 'invert(1)'
       : 'none',
     '--links-surface-solid': `rgb(${surface.join(',')})`,
