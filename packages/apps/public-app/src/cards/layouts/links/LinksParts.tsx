@@ -398,20 +398,22 @@ const LinkList = ({
         ))}
       </ul>
     );
-  const at = links.findIndex(isLinkable);
-  const featured = links[at];
-  const head = at < 0 ? links : links.slice(0, at);
-  const rest = at < 0 ? [] : links.slice(at + 1);
+  const featured = links.find(isLinkable);
+  const at = featured ? links.indexOf(featured) : links.length;
+  const rest = links.slice(at + 1);
   const tiles = rest.filter(isLinkable);
   // An odd count lets the last tile run the full width, so the grid never ends on a lone cell
   const twoUp = columns && tiles.length > 3;
   const lastOdd = tiles.length % 2 ? tiles[tiles.length - 1] : undefined;
   return (
     <div className="flex flex-col gap-2">
-      {head.map((item) =>
-        isCardItem(item) ? <CardItemText key={item.id} item={item} design={design} /> : null
-      )}
-      {featured && isLinkable(featured) ? <FeaturedTile link={featured} /> : null}
+      {links
+        .slice(0, at)
+        .filter(isCardItem)
+        .map((item) => (
+          <CardItemText key={item.id} item={item} design={design} />
+        ))}
+      {featured ? <FeaturedTile link={featured} /> : null}
       {rest.length ? (
         <ul className={`grid gap-2 ${twoUp ? 'xl:grid-cols-2' : ''}`}>
           {rest.map((link) => (
