@@ -494,7 +494,26 @@ describe('button colours', () => {
       ];
     expect(ink('#202020')).toBe('#FFFFFF');
     expect(ink('#F2F2F2', 'glass')).toBe('#000000');
+    // white reads on #3366FF itself, not on its 55% frost over collage's light ground
+    const collage = (fill?: string) =>
+      (
+        cardVars(
+          applyOverrides(CARD_PRESETS.collage, { buttons: { colour: '#3366FF', fill } })
+        ) as Record<string, string>
+      )['--card-button-ink'];
+    expect(collage()).toBe('#FFFFFF');
+    expect(collage('glass')).toBe('#000000');
     expect(ink('#F2F2F2', 'outline')).toBe('#F2F2F2');
+  });
+
+  it('gives the hard shadow and a tile subtitle the owner text colour, so neither vanishes on the colour', () => {
+    const vars = cardVars(
+      applyOverrides(board, {
+        buttons: { colour: '#141414', textColour: '#F0F0F0', shadow: 'hard' },
+      })
+    ) as Record<string, string>;
+    expect(vars['--card-button-edge']).toBe('#F0F0F0');
+    expect(vars['--card-button-muted']).toBe('color-mix(in srgb, #F0F0F0 70%, transparent)');
   });
 
   it('leaves a card without them as it was, palette surfaces and backdrop included', () => {
