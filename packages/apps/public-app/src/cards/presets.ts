@@ -163,7 +163,7 @@ export const CARD_PRESETS: Record<LayoutId, CardDesign> = {
       ground: '#F2EDE4',
       ink: '#1A1714',
       muted: '#5E554B',
-      accent: '#C2412D',
+      accent: '#B33A27',
       surface: '#FFFFFF',
       surfaceInk: '#1A1714',
     },

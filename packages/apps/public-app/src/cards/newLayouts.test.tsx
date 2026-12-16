@@ -391,9 +391,30 @@ describe('cover', () => {
 
   it('text drawn on the ground sits on the text plate', () => {
     const html = draw('cover');
-    for (const text of ['Adventurer. Ring bearer. Friend.', 'Link number 1', 'Inside'])
+    for (const text of [
+      'Adventurer. Ring bearer. Friend.',
+      'Home from a long walk east.',
+      'Link number 1',
+      'Inside',
+    ])
       expect(html).toMatch(
         new RegExp(`rounded-md bg-\\[color:var\\(--card-text-plate[^"]*">${text}<`)
       );
+  });
+
+  it('a header beside the arch keeps its links with it', () => {
+    const links = [...linkList(4), { id: 'h', kind: 'header', text: 'Work' }, ...linkList(3)];
+    const [beside, more] = draw('cover', {}, false, card({ links: links as never })).split(
+      'data-lines="more"'
+    );
+    expect(beside).toContain('>Work<');
+    expect(words(more)).not.toContain('Work');
+  });
+
+  it('with no name the Homebase ID is shown once', () => {
+    const html = plain(
+      draw('cover', {}, false, card({ firstName: undefined, surName: undefined }))
+    );
+    expect(words(html).split('frodo.dotyou.cloud').length - 1).toBe(1);
   });
 });

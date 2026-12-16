@@ -61,7 +61,6 @@ const SIZES = {
 } as const;
 type Size = (typeof SIZES)[keyof typeof SIZES];
 
-// The banner in an arched frame, the portrait set into its corner; with no banner the portrait fills it
 const Arch = ({
   design,
   data,
@@ -72,11 +71,11 @@ const Arch = ({
   const [portrait] = design.portraits;
   if (!banner)
     return image ? (
-      // The arch is the portrait's frame and size; its other settings (mono, tilt, shadow) still apply
+      // The arch frames and sizes the portrait and would clip a tilt, shadow or tape, so only mono applies
       <div className={`relative overflow-hidden ${s.arch}`}>
         <div className="absolute inset-0">
           <CardPortrait
-            portrait={{ ...portrait, shape: 'square', size: undefined, ring: undefined }}
+            portrait={{ source: portrait.source, shape: 'square', mono: portrait.mono }}
             image={image}
             alt={ownerName(data)}
             className="h-full w-full"
@@ -118,7 +117,10 @@ const CoverLine = ({
   const cls = `${LINE} ${lone ? s.lone : s.line}`;
   const inner = (
     <>
-      <span className={`${LABEL} text-[10px] font-bold text-[color:var(--card-accent)]`}>
+      <span
+        aria-hidden
+        className={`${LABEL} text-[10px] font-bold text-[color:var(--card-accent)]`}
+      >
         <span className={CARD_TEXT_PLATE}>{String(n).padStart(2, '0')}</span>
       </span>
       <span dir="auto" className="min-w-0 [overflow-wrap:anywhere]">
@@ -137,7 +139,6 @@ const CoverLine = ({
   );
 };
 
-// The links as numbered cover lines, the feed among them where its block sits
 const coverEntries = (design: LayoutProps['design'], data: CardData): Entry[] =>
   drawnBlocks(design, data).flatMap((block): Entry[] =>
     block.kind === 'moments'
@@ -167,9 +168,9 @@ const Lines = ({
   className?: string;
 }) =>
   lines.length ? (
-    <ol className={`border-t ${RULE} ${className ?? ''}`}>
+    <ul className={`border-t ${RULE} ${className ?? ''}`}>
       {lines.map(({ entry, n }) => (
-        <li key={entry.id}>
+        <li key={entry.id} className={'kind' in entry ? 'col-span-full' : undefined}>
           {'kind' in entry ? (
             <CardItemText item={entry} design={design} />
           ) : (
@@ -177,7 +178,7 @@ const Lines = ({
           )}
         </li>
       ))}
-    </ol>
+    </ul>
   ) : null;
 
 const Socials = ({ design, data, s }: LayoutProps & { s: Size }) => {
@@ -205,7 +206,6 @@ const Socials = ({ design, data, s }: LayoutProps & { s: Size }) => {
   ) : null;
 };
 
-// The posts as the issue's contents: thumbnails on the card, titled on the page
 const Inside = ({ data, s, page }: { data: CardData; s: Size; page: boolean }) => {
   const posts = page ? data.posts.slice(0, 4) : data.posts.filter((p) => p.image).slice(0, 3);
   if (!posts.length) return null;
@@ -273,16 +273,22 @@ export const CoverSpread = ({ design, data, size }: LayoutProps & { size: keyof 
     n: 'kind' in entry ? n : ++n,
   }));
   const lone = n === 1;
-  const beside = hasArch ? lines.slice(0, s.beside) : lines;
-  const more = hasArch ? lines.slice(s.beside) : [];
+  // Cut after the last numbered line that fits, so a header is never left without its links
+  const cut = hasArch ? lines.findIndex((l) => !('kind' in l.entry) && l.n === s.beside) + 1 : 0;
+  const beside = cut ? lines.slice(0, cut) : lines;
+  const more = cut ? lines.slice(cut) : [];
+  const hasAbout = !!(headline || data.bio?.trim());
   return (
     <div className={`text-[color:var(--card-ink)] ${s.pad}`}>
+      {/* With no name, CardName already shows the Homebase ID */}
       <p
         className={`${LABEL} border-y ${RULE} border-t-2 border-t-[color:var(--card-ink)] ${s.mast}`}
       >
-        <span className={CARD_TEXT_PLATE}>
-          <BreakAtDots text={data.odinId} />
-        </span>
+        {ownerName(data) !== data.odinId ? (
+          <span className={CARD_TEXT_PLATE}>
+            <BreakAtDots text={data.odinId} />
+          </span>
+        ) : null}
       </p>
       <CardName
         design={design}
@@ -290,16 +296,17 @@ export const CoverSpread = ({ design, data, size }: LayoutProps & { size: keyof 
         className={`leading-[0.8] tracking-[-0.035em] [&>span+span]:mt-2 [&>span+span]:text-[0.78em] [&>span+span]:text-[color:var(--card-accent)] ${s.name}`}
       />
       <div className={hasArch ? s.body : s.bodyAlone}>
-        {/* One column, and on a wide page the about and the lines become columns of their own */}
         <div className={page ? 'min-w-0 lg:contents' : 'min-w-0'}>
-          <div className="min-w-0">
-            {headline ? (
-              <p dir="auto" className={`italic [overflow-wrap:anywhere] ${s.strap}`}>
-                <span className={CARD_TEXT_PLATE}>{headline}</span>
-              </p>
-            ) : null}
-            <CardBio data={data} className={`${s.bio} text-[color:var(--card-muted)]`} />
-          </div>
+          {hasAbout ? (
+            <div className="min-w-0">
+              {headline ? (
+                <p dir="auto" className={`italic [overflow-wrap:anywhere] ${s.strap}`}>
+                  <span className={CARD_TEXT_PLATE}>{headline}</span>
+                </p>
+              ) : null}
+              <CardBio data={data} className={`${s.bio} text-[color:var(--card-muted)]`} />
+            </div>
+          ) : null}
           <Lines lines={beside} design={design} s={s} lone={lone} className={s.linesTop} />
         </div>
         {hasArch ? (
