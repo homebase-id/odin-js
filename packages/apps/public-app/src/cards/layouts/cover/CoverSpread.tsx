@@ -1,9 +1,14 @@
-import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { t } from '@homebase-id/common-app';
 import { CARD_FOCUS, type LayoutProps } from '../../CardDesign';
-import { isCardItem, ownerName, type CardData } from '../../useCardData';
-import { CardItemText, hasBlockContent, isDrawnEntry, isUsableLink } from '../../parts/Blocks';
+import {
+  isCardItem,
+  ownerName,
+  type CardData,
+  type CardItem,
+  type CardPhoto,
+} from '../../useCardData';
+import { CardItemText, drawnBlocks, isDrawnEntry } from '../../parts/Blocks';
 import { CardPortrait, portraitImage } from '../../parts/Portrait';
 import { BreakAtDots, CardName } from '../../parts/Type';
 import { CardBanner, CardBio, headerImage } from '../../parts/Header';
@@ -31,6 +36,9 @@ const SIZES = {
     avatar: 'h-[58px] w-[58px] -start-3.5 -bottom-3.5',
     more: 'mt-3 grid-cols-2 gap-x-4',
     beside: 5,
+    linesTop: 'mt-3',
+    socials: 'flex-col',
+    inside: 'grid-cols-3 gap-2',
   },
   page: {
     pad: 'mx-auto max-w-[1200px] px-12 pt-8 pb-20',
@@ -46,15 +54,22 @@ const SIZES = {
     avatar: 'h-24 w-24 -start-6 -bottom-6',
     more: 'mt-6 grid-cols-3 gap-x-8',
     beside: 8,
+    linesTop: '',
+    socials: 'flex-row',
+    inside: 'grid-cols-4 gap-6',
   },
 } as const;
 type Size = (typeof SIZES)[keyof typeof SIZES];
 
 // The banner in an arched frame, the portrait set into its corner; with no banner the portrait fills it
-const Arch = ({ design, data, s }: LayoutProps & { s: Size }) => {
-  const banner = headerImage(design, data);
+const Arch = ({
+  design,
+  data,
+  banner,
+  image,
+  s,
+}: LayoutProps & { banner: CardPhoto | undefined; image: CardPhoto | undefined; s: Size }) => {
   const [portrait] = design.portraits;
-  const image = portrait ? portraitImage(portrait, data) : undefined;
   if (!banner)
     return image ? (
       <div className={`relative overflow-hidden ${s.arch}`}>
@@ -64,7 +79,8 @@ const Arch = ({ design, data, s }: LayoutProps & { s: Size }) => {
   return (
     <div className="relative">
       <CardBanner design={design} data={data} image={banner} className={s.arch} />
-      {portrait && image ? (
+      {image ? (
+        // CardPortrait is always relative, so the wrapper places it
         <div className={`absolute ${s.avatar}`}>
           <CardPortrait
             portrait={{ ...portrait, ring: portrait.ring ?? 4 }}
@@ -78,69 +94,89 @@ const Arch = ({ design, data, s }: LayoutProps & { s: Size }) => {
   );
 };
 
-type Line = { id: string; node: ReactNode };
+type Entry = CardItem | { id: string; text: string; href: string; internal: boolean };
+
+const CoverLine = ({
+  line,
+  n,
+  s,
+  lone,
+}: {
+  line: Exclude<Entry, CardItem>;
+  n: number;
+  s: Size;
+  lone: boolean;
+}) => {
+  const cls = `${LINE} ${lone ? s.lone : s.line}`;
+  const inner = (
+    <>
+      <span className={`${LABEL} text-[10px] font-bold text-[color:var(--card-accent)]`}>
+        {String(n).padStart(2, '0')}
+      </span>
+      <span dir="auto" className="min-w-0 [overflow-wrap:anywhere]">
+        {line.text}
+      </span>
+    </>
+  );
+  return line.internal ? (
+    <Link to={line.href} className={cls}>
+      {inner}
+    </Link>
+  ) : (
+    <a href={line.href} target="_blank" rel="noopener noreferrer" className={cls}>
+      {inner}
+    </a>
+  );
+};
 
 // The links as numbered cover lines, the feed among them where its block sits
-const coverLines = (design: LayoutProps['design'], data: CardData, s: Size): Line[] => {
-  const links = data.links.filter(isUsableLink);
-  const drawn = design.blocks.filter(
-    (block) => block.kind !== 'posts' && hasBlockContent(block.kind, data)
-  );
-  const lone = links.length + (drawn.some((b) => b.kind === 'moments') ? 1 : 0) === 1;
-  let n = 0;
-  const line = (id: string, text: string, href: string, internal: boolean): Line => {
-    n += 1;
-    const inner = (
-      <>
-        <span className={`${LABEL} text-[10px] font-bold text-[color:var(--card-accent)]`}>
-          {String(n).padStart(2, '0')}
-        </span>
-        <span dir="auto" className="min-w-0 [overflow-wrap:anywhere]">
-          {text}
-        </span>
-      </>
-    );
-    const cls = `${LINE} ${lone ? s.lone : s.line}`;
-    return {
-      id,
-      node: internal ? (
-        <Link to={href} className={cls}>
-          {inner}
-        </Link>
-      ) : (
-        <a href={href} target="_blank" rel="noopener noreferrer" className={cls}>
-          {inner}
-        </a>
-      ),
-    };
-  };
-  return drawn.flatMap((block) =>
+const coverEntries = (design: LayoutProps['design'], data: CardData): Entry[] =>
+  drawnBlocks(design, data).flatMap((block): Entry[] =>
     block.kind === 'moments'
-      ? [line('feed', t('Feed'), POSTS_HREF, true)]
+      ? [{ id: 'feed', text: t('Feed'), href: POSTS_HREF, internal: true }]
       : data.links
           .filter(isDrawnEntry)
           .map((entry) =>
             isCardItem(entry)
-              ? { id: entry.id, node: <CardItemText item={entry} design={design} /> }
-              : line(entry.id, entry.text, entry.target, false)
+              ? entry
+              : { id: entry.id, text: entry.text, href: entry.target, internal: false }
           )
   );
-};
 
-const Lines = ({ lines, className }: { lines: Line[]; className?: string }) =>
+type Numbered = { entry: Entry; n: number };
+
+const Lines = ({
+  lines,
+  design,
+  s,
+  lone,
+  className,
+}: {
+  lines: Numbered[];
+  design: LayoutProps['design'];
+  s: Size;
+  lone: boolean;
+  className?: string;
+}) =>
   lines.length ? (
     <ol className={`border-t ${RULE} ${className ?? ''}`}>
-      {lines.map((l) => (
-        <li key={l.id}>{l.node}</li>
+      {lines.map(({ entry, n }) => (
+        <li key={entry.id}>
+          {'kind' in entry ? (
+            <CardItemText item={entry} design={design} />
+          ) : (
+            <CoverLine line={entry} n={n} s={s} lone={lone} />
+          )}
+        </li>
       ))}
     </ol>
   ) : null;
 
-const Socials = ({ design, data, page }: LayoutProps & { page: boolean }) => {
+const Socials = ({ design, data, s }: LayoutProps & { s: Size }) => {
   if (design.socials !== 'glyphs')
     return <CardSocials variant={design.socials} data={data} className="justify-end" />;
   return data.socials.length ? (
-    <ul className={`flex gap-2 ${page ? 'flex-row' : 'flex-col'}`}>
+    <ul className={`flex gap-2 ${s.socials}`}>
       {data.socials.map((social) => {
         const Icon = social.icon;
         return (
@@ -162,7 +198,7 @@ const Socials = ({ design, data, page }: LayoutProps & { page: boolean }) => {
 };
 
 // The posts as the issue's contents: thumbnails on the card, titled on the page
-const Inside = ({ data, page }: { data: CardData; page: boolean }) => {
+const Inside = ({ data, s, page }: { data: CardData; s: Size; page: boolean }) => {
   const posts = page ? data.posts.slice(0, 4) : data.posts.filter((p) => p.image).slice(0, 3);
   if (!posts.length) return null;
   return (
@@ -173,7 +209,7 @@ const Inside = ({ data, page }: { data: CardData; page: boolean }) => {
       >
         {t('Inside')}
       </Link>
-      <ul className={`grid ${page ? 'grid-cols-4 gap-6' : 'grid-cols-3 gap-2'}`}>
+      <ul className={`grid ${s.inside}`}>
         {posts.map((post) => {
           const date = postDate(post);
           return (
@@ -219,21 +255,18 @@ export const CoverSpread = ({ design, data, size }: LayoutProps & { size: keyof 
   const s = SIZES[size];
   const page = size === 'page';
   const headline = data.headline?.trim();
-  const lines = coverLines(design, data, s);
+  const banner = headerImage(design, data);
   const [portrait] = design.portraits;
-  const hasArch = !!(headerImage(design, data) || (portrait && portraitImage(portrait, data)));
+  const image = portrait ? portraitImage(portrait, data) : undefined;
+  const hasArch = !!(banner || image);
+  let n = 0;
+  const lines = coverEntries(design, data).map((entry) => ({
+    entry,
+    n: 'kind' in entry ? n : ++n,
+  }));
+  const lone = n === 1;
   const beside = hasArch ? lines.slice(0, s.beside) : lines;
   const more = hasArch ? lines.slice(s.beside) : [];
-  const about = (
-    <div className="min-w-0">
-      {headline ? (
-        <p dir="auto" className={`italic [overflow-wrap:anywhere] ${s.strap}`}>
-          {headline}
-        </p>
-      ) : null}
-      <CardBio data={data} className={`${s.bio} text-[color:var(--card-muted)]`} />
-    </div>
-  );
   return (
     <div className={`text-[color:var(--card-ink)] ${s.pad}`}>
       <p
@@ -247,17 +280,26 @@ export const CoverSpread = ({ design, data, size }: LayoutProps & { size: keyof 
         className={`leading-[0.8] tracking-[-0.035em] [&>span+span]:mt-2 [&>span+span]:text-[0.78em] [&>span+span]:text-[color:var(--card-accent)] ${s.name}`}
       />
       <div className={hasArch ? s.body : s.bodyAlone}>
-        <div className="min-w-0">
-          {page ? null : about}
-          <Lines lines={beside} className={page ? '' : 'mt-3'} />
+        {/* One column on the card; on the page the about and the lines are columns of their own */}
+        <div className={page ? 'contents' : 'min-w-0'}>
+          <div className="min-w-0">
+            {headline ? (
+              <p dir="auto" className={`italic [overflow-wrap:anywhere] ${s.strap}`}>
+                {headline}
+              </p>
+            ) : null}
+            <CardBio data={data} className={`${s.bio} text-[color:var(--card-muted)]`} />
+          </div>
+          <Lines lines={beside} design={design} s={s} lone={lone} className={s.linesTop} />
         </div>
-        {page ? <div className="order-first">{about}</div> : null}
-        {hasArch ? <Arch design={design} data={data} s={s} /> : null}
+        {hasArch ? <Arch design={design} data={data} banner={banner} image={image} s={s} /> : null}
       </div>
-      <Lines lines={more} className={`grid ${s.more}`} />
+      <div data-lines="more">
+        <Lines lines={more} design={design} s={s} lone={false} className={`grid ${s.more}`} />
+      </div>
       <div className="mt-8 flex items-end justify-between gap-4">
-        <Inside data={data} page={page} />
-        <Socials design={design} data={data} page={page} />
+        <Inside data={data} s={s} page={page} />
+        <Socials design={design} data={data} s={s} />
       </div>
     </div>
   );

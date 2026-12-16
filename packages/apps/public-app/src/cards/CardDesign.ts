@@ -99,6 +99,8 @@ export const HEADER_SOURCES = ['photo', 'header', 'own'] as const;
 export const HEADER_DESIGNS: readonly LayoutId[] = ['links', 'board'];
 // The designs built round a banner of their own: the header's source picks its image, its layout is theirs
 export const BANNER_DESIGNS: readonly LayoutId[] = ['bento', 'cover'];
+// The designs with no buttons: their buttons are kept but set nothing
+export const BUTTONLESS_DESIGNS: readonly LayoutId[] = ['cover'];
 export type CardHeader = {
   layout: Exclude<(typeof HEADER_LAYOUTS)[number], 'classic'>;
   source: (typeof HEADER_SOURCES)[number];
@@ -238,6 +240,7 @@ const colourVars = ({ fill, colour, textColour }: CardButtons, ground: string) =
 
 // Only the chosen parts are set: every button falls back to its own look for the rest
 const buttonVars = (design: CardDesign) => {
+  if (BUTTONLESS_DESIGNS.includes(design.layout)) return {};
   const buttons = design.buttons ?? {};
   const { fill, corners, shadow } = buttons;
   return {

@@ -87,6 +87,8 @@ const draw = (layout: LayoutId, overrides: unknown = {}, wide = false, data = ca
     </MemoryRouter>
   );
 };
+// BreakAtDots puts a <wbr/> after each dot of a hostname
+const plain = (html: string) => html.replaceAll('<wbr/>', '');
 const both = (layout: LayoutId, overrides: unknown = {}, data = card()) =>
   [false, true].map((wide) => draw(layout, overrides, wide, data));
 
@@ -118,16 +120,10 @@ const OPTIONS: Record<string, [unknown, unknown]> = {
 describe.each(LAYOUTS)('%s', (layout) => {
   const declared = specs[layout].options;
 
-  // The button vars are set on every card; they only count where the layout reads them
-  const drawn = (html: string) => {
-    const unset = html.replace(/--card-button-[\w-]+:[^;"]*;?/g, '');
-    return unset.includes('var(--card-button') ? html : unset;
-  };
-
   it('declares the options it draws, and none it ignores', () => {
     for (const [option, [a, b]] of Object.entries(OPTIONS)) {
-      const second = both(layout, b).map(drawn);
-      const differs = both(layout, a).some((html, i) => drawn(html) !== second[i]);
+      const second = both(layout, b);
+      const differs = both(layout, a).some((html, i) => html !== second[i]);
       expect(differs, option).toBe(declared.includes(option));
     }
   });
@@ -166,8 +162,7 @@ describe.each(LAYOUTS)('%s', (layout) => {
       photo: undefined,
       header: undefined,
     });
-    for (const html of both(layout, {}, empty))
-      expect(html.replaceAll('<wbr/>', '')).toContain('frodo.dotyou.cloud');
+    for (const html of both(layout, {}, empty)) expect(plain(html)).toContain('frodo.dotyou.cloud');
     for (const html of both(layout, { blocks: [{ kind: 'moments' }] }))
       expect(html).not.toContain('Link number 1');
   });
@@ -369,7 +364,7 @@ describe('cover', () => {
 
   it('twelve links: five beside the arch, the rest in columns under it', () => {
     const html = draw('cover', {}, false, card({ links: linkList(12) }));
-    const [beside, more] = html.split('grid-cols-2 gap-x-4');
+    const [beside, more] = html.split('data-lines="more"');
     expect(beside).toContain('Link number 5');
     expect(beside).not.toContain('Link number 6');
     expect(more).toContain('Link number 12');
