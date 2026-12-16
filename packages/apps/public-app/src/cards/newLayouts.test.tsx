@@ -339,6 +339,12 @@ describe('bento', () => {
     expect(draw('bento')).toMatch(/aria-label="facebook"[^>]*col-span-1/);
   });
 
+  it("the owner's button colours paint the link tiles and the post dates on them", () => {
+    const page = draw('bento', { buttons: { colour: '#112233', textColour: '#FFEEDD' } }, true);
+    expect(page).toContain('--card-button-bg:#112233');
+    expect(page).toMatch(/<time[^>]*var\(--card-button-muted,/);
+  });
+
   it('the page closes with the posts, only when the posts block is shown', () => {
     expect(draw('bento', {}, true)).toContain('Post 2');
     expect(draw('bento', { blocks: [{ kind: 'links' }, { kind: 'moments' }] }, true)).not.toContain(

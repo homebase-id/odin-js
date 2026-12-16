@@ -16,6 +16,9 @@ import { formatPostDate, POSTS_HREF, postDate } from '../../parts/posts';
 const TILE = 'relative min-w-0 overflow-hidden rounded-[min(var(--card-button-radius,20px),28px)]';
 const SURFACE = `${TILE} bg-[var(--card-surface)] text-[color:var(--card-surface-ink)]`;
 const SOFT_INK = 'text-[color:color-mix(in_srgb,var(--card-surface-ink)_68%,var(--card-surface))]';
+// Over the owner's button colour, muted text takes the button's muted ink
+const LINK_SOFT_INK =
+  'text-[color:var(--card-button-muted,color-mix(in_srgb,var(--card-surface-ink)_68%,var(--card-surface)))]';
 const BUTTON = `${TILE} flex transition-colors duration-150 motion-reduce:transition-none ${CARD_FOCUS}`;
 const LINK = `${BUTTON} bg-[var(--card-button-bg,var(--card-surface))] text-[color:var(--card-button-ink,var(--card-surface-ink))] [backdrop-filter:var(--card-button-blur,none)] [box-shadow:var(--card-button-ring,0_0_#0000),var(--card-button-shadow,0_0_#0000)] hover:bg-[var(--card-button-hover,color-mix(in_srgb,var(--card-accent)_8%,var(--card-surface)))]`;
 const HERO = `${BUTTON} bg-[var(--card-accent)] text-[color:var(--card-on-accent)] [box-shadow:var(--card-button-shadow,0_0_#0000)] hover:bg-[color:color-mix(in_srgb,var(--card-on-accent)_12%,var(--card-accent))]`;
@@ -257,7 +260,10 @@ const PostTiles = ({ data }: { data: CardData }) => (
             </span>
             <span className="block p-4">
               {Number.isNaN(date.getTime()) ? null : (
-                <time dateTime={date.toISOString()} className={`block text-[13px] ${SOFT_INK}`}>
+                <time
+                  dateTime={date.toISOString()}
+                  className={`block text-[13px] ${LINK_SOFT_INK}`}
+                >
                   {formatPostDate(date)}
                 </time>
               )}
