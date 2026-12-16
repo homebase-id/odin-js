@@ -466,6 +466,50 @@ describe('pattern strength', () => {
     for (const sample of patterns) expect(draw('links', sample)).toContain('mask-image');
   });
 
+  it('a number between the names draws between them', () => {
+    const at = (strength: unknown) => opacity({ background: 'dots', backdrop: { strength } });
+    expect(at(0.8)).toBe(0.28);
+    expect(at(0.45)).toBeGreaterThan(at('subtle'));
+    expect(at(0.45)).toBeLessThan(at('medium'));
+    expect(at(0.15)).toBeLessThan(at('subtle'));
+    expect(at(0.15)).toBeGreaterThan(0);
+  });
+
+  it('the names draw as they always have, and as their numbers', () => {
+    const markup = (strength?: unknown) =>
+      draw('links', { background: 'dots', backdrop: { strength } });
+    expect(markup('medium')).toContain('opacity:0.16');
+    expect(markup('bold')).toContain('opacity:0.4;');
+    expect(markup('subtle')).toBe(markup());
+    expect(markup(0.3)).toBe(markup('subtle'));
+    expect(markup(0.6)).toBe(markup('medium'));
+    expect(markup(1)).toBe(markup('bold'));
+  });
+
+  it('clamps a number to 0.1..1 and rounds it to 2 decimals', () => {
+    const strength = (value: unknown) =>
+      applyOverrides(CARD_PRESETS.links, { background: 'dots', backdrop: { strength: value } })
+        .patternStrength;
+    expect(strength(5)).toBe(1);
+    expect(strength(0)).toBe(0.1);
+    expect(strength(-1)).toBe(0.1);
+    expect(strength(0.05)).toBe(0.1);
+    expect(strength(0.333)).toBe(0.33);
+  });
+
+  it.each(['loud', '0.5', null, Infinity, NaN, true, {}])('%s keeps the default', (value) => {
+    expect(draw('links', { background: 'dots', backdrop: { strength: value } })).toBe(
+      draw('links', { background: 'dots' })
+    );
+  });
+
+  it('fades behind the header above subtle', () => {
+    const fades = (strength: number) =>
+      draw('links', { background: 'dots', backdrop: { strength } }).includes('mask-image');
+    expect(fades(0.3)).toBe(false);
+    expect(fades(0.31)).toBe(true);
+  });
+
   it('a strength on no pattern does nothing', () => {
     expect(
       applyOverrides(CARD_PRESETS.links, { background: 'none', backdrop: { strength: 'bold' } })
@@ -482,7 +526,7 @@ describe('statement patterns', () => {
     (background) => {
       const design = applyOverrides(CARD_PRESETS.board, { background });
       expect(design.background).toBe(background);
-      expect(design.patternStrength).toBe('bold');
+      expect(design.patternStrength).toBe(1);
       expect(design.ground.art).toBeUndefined();
       expect(design.palette.muted).toBe(design.palette.ink);
     }
@@ -495,6 +539,14 @@ describe('statement patterns', () => {
     expect(opacity('bold')).toBe(1);
     expect(opacity('medium')).toBeLessThan(1);
     expect(opacity('subtle')).toBeLessThan(opacity('medium'));
+  });
+
+  it.each(STATEMENT_PATTERNS)('%s takes a number as its opacity', (background) => {
+    const opacity = (strength: unknown) =>
+      opacityOf(applyOverrides(CARD_PRESETS.board, { background, backdrop: { strength } }));
+    expect(opacity(0.45)).toBe(0.45);
+    expect(opacity(0.6)).toBe(opacity('medium'));
+    expect(opacity(0)).toBe(0.1);
   });
 
   it('a toned-down pattern plates the text only if the ink fails on the shade as drawn', () => {

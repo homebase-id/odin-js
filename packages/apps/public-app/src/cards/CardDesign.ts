@@ -136,7 +136,7 @@ export type CardDesign = {
   socials: SocialsVariant;
   background?: BackgroundId;
   buttons?: CardButtons;
-  patternStrength?: (typeof PATTERN_STRENGTHS)[number];
+  patternStrength?: number;
   backdrop?: Backdrop;
   header?: CardHeader;
 };

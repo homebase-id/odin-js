@@ -1,0 +1,14 @@
+{
+    "type": "9832dc5dd4ba12dd60acb853e7588f49",
+    "visibility": "anonymous",
+    "data": {
+        "design": "links",
+        "overrides": {
+            "background": "dots",
+            "backdrop": {
+                "strength": 0.45
+            }
+        }
+    },
+    "priority": 1000
+}

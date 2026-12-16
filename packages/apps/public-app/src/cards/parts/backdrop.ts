@@ -3,11 +3,16 @@ import type { Wallpaper } from '../wallpapers';
 import { contrast, contrastOf, flatten, mix, parseColour, type Rgb } from '../colour';
 
 const MAX_OPACITY = 0.06;
-// Subtle keeps text at AA over the pattern; medium and bold trade some of that for line art the owner asked for
-const STRENGTH: Partial<Record<(typeof PATTERN_STRENGTHS)[number], number>> = {
-  medium: 0.16,
-  bold: 0.4,
+// What each named strength is on the 0..1 scale; a card saved with a name draws as it did
+export const PATTERN_STRENGTH_VALUES: Record<(typeof PATTERN_STRENGTHS)[number], number> = {
+  subtle: 0.3,
+  medium: 0.6,
+  bold: 1,
 };
+const { subtle: SUBTLE, medium: MEDIUM, bold: BOLD } = PATTERN_STRENGTH_VALUES;
+// Subtle keeps text at AA over the pattern; stronger trades some of that for line art the owner asked for
+const MEDIUM_OPACITY = 0.16;
+const BOLD_OPACITY = 0.4;
 const AA = 4.5;
 
 // Strongest pattern opacity under which ink and muted text keep AA over it (when they pass AA bare).
@@ -48,17 +53,22 @@ const drawnPattern = (design: CardDesign) =>
     opacityOf(design)
   );
 
-// A statement pattern is whole at bold, its default; subtle and medium tone it down for the owner who wants less
-const STATEMENT_STRENGTH: Record<(typeof PATTERN_STRENGTHS)[number], number> = {
-  subtle: 0.3,
-  medium: 0.6,
-  bold: 1,
+const between = (from: number, to: number, at: number, start: number, end: number) =>
+  Math.round((from + ((to - from) * (at - start)) / (end - start)) * 10000) / 10000;
+
+const lineOpacity = (design: CardDesign, strength: number) => {
+  if (strength >= MEDIUM) return between(MEDIUM_OPACITY, BOLD_OPACITY, strength, MEDIUM, BOLD);
+  const readable = patternOpacity(design);
+  return strength >= SUBTLE
+    ? between(readable, MEDIUM_OPACITY, strength, SUBTLE, MEDIUM)
+    : between(0, readable, strength, 0, SUBTLE);
 };
 
+// A statement pattern is whole at bold, its default; less tones it down for the owner who wants less
 export const opacityOf = (design: CardDesign) =>
   isStatement(design.background)
-    ? STATEMENT_STRENGTH[design.patternStrength ?? 'bold']
-    : (STRENGTH[design.patternStrength ?? 'subtle'] ?? patternOpacity(design));
+    ? (design.patternStrength ?? BOLD)
+    : lineOpacity(design, design.patternStrength ?? SUBTLE);
 
 // A statement pattern is drawn whole; ink that can't read on its shade gets a ground plate behind each text block
 const STATEMENT_PLATE = 'color-mix(in srgb, var(--card-ground) 75%, transparent)';
@@ -147,7 +157,7 @@ export const socialsVars = (design: CardDesign): Record<string, string> => {
 // which ink or muted drops below AA, gets a translucent ground plate
 export const outlineNeedsPlate = (design: CardDesign) => {
   if (design.backdrop || !design.background || design.background === 'none') return false;
-  if (design.patternStrength === 'bold') return true;
+  if ((design.patternStrength ?? SUBTLE) > MEDIUM) return true;
   const ground = parseColour(design.palette.ground).slice(0, 3) as Rgb;
   const under = mix(ground, patternColour(design), opacityOf(design));
   // Like patternOpacity, only text that reads on the bare ground is the pattern's to keep
