@@ -8,7 +8,8 @@
         "bento",
         "cover",
         "pass",
-        "tabs"
+        "tabs",
+        "spine"
     ],
     "specs": {
         "links": {
@@ -233,6 +234,25 @@
                 "kraft",
                 "archive"
             ]
+        },
+        "spine": {
+            "options": [
+                "ACCENT",
+                "BACKGROUND",
+                "BLOCK_ORDER",
+                "COLOURS",
+                "DISPLAY_FONT",
+                "HEADER_SOURCE",
+                "PORTRAIT_SHAPE",
+                "PORTRAIT_SIZE",
+                "SOCIALS_STYLE",
+                "TEXT_FONT"
+            ],
+            "portraitSlots": 1,
+            "schemes": [
+                "folio",
+                "ember"
+            ]
         }
     },
     "fonts": [
@@ -403,6 +423,10 @@
         "tabs": [
             "#F6EFE6",
             "#131C18"
+        ],
+        "spine": [
+            "#FAFAF7",
+            "#1A1310"
         ]
     },
     "schemeAccents": {
@@ -728,6 +752,20 @@
                 "#F2B66D",
                 "#7FC8E0",
                 "#F28B82"
+            ]
+        },
+        "spine": {
+            "folio": [
+                "#2445C9",
+                "#B3261E",
+                "#1F6B4A",
+                "#8A4B00"
+            ],
+            "ember": [
+                "#E36A3D",
+                "#E8B04B",
+                "#7FC8E0",
+                "#9BD17A"
             ]
         }
     }

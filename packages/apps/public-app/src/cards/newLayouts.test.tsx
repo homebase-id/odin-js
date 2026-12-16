@@ -36,7 +36,7 @@ vi.mock('@homebase-id/common-app', () => ({
 }));
 vi.mock('./parts/SignIn', () => ({ CardSignIn: () => <button type="button">Sign in</button> }));
 
-const LAYOUTS: LayoutId[] = ['bento', 'cover', 'pass', 'tabs'];
+const LAYOUTS: LayoutId[] = ['bento', 'cover', 'pass', 'tabs', 'spine'];
 const specs = JSON.parse(specsRaw).specs as Record<string, { options: string[] }>;
 const schemes = JSON.parse(schemesRaw) as Record<
   string,
@@ -516,6 +516,67 @@ describe('tabs', () => {
 
   it('hides the posts when their block is hidden', () => {
     for (const html of both('tabs', { blocks: [{ kind: 'links' }] }))
+      expect(html).not.toContain(POST);
+  });
+});
+
+describe('spine', () => {
+  it('sizes the name by its longest line, splitting first and last names when long', () => {
+    expect(draw('spine')).toContain('--letters:9.62');
+    const long = draw(
+      'spine',
+      {},
+      false,
+      card({ firstName: 'Peregrin Fallohide', surName: 'Took-Brandybuck of Tuckborough' } as never)
+    );
+    expect(long).toContain('--letters:22.2');
+    expect(long).toMatch(/<span class="block"><span[^>]*>Peregrin Fallohide/);
+  });
+
+  it('the name is capped by the spine width as well as its height', () => {
+    const long = draw(
+      'spine',
+      {},
+      false,
+      card({ firstName: 'Fredrick', surName: 'Ashworth' } as never)
+    );
+    expect(long).toContain('--lines:1.9');
+    expect(long).toContain('calc(100cqw/var(--lines))');
+    expect(long).not.toMatch(/svh|sticky/);
+  });
+
+  it('the spine drops the ground plate, rings focus in its own ink and lays every glyph sideways', () => {
+    const html = draw('spine');
+    expect(html).toMatch(/<aside[^>]*\[--card-text-plate:transparent\]/);
+    expect(html).toContain('[--card-accent:var(--card-on-accent)]');
+    expect(html).toContain('[text-orientation:sideways]');
+  });
+
+  it('a wider display face counts each letter wider', () => {
+    expect(draw('spine', { type: { display: 'archivo-black' } })).toContain('--letters:11.18');
+  });
+
+  it('more glyphs than the spine holds move beside the bio', () => {
+    const socials = Array.from({ length: 6 }, (_, i) => ({ type: 'facebook', username: `f${i}` }));
+    const html = draw('spine', {}, false, card({ socials } as never));
+    expect(html).not.toContain('border-[1.5px] border-current');
+    expect(html.match(/facebook\.com\/f\d/g)?.length).toBeGreaterThanOrEqual(6);
+    expect(draw('spine')).toContain('border-[1.5px] border-current');
+  });
+
+  it('one link gives the posts the larger grid', () => {
+    expect(draw('spine', {}, false, card({ links: linkList(1) as never }))).toContain(
+      'mt-6 grid-cols-2'
+    );
+    expect(draw('spine')).toContain('mt-6 grid-cols-3');
+  });
+
+  it('no banner: the headline grows to anchor the column', () => {
+    expect(draw('spine', {}, false, card({ header: undefined }))).toContain('text-[32px]');
+  });
+
+  it('hides the posts when their block is hidden', () => {
+    for (const html of both('spine', { blocks: [{ kind: 'links' }] }))
       expect(html).not.toContain(POST);
   });
 });

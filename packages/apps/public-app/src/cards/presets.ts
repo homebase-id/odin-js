@@ -232,6 +232,33 @@ export const CARD_PRESETS: Record<LayoutId, CardDesign> = {
     socials: 'glyphs',
     header: { layout: 'banner', source: 'header' },
   },
+  spine: {
+    version: 1,
+    layout: 'spine',
+    palette: {
+      ground: '#FAFAF7',
+      ink: '#121212',
+      muted: '#5A5A57',
+      accent: '#2445C9',
+      surface: '#FFFFFF',
+      surfaceInk: '#121212',
+    },
+    ground: { photo: false },
+    type: {
+      display: 'montserrat',
+      displayCase: 'upper',
+      text: 'montserrat',
+      label: 'space-mono',
+    },
+    portraits: [{ source: 'photo', shape: 'circle' }],
+    blocks: [
+      { kind: 'links', presentation: 'row' },
+      { kind: 'moments', presentation: 'row' },
+      { kind: 'posts', presentation: 'row' },
+    ],
+    socials: 'glyphs',
+    header: { layout: 'banner', source: 'header' },
+  },
 };
 
 // Object.hasOwn, not `in`: `'toString' in CARD_PRESETS` is true
