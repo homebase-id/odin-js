@@ -1,5 +1,12 @@
 import type { CSSProperties } from 'react';
-import { CARD_FOCUS, CARD_TEXT_PLATE, type LayoutProps } from '../../CardDesign';
+import {
+  CARD_FOCUS,
+  CARD_TEXT_PLATE,
+  type CardDesign,
+  type FontId,
+  type LayoutProps,
+} from '../../CardDesign';
+import type { CardData } from '../../useCardData';
 import { CardItemText } from '../../parts/Blocks';
 import { CardPortrait, portraitImage } from '../../parts/Portrait';
 import { BreakAtDots, CardName, shownName } from '../../parts/Type';
@@ -21,7 +28,7 @@ const SIZES = {
     spine: 'gap-5 px-2 py-5',
     avatar: 'h-[58px] w-[58px]',
     // Sized to the spine's height: the longest line's letters share it, up to the cap
-    name: 'text-[min(46px,calc(100cqh/var(--letters)))]',
+    name: 'text-[min(46px,calc(100cqh/var(--letters)),calc(100cqw/var(--lines)))]',
     main: 'px-5 pt-5 pb-5',
     banner: 'h-[200px] rounded-[18px]',
     handle: 'mt-4 text-[11px]',
@@ -39,7 +46,7 @@ const SIZES = {
     grid: 'grid-cols-[152px_1fr]',
     spine: 'gap-8 px-4 py-10',
     avatar: 'h-24 w-24',
-    name: 'text-[min(96px,calc(100cqh/var(--letters)))]',
+    name: 'text-[min(96px,calc(100cqh/var(--letters)),calc(100cqw/var(--lines)))]',
     main: 'px-10 pt-20 pb-16',
     banner: 'h-[320px] rounded-[28px]',
     handle: 'mt-8 text-[13px]',
@@ -56,6 +63,21 @@ const SIZES = {
 } as const;
 type Size = (typeof SIZES)[keyof typeof SIZES];
 
+// A capital's advance in each display face, in em, so the name's length can be known without measuring
+const LETTER_WIDTH: Record<FontId, number> = {
+  montserrat: 0.74,
+  'montserrat-alt': 0.78,
+  newsreader: 0.66,
+  caveat: 0.5,
+  'archivo-black': 0.86,
+  'space-mono': 0.62,
+};
+
+// More glyphs than this would squeeze the name off the spine, so they move beside the bio
+const SPINE_TILES = 4;
+const spineTiles = (design: CardDesign, data: CardData) =>
+  design.socials === 'glyphs' && data.socials.length <= SPINE_TILES;
+
 const Spine = ({ design, data, s }: LayoutProps & { s: Size }) => {
   const name = Array.from(shownName(data));
   // Past the split the first and last names stand in two vertical lines
@@ -67,8 +89,7 @@ const Spine = ({ design, data, s }: LayoutProps & { s: Size }) => {
   const image = portrait ? portraitImage(portrait, data) : undefined;
   return (
     <aside className="bg-[var(--card-accent)] text-[color:var(--card-on-accent)]">
-      {/* Sticky, so on a long card the spine stays in view beside the links */}
-      <div className={`sticky top-0 flex h-full max-h-svh flex-col items-center ${s.spine}`}>
+      <div className={`flex h-full flex-col items-center ${s.spine}`}>
         {image ? (
           <CardPortrait
             portrait={{ ...portrait, ring: portrait.ring ?? 3 }}
@@ -79,7 +100,12 @@ const Spine = ({ design, data, s }: LayoutProps & { s: Size }) => {
         ) : null}
         <div
           className="flex min-h-0 w-full flex-1 justify-center overflow-hidden [container-type:size]"
-          style={{ '--letters': letters * 0.74 } as CSSProperties}
+          style={
+            {
+              '--letters': letters * LETTER_WIDTH[design.type.display],
+              '--lines': split ? 1.9 : 0.95,
+            } as CSSProperties
+          }
         >
           <CardName
             design={design}
@@ -88,7 +114,7 @@ const Spine = ({ design, data, s }: LayoutProps & { s: Size }) => {
             className={`rotate-180 whitespace-nowrap font-bold leading-[0.9] tracking-[-0.02em] [writing-mode:vertical-rl] ${s.name}`}
           />
         </div>
-        {design.socials === 'glyphs' ? (
+        {spineTiles(design, data) ? (
           <SocialTiles
             socials={data.socials}
             className="flex-col"
@@ -151,7 +177,7 @@ export const SpineBook = ({ design, data, size }: LayoutProps & { size: keyof ty
           </p>
         ) : null}
         <CardBio data={data} className={`text-[color:var(--card-muted)] ${s.bio}`} />
-        {design.socials === 'glyphs' ? null : (
+        {spineTiles(design, data) ? null : (
           <CardSocials variant={design.socials} data={data} className="mt-4" />
         )}
         <div className={`flex flex-1 flex-col ${s.body}`}>

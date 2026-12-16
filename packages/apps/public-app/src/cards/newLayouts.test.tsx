@@ -533,8 +533,28 @@ describe('spine', () => {
     expect(long).toMatch(/<span class="block"><span[^>]*>Peregrin Fallohide/);
   });
 
-  it('keeps the spine in view beside a long right column', () => {
-    expect(draw('spine')).toMatch(/class="sticky top-0 flex h-full max-h-svh/);
+  it('the name is capped by the spine width as well as its height', () => {
+    const long = draw(
+      'spine',
+      {},
+      false,
+      card({ firstName: 'Fredrick', surName: 'Ashworth' } as never)
+    );
+    expect(long).toContain('--lines:1.9');
+    expect(long).toContain('calc(100cqw/var(--lines))');
+    expect(long).not.toMatch(/svh|sticky/);
+  });
+
+  it('a wider display face counts each letter wider', () => {
+    expect(draw('spine', { type: { display: 'archivo-black' } })).toContain('--letters:11.18');
+  });
+
+  it('more glyphs than the spine holds move beside the bio', () => {
+    const socials = Array.from({ length: 6 }, (_, i) => ({ type: 'facebook', username: `f${i}` }));
+    const html = draw('spine', {}, false, card({ socials } as never));
+    expect(html).not.toContain('border-[1.5px] border-current');
+    expect(html.match(/facebook\.com\/f\d/g)?.length).toBeGreaterThanOrEqual(6);
+    expect(draw('spine')).toContain('border-[1.5px] border-current');
   });
 
   it('one link gives the posts the larger grid', () => {
