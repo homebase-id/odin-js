@@ -18,9 +18,9 @@ const LINE = `grid min-h-11 grid-cols-[28px_1fr] items-baseline content-center b
 
 const SIZES = {
   card: {
-    pad: 'px-[18px] pt-[18px] pb-6',
+    pad: 'px-5 pt-5 pb-6',
     mast: 'text-[10px] py-2',
-    name: 'mt-3.5 text-[82px]',
+    name: 'mt-4 text-[82px]',
     body: 'mt-4 grid grid-cols-[1fr_150px] gap-4',
     bodyAlone: 'mt-4',
     strap: 'text-[21px] leading-[1.08]',
@@ -173,7 +173,7 @@ const Inside = ({ data, page }: { data: CardData; page: boolean }) => {
       >
         {t('Inside')}
       </Link>
-      <ul className={`grid gap-1.5 ${page ? 'grid-cols-4 gap-6' : 'grid-cols-3'}`}>
+      <ul className={`grid ${page ? 'grid-cols-4 gap-6' : 'grid-cols-3 gap-2'}`}>
         {posts.map((post) => {
           const date = postDate(post);
           return (
@@ -244,7 +244,7 @@ export const CoverSpread = ({ design, data, size }: LayoutProps & { size: keyof 
       <CardName
         design={design}
         data={data}
-        className={`leading-[0.8] tracking-[-0.035em] [&>span+span]:mt-1.5 [&>span+span]:text-[0.78em] [&>span+span]:text-[color:var(--card-accent)] ${s.name}`}
+        className={`leading-[0.8] tracking-[-0.035em] [&>span+span]:mt-2 [&>span+span]:text-[0.78em] [&>span+span]:text-[color:var(--card-accent)] ${s.name}`}
       />
       <div className={hasArch ? s.body : s.bodyAlone}>
         <div className="min-w-0">
@@ -255,7 +255,7 @@ export const CoverSpread = ({ design, data, size }: LayoutProps & { size: keyof 
         {hasArch ? <Arch design={design} data={data} s={s} /> : null}
       </div>
       <Lines lines={more} className={`grid ${s.more}`} />
-      <div className="mt-7 flex items-end justify-between gap-4">
+      <div className="mt-8 flex items-end justify-between gap-4">
         <Inside data={data} page={page} />
         <Socials design={design} data={data} page={page} />
       </div>
