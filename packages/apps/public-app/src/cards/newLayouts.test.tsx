@@ -441,4 +441,21 @@ describe('pass', () => {
     for (const html of both('pass', { blocks: [{ kind: 'links' }] }))
       expect(html).not.toContain(POST);
   });
+
+  it('no banner: the initials are those of the name shown', () => {
+    const html = draw(
+      'pass',
+      {},
+      false,
+      card({ header: undefined, firstName: undefined, surName: undefined, displayName: 'Samwise' })
+    );
+    expect(html).toMatch(/">S<\/div>/);
+  });
+
+  it('the page tear moves to the other side under RTL', () => {
+    const html = draw('pass', {}, true);
+    expect(html).toContain('rtl:[mask:var(--tear-rtl)]');
+    expect(html).toMatch(/--tear:radial-gradient\(circle at 100% 0/);
+    expect(html).toMatch(/--tear-rtl:radial-gradient\(circle at 0 0/);
+  });
 });

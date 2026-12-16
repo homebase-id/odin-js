@@ -1,12 +1,13 @@
 import { Link } from 'react-router-dom';
 import { t } from '@homebase-id/common-app';
-import { CARD_FOCUS, type LayoutProps } from '../../CardDesign';
+import type { CSSProperties } from 'react';
+import { CARD_FOCUS, ON_SURFACE, type LayoutProps } from '../../CardDesign';
 import { ownerName, type CardData } from '../../useCardData';
 import { CardItemText } from '../../parts/Blocks';
 import { CornerPortrait, portraitImage } from '../../parts/Portrait';
 import { BreakAtDots, CardName } from '../../parts/Type';
 import { CardBanner, CardBio, headerImage, nameStep } from '../../parts/Header';
-import { CardSocials, SocialTiles } from '../../parts/Socials';
+import { CardSocials, socialHandles, SocialTiles } from '../../parts/Socials';
 import { CardArrow } from '../../parts/Arrow';
 import { CardImg } from '../../parts/CardImg';
 import { NumberedLink, numberedEntries, type NumberedEntry } from '../../parts/numbered';
@@ -20,16 +21,22 @@ const PRESS = 'transition-colors duration-150 motion-reduce:transition-none';
 const SOFT = 'text-[color:color-mix(in_srgb,var(--card-surface-ink)_68%,var(--card-surface))]';
 // Half-circle bites out of the ticket's edge at the tear line, so the backdrop shows through
 const bite = (at: string) => `radial-gradient(circle at ${at}, #0000 14px, #000 14.5px)`;
+// The page's tear runs down one side of each part: x is that side, physical, so RTL passes the other one
+const side = (x: string) =>
+  `${bite(`${x} 0`)} top / 100% 51% no-repeat, ${bite(`${x} 100%`)} bottom / 100% 51% no-repeat`;
+const CARD_MAIN = `${bite('0 100%')} left / 51% 100% no-repeat, ${bite('100% 100%')} right / 51% 100% no-repeat`;
+const CARD_STUB = `${bite('0 0')} left / 51% 100% no-repeat, ${bite('100% 0')} right / 51% 100% no-repeat`;
+const MASK = '[mask:var(--tear)] rtl:[mask:var(--tear-rtl)]';
+const masks = (ltr: string, rtl: string) => ({ '--tear': ltr, '--tear-rtl': rtl }) as CSSProperties;
 
 const SIZES = {
   card: {
-    outer: 'p-4',
+    outer: 'flex min-h-[inherit] flex-col p-4',
     ticket: 'flex flex-col',
     main: 'pb-5',
-    stub: 'pt-5',
-    // bottom corners of the top part, top corners of the stub
-    mainMask: `${bite('0 100%')} left / 51% 100% no-repeat, ${bite('100% 100%')} right / 51% 100% no-repeat`,
-    stubMask: `${bite('0 0')} left / 51% 100% no-repeat, ${bite('100% 0')} right / 51% 100% no-repeat`,
+    stub: 'flex-1 pt-5',
+    mainMask: masks(CARD_MAIN, CARD_MAIN),
+    stubMask: masks(CARD_STUB, CARD_STUB),
     tear: 'absolute inset-x-5 top-0 border-t-2',
     pad: 'px-5',
     header: 'h-[118px]',
@@ -47,9 +54,8 @@ const SIZES = {
     ticket: 'grid grid-cols-[1fr_minmax(260px,34%)]',
     main: 'pb-8',
     stub: 'pt-8',
-    // right corners of the main part, left corners of the stub
-    mainMask: `${bite('100% 0')} top / 100% 51% no-repeat, ${bite('100% 100%')} bottom / 100% 51% no-repeat`,
-    stubMask: `${bite('0 0')} top / 100% 51% no-repeat, ${bite('0 100%')} bottom / 100% 51% no-repeat`,
+    mainMask: masks(side('100%'), side('0')),
+    stubMask: masks(side('0'), side('100%')),
     tear: 'absolute inset-y-6 start-0 border-s-2',
     pad: 'px-8',
     header: 'h-[220px]',
@@ -65,12 +71,15 @@ const SIZES = {
 } as const;
 type Size = (typeof SIZES)[keyof typeof SIZES];
 
-const initials = (data: CardData) =>
-  [data.firstName, data.surName]
-    .map((part) => Array.from(part?.trim() ?? '')[0])
-    .filter(Boolean)
+const initials = (data: CardData) => {
+  const name = ownerName(data);
+  if (name === data.odinId) return Array.from(name)[0].toUpperCase();
+  const words = name.split(/\s+/).filter(Boolean);
+  return [words[0], words.length > 1 ? words[words.length - 1] : undefined]
+    .map((word) => (word ? Array.from(word)[0] : ''))
     .join('')
-    .toUpperCase() || Array.from(data.odinId)[0].toUpperCase();
+    .toUpperCase();
+};
 
 // The banner as the ticket's header; with none, a solid accent band with the initials
 const Header = ({ design, data, s }: LayoutProps & { s: Size }) => {
@@ -102,9 +111,10 @@ const Header = ({ design, data, s }: LayoutProps & { s: Size }) => {
 };
 
 const Elsewhere = ({ design, data }: LayoutProps) => {
-  if (!data.socials.length) return null;
+  const empty = design.socials === 'handles' ? !socialHandles(data.socials) : !data.socials.length;
+  if (empty) return null;
   return (
-    <div>
+    <div className="min-w-0">
       <span className={LABEL}>{t('Elsewhere')}</span>
       {design.socials === 'glyphs' ? (
         <SocialTiles
@@ -206,12 +216,9 @@ export const PassTicket = ({ design, data, size }: LayoutProps & { size: keyof t
   const recent = design.blocks.some((block) => block.kind === (page ? 'posts' : 'moments'));
   const surface = 'bg-[var(--card-surface)] text-[color:var(--card-surface-ink)]';
   return (
-    <div className={`flex min-h-[inherit] flex-col ${s.outer}`}>
-      {/* The ticket is its own surface, so the ground's text plate has no place on it */}
-      <div
-        className={`flex-1 overflow-hidden rounded-[22px] [--card-text-pad:0px] [--card-text-plate:transparent] ${s.ticket}`}
-      >
-        <div className={`flex flex-col ${surface} ${s.main}`} style={{ mask: s.mainMask }}>
+    <div className={s.outer}>
+      <div className={`flex-1 overflow-hidden rounded-[22px] ${ON_SURFACE} ${s.ticket}`}>
+        <div className={`flex flex-col ${surface} ${MASK} ${s.main}`} style={s.mainMask}>
           <Header design={design} data={data} s={s} />
           <div className={s.pad}>
             <div className={s.nameBox}>
@@ -237,7 +244,10 @@ export const PassTicket = ({ design, data, size }: LayoutProps & { size: keyof t
             {headline ? (
               <p className="mt-4">
                 <span className={LABEL}>{t('Status')}</span>
-                <span dir="auto" className="block text-[14px] font-semibold leading-snug">
+                <span
+                  dir="auto"
+                  className="block text-[14px] font-semibold leading-snug [overflow-wrap:anywhere]"
+                >
                   {headline}
                 </span>
               </p>
@@ -246,7 +256,7 @@ export const PassTicket = ({ design, data, size }: LayoutProps & { size: keyof t
           </div>
           {page && recent ? <Recent data={data} s={s} page /> : null}
         </div>
-        <div className={`relative flex flex-col ${surface} ${s.stub}`} style={{ mask: s.stubMask }}>
+        <div className={`relative flex flex-col ${surface} ${MASK} ${s.stub}`} style={s.stubMask}>
           <div aria-hidden className={`${s.tear} ${DASH}`} />
           <Gates design={design} lines={lines} s={s} />
           {!page && recent ? <Recent data={data} s={s} page={false} /> : null}

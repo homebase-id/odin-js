@@ -25,7 +25,15 @@ export const FONT_STACKS: Record<FontId, string> = {
   'space-mono': "'Space Mono', 'Reem Kufi', ui-monospace, 'SF Mono', Menlo, monospace",
 };
 
-export type LayoutId = 'poster' | 'board' | 'collage' | 'dossier' | 'links' | 'bento' | 'cover' | 'pass';
+export type LayoutId =
+  | 'poster'
+  | 'board'
+  | 'collage'
+  | 'dossier'
+  | 'links'
+  | 'bento'
+  | 'cover'
+  | 'pass';
 export const BLOCK_KINDS = ['links', 'moments', 'posts'] as const;
 export const PRESENTATIONS = ['bare', 'boxed', 'row', 'button', 'label'] as const;
 export const BUTTON_FILLS = ['solid', 'glass', 'outline'] as const;
@@ -276,6 +284,10 @@ export const cardVars = (design: CardDesign) => {
 // Hugs each line of a text block; transparent and unpadded unless textPlateVars turns it on
 export const CARD_TEXT_PLATE =
   'rounded-md bg-[color:var(--card-text-plate,transparent)] px-[var(--card-text-pad,0px)] py-[calc(var(--card-text-pad,0px)/3)] [-webkit-box-decoration-break:clone] [box-decoration-break:clone]';
+
+// Points the ground roles shared parts read at the surface, for a layout's own surface panel
+export const ON_SURFACE =
+  '[--card-ink:var(--card-surface-ink)] [--card-muted:color-mix(in_srgb,var(--card-surface-ink)_72%,var(--card-surface))] [--card-socials:var(--card-surface-ink)] [--card-socials-plate:var(--card-surface-ink)] [--card-socials-backing:transparent] [--card-text-plate:transparent] [--card-text-pad:0px]';
 
 // The one keyboard focus ring every card link and button draws
 export const CARD_FOCUS =
