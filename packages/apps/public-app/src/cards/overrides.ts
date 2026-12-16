@@ -53,7 +53,10 @@ import type { CardData } from './useCardData';
  *              a ground plate behind each text block (textPlateVars), as do socials under 3:1.
  *   backdrop  a pattern: { strength "subtle"|"medium"|"bold" (default subtle) }; subtle keeps text at AA over it,
  *               medium and bold draw it stronger whatever that does to the text
- *             "gradient": { from, to "#rrggbb", direction "down"|"diagonal"|"across"|"glow" (default down) }
+ *             "gradient": { from, to "#rrggbb", direction "down"|"diagonal"|"across"|"glow" (default down),
+ *               noise bool, animate bool }
+ *               noise true lays a fine still grain over the gradient; it shifts no colour on average, so text reads
+ *               as without. animate true pans the gradient slowly back and forth, not under prefers-reduced-motion.
  *               Ink and the rest of the palette stay as set (the editor offers only gradients the ink reads on);
  *               the ground is drawn as the gradient's start (glow: its edge), for the page's edges.
  *             "photo": { source "photo"|"header"|"own" (default photo), dim "light"|"medium"|"strong" (default medium) }
@@ -102,6 +105,8 @@ export type CardOverrides = {
     source: string;
     dim: string;
     id: string;
+    noise: boolean;
+    animate: boolean;
   }>;
   header?: { layout?: string; source?: string };
   buttons?: CardButtons;
@@ -263,7 +268,15 @@ const readBackdrop = (kind: Backdrop['kind'] | undefined, raw: unknown): Backdro
     const from = colour(b.from);
     const to = colour(b.to);
     const direction = oneOf(GRADIENT_DIRECTIONS, b.direction) ?? 'down';
-    return from && to ? { kind, from, to, direction } : undefined;
+    if (!from || !to) return undefined;
+    return {
+      kind,
+      from,
+      to,
+      direction,
+      ...(flag(b.noise) && { noise: true as const }),
+      ...(flag(b.animate) && { animate: true as const }),
+    };
   }
   if (kind === 'photo')
     return {

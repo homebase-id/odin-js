@@ -145,6 +145,54 @@ describe('gradient', () => {
   });
 });
 
+describe('gradient noise and animate', () => {
+  const GRAIN = 'mix-blend-soft-light';
+  const with_ = (backdrop: Record<string, unknown>) => ({
+    background: 'gradient',
+    backdrop: { ...gradients[0].backdrop, ...backdrop },
+  });
+  const LAYOUTS = ['links', 'board', 'collage', 'dossier'] as const;
+
+  it.each(LAYOUTS)('%s draws a still grain and a drifting gradient on card and page', (layout) => {
+    for (const wide of [false, true]) {
+      const noise = draw(layout, with_({ noise: true }), wide);
+      expect(noise).toContain(GRAIN);
+      expect(noise).toContain('feTurbulence');
+      expect(noise).not.toContain('card-drift');
+      const animate = draw(layout, with_({ animate: true }), wide);
+      expect(animate).toContain('card-drift');
+      expect(animate).not.toContain(GRAIN);
+      const both = draw(layout, with_({ noise: true, animate: true }), wide);
+      expect(both).toMatch(/card-drift[^>]*><div class="absolute inset-0 mix-blend-soft-light"/);
+    }
+  });
+
+  it('absent, false or not a boolean draws the gradient as before', () => {
+    const plain = applyOverrides(CARD_PRESETS.links, gradients[0]).backdrop;
+    expect(Object.keys(plain!).sort()).toEqual(['direction', 'from', 'kind', 'to']);
+    for (const flags of [{ noise: false, animate: false }, { noise: 'true', animate: 1 }])
+      for (const wide of [false, true]) {
+        expect(applyOverrides(CARD_PRESETS.links, with_(flags)).backdrop).toStrictEqual(plain);
+        expect(draw('links', with_(flags), wide)).toBe(draw('links', gradients[0], wide));
+      }
+  });
+
+  it('is ignored on photo, wallpaper and pattern backgrounds', () => {
+    const flags = { noise: true, animate: true };
+    for (const sample of [photos[0], wallpapers[0], patterns[0]]) {
+      const html = draw('links', { ...sample, backdrop: { ...sample.backdrop, ...flags } });
+      expect(html).toBe(draw('links', sample));
+    }
+  });
+
+  it('stands still under prefers-reduced-motion', () => {
+    const css = readFileSync(new URL('./parts/drift.css', import.meta.url), 'utf8');
+    const motion = css.match(/@media \(prefers-reduced-motion: no-preference\) \{([\s\S]*?)\n\}/);
+    expect(motion?.[1]).toContain('animation: card-drift');
+    expect(css.replace(motion![0], '')).not.toMatch(/animation:/);
+  });
+});
+
 describe('photo', () => {
   it.each(photos.map((s) => [s.backdrop!.dim, s] as const))(
     '%s: the chosen photo, centre-cropped and dimmed, under white text',

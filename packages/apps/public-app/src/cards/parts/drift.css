@@ -1,0 +1,15 @@
+/* A gradient backdrop with animate: the gradient, drawn twice its size, slowly pans; still under reduced motion */
+@media (prefers-reduced-motion: no-preference) {
+  .card-drift {
+    background-size: 200% 200%;
+    animation: card-drift 20s ease-in-out infinite alternate;
+  }
+}
+@keyframes card-drift {
+  from {
+    background-position: 0% 0%;
+  }
+  to {
+    background-position: 100% 100%;
+  }
+}
