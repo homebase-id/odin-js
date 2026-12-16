@@ -3,14 +3,14 @@ import { t } from '@homebase-id/common-app';
 import { CARD_FOCUS, type LayoutProps } from '../../CardDesign';
 import { ownerName, type CardData } from '../../useCardData';
 import { CardItemText } from '../../parts/Blocks';
-import { CardPortrait, portraitImage } from '../../parts/Portrait';
+import { CornerPortrait, portraitImage } from '../../parts/Portrait';
 import { BreakAtDots, CardName } from '../../parts/Type';
 import { CardBanner, CardBio, headerImage, nameStep } from '../../parts/Header';
-import { CardSocials, socialLabel } from '../../parts/Socials';
+import { CardSocials, SocialTiles } from '../../parts/Socials';
 import { CardArrow } from '../../parts/Arrow';
 import { CardImg } from '../../parts/CardImg';
-import { numberedEntries, type NumberedEntry } from '../../parts/numbered';
-import { formatPostDate, POSTS_HREF, postDate } from '../../parts/posts';
+import { NumberedLink, numberedEntries, type NumberedEntry } from '../../parts/numbered';
+import { formatPostDate, imagePosts, POSTS_HREF, postDate } from '../../parts/posts';
 
 const LABEL =
   'mb-1 block font-[family-name:var(--card-label)] text-[10px] uppercase tracking-[0.16em] text-[color:color-mix(in_srgb,var(--card-surface-ink)_68%,var(--card-surface))]';
@@ -90,15 +90,12 @@ const Header = ({ design, data, s }: LayoutProps & { s: Size }) => {
         </div>
       )}
       {image ? (
-        // CardPortrait is always relative, so the wrapper places it
-        <div className={`absolute ${s.avatar}`}>
-          <CardPortrait
-            portrait={{ ...portrait, ring: portrait.ring ?? 4 }}
-            image={image}
-            alt={ownerName(data)}
-            className="h-full w-full"
-          />
-        </div>
+        <CornerPortrait
+          portrait={portrait}
+          image={image}
+          alt={ownerName(data)}
+          className={s.avatar}
+        />
       ) : null}
     </div>
   );
@@ -110,24 +107,11 @@ const Elsewhere = ({ design, data }: LayoutProps) => {
     <div>
       <span className={LABEL}>{t('Elsewhere')}</span>
       {design.socials === 'glyphs' ? (
-        <ul className="flex flex-wrap gap-2">
-          {data.socials.map((social) => {
-            const Icon = social.icon;
-            return (
-              <li key={social.link}>
-                <a
-                  href={social.link}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={socialLabel(social)}
-                  className={`flex h-11 w-11 items-center justify-center rounded-lg bg-[var(--card-accent)] text-[color:var(--card-on-accent)] ${PRESS} hover:bg-[color:color-mix(in_srgb,var(--card-on-accent)_14%,var(--card-accent))] ${CARD_FOCUS}`}
-                >
-                  <Icon className="h-4 w-4" />
-                </a>
-              </li>
-            );
-          })}
-        </ul>
+        <SocialTiles
+          socials={data.socials}
+          className="flex-wrap"
+          tile="rounded-lg bg-[var(--card-accent)] text-[color:var(--card-on-accent)] hover:bg-[color:color-mix(in_srgb,var(--card-on-accent)_14%,var(--card-accent))]"
+        />
       ) : (
         <CardSocials variant={design.socials} data={data} />
       )}
@@ -145,7 +129,7 @@ const Gates = ({
   s: Size;
 }) => {
   if (!lines.length) return null;
-  const lone = lines.filter((l) => !('kind' in l.entry)).length === 1;
+  const lone = lines.at(-1)?.n === 1;
   return (
     <div className={s.pad}>
       <span className={LABEL}>{t('Gates')}</span>
@@ -155,7 +139,14 @@ const Gates = ({
             {'kind' in entry ? (
               <CardItemText item={entry} design={design} />
             ) : (
-              <GateLink line={entry} n={n} className={lone ? s.gateLone : s.gate} />
+              <NumberedLink
+                line={entry}
+                n={n}
+                className={`grid min-h-11 grid-cols-[32px_1fr_auto] items-center gap-2 border-b py-2 font-semibold ${DASH} ${PRESS} hover:text-[color:var(--card-accent)] ${CARD_FOCUS} ${lone ? s.gateLone : s.gate}`}
+                numberClassName="font-[family-name:var(--card-label)] text-[10px] font-bold text-[color:var(--card-accent)]"
+              >
+                {entry.internal ? null : <CardArrow className="h-4 w-4 opacity-60" />}
+              </NumberedLink>
             )}
           </li>
         ))}
@@ -164,43 +155,8 @@ const Gates = ({
   );
 };
 
-const GateLink = ({
-  line,
-  n,
-  className,
-}: {
-  line: Exclude<NumberedEntry['entry'], { kind: string }>;
-  n: number;
-  className: string;
-}) => {
-  const cls = `grid min-h-11 grid-cols-[32px_1fr_auto] items-center gap-2 border-b py-2 font-semibold ${DASH} ${PRESS} hover:text-[color:var(--card-accent)] ${CARD_FOCUS} ${className}`;
-  const inner = (
-    <>
-      <span
-        aria-hidden
-        className="font-[family-name:var(--card-label)] text-[10px] font-bold text-[color:var(--card-accent)]"
-      >
-        {String(n).padStart(2, '0')}
-      </span>
-      <span dir="auto" className="min-w-0 [overflow-wrap:anywhere]">
-        {line.text}
-      </span>
-      {line.internal ? null : <CardArrow className="h-4 w-4 opacity-60" />}
-    </>
-  );
-  return line.internal ? (
-    <Link to={line.href} className={cls}>
-      {inner}
-    </Link>
-  ) : (
-    <a href={line.href} target="_blank" rel="noopener noreferrer" className={cls}>
-      {inner}
-    </a>
-  );
-};
-
 const Recent = ({ data, s, page }: { data: CardData; s: Size; page: boolean }) => {
-  const posts = data.posts.filter((post) => post.image).slice(0, page ? 4 : 3);
+  const posts = imagePosts(data, page ? 4 : 3);
   if (!posts.length) return null;
   return (
     <div className={`mt-4 ${s.pad}`}>
@@ -221,7 +177,7 @@ const Recent = ({ data, s, page }: { data: CardData; s: Size; page: boolean }) =
                 title={Number.isNaN(date.getTime()) ? undefined : formatPostDate(date)}
                 className={`block h-full ${CARD_FOCUS}`}
               >
-                <CardImg image={post.image!} alt="" className="h-full w-full rounded-lg" />
+                <CardImg image={post.image} alt="" className="h-full w-full rounded-lg" />
               </Link>
             </li>
           );

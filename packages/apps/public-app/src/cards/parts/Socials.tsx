@@ -127,3 +127,34 @@ export const CardSocials = ({
 
   return <GlyphList variant={variant} socials={socials} className={className} />;
 };
+
+// Glyphs as 44px tiles; the layout gives the tile its shape and colours
+export const SocialTiles = ({
+  socials,
+  className,
+  tile,
+}: {
+  socials: CardData['socials'];
+  className?: string;
+  tile: string;
+}) =>
+  socials.length ? (
+    <ul className={`flex gap-2 ${className ?? ''}`}>
+      {socials.map((social) => {
+        const Icon = social.icon;
+        return (
+          <li key={social.link}>
+            <a
+              href={social.link}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={socialLabel(social)}
+              className={`flex h-11 w-11 items-center justify-center transition-colors duration-150 motion-reduce:transition-none ${CARD_FOCUS} ${tile}`}
+            >
+              <Icon className="h-4 w-4" />
+            </a>
+          </li>
+        );
+      })}
+    </ul>
+  ) : null;
