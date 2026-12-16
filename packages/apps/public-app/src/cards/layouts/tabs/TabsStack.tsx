@@ -1,18 +1,15 @@
 import type { CSSProperties } from 'react';
-import { Link } from 'react-router-dom';
-import { t } from '@homebase-id/common-app';
 import { CARD_FOCUS, ON_SURFACE, type CardDesign, type LayoutProps } from '../../CardDesign';
 import { contrast, mix, parseColour, toHex, type Rgb } from '../../colour';
-import { ownerName, type CardData } from '../../useCardData';
+import { ownerName } from '../../useCardData';
 import { CardItemText } from '../../parts/Blocks';
 import { CardPortrait, CornerPortrait, portraitImage } from '../../parts/Portrait';
 import { BreakAtDots, CardName } from '../../parts/Type';
 import { CardBanner, CardBio, headerImage, nameStep } from '../../parts/Header';
 import { CardSocials, SocialTiles } from '../../parts/Socials';
 import { CardArrow } from '../../parts/Arrow';
-import { CardImg } from '../../parts/CardImg';
-import { numberedEntries, type NumberedEntry } from '../../parts/numbered';
-import { formatPostDate, imagePosts, postDate } from '../../parts/posts';
+import { EntryLink, numberedEntries, type NumberedEntry } from '../../parts/numbered';
+import { PostThumbs, showsPosts } from '../../parts/PostThumbs';
 
 const PRESS = 'transition-colors duration-150 motion-reduce:transition-none';
 // Where each tab sits along its folder, in turn, so neighbouring tabs never line up
@@ -37,7 +34,7 @@ const SIZES = {
     pane: 'px-3 pt-4 pb-5',
     item: 'px-3',
     paneGrid: '',
-    thumbs: 'grid-cols-3 h-24',
+    thumbs: 'mt-4 grid-cols-3 h-24',
     bio: 'text-[13px] leading-[1.45]',
     posts: 3,
   },
@@ -104,61 +101,20 @@ const Folder = ({
     );
   const cls = `absolute top-0 flex items-center gap-2 rounded-t-xl font-semibold ${PRESS} hover:brightness-95 before:absolute before:inset-x-0 before:-inset-y-1.5 ${CARD_FOCUS} ${s.tab}`;
   const tabStyle = { ...style, insetInlineStart: OFFSETS[(z - 1) % OFFSETS.length] };
-  const inner = (
-    <>
-      <span dir="auto" className="truncate">
-        {entry.text}
-      </span>
-      {entry.internal ? null : <CardArrow className="h-3.5 w-3.5 opacity-60" />}
-    </>
-  );
   return (
     <li className={`relative ${s.fold}`} style={{ zIndex: z }}>
-      {entry.internal ? (
-        <Link to={entry.href} className={cls} style={tabStyle}>
-          {inner}
-        </Link>
-      ) : (
-        <a
-          href={entry.href}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={cls}
-          style={tabStyle}
-        >
-          {inner}
-        </a>
-      )}
+      <EntryLink line={entry} className={cls} style={tabStyle}>
+        <span dir="auto" className="truncate">
+          {entry.text}
+        </span>
+        {entry.internal ? null : <CardArrow className="h-3.5 w-3.5 opacity-60" />}
+      </EntryLink>
       <i
         aria-hidden
         className={`absolute inset-x-0 rounded-t-[14px] shadow-[0_-1px_0_color-mix(in_srgb,var(--card-ink)_10%,transparent)] ${s.body}`}
         style={style}
       />
     </li>
-  );
-};
-
-const Posts = ({ data, s, page }: { data: CardData; s: Size; page: boolean }) => {
-  const posts = imagePosts(data, s.posts);
-  if (!posts.length) return null;
-  return (
-    <ul className={`grid gap-2 ${page ? '' : 'mt-4'} ${s.thumbs}`}>
-      {posts.map((post) => {
-        const date = postDate(post);
-        return (
-          <li key={post.id} className="h-full overflow-hidden rounded-xl">
-            <Link
-              to={post.href}
-              aria-label={post.title || t('Untitled')}
-              title={Number.isNaN(date.getTime()) ? undefined : formatPostDate(date)}
-              className={`block h-full ${CARD_FOCUS}`}
-            >
-              <CardImg image={post.image} alt="" className="h-full w-full" />
-            </Link>
-          </li>
-        );
-      })}
-    </ul>
   );
 };
 
@@ -171,7 +127,6 @@ export const TabsStack = ({ design, data, size }: LayoutProps & { size: keyof ty
   const [portrait] = design.portraits;
   const image = portrait ? portraitImage(portrait, data) : undefined;
   const lines = numberedEntries(design, data);
-  const posts = design.blocks.some((block) => block.kind === (page ? 'posts' : 'moments'));
   const who = (
     <div className="min-w-0">
       <CardName
@@ -252,7 +207,14 @@ export const TabsStack = ({ design, data, size }: LayoutProps & { size: keyof ty
                   <CardSocials variant={design.socials} data={data} className="mt-3" />
                 )}
               </div>
-              {posts ? <Posts data={data} s={s} page={page} /> : null}
+              {showsPosts(design, page) ? (
+                <PostThumbs
+                  data={data}
+                  count={s.posts}
+                  className={s.thumbs}
+                  item="h-full rounded-xl"
+                />
+              ) : null}
             </div>
           </div>
         </li>
