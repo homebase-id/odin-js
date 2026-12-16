@@ -8,6 +8,7 @@ import { CardPage } from './CardPage';
 import { toCardData, type AppData } from './toCardData';
 import { BACKGROUNDS, SOCIALS, type LayoutId } from './CardDesign';
 import { contrastOf, onAccent } from './colour';
+import { plan, type Entry } from './layouts/bento/plan';
 import specsRaw from './__fixtures__/design-specs.json?raw';
 import schemesRaw from './__fixtures__/scheme-palettes.json?raw';
 
@@ -238,9 +239,9 @@ describe('bento', () => {
     expect(html).toMatch(
       /bg-\[var\(--card-accent\)\][^"]*col-span-2 row-span-2[^>]*>.{0,200}Link number 1/
     );
-    expect(draw('bento', {}, false, card({ links: linkList(1) }))).toMatch(
-      /bg-\[var\(--card-accent\)\][^"]*col-span-4 row-span-2/
-    );
+    expect(
+      draw('bento', { blocks: [{ kind: 'links' }] }, false, card({ links: linkList(1) }))
+    ).toMatch(/bg-\[var\(--card-accent\)\][^"]*col-span-4 row-span-2/);
   });
 
   it('no banner widens the name tile and grows the photo', () => {
@@ -260,40 +261,71 @@ describe('bento', () => {
     expect(html).toContain('title="Peregrin Fallohide Took-Brandybuck of Tuckborough"');
   });
 
-  // Dense flow fills the gaps a tall tile leaves; the areas have to add up to whole rows for none to stay
-  it.each([0, 1, 2, 3, 4, 12])('%i links fill whole rows, on card and page', (n) => {
-    for (const socials of [0, 1, 2, 3])
-      for (const style of SOCIALS)
-        for (const wide of [false, true]) {
-          const html = draw(
-            'bento',
-            { socials: style },
-            wide,
-            card({
-              links: linkList(n),
-              socials: ['facebook', 'linkedin', 'github']
-                .slice(0, socials)
-                .map((type) => ({ type, username: 'frodo' })),
-            })
-          );
-          const area = [...html.matchAll(/class="[^"]*\bcol-span-(\d)(?: row-span-(\d))?/g)]
-            .map(([, cols, rows = '1']) => +cols * +rows)
-            .reduce((sum, a) => sum + a, 0);
-          expect(area % (wide ? 8 : 4), `${n} links, ${socials} ${style}, wide ${wide}`).toBe(0);
-        }
+  const link = (id: string) => ({ id, text: id, target: `https://${id}.example` });
+  const item = (id: string) => ({ id, kind: 'header' as const, text: id });
+  // Every row of every band adds up to its width, and no tile runs past a row's end
+  const whole = (tiles: { cols: number }[], cols: number) => {
+    let used = 0;
+    for (const { cols: w } of tiles) {
+      expect(used + w).toBeLessThanOrEqual(cols);
+      used = (used + w) % cols;
+    }
+    expect(used).toBe(0);
+  };
+
+  it.each([
+    [4, 2],
+    [8, 2],
+    [8, 6],
+  ])('the plan leaves no hole: %i columns, %i beside the hero', (cols, room) => {
+    for (let n = 0; n <= 12; n++)
+      for (const feed of [false, true])
+        for (const socials of [[], [1], [1, 1, 1], [2, 2], [4]])
+          for (const split of [-1, 0, 2]) {
+            const links = Array.from({ length: n }, (_, i) => link(`l${i}`));
+            const entries: Entry[] = [...links];
+            if (split >= 0 && split <= n) entries.splice(split, 0, item('h'));
+            if (feed) entries.push('feed');
+            for (const band of plan({ entries, hero: links[0], socials, cols, room })) {
+              if (band.kind === 'row') whole(band.tiles, cols);
+              if (band.kind !== 'hero') continue;
+              const per = room / 2;
+              if (band.tall) whole(band.beside, room);
+              else
+                [band.beside.slice(0, per), band.beside.slice(per)].forEach((r) => whole(r, room));
+              expect(band.cols + (band.beside.length ? room : 0)).toBe(room + 2);
+            }
+          }
   });
 
-  it('socials: glyph squares in pairs, an odd one wide; wordmark names them; bar and handles take a row', () => {
-    const three = card({
-      socials: ['facebook', 'linkedin', 'github'].map((type) => ({ type, username: 'frodo' })),
-    });
-    expect(
-      draw('bento', {}, false, three)
-        .match(/aria-label="(facebook|linkedin|github)"[^>]*col-span-(\d)/g)
-        ?.map((m) => m.slice(-1))
-    ).toEqual(['1', '1', '2']);
+  it('a header stays where it was written among the links', () => {
+    const entries = [link('a'), link('b'), item('h'), link('c'), link('d')];
+    const bands = plan({ entries, hero: entries[0] as never, socials: [], cols: 4, room: 2 });
+    expect(bands.map((b) => b.kind)).toEqual(['hero', 'item', 'row']);
+    const html = draw(
+      'bento',
+      {},
+      false,
+      card({
+        links: [
+          ...linkList(2),
+          { id: 'h', kind: 'header', text: 'Writing' },
+          ...linkList(4).slice(2),
+        ] as never,
+      })
+    );
+    expect(html.indexOf('Link number 2')).toBeLessThan(html.indexOf('Writing'));
+    expect(html.indexOf('Writing')).toBeLessThan(html.indexOf('Link number 3'));
+  });
+
+  it('a pill corner is capped on the tiles', () => {
+    expect(draw('bento')).toContain('rounded-[min(var(--card-button-radius,20px),28px)]');
+  });
+
+  it('socials: glyph squares, wordmarks name them, bar is one tile', () => {
     expect(draw('bento', { socials: 'wordmark' })).toMatch(/<span>facebook<\/span>/);
     expect(draw('bento', { socials: 'bar' })).toContain('h-11 w-11');
+    expect(draw('bento')).toMatch(/aria-label="facebook"[^>]*col-span-1/);
   });
 
   it('the page closes with the posts, only when the posts block is shown', () => {

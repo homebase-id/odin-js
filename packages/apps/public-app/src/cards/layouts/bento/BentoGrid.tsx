@@ -8,11 +8,12 @@ import { BreakAtDots, CardName } from '../../parts/Type';
 import { CardBanner, CardBio, headerImage, nameStep } from '../../parts/Header';
 import { hostName, socialHandles, socialLabel } from '../../parts/Socials';
 import { CardArrow } from '../../parts/Arrow';
+import { plan, type Entry, type Tile } from './plan';
 import { CardImg } from '../../parts/CardImg';
 import { formatPostDate, POSTS_HREF, postDate } from '../../parts/posts';
 
-// The corners are the button corners, so every tile on the grid keeps the one radius
-const TILE = 'relative min-w-0 overflow-hidden rounded-[var(--card-button-radius,20px)]';
+// The button corners, capped: a pill radius would turn a two-row tile into a circle
+const TILE = 'relative min-w-0 overflow-hidden rounded-[min(var(--card-button-radius,20px),28px)]';
 const SURFACE = `${TILE} bg-[var(--card-surface)] text-[color:var(--card-surface-ink)]`;
 const SOFT_INK = 'text-[color:color-mix(in_srgb,var(--card-surface-ink)_68%,var(--card-surface))]';
 const BUTTON = `${TILE} flex transition-colors duration-150 motion-reduce:transition-none ${CARD_FOCUS}`;
@@ -22,7 +23,9 @@ const HERO = `${BUTTON} bg-[var(--card-accent)] text-[color:var(--card-on-accent
 const SIZES = {
   card: {
     grid: 'grid-cols-4 auto-rows-[minmax(86px,auto)] gap-2',
-    row: 2,
+    stack: 'gap-2',
+    rows: 'grid-rows-[repeat(2,minmax(86px,auto))]',
+    cols: 4,
     pad: 'p-3.5',
     banner: 'col-span-2 row-span-2',
     identity: 'col-span-2 row-span-2',
@@ -31,20 +34,21 @@ const SIZES = {
     avatarAlone: 'h-16 w-16',
     name: ['text-[22px]', 'text-[20px]', 'text-[18px]'],
     handle: 'text-[12px]',
-    about: 'col-span-4',
+    beside: 'gap-2',
     headline: 'text-[15px] leading-5',
     bio: 'mt-1 text-[12.5px] leading-[1.4]',
-    hero: 'col-span-2 row-span-2 text-[22px]',
-    heroAlone: 'col-span-4 row-span-2 text-[22px]',
+    heroText: 'text-[22px]',
     heroArrow: 'h-[22px] w-[22px]',
     arrow: 'end-3.5 top-3.5',
     linkText: 'text-[14px]',
-    item: 'col-span-4 px-1',
+    item: 'px-1',
     glyph: 'h-6 w-6',
   },
   page: {
     grid: 'grid-cols-8 auto-rows-[minmax(104px,auto)] gap-3',
-    row: 4,
+    stack: 'gap-3',
+    rows: 'grid-rows-[repeat(2,minmax(104px,auto))]',
+    cols: 8,
     pad: 'p-5',
     banner: 'col-span-5 row-span-3',
     identity: 'col-span-3 row-span-3',
@@ -53,15 +57,14 @@ const SIZES = {
     avatarAlone: 'h-24 w-24',
     name: ['text-[38px]', 'text-[32px]', 'text-[26px]'],
     handle: 'text-[14px]',
-    about: 'col-span-4 row-span-2',
+    beside: 'gap-3',
     headline: 'text-[20px] leading-7',
     bio: 'mt-2 text-[15px] leading-6',
-    hero: 'col-span-2 row-span-2 text-[26px]',
-    heroAlone: 'col-span-4 row-span-2 text-[26px]',
+    heroText: 'text-[26px]',
     heroArrow: 'h-7 w-7',
     arrow: 'end-5 top-5',
     linkText: 'text-[16px]',
-    item: 'col-span-8 px-1',
+    item: 'px-1',
     glyph: 'h-7 w-7',
   },
 } as const;
@@ -78,6 +81,9 @@ const COLS = [
   'col-span-7',
   'col-span-8',
 ];
+
+// Written out whole so Tailwind finds them; the hero's neighbours take 2 or 6 columns
+const GRID_COLS = ['', '', 'grid-cols-2', '', '', '', 'grid-cols-6', '', ''];
 
 const Identity = ({ design, data, s, alone }: LayoutProps & { s: Size; alone: boolean }) => {
   const [portrait] = design.portraits;
@@ -113,10 +119,10 @@ const Identity = ({ design, data, s, alone }: LayoutProps & { s: Size; alone: bo
   );
 };
 
-const About = ({ data, s }: { data: CardData; s: Size }) => {
+const About = ({ data, s, span }: { data: CardData; s: Size; span: string }) => {
   const headline = data.headline?.trim();
   return (
-    <div className={`${SURFACE} ${s.pad} flex flex-col justify-center ${s.about}`}>
+    <div className={`${SURFACE} ${s.pad} flex flex-col justify-center ${span}`}>
       {headline ? (
         <p dir="auto" className={`font-semibold [overflow-wrap:anywhere] ${s.headline}`}>
           {headline}
@@ -143,7 +149,7 @@ const LinkTile = ({
   <a
     href={link.target}
     {...external}
-    className={`${hero ? HERO : LINK} ${s.pad} items-end ${span} ${hero ? '' : s.linkText}`}
+    className={`${hero ? HERO : LINK} ${s.pad} items-end ${span} ${hero ? s.heroText : s.linkText}`}
   >
     <span
       dir="auto"
@@ -157,22 +163,17 @@ const LinkTile = ({
   </a>
 );
 
-// `grow` widens the last tile by that many half-width columns
-const Socials = ({ design, data, s, grow }: LayoutProps & { s: Size; grow: number }) => {
+const Socials = ({ design, data, s, widths }: LayoutProps & { s: Size; widths: number[] }) => {
   const { socials } = data;
-  if (!socials.length) return null;
-  if (design.socials === 'handles') {
-    const handles = socialHandles(socials);
-    if (!handles) return null;
+  if (design.socials === 'handles')
     return (
-      <p className={`${SURFACE} ${s.pad} ${COLS[4 + 2 * grow]} flex items-center ${SOFT_INK}`}>
-        <span className="[overflow-wrap:anywhere]">{handles}</span>
+      <p className={`${SURFACE} ${s.pad} ${COLS[widths[0]]} flex items-center ${SOFT_INK}`}>
+        <span className="[overflow-wrap:anywhere]">{socialHandles(socials)}</span>
       </p>
     );
-  }
   if (design.socials === 'bar')
     return (
-      <ul className={`${SURFACE} ${COLS[4 + 2 * grow]} flex flex-wrap items-center gap-1 p-2`}>
+      <ul className={`${SURFACE} ${COLS[widths[0]]} flex flex-wrap items-center gap-1 p-2`}>
         {socials.map((social) => {
           const Icon = social.icon;
           return (
@@ -191,20 +192,17 @@ const Socials = ({ design, data, s, grow }: LayoutProps & { s: Size; grow: numbe
       </ul>
     );
   const named = design.socials === 'wordmark';
-  // An odd one out takes two columns, so a row of squares never leaves a hole
   return (
     <>
       {socials.map((social, i) => {
         const Icon = social.icon;
-        const last = i === socials.length - 1;
-        const cols = (named || (last && socials.length % 2 === 1) ? 2 : 1) + (last ? 2 * grow : 0);
         return (
           <a
             key={social.link}
             href={social.link}
             {...external}
             aria-label={named ? undefined : socialLabel(social)}
-            className={`${LINK} items-center justify-center gap-2.5 font-semibold capitalize ${COLS[cols]}`}
+            className={`${LINK} items-center justify-center gap-2.5 font-semibold capitalize ${COLS[widths[i]]}`}
           >
             <Icon className={s.glyph} />
             {named ? <span>{hostName(social.link)}</span> : null}
@@ -246,7 +244,7 @@ const Thumbs = ({ data }: { data: CardData }) => {
 };
 
 const PostTiles = ({ data }: { data: CardData }) => (
-  <ul className="mt-3 grid grid-cols-4 gap-3">
+  <ul className="grid grid-cols-4 gap-3">
     {data.posts.slice(0, 4).map((post) => {
       const date = postDate(post);
       return (
@@ -277,10 +275,15 @@ const PostTiles = ({ data }: { data: CardData }) => (
   </ul>
 );
 
-// Tile areas in half-width columns by one row; a row holds 2 on the card and 4 on the page
-const socialUnits = (design: LayoutProps['design'], count: number) =>
-  design.socials === 'glyphs' ? Math.ceil(count / 2) : design.socials === 'wordmark' ? count : 2;
+// One tile for the bar and the handles; glyph squares take a column, wordmarks two
+const socialWidths = (design: LayoutProps['design'], data: CardData) =>
+  !data.socials.length || (design.socials === 'handles' && !socialHandles(data.socials))
+    ? []
+    : design.socials === 'glyphs' || design.socials === 'wordmark'
+      ? data.socials.map(() => (design.socials === 'glyphs' ? 1 : 2))
+      : [4];
 
+// Bands, not one dense grid, so tiles keep the order they were written in
 export const BentoGrid = ({
   design,
   data,
@@ -289,51 +292,34 @@ export const BentoGrid = ({
 }: LayoutProps & { size: keyof typeof SIZES; className?: string }) => {
   const s = SIZES[size];
   const banner = headerImage(design, data);
-  const links = data.links.filter(isUsableLink);
-  const [hero] = links;
-  const lone = links.length === 1;
-  const drawn = design.blocks.filter((block) => hasBlockContent(block.kind, data));
-  const halves = drawn.flatMap((block) =>
-    block.kind === 'moments'
-      ? ['moments']
-      : block.kind === 'links'
-        ? links.slice(1).map((l) => l.id)
-        : []
-  );
+  const [hero] = data.links.filter(isUsableLink);
   const hasAbout = !!(data.headline?.trim() || data.bio?.trim());
-  const units =
-    (hasAbout ? s.row : 0) +
-    (drawn.some((block) => block.kind === 'links') ? (lone ? 4 : 2) : 0) +
-    halves.length +
-    (data.socials.length ? socialUnits(design, data.socials.length) : 0);
-  // The last tile takes what the last row has left, so no hole is left at the end
-  const missing = (s.row - (units % s.row)) % s.row;
-  const last = halves.at(-1) ?? 'socials';
-  const half = (key: string) => COLS[2 + (key === last ? 2 * missing : 0)];
-
-  const blocks = drawn.flatMap((block) => {
-    if (block.kind === 'moments') return <FeedTile key="moments" span={half('moments')} s={s} />;
-    if (block.kind !== 'links') return [];
-    return data.links.filter(isDrawnEntry).map((entry) =>
-      isCardItem(entry) ? (
-        <div key={entry.id} className={s.item}>
-          <CardItemText item={entry} design={design} />
-        </div>
-      ) : (
-        <LinkTile
-          key={entry.id}
-          link={entry}
-          hero={entry === hero}
-          span={entry === hero ? (lone ? s.heroAlone : s.hero) : half(entry.id)}
-          s={s}
-        />
-      )
-    );
+  const sideAbout = size === 'page' && hasAbout && !!hero;
+  const drawn = design.blocks.filter((block) => hasBlockContent(block.kind, data));
+  const bands = plan({
+    entries: drawn.flatMap((block): Entry[] =>
+      block.kind === 'moments'
+        ? ['feed']
+        : block.kind === 'links'
+          ? data.links.filter(isDrawnEntry)
+          : []
+    ),
+    hero,
+    socials: socialWidths(design, data),
+    cols: s.cols,
+    room: s.cols - 2 - (sideAbout ? 4 : 0),
   });
+  const grid = `grid ${s.grid}`;
+  const tile = ({ entry, cols }: Tile, rows = '') =>
+    entry === 'feed' ? (
+      <FeedTile key="feed" span={`${COLS[cols]} ${rows}`} s={s} />
+    ) : typeof entry === 'number' || isCardItem(entry) ? null : (
+      <LinkTile key={entry.id} link={entry} hero={false} span={`${COLS[cols]} ${rows}`} s={s} />
+    );
 
   return (
-    <>
-      <div className={`grid grid-flow-row-dense ${s.grid} ${className ?? ''}`}>
+    <div className={`flex flex-col ${s.stack} ${className ?? ''}`}>
+      <div className={grid}>
         {banner ? (
           <CardBanner
             design={design}
@@ -343,16 +329,51 @@ export const BentoGrid = ({
           />
         ) : null}
         <Identity design={design} data={data} s={s} alone={!banner} />
-        {hasAbout ? <About data={data} s={s} /> : null}
-        {blocks}
-        <Socials design={design} data={data} s={s} grow={last === 'socials' ? missing : 0} />
-        {size === 'card' && drawn.some((block) => block.kind === 'moments') ? (
-          <Thumbs data={data} />
-        ) : null}
       </div>
+      {hasAbout && !sideAbout ? (
+        <div className={grid}>
+          <About data={data} s={s} span={COLS[s.cols]} />
+        </div>
+      ) : null}
+      {bands.map((band, i) => {
+        if (band.kind === 'item')
+          return (
+            <div key={band.item.id} className={s.item}>
+              <CardItemText item={band.item} design={design} />
+            </div>
+          );
+        if (band.kind === 'hero')
+          return (
+            <div key="hero" className={`${grid} ${s.rows}`}>
+              {sideAbout ? <About data={data} s={s} span="col-span-4 row-span-2" /> : null}
+              <LinkTile link={band.hero} hero span={`${COLS[band.cols]} row-span-2`} s={s} />
+              {band.beside.length ? (
+                <div
+                  className={`row-span-2 grid grid-rows-2 ${COLS[band.besideCols]} ${GRID_COLS[band.besideCols]} ${s.beside}`}
+                >
+                  {band.beside.map((t) => tile(t, band.tall ? 'row-span-2' : ''))}
+                </div>
+              ) : null}
+            </div>
+          );
+        const socials = band.tiles.filter((t) => typeof t.entry === 'number');
+        return (
+          <div key={i} className={grid}>
+            {band.tiles.map((t) => tile(t))}
+            {socials.length ? (
+              <Socials design={design} data={data} s={s} widths={socials.map((t) => t.cols)} />
+            ) : null}
+          </div>
+        );
+      })}
+      {size === 'card' && drawn.some((block) => block.kind === 'moments') ? (
+        <div className={grid}>
+          <Thumbs data={data} />
+        </div>
+      ) : null}
       {size === 'page' && design.blocks.some((block) => block.kind === 'posts') ? (
         <PostTiles data={data} />
       ) : null}
-    </>
+    </div>
   );
 };
