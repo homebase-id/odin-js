@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import type { CardData } from './useCardData';
-import { applyOverrides } from './overrides';
+import { applyFields, applyOverrides } from './overrides';
 import { CARD_PRESETS } from './presets';
 import { HomebaseCard } from './HomebaseCard';
 import { CardSocials } from './parts/Socials';
@@ -16,6 +16,7 @@ import { toCardData } from './toCardData';
 import renderPayloadRaw from './__fixtures__/render-payload.json?raw';
 import renderPublicRaw from './__fixtures__/render-payload-public.json?raw';
 import renderCircleRaw from './__fixtures__/render-payload-circle.json?raw';
+import saveFieldsRaw from './__fixtures__/save-circle-card-fields.json?raw';
 
 type Scheme = { ground: string; ink: string; muted: string; accents: string[] };
 
@@ -83,6 +84,66 @@ describe('section order override', () => {
       expect(linksFirst.moments).toBeGreaterThan(-1);
       expect(linksFirst.links).toBeLessThan(linksFirst.moments);
       expect(momentsFirst.moments).toBeLessThan(momentsFirst.links);
+    }
+  );
+});
+
+describe('fields override on the site card', () => {
+  // The app writes dashed ids (the shared golden); the site reads attribute ids dashless
+  const id = (n: number) => `bbbbbbbb00004000800000000000000${n}`;
+  const site = {
+    odinId: 'frodo.dotyou.cloud',
+    firstName: 'Samwise',
+    displayName: 'Samwise Gamgee',
+    headline: 'Ring bearer',
+    links: [
+      { id: id(3), text: 'Shire Weekly', target: 'https://shire.example/weekly' },
+      { id: id(4), text: 'Bree Times', target: 'https://bree.example/times' },
+    ],
+    socials: ['twitter', 'github'].map((type, i) => ({
+      id: id(5 + i),
+      type,
+      link: `https://${type}.com/frodo`,
+      children: 'frodo',
+      icon: Icon,
+    })),
+    posts: [{ id: 'p1', href: '/posts/p1', date: 1, title: 'Second breakfast' }],
+  } as unknown as CardData;
+  const saved = JSON.parse(saveFieldsRaw).data.overrides;
+  const overrides = { ...saved, fields: { ...saved.fields, hiddenSections: ['posts'] } };
+  const shown = applyFields(site, overrides, {
+    name: id(1),
+    statuses: [
+      { id: id(2), status: 'Ring bearer' },
+      { id: id(7), status: 'Gardener' },
+    ],
+  });
+
+  it.each(['poster', 'board', 'collage', 'dossier', 'links'] as const)(
+    '%s drops hidden fields and follows the order, on the card and the wide page',
+    (layout) => {
+      const design = applyOverrides(CARD_PRESETS[layout], overrides);
+      for (const html of [
+        renderToStaticMarkup(
+          <MemoryRouter>
+            <HomebaseCard design={design} data={shown} />
+          </MemoryRouter>
+        ),
+        renderToStaticMarkup(
+          <MemoryRouter>
+            <CardPage design={design} data={shown} />
+          </MemoryRouter>
+        ),
+      ]) {
+        expect(html).not.toContain('Samwise');
+        expect(html).not.toContain('Ring bearer');
+        if (layout !== 'board') expect(html).toContain('Gardener'); // board draws no headline
+        expect(html).not.toContain('Second breakfast');
+        expect(html.indexOf('Bree Times')).toBeGreaterThan(-1);
+        expect(html.indexOf('Bree Times')).toBeLessThan(html.indexOf('Shire Weekly'));
+        expect(html.indexOf('github.com')).toBeGreaterThan(-1);
+        expect(html.indexOf('github.com')).toBeLessThan(html.indexOf('twitter.com'));
+      }
     }
   );
 });

@@ -19,7 +19,7 @@ import { HomePageConfig, PostContent } from '@homebase-id/js-lib/public';
 import { EmbeddedThumb, HomebaseFile, TargetDrive } from '@homebase-id/js-lib/core';
 import { cardPost, LOADED_POSTS, usePostHref } from './parts/posts';
 import { useProfileCard } from './useProfileCard';
-import { readOwnPhoto } from './overrides';
+import { applyFields, readOwnPhoto } from './overrides';
 
 export type CardImage = {
   fileId?: string;
@@ -86,7 +86,7 @@ export const useCardData = (): CardData | undefined => {
     : { kind: 'public' };
   const ownPhoto = readOwnPhoto(profileCard?.overrides);
 
-  return {
+  const data: CardData = {
     odinId,
     firstName: owner?.firstName,
     surName: owner?.surName,
@@ -126,4 +126,9 @@ export const useCardData = (): CardData | undefined => {
       .map((post) => cardPost(post, postHref(post))),
     audience,
   };
+  return applyFields(data, profileCard?.overrides, {
+    name: owner?.nameId,
+    statuses: settings?.tagLine ? undefined : owner?.statuses,
+    bio: biography?.bioSummary?.id,
+  });
 };

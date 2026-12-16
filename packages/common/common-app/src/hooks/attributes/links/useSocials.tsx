@@ -31,6 +31,7 @@ import {
 import { GetFile } from '@homebase-id/js-lib/public';
 
 export type LinkType = {
+  id?: string;
   type?: string;
   icon: FC<IconProps>;
   link: string;
@@ -48,7 +49,7 @@ export const useSocials = (props?: { odinId: string } | undefined) => {
 
   const fetchData: (odinId?: string) => Promise<LinkType[] | undefined> = async () => {
     const parseSocialData = (
-      socialData: { type: string; username: string; priority: number } | null
+      socialData: { id?: string; type: string; username: string; priority: number } | null
     ) => (socialData ? toSocialLink(socialData) : null);
 
     const fetchStaticData = async () => {
@@ -65,6 +66,7 @@ export const useSocials = (props?: { odinId: string } | undefined) => {
               const value = Object.values(entry.payload?.data)?.[0];
 
               return {
+                id: entry.payload?.id,
                 type: Object.keys(entry.payload?.data)?.[0],
                 username: typeof value === 'string' ? value : '',
                 priority: entry.payload?.priority,
@@ -97,6 +99,7 @@ export const useSocials = (props?: { odinId: string } | undefined) => {
               const value = Object.values(attr?.data || {})?.[0];
 
               return {
+                id: attr?.id,
                 type: Object.keys(attr?.data || {})?.[0],
                 username: typeof value === 'string' ? value : '',
                 priority: attr?.priority,
@@ -131,16 +134,19 @@ export const useSocials = (props?: { odinId: string } | undefined) => {
 };
 
 export const toSocialLink = ({
+  id,
   type,
   username,
   priority,
 }: {
+  id?: string;
   type: string;
   username: string;
   priority: number;
 }): LinkType => {
   const link = getSocialLink(type, username);
   return {
+    id,
     type,
     icon: getLinkIcon(type),
     link: link || '',
