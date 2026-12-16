@@ -103,7 +103,7 @@ const TopBar = ({ data }: { data: CardData }) => {
             </ul>
           </nav>
           <CardSignIn
-            className={`flex-shrink-0 whitespace-nowrap bg-[var(--card-accent)] px-3 py-1.5 text-[12px] ${tracked} text-[color:var(--card-ground)]`}
+            className={`flex-shrink-0 whitespace-nowrap bg-[var(--card-accent)] px-3 py-1.5 text-[12px] ${tracked} text-[color:var(--card-on-accent)]`}
           />
         </div>
       </div>
