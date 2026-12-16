@@ -605,6 +605,21 @@ describe('mono', () => {
     expect(html).toMatch(/<li class="[^"]*col-span-full[^"]*"><div[^>]*><h2[^>]*><span[^>]*>Work</);
   });
 
+  it('only rows above the last draw a rule, in one column or two', () => {
+    const rules = (html: string) => html.match(/<li class="border-b /g)?.length ?? 0;
+    expect(rules(draw('mono'))).toBe(3);
+    expect(rules(draw('mono', {}, false, card({ links: linkList(12) as never })))).toBe(12);
+  });
+
+  it('the seal letter is a capital, even for a Homebase ID', () => {
+    const bare = card({
+      firstName: undefined,
+      surName: undefined,
+      displayName: undefined,
+    } as never);
+    expect(draw('mono', {}, false, bare)).toMatch(/<span aria-hidden="true"[^>]*>F<\/span>/);
+  });
+
   it('keeps room at the foot with the posts hidden', () => {
     for (const html of both('mono', { blocks: [{ kind: 'links' }] }))
       expect(html).toMatch(/ pb-(8|16)\b/);

@@ -4,7 +4,7 @@ import { CornerPortrait, portraitImage } from '../../parts/Portrait';
 import { CardName, firstGrapheme, shownName } from '../../parts/Type';
 import { CardBanner, CardBio, headerImage, nameStep } from '../../parts/Header';
 import { CardSocials, SocialTiles } from '../../parts/Socials';
-import { EntryLink, numberedEntries } from '../../parts/numbered';
+import { EntryLink, numberedEntries, type NumberedEntry } from '../../parts/numbered';
 import { PostThumbs, showsPosts } from '../../parts/PostThumbs';
 
 const PRESS = 'transition-colors duration-150 motion-reduce:transition-none';
@@ -13,6 +13,21 @@ const LINE = 'border-[color:color-mix(in_srgb,var(--card-ink)_18%,transparent)]'
 const PAIRED = 7;
 // One link (and the feed) closes with a second ornament
 const SHORT = 2;
+
+// The grid row of each entry, so only the rows above the last draw a rule; an item spans its own row
+const listRows = (lines: NumberedEntry[], columns: number) => {
+  let row = 0;
+  let column = 0;
+  return lines.map(({ entry }) => {
+    if ('kind' in entry || column === columns) {
+      if (column) row++;
+      column = 0;
+    }
+    const at = row;
+    column = 'kind' in entry ? columns : column + 1;
+    return at;
+  });
+};
 
 const SIZES = {
   card: {
@@ -30,7 +45,7 @@ const SIZES = {
     listPaired: 'w-full max-w-[320px] grid-cols-2 gap-x-6',
     link: 'py-3 text-[19px]',
     linkPaired: 'py-2.5 text-[16px]',
-    thumbs: 'grid-cols-[repeat(3,58px)] gap-3',
+    thumbs: 'grid-flow-col auto-cols-[58px] gap-3',
     thumb: 'h-[58px]',
     posts: 3,
   },
@@ -49,7 +64,7 @@ const SIZES = {
     listPaired: 'w-full max-w-[640px] grid-cols-2 gap-x-12',
     link: 'py-4 text-[24px]',
     linkPaired: 'py-3 text-[19px]',
-    thumbs: 'grid-cols-[repeat(4,96px)] gap-5',
+    thumbs: 'grid-flow-col auto-cols-[96px] gap-5',
     thumb: 'h-24',
     posts: 4,
   },
@@ -76,6 +91,8 @@ export const MonoSeal = ({ design, data, size }: LayoutProps & { size: keyof typ
   const headline = data.headline?.trim();
   const lines = numberedEntries(design, data);
   const paired = lines.length >= PAIRED;
+  const rows = listRows(lines, paired ? 2 : 1);
+  const lastRow = rows.at(-1) ?? 0;
   return (
     <div className={`flex flex-col items-center text-center text-[color:var(--card-ink)] ${s.pad}`}>
       {banner ? (
@@ -93,7 +110,7 @@ export const MonoSeal = ({ design, data, size }: LayoutProps & { size: keyof typ
           aria-hidden
           className="font-[family-name:var(--card-display)] italic leading-none text-[color:var(--card-accent)]"
         >
-          {firstGrapheme(name)}
+          {firstGrapheme(name).toUpperCase()}
         </span>
         {image ? (
           <CornerPortrait portrait={portrait} image={image} alt={name} className={s.avatar} />
@@ -120,13 +137,13 @@ export const MonoSeal = ({ design, data, size }: LayoutProps & { size: keyof typ
         <>
           <Ornament className={`mb-1 mt-4 ${s.ornament}`} />
           <ul className={`grid ${paired ? s.listPaired : s.list}`}>
-            {lines.map(({ entry }) => (
+            {lines.map(({ entry }, i) => (
               <li
                 key={entry.id}
-                className={`border-b last:border-b-0 ${LINE} ${'kind' in entry ? 'col-span-full' : ''}`}
+                className={`${rows[i] < lastRow ? `border-b ${LINE}` : ''} ${'kind' in entry ? 'col-span-full' : ''}`}
               >
                 {'kind' in entry ? (
-                  <div className="pb-3">
+                  <div className="py-3">
                     <CardItemText item={entry} design={design} />
                   </div>
                 ) : (
