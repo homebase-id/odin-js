@@ -9,13 +9,5 @@ export type AudienceTemplate = { design: LayoutId; overrides: CardOverrides };
  */
 export const PUBLIC_TEMPLATE: AudienceTemplate = {
   design: 'links',
-  overrides: {
-    palette: {
-      ground: '#DDF0E6',
-      ink: '#12301F',
-      muted: '#4A6B58',
-      surface: '#FFFFFF',
-      surfaceInk: '#12301F',
-    },
-  },
+  overrides: { buttons: { corners: 'rounded', shadow: 'none' } },
 };
