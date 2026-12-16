@@ -9,6 +9,7 @@ import { HomebaseCard } from './HomebaseCard';
 import { resolveRequestDesign } from './resolveDesign';
 import { useMinWidth } from './useMinWidth';
 import { snapshotFilter } from './snapshotFilter';
+import { decodeImages } from './decodeImages';
 import { toCardData, type AppData } from './toCardData';
 import type { CardAudience, CardData } from './useCardData';
 
@@ -55,17 +56,12 @@ const untilFrame = (work: Promise<unknown>, ms: number) =>
   Promise.race([work, new Promise((resolve) => setTimeout(resolve, ms))]);
 const nextFrame = () => untilFrame(new Promise((resolve) => requestAnimationFrame(resolve)), 100);
 
-const whenPainted = async (element: HTMLElement, onError: (error: unknown) => void) => {
+// One image failing is not the card failing: the host shows an error for every error event
+const imageFailed = (src: string) => console.warn(`card image ${src.slice(0, 80)} failed to decode`);
+
+const whenPainted = async (element: HTMLElement) => {
   await document.fonts.ready;
-  await untilFrame(
-    Promise.all(
-      Array.from(element.querySelectorAll<HTMLImageElement>('img:not([data-card-optional])')).map(
-        (img) =>
-          img.decode().catch(() => onError(`image ${img.src.slice(0, 40)}… failed to decode`))
-      )
-    ),
-    500
-  );
+  await untilFrame(decodeImages(element, imageFailed), 500);
   // a banner reads its colours from the photo after it mounts
   const deadline = performance.now() + 500;
   while (element.querySelector('[data-card-pending]') && performance.now() < deadline)
@@ -171,7 +167,7 @@ const CardApp = ({ host }: { host: CardHost }) => {
         flushSync(() => setCard({ design, data }));
         const element = rendered();
         if (!element) throw failure.current ?? new Error('the card did not render');
-        painted = whenPainted(element, postError).then(() => {
+        painted = whenPainted(element).then(() => {
           // a newer render() owns the next ready
           if (id === renders)
             post({
@@ -192,7 +188,7 @@ const CardApp = ({ host }: { host: CardHost }) => {
       try {
         const element = snapshot.current?.firstElementChild as HTMLElement | null | undefined;
         if (!element) throw failure.current ?? new Error('exportPng before render');
-        await whenPainted(element, postError);
+        await whenPainted(element);
         canvas = await rasterize(element);
       } finally {
         flushSync(() => setExporting(false));
