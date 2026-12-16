@@ -13,7 +13,7 @@ import {
   STATEMENT_PATTERNS,
   type LayoutId,
 } from './CardDesign';
-import { contrast, contrastOf, flatten, type Rgb } from './colour';
+import { contrast, contrastOf, flatten, toHex, toHsl, type Rgb } from './colour';
 import { opacityOf, readableDims, statementShade, veiled, WALLPAPER_TEXT } from './parts/backdrop';
 import { WALLPAPERS } from './wallpapers';
 import { readFileSync, statSync } from 'node:fs';
@@ -394,21 +394,21 @@ describe('wallpaper', () => {
       }
   });
 
-  it('a dark one never draws the accent in the surface colour; a dull accent gives way to the photo one', () => {
+  it('a dark one never draws the accent in the surface colour; a dull accent takes a lighter shade of its hue', () => {
     for (const layout of ['links', 'collage'] as const)
       for (const w of darkWallpapers) {
         const { palette } = onWallpaper(layout, w.id);
         expect(palette.accent, w.id).not.toBe(palette.surface);
         expect(contrastOf(palette.accent, palette.ground), w.id).toBeGreaterThanOrEqual(3);
       }
-    expect(onWallpaper('collage', 'pool').palette.accent).toBe('#7FD4E8');
+    expect(onWallpaper('collage', 'pool').palette.accent).toBe('#E0AC9D');
     expect(
       applyOverrides(CARD_PRESETS.links, { ...wallpapers[1], palette: { accent: '#F2B84B' } })
         .palette.accent
     ).toBe('#F2B84B');
   });
 
-  it('a light one keeps the palette surfaces and falls back to the ink', () => {
+  it('a light one keeps the palette surfaces and darkens a faint accent', () => {
     expect(onWallpaper('links', 'paper').palette).toEqual({
       ground: '#EFEFEC',
       ink: '#141414',
@@ -431,7 +431,7 @@ describe('wallpaper', () => {
         backdrop: { id: 'paper' },
         palette: { accent: '#F4F4F4' },
       }).palette.accent
-    ).toBe('#141414');
+    ).toBe('#848484');
   });
 
   it('an unknown or missing id keeps the preset', () => {
@@ -664,13 +664,52 @@ describe('older and newer values', () => {
       ).toEqual(CARD_PRESETS.links);
   });
 
-  it('photo keeps an accent that reads on its ground and swaps one that does not', () => {
+  it('photo keeps an accent that reads on its ground and lightens one that does not', () => {
     const photo = (accent: string) =>
       applyOverrides(CARD_PRESETS.links, { background: 'photo', palette: { accent } }).palette
         .accent;
     expect(photo('#F2B84B')).toBe('#F2B84B');
-    expect(photo('#1B1F24')).toBe('#7FD4E8');
+    expect(photo('#1B1F24')).toBe('#566373');
   });
+});
+
+describe('an accent that does not read on a photo or wallpaper', () => {
+  const hue = (c: string) => toHsl(flatten(c, [0, 0, 0]))[0];
+  const keepsHue = (accent: string, overrides: object) => {
+    const { palette } = applyOverrides(CARD_PRESETS.cover, { ...overrides, palette: { accent } });
+    expect(contrastOf(accent, palette.ground)).toBeLessThan(3);
+    expect(contrastOf(palette.accent, palette.ground)).toBeGreaterThanOrEqual(3);
+    expect(Math.abs(hue(palette.accent) - hue(accent))).toBeLessThanOrEqual(3);
+  };
+
+  it('takes the nearest shade of its hue that reads on a photo', () =>
+    keepsHue('#8A2A10', { background: 'photo', backdrop: { source: 'photo' } }));
+
+  it('takes the nearest shade of its hue that reads on a dark wallpaper', () =>
+    keepsHue('#8A2A10', { background: 'wallpaper', backdrop: { id: 'pool' } }));
+
+  it('takes the nearest shade of its hue that reads on a light wallpaper', () =>
+    keepsHue('#FF9A7A', { background: 'wallpaper', backdrop: { id: 'paper' } }));
+
+  it('reaches 3:1 on the wallpaper block furthest towards the text, as the ink does', () => {
+    for (const w of WALLPAPERS) {
+      const accent = w.tone === 'dark' ? '#8A2A10' : '#FF9A7A';
+      const { palette, backdrop } = applyOverrides(CARD_PRESETS.collage, {
+        background: 'wallpaper',
+        backdrop: { id: w.id },
+        palette: { accent },
+      });
+      if (backdrop?.kind !== 'wallpaper') throw new Error(w.id);
+      const worst = toHex(veiled(w, backdrop.dim, w.extreme));
+      expect(contrastOf(palette.accent, worst), w.id).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('keeps an accent that already reads', () =>
+    expect(
+      applyOverrides(CARD_PRESETS.cover, { background: 'photo', palette: { accent: '#E0401A' } })
+        .palette.accent
+    ).toBe('#E0401A'));
 });
 
 describe('socials', () => {
