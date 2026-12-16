@@ -217,7 +217,8 @@ export const hasBlockContent = (kind: BlockKind, data: CardData) => {
 export const isHairline = (presentation: Presentation) =>
   presentation === 'bare' || presentation === 'row';
 
-const drawnBlocks = (design: CardDesign, data: CardData, kinds?: BlockKind[]) =>
+// eslint-disable-next-line react-refresh/only-export-components
+export const drawnBlocks = (design: CardDesign, data: CardData, kinds?: BlockKind[]) =>
   design.blocks.filter(
     (b) => b.kind !== 'posts' && (!kinds || kinds.includes(b.kind)) && hasBlockContent(b.kind, data)
   );

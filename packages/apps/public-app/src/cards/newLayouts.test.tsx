@@ -36,7 +36,7 @@ vi.mock('@homebase-id/common-app', () => ({
 }));
 vi.mock('./parts/SignIn', () => ({ CardSignIn: () => <button type="button">Sign in</button> }));
 
-const LAYOUTS: LayoutId[] = ['bento'];
+const LAYOUTS: LayoutId[] = ['bento', 'cover'];
 const specs = JSON.parse(specsRaw).specs as Record<string, { options: string[] }>;
 const schemes = JSON.parse(schemesRaw) as Record<
   string,
@@ -87,6 +87,9 @@ const draw = (layout: LayoutId, overrides: unknown = {}, wide = false, data = ca
     </MemoryRouter>
   );
 };
+// BreakAtDots puts a <wbr/> after each dot of a hostname
+const plain = (html: string) => html.replaceAll('<wbr/>', '');
+const words = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
 const both = (layout: LayoutId, overrides: unknown = {}, data = card()) =>
   [false, true].map((wide) => draw(layout, overrides, wide, data));
 
@@ -160,7 +163,7 @@ describe.each(LAYOUTS)('%s', (layout) => {
       photo: undefined,
       header: undefined,
     });
-    for (const html of both(layout, {}, empty)) expect(html).toContain('frodo.dotyou.cloud');
+    for (const html of both(layout, {}, empty)) expect(plain(html)).toContain('frodo.dotyou.cloud');
     for (const html of both(layout, { blocks: [{ kind: 'moments' }] }))
       expect(html).not.toContain('Link number 1');
   });
@@ -350,5 +353,68 @@ describe('bento', () => {
     expect(draw('bento', { blocks: [{ kind: 'links' }, { kind: 'moments' }] }, true)).not.toContain(
       'Post 2'
     );
+  });
+});
+
+describe('cover', () => {
+  it('the links are numbered cover lines, the feed among them where its block sits', () => {
+    const text = words(draw('cover'));
+    expect(text).toContain('01 Link number 1');
+    expect(text).toContain('04 Feed');
+  });
+
+  it('twelve links: five beside the arch, the rest in columns under it', () => {
+    const html = draw('cover', {}, false, card({ links: linkList(12) }));
+    const [beside, more] = html.split('data-lines="more"');
+    expect(beside).toContain('Link number 5');
+    expect(beside).not.toContain('Link number 6');
+    expect(more).toContain('Link number 12');
+  });
+
+  it('one line is set larger', () => {
+    expect(
+      draw('cover', { blocks: [{ kind: 'links' }] }, false, card({ links: linkList(1) }))
+    ).toContain('text-[24px]');
+  });
+
+  it('no banner: the arch holds the portrait itself', () => {
+    const html = draw('cover', {}, false, card({ header: undefined }));
+    expect(html).toMatch(
+      /rounded-t-\[75px\][^>]*>(<div[^>]*>)+<img[^>]*src="data:image\/png;base64,UFJPRklMRQ=="/
+    );
+  });
+
+  it('hides the posts when their block is hidden', () => {
+    for (const html of both('cover', { blocks: [{ kind: 'links' }] }))
+      expect(html).not.toContain(POST);
+  });
+
+  it('text drawn on the ground sits on the text plate', () => {
+    const html = draw('cover');
+    for (const text of [
+      'Adventurer. Ring bearer. Friend.',
+      'Home from a long walk east.',
+      'Link number 1',
+      'Inside',
+    ])
+      expect(html).toMatch(
+        new RegExp(`rounded-md bg-\\[color:var\\(--card-text-plate[^"]*">${text}<`)
+      );
+  });
+
+  it('a header beside the arch keeps its links with it', () => {
+    const links = [...linkList(4), { id: 'h', kind: 'header', text: 'Work' }, ...linkList(3)];
+    const [beside, more] = draw('cover', {}, false, card({ links: links as never })).split(
+      'data-lines="more"'
+    );
+    expect(beside).toContain('>Work<');
+    expect(words(more)).not.toContain('Work');
+  });
+
+  it('with no name the Homebase ID is shown once', () => {
+    const html = plain(
+      draw('cover', {}, false, card({ firstName: undefined, surName: undefined }))
+    );
+    expect(words(html).split('frodo.dotyou.cloud').length - 1).toBe(1);
   });
 });
