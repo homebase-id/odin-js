@@ -54,7 +54,10 @@ import type { CardData, CardItem, CardLink } from './useCardData';
  *   backdrop  a pattern: { strength "subtle"|"medium"|"bold" (default subtle) }; subtle keeps text at AA over it,
  *               medium and bold draw it stronger whatever that does to the text
  *             "gradient": { from, to "#rrggbb", direction "down"|"diagonal"|"across"|"glow" (default down),
- *               noise bool, animate bool }
+ *               stops ["#rrggbb"] (3 or 4), noise bool, animate bool }
+ *               stops draws a mesh: a blend of all of them in the direction, under soft glows of all but the first
+ *               at places the direction sets. from and to stay required, the first and last stop, so an older
+ *               reader draws a two-colour gradient. Stops of another length or with a bad colour are dropped.
  *               noise true lays a fine still grain over the gradient; it shifts no colour on average, so text reads
  *               as without. animate true pans the gradient slowly back and forth, not under prefers-reduced-motion.
  *               Ink and the rest of the palette stay as set (the editor offers only gradients the ink reads on);
@@ -111,6 +114,7 @@ export type CardOverrides = {
     source: string;
     dim: string;
     id: string;
+    stops: string[];
     noise: boolean;
     animate: boolean;
   }>;
@@ -273,6 +277,11 @@ const PHOTO_PALETTE = {
   surfaceInk: '#FFFFFF',
 };
 
+const meshStops = (value: unknown) =>
+  Array.isArray(value) && value.length >= 3 && value.length <= 4 && value.every(colour)
+    ? (value as string[])
+    : undefined;
+
 const readBackdrop = (kind: Backdrop['kind'] | undefined, raw: unknown): Backdrop | undefined => {
   const b = isRecord(raw) ? raw : {};
   if (kind === 'gradient') {
@@ -280,11 +289,13 @@ const readBackdrop = (kind: Backdrop['kind'] | undefined, raw: unknown): Backdro
     const to = colour(b.to);
     const direction = oneOf(GRADIENT_DIRECTIONS, b.direction) ?? 'down';
     if (!from || !to) return undefined;
+    const stops = meshStops(b.stops);
     return {
       kind,
       from,
       to,
       direction,
+      ...(stops && { stops }),
       ...(flag(b.noise) && { noise: true as const }),
       ...(flag(b.animate) && { animate: true as const }),
     };
@@ -312,8 +323,13 @@ const darkGlass = (palette: CardDesign['palette'], ground: string) => ({
 });
 
 const backdropPalette = (palette: CardDesign['palette'], backdrop: Backdrop) => {
-  if (backdrop.kind === 'gradient')
-    return { ...palette, ground: backdrop.direction === 'glow' ? backdrop.to : backdrop.from };
+  if (backdrop.kind === 'gradient') {
+    const stops = backdrop.stops ?? [backdrop.from, backdrop.to];
+    return {
+      ...palette,
+      ground: backdrop.direction === 'glow' ? stops[stops.length - 1] : stops[0],
+    };
+  }
   if (backdrop.kind === 'photo') return darkGlass(palette, PHOTO_PALETTE.ground);
   const { wallpaper, dim } = backdrop;
   const ground = toHex(veiled(wallpaper, dim, wallpaper.average));
