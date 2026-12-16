@@ -14,7 +14,9 @@ const truncateCodePoints = (text: string, max: number) => {
 // A banner design with no band to draw has nothing on it either, so it takes its no-banner layout
 // eslint-disable-next-line react-refresh/only-export-components
 export const headerImage = (design: CardDesign, data: CardData) =>
-  !design.header || (BANNER_DESIGNS.includes(design.layout) && bannerFill(design, data) === 'none')
+  !design.header ||
+  design.header.source === 'none' ||
+  (BANNER_DESIGNS.includes(design.layout) && bannerFill(design, data) === 'none')
     ? undefined
     : data[design.header.source];
 

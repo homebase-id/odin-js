@@ -255,3 +255,36 @@ describe('a profile-photo banner over an image backdrop', () => {
     }
   );
 });
+
+describe('no banner', () => {
+  it('"none" is a source; an unknown one still falls back', () => {
+    expect(
+      applyOverrides(CARD_PRESETS.links, { header: { layout: 'banner', source: 'none' } }).header
+    ).toEqual({ layout: 'banner', source: 'none' });
+    for (const layout of BANNER_DESIGNS)
+      expect(applyOverrides(CARD_PRESETS[layout], { header: { source: 'none' } }).header).toEqual({
+        layout: 'banner',
+        source: 'none',
+      });
+    expect(applyOverrides(CARD_PRESETS.bento, { header: { source: 'video' } })).toEqual(
+      CARD_PRESETS.bento
+    );
+  });
+
+  it.each(HEADER_DESIGNS)('%s: none draws the classic header', (layout) => {
+    for (const header of HEADER_LAYOUTS.filter((l) => l !== 'classic'))
+      for (const wide of [false, true]) {
+        const html = draw(layout, { header: { layout: header, source: 'none' } }, wide);
+        expect(html).not.toContain(BANNER);
+        expect(html).toBe(draw(layout, {}, wide));
+      }
+  });
+
+  it.each(BANNER_DESIGNS)("%s: none is the design's no-banner layout", (layout) => {
+    for (const wide of [false, true]) {
+      const html = draw(layout, { header: { source: 'none' } }, wide);
+      expect(html).not.toContain(BANNER);
+      expect(html).toBe(draw(layout, {}, wide, card({ header: undefined })));
+    }
+  });
+});

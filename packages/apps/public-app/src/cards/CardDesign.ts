@@ -105,7 +105,7 @@ export type CardButtons = {
 export const PORTRAIT_SIZES = ['small', 'medium', 'large'] as const;
 export type PortraitSize = (typeof PORTRAIT_SIZES)[number];
 export const HEADER_LAYOUTS = ['classic', 'hero', 'banner'] as const;
-export const HEADER_SOURCES = ['photo', 'header', 'own'] as const;
+export const HEADER_SOURCES = ['photo', 'header', 'own', 'none'] as const;
 // The designs whose header can be a hero or a banner; the others draw their own header whatever is set
 export const HEADER_DESIGNS: readonly LayoutId[] = ['links', 'board'];
 // The designs built round a banner of their own: the header's source picks its image, its layout is theirs
