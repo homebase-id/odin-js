@@ -323,9 +323,12 @@ const BackdropLayer = ({ backdrop, data }: { backdrop: Backdrop; data?: CardData
     return (
       <div
         aria-hidden
-        className={backdrop.animate ? `${LAYER} card-drift` : LAYER}
-        style={{ backgroundImage: gradient(backdrop) }}
+        className={LAYER}
+        style={backdrop.animate ? undefined : { backgroundImage: gradient(backdrop) }}
       >
+        {backdrop.animate && (
+          <div className="card-drift" style={{ backgroundImage: gradient(backdrop) }} />
+        )}
         {backdrop.noise && (
           <div
             className="absolute inset-0 mix-blend-soft-light"

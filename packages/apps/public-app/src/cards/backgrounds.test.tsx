@@ -163,7 +163,9 @@ describe('gradient noise and animate', () => {
       expect(animate).toContain('card-drift');
       expect(animate).not.toContain(GRAIN);
       const both = draw(layout, with_({ noise: true, animate: true }), wide);
-      expect(both).toMatch(/card-drift[^>]*><div class="absolute inset-0 mix-blend-soft-light"/);
+      expect(both).toMatch(
+        /class="card-drift"[^>]*><\/div><div class="absolute inset-0 mix-blend-soft-light"/
+      );
     }
   });
 
@@ -189,7 +191,7 @@ describe('gradient noise and animate', () => {
     const css = readFileSync(new URL('./parts/drift.css', import.meta.url), 'utf8');
     const motion = css.match(/@media \(prefers-reduced-motion: no-preference\) \{([\s\S]*?)\n\}/);
     expect(motion?.[1]).toContain('animation: card-drift');
-    expect(css.replace(motion![0], '')).not.toMatch(/animation:/);
+    expect(css.replace(motion![0], '')).not.toMatch(/animation:|right: -100%/);
   });
 });
 
