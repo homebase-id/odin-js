@@ -111,7 +111,7 @@ export type CardOverrides = {
   socials?: SocialsVariant;
   background?: BackgroundId | (typeof BACKDROP_KINDS)[number] | 'default';
   backdrop?: Partial<{
-    strength: string;
+    strength: string | number;
     from: string;
     to: string;
     direction: string;
