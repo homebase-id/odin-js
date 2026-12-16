@@ -2,7 +2,7 @@ import { useChannels, useDotYouClientContext, HOME_ROOT_PATH } from '@homebase-i
 import { Article, BlogConfig, getChannelDrive, PostContent } from '@homebase-id/js-lib/public';
 import { HomebaseFile } from '@homebase-id/js-lib/core';
 import { stringGuidsEqual } from '@homebase-id/js-lib/helpers';
-import type { CardImage, CardPost } from '../useCardData';
+import type { CardData, CardImage, CardPhoto, CardPost } from '../useCardData';
 
 type Post = HomebaseFile<PostContent>;
 
@@ -44,6 +44,15 @@ export const postImage = (post: Post): CardImage | undefined => {
 
 export const postDate = (post: CardPost) => new Date(post.date);
 
+const THIS_YEAR = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
+const OTHER_YEAR = new Intl.DateTimeFormat(undefined, {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+});
+export const formatPostDate = (date: Date) =>
+  (date.getFullYear() === new Date().getFullYear() ? THIS_YEAR : OTHER_YEAR).format(date);
+
 export const cardPost = (post: Post, href: string): CardPost => {
   const content = post.fileMetadata.appData.content;
   // Only articles carry a summary and a reading time
@@ -58,3 +67,8 @@ export const cardPost = (post: Post, href: string): CardPost => {
     image: postImage(post),
   };
 };
+
+export const imagePosts = (data: CardData, count: number) =>
+  data.posts
+    .filter((post): post is CardPost & { image: CardPhoto } => !!post.image)
+    .slice(0, count);

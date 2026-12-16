@@ -4,7 +4,13 @@
         "poster",
         "board",
         "collage",
-        "dossier"
+        "dossier",
+        "bento",
+        "cover",
+        "pass",
+        "tabs",
+        "spine",
+        "mono"
     ],
     "specs": {
         "links": {
@@ -149,6 +155,123 @@
                 "sand",
                 "plum",
                 "mist"
+            ]
+        },
+        "bento": {
+            "options": [
+                "ACCENT",
+                "BACKGROUND",
+                "BLOCK_ORDER",
+                "BUTTON_CORNERS",
+                "BUTTON_FILL",
+                "BUTTON_SHADOW",
+                "COLOURS",
+                "DISPLAY_FONT",
+                "HEADER_SOURCE",
+                "PORTRAIT_SHAPE",
+                "PORTRAIT_SIZE",
+                "SOCIALS_STYLE",
+                "TEXT_FONT"
+            ],
+            "portraitSlots": 1,
+            "schemes": [
+                "fern",
+                "amber"
+            ]
+        },
+        "cover": {
+            "options": [
+                "ACCENT",
+                "BACKGROUND",
+                "BLOCK_ORDER",
+                "COLOURS",
+                "DISPLAY_FONT",
+                "HEADER_SOURCE",
+                "PORTRAIT_SHAPE",
+                "PORTRAIT_SIZE",
+                "SOCIALS_STYLE",
+                "TEXT_FONT"
+            ],
+            "portraitSlots": 1,
+            "schemes": [
+                "press",
+                "night"
+            ]
+        },
+        "pass": {
+            "options": [
+                "ACCENT",
+                "BACKGROUND",
+                "BLOCK_ORDER",
+                "COLOURS",
+                "DISPLAY_FONT",
+                "HEADER_SOURCE",
+                "PORTRAIT_SHAPE",
+                "PORTRAIT_SIZE",
+                "SOCIALS_STYLE",
+                "TEXT_FONT"
+            ],
+            "portraitSlots": 1,
+            "schemes": [
+                "runway",
+                "redeye"
+            ]
+        },
+        "tabs": {
+            "options": [
+                "ACCENT",
+                "BACKGROUND",
+                "BLOCK_ORDER",
+                "COLOURS",
+                "DISPLAY_FONT",
+                "HEADER_SOURCE",
+                "PORTRAIT_SHAPE",
+                "PORTRAIT_SIZE",
+                "SOCIALS_STYLE",
+                "TEXT_FONT"
+            ],
+            "portraitSlots": 1,
+            "schemes": [
+                "kraft",
+                "archive"
+            ]
+        },
+        "spine": {
+            "options": [
+                "ACCENT",
+                "BACKGROUND",
+                "BLOCK_ORDER",
+                "COLOURS",
+                "DISPLAY_FONT",
+                "HEADER_SOURCE",
+                "PORTRAIT_SHAPE",
+                "PORTRAIT_SIZE",
+                "SOCIALS_STYLE",
+                "TEXT_FONT"
+            ],
+            "portraitSlots": 1,
+            "schemes": [
+                "folio",
+                "ember"
+            ]
+        },
+        "mono": {
+            "options": [
+                "ACCENT",
+                "BACKGROUND",
+                "BLOCK_ORDER",
+                "COLOURS",
+                "DISPLAY_FONT",
+                "HEADER_SOURCE",
+                "PORTRAIT_SHAPE",
+                "PORTRAIT_SIZE",
+                "SOCIALS_STYLE",
+                "TEXT_FONT"
+            ],
+            "portraitSlots": 1,
+            "schemes": [
+                "vellum",
+                "noir"
             ]
         }
     },
@@ -300,6 +423,30 @@
             "#E8DCC6",
             "#1E1729",
             "#EDEFF3"
+        ],
+        "bento": [
+            "#ECEEE8",
+            "#111317"
+        ],
+        "cover": [
+            "#F2EDE4",
+            "#0F1A2B"
+        ],
+        "pass": [
+            "#D7E2EC",
+            "#18181C"
+        ],
+        "tabs": [
+            "#F6EFE6",
+            "#131C18"
+        ],
+        "spine": [
+            "#FAFAF7",
+            "#1A1310"
+        ],
+        "mono": [
+            "#F4F1EA",
+            "#0E0E0E"
         ]
     },
     "schemeAccents": {
@@ -569,6 +716,90 @@
                 "#425985",
                 "#603E90",
                 "#007A59"
+            ]
+        },
+        "bento": {
+            "fern": [
+                "#2F6B4F",
+                "#1F5F8F",
+                "#8A4B14",
+                "#7A2F5F"
+            ],
+            "amber": [
+                "#E8B04B",
+                "#7FD4C1",
+                "#F26B5B",
+                "#9BB4FF"
+            ]
+        },
+        "cover": {
+            "press": [
+                "#B33A27",
+                "#1F5F8F",
+                "#2F6B4F",
+                "#7A2F5F"
+            ],
+            "night": [
+                "#F2C14E",
+                "#7FD4C1",
+                "#F26B5B",
+                "#9BB4FF"
+            ]
+        },
+        "pass": {
+            "runway": [
+                "#B4472A",
+                "#1F5F8F",
+                "#2F6B4F",
+                "#7A2F5F"
+            ],
+            "redeye": [
+                "#7FD4C1",
+                "#E8B04B",
+                "#F26B5B",
+                "#8EC5FF"
+            ]
+        },
+        "tabs": {
+            "kraft": [
+                "#C46A1E",
+                "#2F7D6D",
+                "#B5523B",
+                "#4A6FA5"
+            ],
+            "archive": [
+                "#9BD17A",
+                "#F2B66D",
+                "#7FC8E0",
+                "#F28B82"
+            ]
+        },
+        "spine": {
+            "folio": [
+                "#2445C9",
+                "#B3261E",
+                "#1F6B4A",
+                "#8A4B00"
+            ],
+            "ember": [
+                "#E36A3D",
+                "#E8B04B",
+                "#7FC8E0",
+                "#9BD17A"
+            ]
+        },
+        "mono": {
+            "vellum": [
+                "#846536",
+                "#2F5D7C",
+                "#7A3B3B",
+                "#3F5F3A"
+            ],
+            "noir": [
+                "#C9A96E",
+                "#9FB8D6",
+                "#D9A3A3",
+                "#A9C79A"
             ]
         }
     }

@@ -76,7 +76,7 @@ const MOMENTS_FIRST = {
 };
 
 describe('section order override', () => {
-  it.each(['poster', 'board', 'collage', 'dossier', 'links'] as const)(
+  it.each(['poster', 'board', 'collage', 'dossier', 'links', 'bento', 'cover', 'pass', 'tabs', 'spine', 'mono'] as const)(
     '%s card follows the order of the blocks override',
     (layout) => {
       const linksFirst = order(render(layout, LINKS_FIRST));
@@ -120,7 +120,7 @@ describe('fields override on the site card', () => {
     ],
   });
 
-  it.each(['poster', 'board', 'collage', 'dossier', 'links'] as const)(
+  it.each(['poster', 'board', 'collage', 'dossier', 'links', 'bento', 'cover', 'pass', 'tabs', 'spine', 'mono'] as const)(
     '%s drops hidden fields and follows the order, on the card and the wide page',
     (layout) => {
       const design = applyOverrides(CARD_PRESETS[layout], overrides);
@@ -186,7 +186,7 @@ describe('headers and text blocks on the card', () => {
     ];
   };
 
-  it.each(['poster', 'board', 'collage', 'dossier', 'links'] as const)(
+  it.each(['poster', 'board', 'collage', 'dossier', 'links', 'bento', 'cover', 'pass', 'tabs', 'spine', 'mono'] as const)(
     '%s places them among the links as the order says, on the card and the wide page',
     (layout) => {
       pages(layout, shown).forEach((html, page) => {
@@ -204,7 +204,7 @@ describe('headers and text blocks on the card', () => {
     }
   );
 
-  it.each(['poster', 'board', 'collage', 'dossier', 'links'] as const)(
+  it.each(['poster', 'board', 'collage', 'dossier', 'links', 'bento', 'cover', 'pass', 'tabs', 'spine', 'mono'] as const)(
     '%s drops a hidden item and draws markup as text',
     (layout) => {
       for (const html of pages(layout, shown)) {
@@ -215,7 +215,7 @@ describe('headers and text blocks on the card', () => {
     }
   );
 
-  it.each(['poster', 'board', 'collage', 'dossier', 'links'] as const)(
+  it.each(['poster', 'board', 'collage', 'dossier', 'links', 'bento', 'cover', 'pass', 'tabs', 'spine', 'mono'] as const)(
     '%s draws items on a card without links',
     (layout) => {
       const itemsOnly = applyFields({ ...site, links: [] }, overrides, {});
@@ -441,7 +441,7 @@ describe('portrait shape', () => {
       </MemoryRouter>
     );
   };
-  const DRAWN = ['board', 'collage', 'dossier', 'links'] as const;
+  const DRAWN = ['board', 'collage', 'dossier', 'links', 'bento', 'cover', 'pass', 'tabs', 'spine', 'mono'] as const;
 
   it.each(DRAWN)(
     '%s draws circle, square, rounded and ellipse as four different shapes',
@@ -484,7 +484,7 @@ describe('portrait size', () => {
       </MemoryRouter>
     );
   };
-  const LAYOUTS = ['poster', 'board', 'collage', 'dossier', 'links'] as const;
+  const LAYOUTS = ['poster', 'board', 'collage', 'dossier', 'links', 'bento', 'cover', 'pass', 'tabs', 'spine', 'mono'] as const;
 
   it.each(LAYOUTS)('%s: medium is the same as no size, small and large differ', (layout) => {
     for (const wide of [false, true]) {
@@ -522,6 +522,30 @@ describe('portrait size', () => {
     collage: {
       card: { small: 'width:39.2%', large: 'width:61.25%' },
       page: { small: 'width:64%', large: 'width:100%' },
+    },
+    bento: {
+      card: { small: 'zoom:0.8', large: 'zoom:1.25' },
+      page: { small: 'zoom:0.8', large: 'zoom:1.25' },
+    },
+    cover: {
+      card: { small: 'zoom:0.8', large: 'zoom:1.25' },
+      page: { small: 'zoom:0.8', large: 'zoom:1.25' },
+    },
+    pass: {
+      card: { small: 'zoom:0.8', large: 'zoom:1.25' },
+      page: { small: 'zoom:0.8', large: 'zoom:1.25' },
+    },
+    tabs: {
+      card: { small: 'zoom:0.8', large: 'zoom:1.25' },
+      page: { small: 'zoom:0.8', large: 'zoom:1.25' },
+    },
+    spine: {
+      card: { small: 'zoom:0.8', large: 'zoom:1.25' },
+      page: { small: 'zoom:0.8', large: 'zoom:1.25' },
+    },
+    mono: {
+      card: { small: 'zoom:0.8', large: 'zoom:1.25' },
+      page: { small: 'zoom:0.8', large: 'zoom:1.25' },
     },
   } as const;
 

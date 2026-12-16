@@ -7,6 +7,12 @@ import { BoardCard } from './layouts/board/BoardCard';
 import { CollageCard } from './layouts/collage/CollageCard';
 import { DossierCard } from './layouts/dossier/DossierCard';
 import { LinksCard } from './layouts/links/LinksCard';
+import { BentoCard } from './layouts/bento/BentoCard';
+import { CoverCard } from './layouts/cover/CoverCard';
+import { PassCard } from './layouts/pass/PassCard';
+import { TabsCard } from './layouts/tabs/TabsCard';
+import { SpineCard } from './layouts/spine/SpineCard';
+import { MonoCard } from './layouts/mono/MonoCard';
 
 const CARDS: Record<LayoutId, FC<LayoutProps>> = {
   poster: PosterCard,
@@ -14,6 +20,12 @@ const CARDS: Record<LayoutId, FC<LayoutProps>> = {
   collage: CollageCard,
   dossier: DossierCard,
   links: LinksCard,
+  bento: BentoCard,
+  cover: CoverCard,
+  pass: PassCard,
+  tabs: TabsCard,
+  spine: SpineCard,
+  mono: MonoCard,
 };
 
 export const HomebaseCard = ({ design, data, className }: LayoutProps & { className?: string }) => {

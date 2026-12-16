@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react';
 import type { CardData } from './useCardData';
 import { outlineNeedsPlate, socialsVars, textPlateVars } from './parts/backdrop';
 import type { Wallpaper } from './wallpapers';
-import { contrastOf, isDark, mix, parseColour, toHex, type Rgb } from './colour';
+import { contrastOf, isDark, mix, onAccent, parseColour, toHex, type Rgb } from './colour';
 
 export type FontId =
   | 'montserrat'
@@ -25,7 +25,18 @@ export const FONT_STACKS: Record<FontId, string> = {
   'space-mono': "'Space Mono', 'Reem Kufi', ui-monospace, 'SF Mono', Menlo, monospace",
 };
 
-export type LayoutId = 'poster' | 'board' | 'collage' | 'dossier' | 'links';
+export type LayoutId =
+  | 'poster'
+  | 'board'
+  | 'collage'
+  | 'dossier'
+  | 'links'
+  | 'bento'
+  | 'cover'
+  | 'pass'
+  | 'tabs'
+  | 'spine'
+  | 'mono';
 export const BLOCK_KINDS = ['links', 'moments', 'posts'] as const;
 export const PRESENTATIONS = ['bare', 'boxed', 'row', 'button', 'label'] as const;
 export const BUTTON_FILLS = ['solid', 'glass', 'outline'] as const;
@@ -97,6 +108,17 @@ export const HEADER_LAYOUTS = ['classic', 'hero', 'banner'] as const;
 export const HEADER_SOURCES = ['photo', 'header', 'own'] as const;
 // The designs whose header can be a hero or a banner; the others draw their own header whatever is set
 export const HEADER_DESIGNS: readonly LayoutId[] = ['links', 'board'];
+// The designs built round a banner of their own: the header's source picks its image, its layout is theirs
+export const BANNER_DESIGNS: readonly LayoutId[] = [
+  'bento',
+  'cover',
+  'pass',
+  'tabs',
+  'spine',
+  'mono',
+];
+// The designs with no buttons: their buttons are kept but set nothing
+export const BUTTONLESS_DESIGNS: readonly LayoutId[] = ['cover', 'pass', 'tabs', 'spine', 'mono'];
 export type CardHeader = {
   layout: Exclude<(typeof HEADER_LAYOUTS)[number], 'classic'>;
   source: (typeof HEADER_SOURCES)[number];
@@ -236,6 +258,7 @@ const colourVars = ({ fill, colour, textColour }: CardButtons, ground: string) =
 
 // Only the chosen parts are set: every button falls back to its own look for the rest
 const buttonVars = (design: CardDesign) => {
+  if (BUTTONLESS_DESIGNS.includes(design.layout)) return {};
   const buttons = design.buttons ?? {};
   const { fill, corners, shadow } = buttons;
   return {
@@ -258,6 +281,7 @@ export const cardVars = (design: CardDesign) => {
     '--card-accent': palette.accent,
     '--card-surface': palette.surface,
     '--card-surface-ink': palette.surfaceInk,
+    '--card-on-accent': onAccent(palette),
     '--card-display': FONT_STACKS[type.display],
     '--card-text': FONT_STACKS[type.text],
     '--card-label': FONT_STACKS[type.label],
@@ -270,6 +294,10 @@ export const cardVars = (design: CardDesign) => {
 // Hugs each line of a text block; transparent and unpadded unless textPlateVars turns it on
 export const CARD_TEXT_PLATE =
   'rounded-md bg-[color:var(--card-text-plate,transparent)] px-[var(--card-text-pad,0px)] py-[calc(var(--card-text-pad,0px)/3)] [-webkit-box-decoration-break:clone] [box-decoration-break:clone]';
+
+// Points the ground roles the shared parts read at the surface, for a layout's surface panel
+export const ON_SURFACE =
+  '[--card-ink:var(--card-surface-ink)] [--card-muted:color-mix(in_srgb,var(--card-surface-ink)_72%,var(--card-surface))] [--card-socials:var(--card-surface-ink)] [--card-socials-plate:var(--card-surface-ink)] [--card-socials-backing:transparent] [--card-text-plate:transparent] [--card-text-pad:0px]';
 
 // The one keyboard focus ring every card link and button draws
 export const CARD_FOCUS =

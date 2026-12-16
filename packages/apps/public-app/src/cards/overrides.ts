@@ -9,6 +9,7 @@ import {
   BUTTON_FILLS,
   BUTTON_SHADOWS,
   FONT_STACKS,
+  BANNER_DESIGNS,
   HEADER_DESIGNS,
   HEADER_LAYOUTS,
   HEADER_SOURCES,
@@ -87,6 +88,8 @@ import type { CardData, CardItem, CardLink } from './useCardData';
  *             profile photo blurs it.
  *             Only links and board draw them (HEADER_DESIGNS); the other designs, a missing image and an unknown
  *             layout draw the classic header, as an older reader does.
+ *             BANNER_DESIGNS draw their own banner whatever the layout says: source alone picks its image (default
+ *             header), and a missing image is the design's no-banner arrangement.
  *   buttons   { fill "solid"|"glass"|"outline", corners "square"|"slight"|"rounded"|"pill",
  *               shadow "none"|"soft"|"strong"|"hard" }
  *             the look of boxed, button and label blocks (not bare or row, not socials); a missing part keeps
@@ -376,7 +379,12 @@ const withBackdrop = (design: CardDesign, backdrop: Backdrop): CardDesign => ({
 });
 
 const readHeader = (preset: CardDesign, raw: unknown): CardHeader | undefined => {
-  if (!isRecord(raw) || !HEADER_DESIGNS.includes(preset.layout)) return undefined;
+  if (!isRecord(raw)) return undefined;
+  if (BANNER_DESIGNS.includes(preset.layout)) {
+    const source = oneOf(HEADER_SOURCES, raw.source);
+    return source ? { layout: 'banner', source } : undefined;
+  }
+  if (!HEADER_DESIGNS.includes(preset.layout)) return undefined;
   const layout = oneOf(HEADER_LAYOUTS, raw.layout);
   if (!layout || layout === 'classic') return undefined;
   return { layout, source: oneOf(HEADER_SOURCES, raw.source) ?? 'photo' };

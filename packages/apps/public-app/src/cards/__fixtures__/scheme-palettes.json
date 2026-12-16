@@ -371,5 +371,149 @@
                 "#B02A47"
             ]
         }
+    },
+    "bento": {
+        "fern": {
+            "ground": "#ECEEE8",
+            "ink": "#1D211C",
+            "muted": "#5A5F57",
+            "accents": [
+                "#2F6B4F",
+                "#1F5F8F",
+                "#8A4B14",
+                "#7A2F5F"
+            ]
+        },
+        "amber": {
+            "ground": "#111317",
+            "ink": "#ECEDEF",
+            "muted": "#9EA2A8",
+            "accents": [
+                "#E8B04B",
+                "#7FD4C1",
+                "#F26B5B",
+                "#9BB4FF"
+            ]
+        }
+    },
+    "cover": {
+        "press": {
+            "ground": "#F2EDE4",
+            "ink": "#1A1714",
+            "muted": "#5E554B",
+            "accents": [
+                "#B33A27",
+                "#1F5F8F",
+                "#2F6B4F",
+                "#7A2F5F"
+            ]
+        },
+        "night": {
+            "ground": "#0F1A2B",
+            "ink": "#F3EFE6",
+            "muted": "#A9B0BC",
+            "accents": [
+                "#F2C14E",
+                "#7FD4C1",
+                "#F26B5B",
+                "#9BB4FF"
+            ]
+        }
+    },
+    "pass": {
+        "runway": {
+            "ground": "#D7E2EC",
+            "ink": "#12202E",
+            "muted": "#4F5B66",
+            "accents": [
+                "#B4472A",
+                "#1F5F8F",
+                "#2F6B4F",
+                "#7A2F5F"
+            ]
+        },
+        "redeye": {
+            "ground": "#18181C",
+            "ink": "#F1F1F1",
+            "muted": "#A3A3AD",
+            "accents": [
+                "#7FD4C1",
+                "#E8B04B",
+                "#F26B5B",
+                "#8EC5FF"
+            ]
+        }
+    },
+    "tabs": {
+        "kraft": {
+            "ground": "#F6EFE6",
+            "ink": "#2B2118",
+            "muted": "#6B5E52",
+            "accents": [
+                "#C46A1E",
+                "#2F7D6D",
+                "#B5523B",
+                "#4A6FA5"
+            ]
+        },
+        "archive": {
+            "ground": "#131C18",
+            "ink": "#E8EFE9",
+            "muted": "#A3B1A8",
+            "accents": [
+                "#9BD17A",
+                "#F2B66D",
+                "#7FC8E0",
+                "#F28B82"
+            ]
+        }
+    },
+    "spine": {
+        "folio": {
+            "ground": "#FAFAF7",
+            "ink": "#121212",
+            "muted": "#5A5A57",
+            "accents": [
+                "#2445C9",
+                "#B3261E",
+                "#1F6B4A",
+                "#8A4B00"
+            ]
+        },
+        "ember": {
+            "ground": "#1A1310",
+            "ink": "#F5EBDD",
+            "muted": "#B8AA98",
+            "accents": [
+                "#E36A3D",
+                "#E8B04B",
+                "#7FC8E0",
+                "#9BD17A"
+            ]
+        }
+    },
+    "mono": {
+        "vellum": {
+            "ground": "#F4F1EA",
+            "ink": "#26221C",
+            "muted": "#6B6358",
+            "accents": [
+                "#846536",
+                "#2F5D7C",
+                "#7A3B3B",
+                "#3F5F3A"
+            ]
+        },
+        "noir": {
+            "ground": "#0E0E0E",
+            "ink": "#EDE6D8",
+            "muted": "#A8A091",
+            "accents": [
+                "#C9A96E",
+                "#9FB8D6",
+                "#D9A3A3",
+                "#A9C79A"
+            ]
+        }
     }
 }
