@@ -278,7 +278,7 @@ const PHOTO_PALETTE = {
 };
 
 const meshStops = (value: unknown) =>
-  Array.isArray(value) && value.length >= 3 && value.length <= 4 && value.every((c) => colour(c))
+  Array.isArray(value) && value.length >= 3 && value.length <= 4 && value.every(colour)
     ? (value as string[])
     : undefined;
 
