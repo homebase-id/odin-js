@@ -1,0 +1,18 @@
+/* A gradient backdrop with animate: the gradient, drawn twice its size, slowly pans by transform, which the
+   compositor moves without repainting the page; still under reduced motion */
+.card-drift {
+  position: absolute;
+  inset: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .card-drift {
+    right: -100%;
+    bottom: -100%;
+    animation: card-drift 20s ease-in-out infinite alternate;
+  }
+}
+@keyframes card-drift {
+  to {
+    transform: translate(-50%, -50%);
+  }
+}

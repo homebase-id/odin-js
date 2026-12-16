@@ -10,6 +10,7 @@ import renderPayloadRaw from './__fixtures__/render-payload.json?raw';
 import renderPublicRaw from './__fixtures__/render-payload-public.json?raw';
 import renderCircleRaw from './__fixtures__/render-payload-circle.json?raw';
 import storedSetRaw from './__fixtures__/stored-card-set.json?raw';
+import saveGradientRaw from './__fixtures__/save-public-card-gradient.json?raw';
 
 /*
  * The fixtures are written by chat-kmp (CardContractGoldenTest) and are byte-identical copies of the ones
@@ -188,5 +189,19 @@ describe('render requests built by chat-kmp with overrides and audience', () => 
   it('shares its overrides byte for byte with the stored card', () => {
     expect(renderPublic.overrides).toEqual(savePublic.data.overrides);
     expect(renderCircle.overrides).toEqual(saveCircle.data.overrides);
+  });
+});
+
+describe('gradient noise and animate chat-kmp stores', () => {
+  it('keeps both on the gradient backdrop', () => {
+    const { data } = JSON.parse(saveGradientRaw);
+    expect(applyOverrides(CARD_PRESETS[data.design as 'links'], data.overrides).backdrop).toEqual({
+      kind: 'gradient',
+      from: '#FF8A65',
+      to: '#C2185B',
+      direction: 'diagonal',
+      noise: true,
+      animate: true,
+    });
   });
 });

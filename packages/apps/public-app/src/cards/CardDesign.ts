@@ -66,6 +66,8 @@ export type Backdrop =
       from: string;
       to: string;
       direction: (typeof GRADIENT_DIRECTIONS)[number];
+      noise?: true;
+      animate?: true;
     }
   | {
       kind: 'photo';

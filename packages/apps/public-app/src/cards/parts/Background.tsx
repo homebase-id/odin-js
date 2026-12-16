@@ -5,6 +5,7 @@ import { CardImg } from './CardImg';
 import { DIM, opacityOf, statementShade, VEIL, type Dim } from './backdrop';
 import type { Rgb } from '../colour';
 import { wallpaperUrl } from '../wallpapers';
+import './drift.css';
 
 const W = 100;
 const H = 160;
@@ -301,6 +302,12 @@ const gradient = ({ from, to, direction }: Extract<Backdrop, { kind: 'gradient' 
     ? `radial-gradient(130% 90% at 50% 0%, ${from}, ${to})`
     : `linear-gradient(${LINEAR[direction]}, ${from}, ${to})`;
 
+// Grey fractal noise, soft-light blended: lightens and darkens a few percent around the gradient's own colour.
+// Its own layer, so it stays still while the gradient drifts
+const NOISE = `url("data:image/svg+xml,${encodeURIComponent(
+  "<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(#n)'/></svg>"
+)}")`;
+
 const Veiled = ({ children, veil, dim }: { children: ReactNode; veil: Rgb; dim: Dim }) => (
   <div aria-hidden className={LAYER}>
     {children}
@@ -313,7 +320,23 @@ const Veiled = ({ children, veil, dim }: { children: ReactNode; veil: Rgb; dim: 
 
 const BackdropLayer = ({ backdrop, data }: { backdrop: Backdrop; data?: CardData }) => {
   if (backdrop.kind === 'gradient')
-    return <div aria-hidden className={LAYER} style={{ backgroundImage: gradient(backdrop) }} />;
+    return (
+      <div
+        aria-hidden
+        className={LAYER}
+        style={backdrop.animate ? undefined : { backgroundImage: gradient(backdrop) }}
+      >
+        {backdrop.animate && (
+          <div className="card-drift" style={{ backgroundImage: gradient(backdrop) }} />
+        )}
+        {backdrop.noise && (
+          <div
+            className="absolute inset-0 mix-blend-soft-light"
+            style={{ backgroundImage: NOISE }}
+          />
+        )}
+      </div>
+    );
   if (backdrop.kind === 'wallpaper') {
     const { wallpaper, dim } = backdrop;
     return (
