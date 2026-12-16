@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import {
   CARD_FOCUS,
+  CARD_TEXT_PLATE,
   ON_SURFACE,
   portraitZoom,
   type CardDesign,
@@ -17,6 +18,7 @@ import { CardSocials, SocialTiles } from '../../parts/Socials';
 import { CardArrow } from '../../parts/Arrow';
 import { EntryLink, numberedEntries, type NumberedEntry } from '../../parts/numbered';
 import { PostThumbs, showsPosts } from '../../parts/PostThumbs';
+import { imagePosts } from '../../parts/posts';
 
 const PRESS = 'transition-colors duration-150 motion-reduce:transition-none';
 // Where each tab sits along its folder, in turn, so neighbouring tabs never line up
@@ -37,7 +39,8 @@ const SIZES = {
     stack: 'px-2',
     fold: 'h-[42px]',
     tab: 'h-8 px-3 text-[13.5px] max-w-[60%]',
-    body: 'top-[31px] h-[60px]',
+    // Ends where the next folder's body starts, so nothing of it shows under the open folder
+    body: 'top-[31px] h-[42px]',
     under: 'h-[31px]',
     paneTop: 'pt-[31px]',
     pane: 'px-3 pt-4 pb-5',
@@ -58,7 +61,7 @@ const SIZES = {
     stack: 'px-5',
     fold: 'h-[56px]',
     tab: 'h-11 px-5 text-[16px] max-w-[45%]',
-    body: 'top-[43px] h-[80px]',
+    body: 'top-[43px] h-[56px]',
     under: 'h-[43px]',
     paneTop: 'pt-[43px]',
     pane: 'px-5 pt-8 pb-10',
@@ -132,12 +135,13 @@ const Folder = ({
       </li>
     );
   const cls = `absolute top-0 flex items-center gap-2 rounded-t-xl font-semibold ${PRESS} hover:brightness-95 before:absolute before:inset-x-0 before:-inset-y-1.5 ${CARD_FOCUS} ${s.tab}`;
-  const tabStyle = { ...style, insetInlineStart: OFFSETS[(z - 1) % OFFSETS.length] };
+  const offset = (z - 1) % OFFSETS.length;
+  const tabStyle = { ...style, insetInlineStart: OFFSETS[offset] };
   return (
     <li className={`relative ${s.fold}`} style={{ zIndex: z }}>
       <i
         aria-hidden
-        className={`pointer-events-none absolute inset-x-0 rounded-t-[14px] shadow-[0_-1px_0_color-mix(in_srgb,var(--card-ink)_10%,transparent)] ${s.body}`}
+        className={`pointer-events-none absolute inset-x-0 ${offset === 0 ? 'rounded-se-[14px]' : 'rounded-t-[14px]'} shadow-[0_-1px_0_color-mix(in_srgb,var(--card-ink)_10%,transparent)] ${s.body}`}
         style={style}
       />
       <EntryLink line={entry} className={cls} style={tabStyle}>
@@ -159,6 +163,7 @@ export const TabsStack = ({ design, data, size }: LayoutProps & { size: keyof ty
   const [portrait] = design.portraits;
   const image = portrait ? portraitImage(portrait, data) : undefined;
   const lines = numberedEntries(design, data);
+  const thumbs = showsPosts(design, page) && imagePosts(data, 1).length > 0;
   const who = (
     <div className="min-w-0">
       <CardName
@@ -169,7 +174,7 @@ export const TabsStack = ({ design, data, size }: LayoutProps & { size: keyof ty
       />
       {headline ? (
         <p dir="auto" className={`text-[color:var(--card-muted)] ${s.headline}`}>
-          {headline}
+          <span className={CARD_TEXT_PLATE}>{headline}</span>
         </p>
       ) : null}
     </div>
@@ -226,7 +231,7 @@ export const TabsStack = ({ design, data, size }: LayoutProps & { size: keyof ty
           <div
             className={`flex-1 rounded-ss-[14px] bg-[var(--card-surface)] text-[color:var(--card-surface-ink)] shadow-[0_-1px_0_color-mix(in_srgb,var(--card-ink)_10%,transparent)] ${ON_SURFACE} ${s.pane}`}
           >
-            <div className={s.paneGrid}>
+            <div className={thumbs ? s.paneGrid : ''}>
               <div className="min-w-0">
                 <CardBio data={data} className={`text-[color:var(--card-muted)] ${s.bio}`} />
                 {design.socials === 'glyphs' ? (
@@ -239,7 +244,7 @@ export const TabsStack = ({ design, data, size }: LayoutProps & { size: keyof ty
                   <CardSocials variant={design.socials} data={data} className="mt-3" />
                 )}
               </div>
-              {showsPosts(design, page) ? (
+              {thumbs ? (
                 <PostThumbs
                   data={data}
                   count={s.posts}

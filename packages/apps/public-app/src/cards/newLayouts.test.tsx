@@ -507,6 +507,13 @@ describe('tabs', () => {
     expect(indent(draw('tabs', {}, false, card({ photo: undefined })))).toBeUndefined();
   });
 
+  it('the page keeps one column when no thumbnails draw', () => {
+    expect(draw('tabs', {}, true)).toContain('lg:grid-cols-[1fr_1.4fr]');
+    expect(draw('tabs', { blocks: [{ kind: 'links' }] }, true)).not.toContain(
+      'lg:grid-cols-[1fr_1.4fr]'
+    );
+  });
+
   it('hides the posts when their block is hidden', () => {
     for (const html of both('tabs', { blocks: [{ kind: 'links' }] }))
       expect(html).not.toContain(POST);
