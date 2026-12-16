@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react';
 import type { CardData } from './useCardData';
 import { outlineNeedsPlate, socialsVars, textPlateVars } from './parts/backdrop';
 import type { Wallpaper } from './wallpapers';
-import { isDark, parseColour, type Rgb } from './colour';
+import { contrastOf, isDark, parseColour, type Rgb } from './colour';
 
 export type FontId =
   | 'montserrat'
@@ -202,10 +202,13 @@ const SHADOWS: Record<NonNullable<CardButtons['shadow']>, string> = {
   hard: '4px 4px 0 0 var(--card-button-edge, var(--card-surface-ink))',
 };
 
+const readableOn = (colour: string) =>
+  contrastOf(colour, '#000000') > contrastOf(colour, '#FFFFFF') ? '#000000' : '#FFFFFF';
+
 // The owner's own colours win over every fill and backdrop; glass keeps its frost, tinted with the colour
 const colourVars = ({ fill, colour, textColour }: CardButtons) => {
   const vars: Record<string, string> = {};
-  const ink = textColour ?? (fill === 'outline' ? colour : undefined);
+  const ink = textColour ?? (fill === 'outline' || !colour ? colour : readableOn(colour));
   if (ink) vars['--card-button-ink'] = ink;
   if (!colour) return vars;
   if (fill === 'outline') {

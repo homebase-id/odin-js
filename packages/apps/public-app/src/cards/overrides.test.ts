@@ -487,6 +487,16 @@ describe('button colours', () => {
           ).toBe(TEXT);
         });
 
+  it('gives a colour set without a text colour black or white text, whichever reads on it', () => {
+    const ink = (colour: string, fill?: string) =>
+      (cardVars(applyOverrides(board, { buttons: { colour, fill } })) as Record<string, string>)[
+        '--card-button-ink'
+      ];
+    expect(ink('#202020')).toBe('#FFFFFF');
+    expect(ink('#F2F2F2', 'glass')).toBe('#000000');
+    expect(ink('#F2F2F2', 'outline')).toBe('#F2F2F2');
+  });
+
   it('leaves a card without them as it was, palette surfaces and backdrop included', () => {
     const palette = { surface: COLOUR, surfaceInk: TEXT };
     for (const background of Object.values(BACKGROUNDS))

@@ -207,14 +207,16 @@ export const linksVars = (design: CardDesign) => {
     design.palette.surface,
     parseColour(design.palette.ground).slice(0, 3) as Rgb
   );
-  const { fill, colour } = design.buttons ?? {};
-  const tile = fill === 'outline' || (fill === 'glass' && !colour) ? design.palette.ground : colour;
   return {
     '--links-tile-radius': radii.tile,
     '--links-well-radius': radii.well,
     '--links-hero-radius': radii.hero,
     // A black mark drawn for a light browser tab turns white on a dark tile; glass and outline tiles show the ground
-    '--links-dark-mark': isDark(tile ? (parseColour(tile).slice(0, 3) as Rgb) : surface)
+    '--links-dark-mark': isDark(
+      design.buttons?.fill === 'glass' || design.buttons?.fill === 'outline'
+        ? (parseColour(design.palette.ground).slice(0, 3) as Rgb)
+        : surface
+    )
       ? 'invert(1)'
       : 'none',
     '--links-surface-solid': `rgb(${surface.join(',')})`,

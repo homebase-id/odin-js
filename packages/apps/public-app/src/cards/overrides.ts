@@ -86,7 +86,8 @@ import type { CardData, CardItem, CardLink } from './useCardData';
  *             the look of boxed, button and label blocks (not bare or row, not socials); a missing part keeps
  *             that block's own look. solid is palette.surface with surfaceInk; glass and outline use ink
  *             colour, textColour "#rrggbb": the owner's button colours, over any fill, backdrop and block look:
- *               solid (or no fill) is the colour with the text colour; glass is frost tinted with the colour;
+ *               solid (or no fill) is the colour with the text colour, else black or white, whichever reads;
+ *               glass is frost tinted with the colour, its text the same;
  *               outline draws its ring in the colour and its label in the text colour, else the colour.
  *               Missing, the fill's own colours stay, as an older reader draws them.
  *   ownPhoto  { fileId uuid, key "crd_pht0" }  the card's own photo: a file on the standard profile drive with the
