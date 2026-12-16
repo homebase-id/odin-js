@@ -1,7 +1,8 @@
 import { CARD_FOCUS, CARD_TEXT_PLATE, type SocialsVariant } from '../CardDesign';
 import type { CardData } from '../useCardData';
 
-const hostName = (url: string) => {
+// eslint-disable-next-line react-refresh/only-export-components
+export const hostName = (url: string) => {
   try {
     return new URL(url).host.replace(/^www\./, '').split('.')[0];
   } catch {
