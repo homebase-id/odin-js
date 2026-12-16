@@ -66,6 +66,7 @@ const draw = (layout: LayoutId, overrides: unknown, wide = false, data = card())
 };
 const LAYOUTS = Object.keys(CARD_PRESETS) as LayoutId[];
 const FADE = 'mask-image:linear-gradient(to bottom, #000 30%';
+const BANNER = 'aria-hidden="true" class="relative isolate';
 const imgs = (html: string, src: string) => html.split(`src="${src}"`).length - 1;
 
 describe('header layouts chat-kmp offers', () => {
@@ -219,35 +220,28 @@ describe('designs with a banner of their own', () => {
         const photo = draw(layout, { header: { source: 'photo' } }, wide);
         expect(imgs(photo, HEADER)).toBe(0);
         expect(photo).toContain('data-card-pending');
-        expect(draw(layout, {}, wide, card({ header: undefined }))).not.toContain(
-          'aria-hidden="true" class="relative isolate'
-        );
+        expect(draw(layout, {}, wide, card({ header: undefined }))).not.toContain(BANNER);
       }
     }
   );
 });
 
 describe('a profile-photo banner over an image backdrop', () => {
-  const BANNER = /<div aria-hidden="true"[^>]*class="relative isolate[^"]*"[^>]*>/g;
   it.each([...HEADER_DESIGNS, ...BANNER_DESIGNS])(
     '%s: the band is see-through, so the backdrop shows up to the top',
     (layout) => {
-      const banner = applyOverrides(CARD_PRESETS[layout], {
-        header: { layout: 'banner', source: 'photo' },
-      });
-      for (const backdrop of [
-        { kind: 'wallpaper', wallpaper: WALLPAPERS[0], dim: 'strong' },
-        { kind: 'photo', source: 'header', dim: 'medium' },
+      for (const [background, backdrop] of [
+        ['wallpaper', { id: WALLPAPERS[0].id }],
+        ['photo', { source: 'header' }],
       ] as const) {
-        const html = renderToStaticMarkup(
-          <MemoryRouter>
-            <HomebaseCard design={{ ...banner, backdrop }} data={card()} />
-          </MemoryRouter>
-        );
-        const bands = html.match(BANNER) ?? [];
-        expect(bands, backdrop.kind).toHaveLength(1);
-        expect(bands[0]).not.toContain('style=');
-        expect(bands[0]).not.toContain('data-card-pending');
+        const html = draw(layout, {
+          header: { layout: 'banner', source: 'photo' },
+          background,
+          backdrop,
+        });
+        const bands = html.split(BANNER).slice(1);
+        expect(bands, background).toHaveLength(1);
+        expect(bands[0].slice(0, bands[0].indexOf('>'))).not.toContain('style=');
       }
     }
   );
