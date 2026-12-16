@@ -16,7 +16,7 @@ const SHORT = 2;
 
 const SIZES = {
   card: {
-    pad: 'min-h-[inherit] px-5',
+    pad: 'min-h-[inherit] px-5 pb-8',
     banner: '-mx-5 w-[calc(100%+2.5rem)] h-[120px]',
     seal: 'h-[156px] w-[156px] text-[118px]',
     sealUnder: '-mt-[72px]',
@@ -30,12 +30,12 @@ const SIZES = {
     listPaired: 'w-full max-w-[320px] grid-cols-2 gap-x-6',
     link: 'py-3 text-[19px]',
     linkPaired: 'py-2.5 text-[16px]',
-    thumbs: 'mb-8 grid-cols-[repeat(3,58px)] gap-3',
+    thumbs: 'grid-cols-[repeat(3,58px)] gap-3',
     thumb: 'h-[58px]',
     posts: 3,
   },
   page: {
-    pad: 'flex-1 px-6',
+    pad: 'flex-1 px-6 pb-16',
     banner: '-mx-6 w-[calc(100%+3rem)] h-[280px]',
     seal: 'h-[220px] w-[220px] text-[168px]',
     sealUnder: '-mt-[100px]',
@@ -49,7 +49,7 @@ const SIZES = {
     listPaired: 'w-full max-w-[640px] grid-cols-2 gap-x-12',
     link: 'py-4 text-[24px]',
     linkPaired: 'py-3 text-[19px]',
-    thumbs: 'mb-16 grid-cols-[repeat(4,96px)] gap-5',
+    thumbs: 'grid-cols-[repeat(4,96px)] gap-5',
     thumb: 'h-24',
     posts: 4,
   },
@@ -121,7 +121,10 @@ export const MonoSeal = ({ design, data, size }: LayoutProps & { size: keyof typ
           <Ornament className={`mb-1 mt-4 ${s.ornament}`} />
           <ul className={`grid ${paired ? s.listPaired : s.list}`}>
             {lines.map(({ entry }) => (
-              <li key={entry.id} className={`border-b last:border-b-0 ${LINE}`}>
+              <li
+                key={entry.id}
+                className={`border-b last:border-b-0 ${LINE} ${'kind' in entry ? 'col-span-full' : ''}`}
+              >
                 {'kind' in entry ? (
                   <div className="pb-3">
                     <CardItemText item={entry} design={design} />

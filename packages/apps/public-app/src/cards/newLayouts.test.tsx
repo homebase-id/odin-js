@@ -599,6 +599,17 @@ describe('mono', () => {
     expect(list(draw('mono'))).not.toContain('grid-cols-2');
   });
 
+  it('a header among paired links spans both columns', () => {
+    const links = [...linkList(3), { id: 'h', kind: 'header', text: 'Work' }, ...linkList(4)];
+    const html = draw('mono', {}, false, card({ links: links as never }));
+    expect(html).toMatch(/<li class="[^"]*col-span-full[^"]*"><div[^>]*><h2[^>]*><span[^>]*>Work</);
+  });
+
+  it('keeps room at the foot with the posts hidden', () => {
+    for (const html of both('mono', { blocks: [{ kind: 'links' }] }))
+      expect(html).toMatch(/ pb-(8|16)\b/);
+  });
+
   it('no banner: the seal starts at the top with its margin', () => {
     const seal = (html: string) =>
       html.match(/class="relative grid flex-none place-items-center[^"]*"/)?.[0];
