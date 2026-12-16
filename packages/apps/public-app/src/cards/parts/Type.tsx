@@ -35,6 +35,11 @@ const fitWidestWord = (element: HTMLElement) => {
   }
 };
 
+// A whole grapheme, so an emoji or an accented letter isn't cut in half
+// eslint-disable-next-line react-refresh/only-export-components
+export const firstGrapheme = (word: string) =>
+  [...new Intl.Segmenter().segment(word)][0]?.segment ?? '';
+
 // What CardName prints: the surname only beside a first name
 // eslint-disable-next-line react-refresh/only-export-components
 export const shownName = ({ firstName, surName, displayName, odinId }: CardData) =>

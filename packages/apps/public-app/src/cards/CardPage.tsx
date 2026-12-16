@@ -12,6 +12,7 @@ import { CoverPage } from './layouts/cover/CoverPage';
 import { PassPage } from './layouts/pass/PassPage';
 import { TabsPage } from './layouts/tabs/TabsPage';
 import { SpinePage } from './layouts/spine/SpinePage';
+import { MonoPage } from './layouts/mono/MonoPage';
 
 const PAGES: Record<LayoutId, FC<LayoutProps>> = {
   poster: PosterPage,
@@ -24,6 +25,7 @@ const PAGES: Record<LayoutId, FC<LayoutProps>> = {
   pass: PassPage,
   tabs: TabsPage,
   spine: SpinePage,
+  mono: MonoPage,
 };
 
 export const CardPage = ({ design, data }: LayoutProps) => {

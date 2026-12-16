@@ -35,7 +35,8 @@ export type LayoutId =
   | 'cover'
   | 'pass'
   | 'tabs'
-  | 'spine';
+  | 'spine'
+  | 'mono';
 export const BLOCK_KINDS = ['links', 'moments', 'posts'] as const;
 export const PRESENTATIONS = ['bare', 'boxed', 'row', 'button', 'label'] as const;
 export const BUTTON_FILLS = ['solid', 'glass', 'outline'] as const;
@@ -108,9 +109,16 @@ export const HEADER_SOURCES = ['photo', 'header', 'own'] as const;
 // The designs whose header can be a hero or a banner; the others draw their own header whatever is set
 export const HEADER_DESIGNS: readonly LayoutId[] = ['links', 'board'];
 // The designs built round a banner of their own: the header's source picks its image, its layout is theirs
-export const BANNER_DESIGNS: readonly LayoutId[] = ['bento', 'cover', 'pass', 'tabs', 'spine'];
+export const BANNER_DESIGNS: readonly LayoutId[] = [
+  'bento',
+  'cover',
+  'pass',
+  'tabs',
+  'spine',
+  'mono',
+];
 // The designs with no buttons: their buttons are kept but set nothing
-export const BUTTONLESS_DESIGNS: readonly LayoutId[] = ['cover', 'pass', 'tabs', 'spine'];
+export const BUTTONLESS_DESIGNS: readonly LayoutId[] = ['cover', 'pass', 'tabs', 'spine', 'mono'];
 export type CardHeader = {
   layout: Exclude<(typeof HEADER_LAYOUTS)[number], 'classic'>;
   source: (typeof HEADER_SOURCES)[number];

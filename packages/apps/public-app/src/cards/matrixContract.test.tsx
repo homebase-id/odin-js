@@ -85,7 +85,7 @@ const fixtures = Object.entries(raws).map(([path, raw]) => {
   };
 });
 
-const DESIGNS = ['poster', 'board', 'collage', 'dossier', 'links', 'bento', 'cover', 'pass', 'tabs', 'spine'];
+const DESIGNS = ['poster', 'board', 'collage', 'dossier', 'links', 'bento', 'cover', 'pass', 'tabs', 'spine', 'mono'];
 
 describe('chat-kmp matrix fixtures', () => {
   it('cover every design x audience x overrides combination', () => {

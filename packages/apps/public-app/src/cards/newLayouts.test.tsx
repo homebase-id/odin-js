@@ -36,7 +36,7 @@ vi.mock('@homebase-id/common-app', () => ({
 }));
 vi.mock('./parts/SignIn', () => ({ CardSignIn: () => <button type="button">Sign in</button> }));
 
-const LAYOUTS: LayoutId[] = ['bento', 'cover', 'pass', 'tabs', 'spine'];
+const LAYOUTS: LayoutId[] = ['bento', 'cover', 'pass', 'tabs', 'spine', 'mono'];
 const specs = JSON.parse(specsRaw).specs as Record<string, { options: string[] }>;
 const schemes = JSON.parse(schemesRaw) as Record<
   string,
@@ -577,6 +577,33 @@ describe('spine', () => {
 
   it('hides the posts when their block is hidden', () => {
     for (const html of both('spine', { blocks: [{ kind: 'links' }] }))
+      expect(html).not.toContain(POST);
+  });
+});
+
+describe('mono', () => {
+  it('the seal holds the first letter of the shown name, hidden from screen readers', () => {
+    expect(draw('mono')).toMatch(/<span aria-hidden="true"[^>]*>F<\/span>/);
+    const bare = card({ firstName: undefined, surName: undefined, displayName: 'Émile' } as never);
+    expect(draw('mono', {}, false, bare)).toMatch(/<span aria-hidden="true"[^>]*>É<\/span>/);
+  });
+
+  it('one link sits between two ornaments; many links pair up in two columns', () => {
+    const ornaments = (html: string) => html.match(/h-1\.5 w-1\.5 rotate-45/g)?.length;
+    expect(ornaments(draw('mono'))).toBe(1);
+    const one = card({ links: linkList(1) as never });
+    expect(ornaments(draw('mono', {}, false, one))).toBe(2);
+    const twelve = draw('mono', {}, false, card({ links: linkList(12) as never }));
+    expect(twelve).toContain('grid-cols-2');
+    expect(draw('mono')).not.toContain('max-w-[320px] grid-cols-2');
+  });
+
+  it('no banner: the seal starts at the top with its margin', () => {
+    expect(draw('mono', {}, false, card({ header: undefined }))).toContain('mt-10');
+  });
+
+  it('hides the posts when their block is hidden', () => {
+    for (const html of both('mono', { blocks: [{ kind: 'links' }] }))
       expect(html).not.toContain(POST);
   });
 });

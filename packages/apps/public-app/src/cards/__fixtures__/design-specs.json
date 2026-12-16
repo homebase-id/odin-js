@@ -9,7 +9,8 @@
         "cover",
         "pass",
         "tabs",
-        "spine"
+        "spine",
+        "mono"
     ],
     "specs": {
         "links": {
@@ -253,6 +254,25 @@
                 "folio",
                 "ember"
             ]
+        },
+        "mono": {
+            "options": [
+                "ACCENT",
+                "BACKGROUND",
+                "BLOCK_ORDER",
+                "COLOURS",
+                "DISPLAY_FONT",
+                "HEADER_SOURCE",
+                "PORTRAIT_SHAPE",
+                "PORTRAIT_SIZE",
+                "SOCIALS_STYLE",
+                "TEXT_FONT"
+            ],
+            "portraitSlots": 1,
+            "schemes": [
+                "vellum",
+                "noir"
+            ]
         }
     },
     "fonts": [
@@ -427,6 +447,10 @@
         "spine": [
             "#FAFAF7",
             "#1A1310"
+        ],
+        "mono": [
+            "#F4F1EA",
+            "#0E0E0E"
         ]
     },
     "schemeAccents": {
@@ -766,6 +790,20 @@
                 "#E8B04B",
                 "#7FC8E0",
                 "#9BD17A"
+            ]
+        },
+        "mono": {
+            "vellum": [
+                "#846536",
+                "#2F5D7C",
+                "#7A3B3B",
+                "#3F5F3A"
+            ],
+            "noir": [
+                "#C9A96E",
+                "#9FB8D6",
+                "#D9A3A3",
+                "#A9C79A"
             ]
         }
     }
