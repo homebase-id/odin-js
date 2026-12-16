@@ -82,9 +82,10 @@ import type { CardData } from './useCardData';
  *   ownPhoto  { fileId uuid, key "crd_pht0" }  the card's own photo: a file on the standard profile drive with the
  *             card's ACL (the public card's anonymous and unencrypted, a circle card's encrypted for its circle).
  *             Not a design field: it is the image an "own" source draws. Dropped when either part is not a string.
- *   fields    { order [attribute id], hidden [attribute id] }  not a design field: applyFields drops the hidden
- *             name, status, bio summary, links and socials from the site's data and puts links and socials in
- *             order. App mode sends data already filtered and ordered, with links numbered, so nothing matches there.
+ *   fields    { order [attribute id], hidden [attribute id], hiddenSections ["posts"] }  not a design field:
+ *             applyFields drops the hidden name, bio summary, links, socials and posts from the site's data, shows
+ *             the next visible status for a hidden one, and puts links and socials in order. App mode sends data
+ *             already filtered and ordered, with links numbered, so nothing matches there.
  */
 export type CardOverrides = {
   palette?: Partial<CardDesign['palette']>;
@@ -105,7 +106,7 @@ export type CardOverrides = {
   header?: { layout?: string; source?: string };
   buttons?: CardButtons;
   ownPhoto?: { fileId?: string; key?: string };
-  fields?: { order?: string[]; hidden?: string[] };
+  fields?: { order?: string[]; hidden?: string[]; hiddenSections?: string[] };
 };
 
 const DISPLAY_CASES = ['none', 'upper', 'italic-2nd-line'] as const;
@@ -332,7 +333,7 @@ const guids = (value: unknown) =>
 export const applyFields = (
   data: CardData,
   overrides: unknown,
-  ids: { name?: string; headline?: string; bio?: string }
+  ids: { name?: string; bio?: string; statuses?: { id: string; status: string }[] }
 ): CardData => {
   if (!isRecord(overrides) || !isRecord(overrides.fields)) return data;
   const hidden = new Set(guids(overrides.fields.hidden));
@@ -350,9 +351,10 @@ export const applyFields = (
     firstName: name ? data.firstName : undefined,
     surName: name ? data.surName : undefined,
     displayName: name ? data.displayName : undefined,
-    headline: shown(ids.headline) ? data.headline : undefined,
+    headline: ids.statuses ? ids.statuses.find((s) => shown(s.id))?.status : data.headline,
     bio: shown(ids.bio) ? data.bio : undefined,
     links: arrange(data.links),
     socials: arrange(data.socials),
+    posts: guids(overrides.fields.hiddenSections).includes('posts') ? [] : data.posts,
   };
 };

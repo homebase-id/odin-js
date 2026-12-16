@@ -107,10 +107,17 @@ describe('fields override on the site card', () => {
       children: 'frodo',
       icon: Icon,
     })),
-    posts: [],
+    posts: [{ id: 'p1', href: '/posts/p1', date: 1, title: 'Second breakfast' }],
   } as unknown as CardData;
-  const { overrides } = JSON.parse(saveFieldsRaw).data;
-  const shown = applyFields(site, overrides, { name: id(1), headline: id(2) });
+  const saved = JSON.parse(saveFieldsRaw).data.overrides;
+  const overrides = { ...saved, fields: { ...saved.fields, hiddenSections: ['posts'] } };
+  const shown = applyFields(site, overrides, {
+    name: id(1),
+    statuses: [
+      { id: id(2), status: 'Ring bearer' },
+      { id: id(7), status: 'Gardener' },
+    ],
+  });
 
   it.each(['poster', 'board', 'collage', 'dossier', 'links'] as const)(
     '%s drops hidden fields and follows the order, on the card and the wide page',
@@ -130,6 +137,8 @@ describe('fields override on the site card', () => {
       ]) {
         expect(html).not.toContain('Samwise');
         expect(html).not.toContain('Ring bearer');
+        if (layout !== 'board') expect(html).toContain('Gardener'); // board draws no headline
+        expect(html).not.toContain('Second breakfast');
         expect(html.indexOf('Bree Times')).toBeGreaterThan(-1);
         expect(html.indexOf('Bree Times')).toBeLessThan(html.indexOf('Shire Weekly'));
         expect(html.indexOf('github.com')).toBeGreaterThan(-1);

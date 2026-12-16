@@ -128,7 +128,7 @@ export const useCardData = (): CardData | undefined => {
   };
   return applyFields(data, profileCard?.overrides, {
     name: owner?.nameId,
-    headline: settings?.tagLine ? undefined : owner?.statusId,
+    statuses: settings?.tagLine ? undefined : owner?.statuses,
     bio: biography?.bioSummary?.id,
   });
 };
