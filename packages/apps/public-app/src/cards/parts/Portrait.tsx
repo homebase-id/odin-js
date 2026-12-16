@@ -73,7 +73,8 @@ export const CardPortrait = ({
   );
 };
 
-// CardPortrait is always relative, so a wrapper places it; the ring parts it from the banner under it
+// CardPortrait is always relative, so a wrapper places it; the ring parts it from the banner under it.
+// The fixed-size wrapper takes the zoom: on the h-full w-full portrait it would scale only the ring.
 export const CornerPortrait = ({
   portrait,
   image,
@@ -85,9 +86,16 @@ export const CornerPortrait = ({
   alt: string;
   className: string;
 }) => (
-  <div className={`absolute ${className}`}>
+  <div
+    className={`absolute ${className}`}
+    style={
+      portrait.size && portrait.size !== 'medium'
+        ? { zoom: portraitZoom(portrait.size) }
+        : undefined
+    }
+  >
     <CardPortrait
-      portrait={{ ...portrait, ring: portrait.ring ?? 4 }}
+      portrait={{ ...portrait, size: undefined, ring: portrait.ring ?? 4 }}
       image={image}
       alt={alt}
       className="h-full w-full"

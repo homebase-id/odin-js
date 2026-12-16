@@ -563,6 +563,17 @@ describe('portrait size', () => {
     }
   );
 
+  it.each(LAYOUTS)('%s: zoom sits on a fixed-size box, not a percent-sized one', (layout) => {
+    for (const wide of [false, true]) {
+      for (const size of ['small', 'large']) {
+        const zoomed = [
+          ...draw(layout, size, wide).matchAll(/class="([^"]*)"[^>]*style="[^"]*zoom:/g),
+        ];
+        for (const [, className] of zoomed) expect(className).not.toMatch(/\b[hw]-full\b/);
+      }
+    }
+  });
+
   it('collage scales the cut-out width too, and keeps it beside the print', () => {
     const two = (size: string, wide: boolean) => {
       const design = applyOverrides(CARD_PRESETS.collage, {
