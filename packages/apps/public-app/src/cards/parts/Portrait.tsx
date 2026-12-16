@@ -72,3 +72,25 @@ export const CardPortrait = ({
     </div>
   );
 };
+
+// CardPortrait is always relative, so a wrapper places it; the ring parts it from the banner under it
+export const CornerPortrait = ({
+  portrait,
+  image,
+  alt,
+  className,
+}: {
+  portrait: Portrait;
+  image: CardPhoto;
+  alt: string;
+  className: string;
+}) => (
+  <div className={`absolute ${className}`}>
+    <CardPortrait
+      portrait={{ ...portrait, ring: portrait.ring ?? 4 }}
+      image={image}
+      alt={alt}
+      className="h-full w-full"
+    />
+  </div>
+);

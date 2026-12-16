@@ -6,7 +6,8 @@
         "collage",
         "dossier",
         "bento",
-        "cover"
+        "cover",
+        "pass"
     ],
     "specs": {
         "links": {
@@ -193,6 +194,25 @@
                 "press",
                 "night"
             ]
+        },
+        "pass": {
+            "options": [
+                "ACCENT",
+                "BACKGROUND",
+                "BLOCK_ORDER",
+                "COLOURS",
+                "DISPLAY_FONT",
+                "HEADER_SOURCE",
+                "PORTRAIT_SHAPE",
+                "PORTRAIT_SIZE",
+                "SOCIALS_STYLE",
+                "TEXT_FONT"
+            ],
+            "portraitSlots": 1,
+            "schemes": [
+                "runway",
+                "redeye"
+            ]
         }
     },
     "fonts": [
@@ -355,6 +375,10 @@
         "cover": [
             "#F2EDE4",
             "#0F1A2B"
+        ],
+        "pass": [
+            "#D7E2EC",
+            "#18181C"
         ]
     },
     "schemeAccents": {
@@ -652,6 +676,20 @@
                 "#7FD4C1",
                 "#F26B5B",
                 "#9BB4FF"
+            ]
+        },
+        "pass": {
+            "runway": [
+                "#B4472A",
+                "#1F5F8F",
+                "#2F6B4F",
+                "#7A2F5F"
+            ],
+            "redeye": [
+                "#7FD4C1",
+                "#E8B04B",
+                "#F26B5B",
+                "#8EC5FF"
             ]
         }
     }

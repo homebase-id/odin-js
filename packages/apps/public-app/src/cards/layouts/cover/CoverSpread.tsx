@@ -1,20 +1,15 @@
 import { Link } from 'react-router-dom';
 import { t } from '@homebase-id/common-app';
 import { CARD_FOCUS, CARD_TEXT_PLATE, type LayoutProps } from '../../CardDesign';
-import {
-  isCardItem,
-  ownerName,
-  type CardData,
-  type CardItem,
-  type CardPhoto,
-} from '../../useCardData';
-import { CardItemText, drawnBlocks, isDrawnEntry } from '../../parts/Blocks';
-import { CardPortrait, portraitImage } from '../../parts/Portrait';
-import { BreakAtDots, CardName } from '../../parts/Type';
+import { ownerName, type CardData, type CardPhoto } from '../../useCardData';
+import { CardItemText } from '../../parts/Blocks';
+import { NumberedLink, numberedEntries, type NumberedEntry } from '../../parts/numbered';
+import { CardPortrait, CornerPortrait, portraitImage } from '../../parts/Portrait';
+import { BreakAtDots, CardName, shownName } from '../../parts/Type';
 import { CardBanner, CardBio, headerImage } from '../../parts/Header';
-import { CardSocials, socialLabel } from '../../parts/Socials';
+import { CardSocials, SocialTiles } from '../../parts/Socials';
 import { CardImg } from '../../parts/CardImg';
-import { formatPostDate, POSTS_HREF, postDate } from '../../parts/posts';
+import { formatPostDate, imagePosts, POSTS_HREF, postDate } from '../../parts/posts';
 
 const LABEL = 'font-[family-name:var(--card-label)] uppercase tracking-[0.12em]';
 const RULE = 'border-[color:color-mix(in_srgb,var(--card-ink)_20%,transparent)]';
@@ -87,72 +82,16 @@ const Arch = ({
     <div className="relative">
       <CardBanner design={design} data={data} image={banner} className={s.arch} />
       {image ? (
-        // CardPortrait is always relative, so the wrapper places it
-        <div className={`absolute ${s.avatar}`}>
-          <CardPortrait
-            portrait={{ ...portrait, ring: portrait.ring ?? 4 }}
-            image={image}
-            alt={ownerName(data)}
-            className="h-full w-full"
-          />
-        </div>
+        <CornerPortrait
+          portrait={portrait}
+          image={image}
+          alt={ownerName(data)}
+          className={s.avatar}
+        />
       ) : null}
     </div>
   );
 };
-
-type Entry = CardItem | { id: string; text: string; href: string; internal: boolean };
-
-const CoverLine = ({
-  line,
-  n,
-  s,
-  lone,
-}: {
-  line: Exclude<Entry, CardItem>;
-  n: number;
-  s: Size;
-  lone: boolean;
-}) => {
-  const cls = `${LINE} ${lone ? s.lone : s.line}`;
-  const inner = (
-    <>
-      <span
-        aria-hidden
-        className={`${LABEL} text-[10px] font-bold text-[color:var(--card-accent)]`}
-      >
-        <span className={CARD_TEXT_PLATE}>{String(n).padStart(2, '0')}</span>
-      </span>
-      <span dir="auto" className="min-w-0 [overflow-wrap:anywhere]">
-        <span className={CARD_TEXT_PLATE}>{line.text}</span>
-      </span>
-    </>
-  );
-  return line.internal ? (
-    <Link to={line.href} className={cls}>
-      {inner}
-    </Link>
-  ) : (
-    <a href={line.href} target="_blank" rel="noopener noreferrer" className={cls}>
-      {inner}
-    </a>
-  );
-};
-
-const coverEntries = (design: LayoutProps['design'], data: CardData): Entry[] =>
-  drawnBlocks(design, data).flatMap((block): Entry[] =>
-    block.kind === 'moments'
-      ? [{ id: 'feed', text: t('Feed'), href: POSTS_HREF, internal: true }]
-      : data.links
-          .filter(isDrawnEntry)
-          .map((entry) =>
-            isCardItem(entry)
-              ? entry
-              : { id: entry.id, text: entry.text, href: entry.target, internal: false }
-          )
-  );
-
-type Numbered = { entry: Entry; n: number };
 
 const Lines = ({
   lines,
@@ -161,7 +100,7 @@ const Lines = ({
   lone,
   className,
 }: {
-  lines: Numbered[];
+  lines: NumberedEntry[];
   design: LayoutProps['design'];
   s: Size;
   lone: boolean;
@@ -174,7 +113,12 @@ const Lines = ({
           {'kind' in entry ? (
             <CardItemText item={entry} design={design} />
           ) : (
-            <CoverLine line={entry} n={n} s={s} lone={lone} />
+            <NumberedLink
+              line={entry}
+              n={n}
+              className={`${LINE} ${lone ? s.lone : s.line}`}
+              numberClassName={`${LABEL} text-[10px] font-bold text-[color:var(--card-accent)]`}
+            />
           )}
         </li>
       ))}
@@ -184,30 +128,17 @@ const Lines = ({
 const Socials = ({ design, data, s }: LayoutProps & { s: Size }) => {
   if (design.socials !== 'glyphs')
     return <CardSocials variant={design.socials} data={data} className="ms-auto justify-end" />;
-  return data.socials.length ? (
-    <ul className={`ms-auto flex gap-2 ${s.socials}`}>
-      {data.socials.map((social) => {
-        const Icon = social.icon;
-        return (
-          <li key={social.link}>
-            <a
-              href={social.link}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={socialLabel(social)}
-              className={`flex h-11 w-11 items-center justify-center rounded-full border-[1.5px] border-[color:var(--card-socials)] bg-[color:var(--card-socials-backing,transparent)] text-[color:var(--card-socials)] ${PRESS} hover:bg-[color:color-mix(in_srgb,var(--card-socials-plate)_14%,var(--card-socials-backing,transparent))] ${CARD_FOCUS}`}
-            >
-              <Icon className="h-4 w-4" />
-            </a>
-          </li>
-        );
-      })}
-    </ul>
-  ) : null;
+  return (
+    <SocialTiles
+      socials={data.socials}
+      className={`ms-auto ${s.socials}`}
+      tile={`rounded-full border-[1.5px] border-[color:var(--card-socials)] bg-[color:var(--card-socials-backing,transparent)] text-[color:var(--card-socials)] hover:bg-[color:color-mix(in_srgb,var(--card-socials-plate)_14%,var(--card-socials-backing,transparent))]`}
+    />
+  );
 };
 
 const Inside = ({ data, s, page }: { data: CardData; s: Size; page: boolean }) => {
-  const posts = page ? data.posts.slice(0, 4) : data.posts.filter((p) => p.image).slice(0, 3);
+  const posts = page ? data.posts.slice(0, 4) : imagePosts(data, 3);
   if (!posts.length) return null;
   return (
     <div className="min-w-0 flex-1">
@@ -267,12 +198,8 @@ export const CoverSpread = ({ design, data, size }: LayoutProps & { size: keyof 
   const [portrait] = design.portraits;
   const image = portrait ? portraitImage(portrait, data) : undefined;
   const hasArch = !!(banner || image);
-  let n = 0;
-  const lines = coverEntries(design, data).map((entry) => ({
-    entry,
-    n: 'kind' in entry ? n : ++n,
-  }));
-  const lone = n === 1;
+  const lines = numberedEntries(design, data);
+  const lone = lines.at(-1)?.n === 1;
   // Cut after the last numbered line that fits, so a header is never left without its links
   const cut = hasArch ? lines.findIndex((l) => !('kind' in l.entry) && l.n === s.beside) + 1 : 0;
   const beside = cut ? lines.slice(0, cut) : lines;
@@ -284,7 +211,7 @@ export const CoverSpread = ({ design, data, size }: LayoutProps & { size: keyof 
       <p
         className={`${LABEL} border-y ${RULE} border-t-2 border-t-[color:var(--card-ink)] ${s.mast}`}
       >
-        {ownerName(data) !== data.odinId ? (
+        {shownName(data) !== data.odinId ? (
           <span className={CARD_TEXT_PLATE}>
             <BreakAtDots text={data.odinId} />
           </span>
