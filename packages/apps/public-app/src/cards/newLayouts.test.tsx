@@ -89,6 +89,7 @@ const draw = (layout: LayoutId, overrides: unknown = {}, wide = false, data = ca
 };
 // BreakAtDots puts a <wbr/> after each dot of a hostname
 const plain = (html: string) => html.replaceAll('<wbr/>', '');
+const words = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
 const both = (layout: LayoutId, overrides: unknown = {}, data = card()) =>
   [false, true].map((wide) => draw(layout, overrides, wide, data));
 
@@ -357,9 +358,9 @@ describe('bento', () => {
 
 describe('cover', () => {
   it('the links are numbered cover lines, the feed among them where its block sits', () => {
-    const html = draw('cover');
-    expect(html).toMatch(/>01<\/span><span[^>]*>Link number 1</);
-    expect(html).toMatch(/>04<\/span><span[^>]*>Feed</);
+    const text = words(draw('cover'));
+    expect(text).toContain('01 Link number 1');
+    expect(text).toContain('04 Feed');
   });
 
   it('twelve links: five beside the arch, the rest in columns under it', () => {
@@ -379,7 +380,20 @@ describe('cover', () => {
   it('no banner: the arch holds the portrait itself', () => {
     const html = draw('cover', {}, false, card({ header: undefined }));
     expect(html).toMatch(
-      /rounded-t-\[75px\][^>]*><div[^>]*><img[^>]*src="data:image\/png;base64,UFJPRklMRQ=="/
+      /rounded-t-\[75px\][^>]*>(<div[^>]*>)+<img[^>]*src="data:image\/png;base64,UFJPRklMRQ=="/
     );
+  });
+
+  it('hides the posts when their block is hidden', () => {
+    for (const html of both('cover', { blocks: [{ kind: 'links' }] }))
+      expect(html).not.toContain(POST);
+  });
+
+  it('text drawn on the ground sits on the text plate', () => {
+    const html = draw('cover');
+    for (const text of ['Adventurer. Ring bearer. Friend.', 'Link number 1', 'Inside'])
+      expect(html).toMatch(
+        new RegExp(`rounded-md bg-\\[color:var\\(--card-text-plate[^"]*">${text}<`)
+      );
   });
 });

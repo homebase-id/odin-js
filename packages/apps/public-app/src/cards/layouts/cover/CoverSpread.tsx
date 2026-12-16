@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { t } from '@homebase-id/common-app';
-import { CARD_FOCUS, type LayoutProps } from '../../CardDesign';
+import { CARD_FOCUS, CARD_TEXT_PLATE, type LayoutProps } from '../../CardDesign';
 import {
   isCardItem,
   ownerName,
@@ -44,8 +44,8 @@ const SIZES = {
     pad: 'mx-auto max-w-[1200px] px-12 pt-8 pb-20',
     mast: 'text-[12px] py-2.5',
     name: 'mt-6 text-[232px]',
-    body: 'mt-10 grid grid-cols-[1fr_1.1fr_360px] gap-12',
-    bodyAlone: 'mt-10 grid grid-cols-2 gap-12',
+    body: 'mt-10 grid grid-cols-[1fr_300px] gap-12 lg:grid-cols-[1fr_1.1fr_360px]',
+    bodyAlone: 'mt-10 grid gap-12 lg:grid-cols-2',
     strap: 'text-[36px] leading-[1.08]',
     bio: 'mt-4 text-[16px] leading-[1.55]',
     line: 'py-3 text-[24px] leading-[1.15]',
@@ -54,7 +54,7 @@ const SIZES = {
     avatar: 'h-24 w-24 -start-6 -bottom-6',
     more: 'mt-6 grid-cols-3 gap-x-8',
     beside: 8,
-    linesTop: '',
+    linesTop: 'mt-4 lg:mt-0',
     socials: 'flex-row',
     inside: 'grid-cols-4 gap-6',
   },
@@ -72,8 +72,16 @@ const Arch = ({
   const [portrait] = design.portraits;
   if (!banner)
     return image ? (
+      // The arch is the portrait's frame and size; its other settings (mono, tilt, shadow) still apply
       <div className={`relative overflow-hidden ${s.arch}`}>
-        <CardImg image={image} alt={ownerName(data)} className="absolute inset-0 h-full w-full" />
+        <div className="absolute inset-0">
+          <CardPortrait
+            portrait={{ ...portrait, shape: 'square', size: undefined, ring: undefined }}
+            image={image}
+            alt={ownerName(data)}
+            className="h-full w-full"
+          />
+        </div>
       </div>
     ) : null;
   return (
@@ -111,10 +119,10 @@ const CoverLine = ({
   const inner = (
     <>
       <span className={`${LABEL} text-[10px] font-bold text-[color:var(--card-accent)]`}>
-        {String(n).padStart(2, '0')}
+        <span className={CARD_TEXT_PLATE}>{String(n).padStart(2, '0')}</span>
       </span>
       <span dir="auto" className="min-w-0 [overflow-wrap:anywhere]">
-        {line.text}
+        <span className={CARD_TEXT_PLATE}>{line.text}</span>
       </span>
     </>
   );
@@ -174,9 +182,9 @@ const Lines = ({
 
 const Socials = ({ design, data, s }: LayoutProps & { s: Size }) => {
   if (design.socials !== 'glyphs')
-    return <CardSocials variant={design.socials} data={data} className="justify-end" />;
+    return <CardSocials variant={design.socials} data={data} className="ms-auto justify-end" />;
   return data.socials.length ? (
-    <ul className={`flex gap-2 ${s.socials}`}>
+    <ul className={`ms-auto flex gap-2 ${s.socials}`}>
       {data.socials.map((social) => {
         const Icon = social.icon;
         return (
@@ -186,7 +194,7 @@ const Socials = ({ design, data, s }: LayoutProps & { s: Size }) => {
               target="_blank"
               rel="noopener noreferrer"
               aria-label={socialLabel(social)}
-              className={`flex h-11 w-11 items-center justify-center rounded-full border-[1.5px] border-[color:var(--card-ink)] ${PRESS} hover:bg-[color:color-mix(in_srgb,var(--card-ink)_8%,transparent)] ${CARD_FOCUS}`}
+              className={`flex h-11 w-11 items-center justify-center rounded-full border-[1.5px] border-[color:var(--card-socials)] bg-[color:var(--card-socials-backing,transparent)] text-[color:var(--card-socials)] ${PRESS} hover:bg-[color:color-mix(in_srgb,var(--card-socials-plate)_14%,var(--card-socials-backing,transparent))] ${CARD_FOCUS}`}
             >
               <Icon className="h-4 w-4" />
             </a>
@@ -207,7 +215,7 @@ const Inside = ({ data, s, page }: { data: CardData; s: Size; page: boolean }) =
         to={POSTS_HREF}
         className={`${LABEL} mb-2 inline-block text-[10px] font-bold ${PRESS} hover:text-[color:var(--card-accent)] ${CARD_FOCUS}`}
       >
-        {t('Inside')}
+        <span className={CARD_TEXT_PLATE}>{t('Inside')}</span>
       </Link>
       <ul className={`grid ${s.inside}`}>
         {posts.map((post) => {
@@ -231,14 +239,14 @@ const Inside = ({ data, s, page }: { data: CardData; s: Size; page: boolean }) =
                         dateTime={date.toISOString()}
                         className={`${LABEL} mt-3 block text-[11px] text-[color:var(--card-muted)]`}
                       >
-                        {formatPostDate(date)}
+                        <span className={CARD_TEXT_PLATE}>{formatPostDate(date)}</span>
                       </time>
                     )}
                     <span
                       dir="auto"
                       className={`mt-1 line-clamp-2 block text-[20px] leading-snug ${PRESS} group-hover:text-[color:var(--card-accent)]`}
                     >
-                      {post.title || t('Untitled')}
+                      <span className={CARD_TEXT_PLATE}>{post.title || t('Untitled')}</span>
                     </span>
                   </>
                 ) : null}
@@ -272,7 +280,9 @@ export const CoverSpread = ({ design, data, size }: LayoutProps & { size: keyof 
       <p
         className={`${LABEL} border-y ${RULE} border-t-2 border-t-[color:var(--card-ink)] ${s.mast}`}
       >
-        <BreakAtDots text={data.odinId} />
+        <span className={CARD_TEXT_PLATE}>
+          <BreakAtDots text={data.odinId} />
+        </span>
       </p>
       <CardName
         design={design}
@@ -280,25 +290,31 @@ export const CoverSpread = ({ design, data, size }: LayoutProps & { size: keyof 
         className={`leading-[0.8] tracking-[-0.035em] [&>span+span]:mt-2 [&>span+span]:text-[0.78em] [&>span+span]:text-[color:var(--card-accent)] ${s.name}`}
       />
       <div className={hasArch ? s.body : s.bodyAlone}>
-        {/* One column on the card; on the page the about and the lines are columns of their own */}
-        <div className={page ? 'contents' : 'min-w-0'}>
+        {/* One column, and on a wide page the about and the lines become columns of their own */}
+        <div className={page ? 'min-w-0 lg:contents' : 'min-w-0'}>
           <div className="min-w-0">
             {headline ? (
               <p dir="auto" className={`italic [overflow-wrap:anywhere] ${s.strap}`}>
-                {headline}
+                <span className={CARD_TEXT_PLATE}>{headline}</span>
               </p>
             ) : null}
             <CardBio data={data} className={`${s.bio} text-[color:var(--card-muted)]`} />
           </div>
           <Lines lines={beside} design={design} s={s} lone={lone} className={s.linesTop} />
         </div>
-        {hasArch ? <Arch design={design} data={data} banner={banner} image={image} s={s} /> : null}
+        {hasArch ? (
+          <div className="lg:col-start-3">
+            <Arch design={design} data={data} banner={banner} image={image} s={s} />
+          </div>
+        ) : null}
       </div>
       <div data-lines="more">
         <Lines lines={more} design={design} s={s} lone={false} className={`grid ${s.more}`} />
       </div>
       <div className="mt-8 flex items-end justify-between gap-4">
-        <Inside data={data} s={s} page={page} />
+        {design.blocks.some((block) => block.kind === (page ? 'posts' : 'moments')) ? (
+          <Inside data={data} s={s} page={page} />
+        ) : null}
         <Socials design={design} data={data} s={s} />
       </div>
     </div>
