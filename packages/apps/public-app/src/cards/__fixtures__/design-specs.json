@@ -5,7 +5,8 @@
         "board",
         "collage",
         "dossier",
-        "bento"
+        "bento",
+        "cover"
     ],
     "specs": {
         "links": {
@@ -173,6 +174,25 @@
                 "fern",
                 "amber"
             ]
+        },
+        "cover": {
+            "options": [
+                "ACCENT",
+                "BACKGROUND",
+                "BLOCK_ORDER",
+                "COLOURS",
+                "DISPLAY_FONT",
+                "HEADER_SOURCE",
+                "PORTRAIT_SHAPE",
+                "PORTRAIT_SIZE",
+                "SOCIALS_STYLE",
+                "TEXT_FONT"
+            ],
+            "portraitSlots": 1,
+            "schemes": [
+                "press",
+                "night"
+            ]
         }
     },
     "fonts": [
@@ -331,6 +351,10 @@
         "bento": [
             "#ECEEE8",
             "#111317"
+        ],
+        "cover": [
+            "#F2EDE4",
+            "#0F1A2B"
         ]
     },
     "schemeAccents": {
@@ -611,6 +635,20 @@
             ],
             "amber": [
                 "#E8B04B",
+                "#7FD4C1",
+                "#F26B5B",
+                "#9BB4FF"
+            ]
+        },
+        "cover": {
+            "press": [
+                "#C2412D",
+                "#1F5F8F",
+                "#2F6B4F",
+                "#7A2F5F"
+            ],
+            "night": [
+                "#F2C14E",
                 "#7FD4C1",
                 "#F26B5B",
                 "#9BB4FF"

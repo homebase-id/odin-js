@@ -395,5 +395,29 @@
                 "#9BB4FF"
             ]
         }
+    },
+    "cover": {
+        "press": {
+            "ground": "#F2EDE4",
+            "ink": "#1A1714",
+            "muted": "#5E554B",
+            "accents": [
+                "#C2412D",
+                "#1F5F8F",
+                "#2F6B4F",
+                "#7A2F5F"
+            ]
+        },
+        "night": {
+            "ground": "#0F1A2B",
+            "ink": "#F3EFE6",
+            "muted": "#A9B0BC",
+            "accents": [
+                "#F2C14E",
+                "#7FD4C1",
+                "#F26B5B",
+                "#9BB4FF"
+            ]
+        }
     }
 }

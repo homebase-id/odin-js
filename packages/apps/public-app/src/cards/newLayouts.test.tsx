@@ -36,7 +36,7 @@ vi.mock('@homebase-id/common-app', () => ({
 }));
 vi.mock('./parts/SignIn', () => ({ CardSignIn: () => <button type="button">Sign in</button> }));
 
-const LAYOUTS: LayoutId[] = ['bento'];
+const LAYOUTS: LayoutId[] = ['bento', 'cover'];
 const specs = JSON.parse(specsRaw).specs as Record<string, { options: string[] }>;
 const schemes = JSON.parse(schemesRaw) as Record<
   string,
@@ -118,10 +118,16 @@ const OPTIONS: Record<string, [unknown, unknown]> = {
 describe.each(LAYOUTS)('%s', (layout) => {
   const declared = specs[layout].options;
 
+  // The button vars are set on every card; they only count where the layout reads them
+  const drawn = (html: string) => {
+    const unset = html.replace(/--card-button-[\w-]+:[^;"]*;?/g, '');
+    return unset.includes('var(--card-button') ? html : unset;
+  };
+
   it('declares the options it draws, and none it ignores', () => {
     for (const [option, [a, b]] of Object.entries(OPTIONS)) {
-      const second = both(layout, b);
-      const differs = both(layout, a).some((html, i) => html !== second[i]);
+      const second = both(layout, b).map(drawn);
+      const differs = both(layout, a).some((html, i) => drawn(html) !== second[i]);
       expect(differs, option).toBe(declared.includes(option));
     }
   });
@@ -160,7 +166,8 @@ describe.each(LAYOUTS)('%s', (layout) => {
       photo: undefined,
       header: undefined,
     });
-    for (const html of both(layout, {}, empty)) expect(html).toContain('frodo.dotyou.cloud');
+    for (const html of both(layout, {}, empty))
+      expect(html.replaceAll('<wbr/>', '')).toContain('frodo.dotyou.cloud');
     for (const html of both(layout, { blocks: [{ kind: 'moments' }] }))
       expect(html).not.toContain('Link number 1');
   });
@@ -349,6 +356,35 @@ describe('bento', () => {
     expect(draw('bento', {}, true)).toContain('Post 2');
     expect(draw('bento', { blocks: [{ kind: 'links' }, { kind: 'moments' }] }, true)).not.toContain(
       'Post 2'
+    );
+  });
+});
+
+describe('cover', () => {
+  it('the links are numbered cover lines, the feed among them where its block sits', () => {
+    const html = draw('cover');
+    expect(html).toMatch(/>01<\/span><span[^>]*>Link number 1</);
+    expect(html).toMatch(/>04<\/span><span[^>]*>Feed</);
+  });
+
+  it('twelve links: five beside the arch, the rest in columns under it', () => {
+    const html = draw('cover', {}, false, card({ links: linkList(12) }));
+    const [beside, more] = html.split('grid-cols-2 gap-x-4');
+    expect(beside).toContain('Link number 5');
+    expect(beside).not.toContain('Link number 6');
+    expect(more).toContain('Link number 12');
+  });
+
+  it('one line is set larger', () => {
+    expect(
+      draw('cover', { blocks: [{ kind: 'links' }] }, false, card({ links: linkList(1) }))
+    ).toContain('text-[24px]');
+  });
+
+  it('no banner: the arch holds the portrait itself', () => {
+    const html = draw('cover', {}, false, card({ header: undefined }));
+    expect(html).toMatch(
+      /rounded-t-\[75px\][^>]*><div[^>]*><img[^>]*src="data:image\/png;base64,UFJPRklMRQ=="/
     );
   });
 });

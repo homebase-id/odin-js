@@ -8,6 +8,7 @@ import { CollageCard } from './layouts/collage/CollageCard';
 import { DossierCard } from './layouts/dossier/DossierCard';
 import { LinksCard } from './layouts/links/LinksCard';
 import { BentoCard } from './layouts/bento/BentoCard';
+import { CoverCard } from './layouts/cover/CoverCard';
 
 const CARDS: Record<LayoutId, FC<LayoutProps>> = {
   poster: PosterCard,
@@ -16,6 +17,7 @@ const CARDS: Record<LayoutId, FC<LayoutProps>> = {
   dossier: DossierCard,
   links: LinksCard,
   bento: BentoCard,
+  cover: CoverCard,
 };
 
 export const HomebaseCard = ({ design, data, className }: LayoutProps & { className?: string }) => {
