@@ -1,7 +1,7 @@
 import { useId, type FC } from 'react';
 import { Link } from 'react-router-dom';
 import { t } from '@homebase-id/common-app';
-import { Globe, ImageIcon, type IconProps } from '@homebase-id/common-app/icons';
+import { ImageIcon, type IconProps } from '@homebase-id/common-app/icons';
 import { CARD_FOCUS, CARD_TEXT_PLATE, type LayoutProps } from '../../CardDesign';
 import {
   isCardItem,
@@ -10,7 +10,8 @@ import {
   type CardItem,
   type CardPost,
 } from '../../useCardData';
-import { CardItemText, displayUrl, isDrawnEntry, isUsableLink } from '../../parts/Blocks';
+import { CardItemText, displayUrl, featuredLink, isDrawnEntry } from '../../parts/Blocks';
+import { linkGlyph } from '../../parts/linkMark';
 import { CardPortrait, portraitImage } from '../../parts/Portrait';
 import { POSTS_HREF, postDate } from '../../parts/posts';
 import { CardSignIn } from '../../parts/SignIn';
@@ -61,7 +62,7 @@ export const DossierPage = ({ design, data }: LayoutProps) => {
 };
 
 const TopBar = ({ data }: { data: CardData }) => {
-  const firstLink = data.links.find(isUsableLink);
+  const firstLink = featuredLink(data.links);
   const navLink = `block max-w-[14rem] truncate text-[12px] ${tracked} ${muted} hover:text-[color:var(--card-ink)] ${CARD_FOCUS}`;
 
   return (
@@ -138,7 +139,7 @@ const Identity = ({ design, data }: LayoutProps) => {
   );
 };
 
-type ElsewhereLink = { id: string; href: string; label: string; url: string; icon: FC<IconProps> };
+type ElsewhereLink = { id: string; href: string; label: string; url: string; icon?: FC<IconProps> };
 type ElsewhereItem = ElsewhereLink | CardItem;
 
 const Elsewhere = ({ design, data }: LayoutProps) => {
@@ -166,7 +167,7 @@ const Elsewhere = ({ design, data }: LayoutProps) => {
               href: link.target,
               label: link.text,
               url: displayUrl(link.target),
-              icon: Globe,
+              icon: linkGlyph(link),
             }
       );
     return [];
@@ -214,7 +215,7 @@ const ElsewhereRow = ({ href, label, url, icon: Icon }: ElsewhereLink) => {
         aria-hidden
         className="flex h-[18px] w-[18px] items-center justify-center text-[color:var(--card-accent)]"
       >
-        <Icon className="h-4 w-4" />
+        {Icon ? <Icon className="h-4 w-4" /> : null}
       </span>
       <span
         className={`min-w-[110px] truncate text-[15px] ${ink} group-hover:text-[color:var(--card-accent)]`}

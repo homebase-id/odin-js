@@ -33,7 +33,7 @@ import {
   type Presentation,
   type SocialsVariant,
 } from './CardDesign';
-import type { CardData, CardItem, CardLink } from './useCardData';
+import type { CardData, CardItem } from './useCardData';
 
 /*
  * CardOverrides: the `overrides` object of a profile_card attribute, and of a RenderRequest in app mode.
@@ -114,6 +114,9 @@ import type { CardData, CardItem, CardLink } from './useCardData';
  *             order (unlisted ones after the links), drop when hidden, and are drawn in the links block.
  *             At most 20; header up to 60, text up to 280 code points (longer is cut); plain text, never markup.
  *             App mode sends them in place in data.links instead, as { id, kind, text }.
+ *             featured: attribute id  the link drawn as the design's featured link (the links design's
+ *             featured tile; the top bar link on poster, board, collage and dossier; bento's hero). Unset, or
+ *             naming no shown link, the first link is. App mode marks the link instead, featured: true.
  */
 export type CardOverrides = {
   palette?: Partial<CardDesign['palette']>;
@@ -143,6 +146,7 @@ export type CardOverrides = {
     hidden?: string[];
     hiddenSections?: string[];
     items?: CardItem[];
+    featured?: string;
   };
 };
 
@@ -393,12 +397,13 @@ const readHeader = (preset: CardDesign, raw: unknown): CardHeader | undefined =>
   return { layout, source: oneOf(HEADER_SOURCES, raw.source) ?? 'photo' };
 };
 
-export const readOwnPhoto = (overrides: unknown): { fileId: string; key: string } | undefined => {
-  const raw = isRecord(overrides) ? overrides.ownPhoto : undefined;
-  if (!isRecord(raw) || typeof raw.fileId !== 'string' || typeof raw.key !== 'string')
-    return undefined;
-  return { fileId: raw.fileId, key: raw.key };
-};
+export const readImageRef = (raw: unknown): { fileId: string; key: string } | undefined =>
+  isRecord(raw) && typeof raw.fileId === 'string' && typeof raw.key === 'string'
+    ? { fileId: raw.fileId, key: raw.key }
+    : undefined;
+
+export const readOwnPhoto = (overrides: unknown) =>
+  readImageRef(isRecord(overrides) ? overrides.ownPhoto : undefined);
 
 const MAX_ITEMS = 20;
 const ITEM_MAX: Record<CardItem['kind'], number> = { header: 60, text: 280 };
@@ -420,9 +425,9 @@ const readItems = (raw: unknown): CardItem[] =>
     .slice(0, MAX_ITEMS);
 
 // App mode: the items arrive already placed among the links
-export const readLinks = (entries: (CardLink | CardItem)[]): (CardLink | CardItem)[] => {
+export const readLinks = <L extends object>(entries: (L | CardItem)[]): (L | CardItem)[] => {
   let items = 0;
-  return entries.flatMap<CardLink | CardItem>((entry) => {
+  return entries.flatMap<L | CardItem>((entry) => {
     if (!isRecord(entry) || !('kind' in entry)) return [entry];
     const item = readItem(entry);
     return item && items++ < MAX_ITEMS ? [item] : [];
@@ -453,6 +458,13 @@ export const applyFields = (
   const arrange = <T extends { id?: string }>(list: T[]) =>
     list.filter((item) => shown(item.id)).sort((a, b) => rank(a.id) - rank(b.id));
   const name = shown(ids.name);
+  const featured =
+    typeof overrides.fields.featured === 'string' ? guid(overrides.fields.featured) : undefined;
+  const links = featured
+    ? data.links.map((link) =>
+        !('kind' in link) && guid(link.id) === featured ? { ...link, featured: true } : link
+      )
+    : data.links;
   return {
     ...data,
     firstName: name ? data.firstName : undefined,
@@ -460,7 +472,7 @@ export const applyFields = (
     displayName: name ? data.displayName : undefined,
     headline: ids.statuses ? ids.statuses.find((s) => shown(s.id))?.status : data.headline,
     bio: shown(ids.bio) ? data.bio : undefined,
-    links: arrange([...data.links, ...readItems(overrides.fields.items)]),
+    links: arrange([...links, ...readItems(overrides.fields.items)]),
     socials: arrange(data.socials),
     posts: sections.includes('posts') ? [] : data.posts,
   };

@@ -12,6 +12,8 @@ import { LOADED_POSTS } from './parts/posts';
 import { readLinks } from './overrides';
 
 export type AppImage = { src: string };
+// style and icon as on the link attribute; thumb a data: URL image; featured marks the card's featured link
+export type AppLink = Omit<CardLink, 'thumb'> & { thumb?: AppImage };
 export type AppData = {
   odinId: string;
   firstName?: string;
@@ -22,7 +24,7 @@ export type AppData = {
   photo?: AppImage;
   header?: AppImage;
   own?: AppImage;
-  links?: (CardLink | CardItem)[];
+  links?: (AppLink | CardItem)[];
   socials?: { type: string; username: string }[];
   posts?: (Omit<CardPost, 'image'> & { image?: AppImage })[];
 };
@@ -53,7 +55,9 @@ export const toCardData = (
     photo: image(data.photo, 'photo'),
     header: image(data.header, 'header'),
     own: image(data.own, 'own'),
-    links: readLinks(data.links ?? []),
+    links: readLinks(data.links ?? []).map((entry, index) =>
+      'kind' in entry ? entry : { ...entry, thumb: image(entry.thumb, `links[${index}].thumb`) }
+    ),
     socials: cardSocials(
       (data.socials ?? []).map((social, priority) => toSocialLink({ ...social, priority }))
     ),

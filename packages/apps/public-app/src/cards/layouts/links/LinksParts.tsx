@@ -18,7 +18,15 @@ import {
 } from '../../useCardData';
 import { flatten, isDark, parseColour, type Rgb } from '../../colour';
 import { LOADED_POSTS, POSTS_HREF } from '../../parts/posts';
-import { CardBlock, CardItemText, displayUrl, hasBlockContent } from '../../parts/Blocks';
+import {
+  CardBlock,
+  CardItemText,
+  displayUrl,
+  featuredLink,
+  hasBlockContent,
+} from '../../parts/Blocks';
+import { CardImg } from '../../parts/CardImg';
+import { linkMark, linkThumb } from '../../parts/linkMark';
 import { CardPortrait, portraitImage } from '../../parts/Portrait';
 import { BreakAtDots, CardName } from '../../parts/Type';
 import { CardBanner, CardBio, CardHero, headerImage, nameStep } from '../../parts/Header';
@@ -274,6 +282,28 @@ const Favicon = ({ link, large }: { link: CardLink; large?: boolean }) => {
   );
 };
 
+// The owner's thumbnail or icon, a known site's brand glyph, else the site's favicon
+const LinkMark = ({ link, large }: { link: CardLink; large?: boolean }) => {
+  const mark = linkMark(link);
+  const size = large ? 'h-14 w-14' : 'h-10 w-10';
+  if (mark.kind === 'none') return null;
+  if (mark.kind === 'site') return <Favicon link={link} large={large} />;
+  if (mark.kind === 'thumb')
+    return (
+      <CardImg
+        image={mark.image}
+        alt=""
+        className={`flex-shrink-0 overflow-hidden rounded-[min(var(--links-well-radius),12px)] ${size}`}
+      />
+    );
+  const Icon = mark.icon;
+  return (
+    <span aria-hidden className={`flex flex-shrink-0 items-center justify-center ${WELL} ${size}`}>
+      <Icon className={large ? 'h-6 w-6' : 'h-[18px] w-[18px]'} />
+    </span>
+  );
+};
+
 // Not mirrored: a mirrored launch arrow reads as "collapse" at this size, and up-and-out reads the same in RTL
 const LAUNCH =
   'h-4 w-4 flex-shrink-0 text-[color:var(--links-muted,var(--card-muted))] opacity-60 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100';
@@ -345,25 +375,43 @@ const TILE_SHADOW =
 // Only tiles in the owner's button colours set it; flat rows keep the card's muted
 const TILE = `[--links-muted:var(--card-button-muted)] group flex min-h-[64px] min-w-0 items-center gap-3.5 rounded-[var(--card-button-radius,var(--links-tile-radius))] bg-[var(--card-button-bg,var(--card-surface))] px-3.5 py-3 text-start text-[color:var(--card-button-ink,var(--card-surface-ink))] [backdrop-filter:var(--card-button-blur,none)] [box-shadow:var(--card-button-ring,0_0_#0000),var(--card-button-shadow,0_1px_2px_rgba(0,0,0,0.05),0_0_0_1px_color-mix(in_srgb,var(--card-surface-ink)_8%,transparent))] transition-colors duration-150 hover:bg-[var(--card-button-hover,color-mix(in_srgb,var(--card-accent)_7%,var(--card-surface)))] active:bg-[var(--card-button-hover,color-mix(in_srgb,var(--card-accent)_12%,var(--card-surface)))] ${CARD_FOCUS}`;
 
-// dir: a title in a right-to-left script turns the whole tile, favicon to its start
-const FeaturedTile = ({ link }: { link: CardLink }) => (
-  <a
-    href={link.target}
-    {...external}
-    dir="auto"
-    className={`group flex min-w-0 items-center gap-4 rounded-[var(--card-button-radius,var(--links-hero-radius))] bg-[var(--card-button-bg,color-mix(in_srgb,var(--card-accent)_9%,var(--card-surface)))] px-4 py-5 text-start text-[color:var(--card-button-ink,var(--card-surface-ink))] transition-[background-color,box-shadow] duration-150 [--links-muted:var(--card-button-muted)] [backdrop-filter:var(--card-button-blur,none)] [box-shadow:var(--card-button-ring,0_0_#0000),var(--card-button-shadow,0_0_0_1px_color-mix(in_srgb,var(--card-accent)_22%,transparent))] hover:bg-[var(--card-button-hover,color-mix(in_srgb,var(--card-accent)_14%,var(--card-surface)))] hover:[box-shadow:var(--card-button-ring,0_0_#0000),var(--card-button-shadow,0_8px_22px_-12px_color-mix(in_srgb,var(--card-accent)_55%,transparent),0_0_0_1px_color-mix(in_srgb,var(--card-accent)_35%,transparent))] ${CARD_FOCUS}`}
-  >
-    <Favicon link={link} large />
-    <LinkText link={link} featured />
-    <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-[var(--links-well-radius)] bg-[color:var(--card-accent)] text-[color:var(--card-on-accent)] transition-transform duration-150 group-hover:scale-105">
-      <ExternalLink aria-hidden className="h-[18px] w-[18px]" />
-    </span>
-  </a>
-);
+// dir: a title in a right-to-left script turns the whole tile, favicon to its start.
+// A thumbnail runs across the top of the tile instead of sitting in the well
+const FeaturedTile = ({ link }: { link: CardLink }) => {
+  const wide = linkThumb(link);
+  const row = (
+    <>
+      {wide ? null : <LinkMark link={link} large />}
+      <LinkText link={link} featured />
+      <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-[var(--links-well-radius)] bg-[color:var(--card-accent)] text-[color:var(--card-on-accent)] transition-transform duration-150 group-hover:scale-105">
+        <ExternalLink aria-hidden className="h-[18px] w-[18px]" />
+      </span>
+    </>
+  );
+  return (
+    <a
+      href={link.target}
+      {...external}
+      dir="auto"
+      className={`group flex min-w-0 rounded-[var(--card-button-radius,var(--links-hero-radius))] bg-[var(--card-button-bg,color-mix(in_srgb,var(--card-accent)_9%,var(--card-surface)))] text-start text-[color:var(--card-button-ink,var(--card-surface-ink))] transition-[background-color,box-shadow] duration-150 [--links-muted:var(--card-button-muted)] [backdrop-filter:var(--card-button-blur,none)] [box-shadow:var(--card-button-ring,0_0_#0000),var(--card-button-shadow,0_0_0_1px_color-mix(in_srgb,var(--card-accent)_22%,transparent))] hover:bg-[var(--card-button-hover,color-mix(in_srgb,var(--card-accent)_14%,var(--card-surface)))] hover:[box-shadow:var(--card-button-ring,0_0_#0000),var(--card-button-shadow,0_8px_22px_-12px_color-mix(in_srgb,var(--card-accent)_55%,transparent),0_0_0_1px_color-mix(in_srgb,var(--card-accent)_35%,transparent))] ${CARD_FOCUS} ${
+        wide ? 'flex-col overflow-hidden' : 'items-center gap-4 px-4 py-5'
+      }`}
+    >
+      {wide ? (
+        <>
+          <CardImg image={wide} alt="" className="aspect-[2/1] w-full" />
+          <span className="flex min-w-0 items-center gap-4 px-4 py-4">{row}</span>
+        </>
+      ) : (
+        row
+      )}
+    </a>
+  );
+};
 
 const LinkTile = ({ link }: { link: CardLink }) => (
   <a href={link.target} {...external} dir="auto" className={TILE}>
-    <Favicon link={link} />
+    <LinkMark link={link} />
     <LinkText link={link} />
     <ExternalLink aria-hidden className={LAUNCH} />
   </a>
@@ -391,7 +439,7 @@ const LinkList = ({
               <CardItemText item={link} design={design} />
             ) : (
               <a href={link.target} {...external} dir="auto" className={FLAT_ROW}>
-                <Favicon link={link} />
+                <LinkMark link={link} />
                 <LinkText link={link} />
                 <ExternalLink aria-hidden className={LAUNCH} />
               </a>
@@ -400,9 +448,11 @@ const LinkList = ({
         ))}
       </ul>
     );
-  const featured = links.find(isLinkable);
-  const at = featured ? links.indexOf(featured) : links.length;
-  const rest = links.slice(at + 1);
+  // The featured tile stands where the first link would, ahead of the rest in their order
+  const featured = featuredLink(links, isLinkable);
+  const first = links.findIndex(isLinkable);
+  const at = first < 0 ? links.length : first;
+  const rest = links.slice(at).filter((link) => link !== featured);
   const tiles = rest.filter(isLinkable);
   // An odd count lets the last tile run the full width, so the grid never ends on a lone cell
   const twoUp = columns && tiles.length > 3;

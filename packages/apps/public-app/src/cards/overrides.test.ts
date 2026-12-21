@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cardVars, PRESENTATIONS } from './CardDesign';
-import { applyFields, applyOverrides, readLinks, readOwnPhoto } from './overrides';
+import { applyFields, applyOverrides, readImageRef, readLinks, readOwnPhoto } from './overrides';
 import type { CardData } from './useCardData';
 import { CARD_PRESETS } from './presets';
 import { pickCard } from './pickCard';
@@ -408,6 +408,62 @@ describe('card items', () => {
     expect(read[0]).toEqual({ id: 'h', kind: 'header', text: smiles(60) });
     expect(read[1]).toBe(link);
     expect(read).toHaveLength(21);
+  });
+});
+
+describe('featured link', () => {
+  const id = (n: number) => `bbbbbbbb00004000800000000000000${n}`;
+  const site = {
+    odinId: 'frodo.dotyou.cloud',
+    links: [
+      { id: id(3), text: 'Shire Weekly', target: 'https://shire.example/weekly' },
+      { id: id(4), text: 'Bree Times', target: 'https://bree.example/times' },
+    ],
+    socials: [],
+    posts: [],
+  } as unknown as CardData;
+  const featured = (fields: Record<string, unknown>) =>
+    applyFields(site, { fields }, {})
+      .links.filter((link) => 'featured' in link && link.featured)
+      .map((link) => link.id);
+
+  it('marks the link fields.featured names, by its dashed or dashless id', () => {
+    expect(featured({ featured: 'bbbbbbbb-0000-4000-8000-000000000004' })).toEqual([id(4)]);
+    expect(featured({ featured: id(3).toUpperCase() })).toEqual([id(3)]);
+  });
+
+  it('marks nothing when unset, not a string, or naming no link', () => {
+    expect(featured({})).toEqual([]);
+    expect(featured({ featured: 4 })).toEqual([]);
+    expect(featured({ featured: 'bbbbbbbb-0000-4000-8000-000000000009' })).toEqual([]);
+  });
+
+  it('keeps the order: featured is not a place in the list', () => {
+    expect(
+      applyFields(site, { fields: { featured: id(4) } }, {}).links.map((link) => link.id)
+    ).toEqual([id(3), id(4)]);
+  });
+
+  it('a hidden featured link stays hidden', () => {
+    expect(featured({ featured: id(4), hidden: [id(4)] })).toEqual([]);
+  });
+});
+
+describe('image reference', () => {
+  it('reads { fileId, key } strings and drops anything else', () => {
+    expect(readImageRef({ fileId: 'f', key: 'lnk_thm0' })).toEqual({
+      fileId: 'f',
+      key: 'lnk_thm0',
+    });
+    for (const raw of [
+      { fileId: 'f' },
+      { key: 'k' },
+      { fileId: 1, key: 'k' },
+      'f',
+      null,
+      undefined,
+    ])
+      expect(readImageRef(raw)).toBeUndefined();
   });
 });
 

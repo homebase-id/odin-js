@@ -1,7 +1,7 @@
 import type { FC, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { t } from '@homebase-id/common-app';
-import { Chevron, Globe, ImageIcon, IconProps } from '@homebase-id/common-app/icons';
+import { Chevron, ImageIcon, IconProps } from '@homebase-id/common-app/icons';
 import {
   CARD_FOCUS as focus,
   CARD_TEXT_PLATE,
@@ -15,10 +15,12 @@ import {
   type CardData,
   type CardItem,
   type CardLink,
+  type CardPhoto,
   type CardPost,
 } from '../useCardData';
 import { POSTS_HREF } from './posts';
 import { CardImg } from './CardImg';
+import { linkGlyph, linkThumb } from './linkMark';
 
 // "https://www.github.com/homebase-id/" -> "github.com/homebase-id", as the dossier rows print it
 // eslint-disable-next-line react-refresh/only-export-components
@@ -35,15 +37,17 @@ const Item = ({
   icon: Icon,
   url,
   thumbs,
+  thumb,
   external,
   internal,
 }: {
   presentation: Presentation;
   href: string;
   label: ReactNode;
-  icon: FC<IconProps>;
+  icon?: FC<IconProps>;
   url?: string;
   thumbs?: CardPost[];
+  thumb?: CardPhoto;
   external?: boolean;
   internal?: boolean;
 }) => {
@@ -84,7 +88,7 @@ const Item = ({
     const className = `inline-flex items-center gap-2 rounded-[var(--card-button-radius,9999px)] bg-[var(--card-button-bg,var(--card-ink))] px-5 py-3 font-semibold text-[color:var(--card-button-ink,var(--card-ground))] [backdrop-filter:var(--card-button-blur,none)] [box-shadow:var(--card-button-ring,0_0_#0000),var(--card-button-shadow,0_0_#0000)] ${focus}`;
     const content = (
       <>
-        <Icon aria-hidden className="h-5 w-5" />
+        {Icon ? <Icon aria-hidden className="h-5 w-5" /> : null}
         {label}
       </>
     );
@@ -103,7 +107,9 @@ const Item = ({
     const className = `flex items-center gap-3 border-t border-[color:var(--card-surface)] py-3 ${focus}`;
     const content = (
       <>
-        <Icon aria-hidden className="h-4 w-4 flex-shrink-0 text-[color:var(--card-accent)]" />
+        {Icon ? (
+          <Icon aria-hidden className="h-4 w-4 flex-shrink-0 text-[color:var(--card-accent)]" />
+        ) : null}
         <span className="min-w-0 flex-1">
           <span className="block">{label}</span>
           {url ? (
@@ -129,16 +135,24 @@ const Item = ({
   const className = `flex items-center gap-3 rounded-[var(--card-button-radius,0.75rem)] bg-[var(--card-button-bg,var(--card-surface))] px-3 py-2.5 font-semibold text-[color:var(--card-button-ink,var(--card-surface-ink))] [backdrop-filter:var(--card-button-blur,none)] [box-shadow:var(--card-button-ring,0_0_#0000),var(--card-button-shadow,0_4px_0_rgba(0,0,0,0.2))] ${focus}`;
   const content = (
     <>
-      <span
-        aria-hidden
-        className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg"
-        style={{
-          backgroundColor:
-            'color-mix(in srgb, var(--card-button-ink, var(--card-surface-ink)) 10%, transparent)',
-        }}
-      >
-        <Icon className="h-4 w-4" />
-      </span>
+      {thumb ? (
+        <CardImg
+          image={thumb}
+          alt=""
+          className="h-8 w-8 flex-shrink-0 overflow-hidden rounded-lg"
+        />
+      ) : Icon ? (
+        <span
+          aria-hidden
+          className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg"
+          style={{
+            backgroundColor:
+              'color-mix(in srgb, var(--card-button-ink, var(--card-surface-ink)) 10%, transparent)',
+          }}
+        >
+          <Icon className="h-4 w-4" />
+        </span>
+      ) : null}
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {thumbs?.length ? (
         <span className="flex gap-1">
@@ -177,6 +191,16 @@ export const isUsableLink = (link: CardLink | CardItem): link is CardLink =>
   !!link.text &&
   !!link.target &&
   !/^\s*(javascript|data|vbscript):/i.test(link.target);
+
+// The card's chosen featured link when it is usable, else the first usable link
+// eslint-disable-next-line react-refresh/only-export-components
+export const featuredLink = (
+  links: (CardLink | CardItem)[],
+  usable: (link: CardLink | CardItem) => link is CardLink = isUsableLink
+) => {
+  const shown = links.filter(usable);
+  return shown.find((link) => link.featured === true) ?? shown[0];
+};
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const isDrawnEntry = (entry: CardLink | CardItem) =>
@@ -268,7 +292,8 @@ export const CardBlock = ({
                 href={link.target}
                 label={link.text}
                 url={link.target}
-                icon={Globe}
+                icon={linkGlyph(link)}
+                thumb={linkThumb(link)}
                 external
               />
             )

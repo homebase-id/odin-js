@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import { BuiltInAttributes } from '@homebase-id/js-lib/profile';
-import { applyOverrides } from './overrides';
+import { describe, expect, it, vi } from 'vitest';
+import { BuiltInAttributes, LinkFields } from '@homebase-id/js-lib/profile';
+import { Book, Github } from '@homebase-id/common-app/icons';
+import { applyFields, applyOverrides, readImageRef } from './overrides';
 import { resolveRequestDesign } from './resolveDesign';
 import { pickCard } from './pickCard';
 import { CARD_PRESETS, presetFromParam } from './presets';
@@ -14,6 +15,13 @@ import saveGradientRaw from './__fixtures__/save-public-card-gradient.json?raw';
 import saveMeshRaw from './__fixtures__/save-public-card-mesh.json?raw';
 import savePatternStrengthRaw from './__fixtures__/save-public-card-pattern-strength.json?raw';
 import savePatternColourRaw from './__fixtures__/save-public-card-pattern-colour.json?raw';
+import saveFeaturedRaw from './__fixtures__/save-public-card-featured.json?raw';
+import renderLinkVisualsRaw from './__fixtures__/render-payload-link-visuals.json?raw';
+import linkAttributeRaw from './__fixtures__/link-attribute.json?raw';
+import { toCardData } from './toCardData';
+import { featuredLink } from './parts/Blocks';
+import { linkMark } from './parts/linkMark';
+import type { CardData, CardLink } from './useCardData';
 
 /*
  * The fixtures are written by chat-kmp (CardContractGoldenTest) and are byte-identical copies of the ones
@@ -48,6 +56,17 @@ const APP_DATA_KEYS = [
   'socials',
   'posts',
 ];
+
+vi.mock('@homebase-id/common-app', () => ({
+  t: (text: string) => text,
+  toSocialLink: ({ type, username }: { type: string; username: string }) => ({
+    type,
+    link: `https://${type}.com/${username}`,
+  }),
+}));
+
+// AppLink in toCardData.ts; header and text items carry kind instead
+const APP_LINK_KEYS = ['id', 'text', 'target', 'style', 'icon', 'thumb', 'featured'];
 
 describe('type id', () => {
   it('matches the shared contract guid', () => {
@@ -238,5 +257,62 @@ describe('pattern colour chat-kmp stores', () => {
     const design = applyOverrides(CARD_PRESETS[data.design as 'links'], data.overrides);
     expect(design.patternColour).toBe('#3D5AFE');
     expect(design.patternStrength).toBe(0.45);
+  });
+});
+
+describe('featured link chat-kmp stores', () => {
+  it('marks the link fields.featured names', () => {
+    const { data } = JSON.parse(saveFeaturedRaw);
+    const id = (n: number) => `bbbbbbbb00004000800000000000000${n}`;
+    const site = {
+      odinId: 'frodo.dotyou.cloud',
+      links: [
+        { id: id(3), text: 'Shire Weekly', target: 'https://shire.example/weekly' },
+        { id: id(4), text: 'Bree Times', target: 'https://bree.example/times' },
+      ],
+      socials: [],
+      posts: [],
+    } as unknown as CardData;
+    expect(Object.keys(data.overrides.fields)).toEqual(['featured']);
+    expect(featuredLink(applyFields(site, data.overrides, {}).links)?.id).toBe(id(4));
+  });
+});
+
+describe('link visuals chat-kmp sends in app mode', () => {
+  const request = JSON.parse(renderLinkVisualsRaw);
+
+  it('names only link fields the page reads', () => {
+    for (const key of Object.keys(request.data)) expect(APP_DATA_KEYS).toContain(key);
+    for (const link of request.data.links)
+      for (const key of Object.keys(link)) expect(APP_LINK_KEYS).toContain(key);
+  });
+
+  it('draws the thumbnail, the brand glyph, the chosen icon and nothing, featuring the flagged link', () => {
+    const dropped = vi.fn();
+    const links = toCardData(request.data, dropped).links as CardLink[];
+    expect(dropped).not.toHaveBeenCalled();
+    expect(links.map(linkMark)).toEqual([
+      { kind: 'thumb', image: { src: 'data:image/png;base64,iVBORw0KGgo=' } },
+      { kind: 'glyph', icon: Github },
+      { kind: 'glyph', icon: Book },
+      { kind: 'none' },
+    ]);
+    expect(featuredLink(links)?.id).toBe('3');
+  });
+});
+
+describe('link attribute chat-kmp writes', () => {
+  it('uses the data keys the page reads', () => {
+    const data = JSON.parse(linkAttributeRaw);
+    expect(Object.keys(data).sort()).toEqual(
+      [
+        LinkFields.LinkText,
+        LinkFields.LinkTarget,
+        LinkFields.LinkStyle,
+        LinkFields.LinkIcon,
+        LinkFields.LinkThumb,
+      ].sort()
+    );
+    expect(readImageRef(data[LinkFields.LinkThumb])).toEqual(data.link_thumb);
   });
 });
