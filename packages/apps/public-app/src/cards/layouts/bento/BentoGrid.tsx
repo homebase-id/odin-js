@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { t } from '@homebase-id/common-app';
 import { CARD_FOCUS, type LayoutProps } from '../../CardDesign';
 import { isCardItem, ownerName, type CardData, type CardLink } from '../../useCardData';
-import { CardItemText, hasBlockContent, isDrawnEntry, isUsableLink } from '../../parts/Blocks';
+import { CardItemText, featuredLink, hasBlockContent, isDrawnEntry } from '../../parts/Blocks';
 import { CardPortrait, portraitImage } from '../../parts/Portrait';
 import { BreakAtDots, CardName } from '../../parts/Type';
 import { CardBanner, CardBio, headerImage, nameStep } from '../../parts/Header';
@@ -298,7 +298,7 @@ export const BentoGrid = ({
 }: LayoutProps & { size: keyof typeof SIZES; className?: string }) => {
   const s = SIZES[size];
   const banner = headerImage(design, data);
-  const [hero] = data.links.filter(isUsableLink);
+  const hero = featuredLink(data.links);
   const hasAbout = !!(data.headline?.trim() || data.bio?.trim());
   const drawn = design.blocks.filter((block) => hasBlockContent(block.kind, data));
   const entries = drawn.flatMap((block): Entry[] =>

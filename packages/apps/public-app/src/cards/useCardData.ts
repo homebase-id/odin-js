@@ -19,7 +19,7 @@ import { HomePageConfig, PostContent } from '@homebase-id/js-lib/public';
 import { EmbeddedThumb, HomebaseFile, TargetDrive } from '@homebase-id/js-lib/core';
 import { cardPost, LOADED_POSTS, usePostHref } from './parts/posts';
 import { useProfileCard } from './useProfileCard';
-import { applyFields, readOwnPhoto } from './overrides';
+import { applyFields, readImageRef, readOwnPhoto } from './overrides';
 
 export type CardImage = {
   fileId?: string;
@@ -31,7 +31,16 @@ export type CardImage = {
 };
 // In app mode the app sends every image as a data URL; the page reads no drive
 export type CardPhoto = CardImage | { src: string };
-export type CardLink = { id: string; text: string; target: string };
+// style, icon and thumb: see parts/linkMark.ts; featured: the card's chosen featured link
+export type CardLink = {
+  id: string;
+  text: string;
+  target: string;
+  style?: string;
+  icon?: string;
+  thumb?: CardPhoto;
+  featured?: boolean;
+};
 // A header or text block the owner placed among the links; plain text
 export type CardItem = { id: string; kind: 'header' | 'text'; text: string };
 export const isCardItem = (entry: CardLink | CardItem): entry is CardItem => 'kind' in entry;
@@ -88,6 +97,13 @@ export const useCardData = (): CardData | undefined => {
     ? { kind: profileCard.kind, label: profileCard.label }
     : { kind: 'public' };
   const ownPhoto = readOwnPhoto(profileCard?.overrides);
+  const profileImage = (ref: { fileId: string; key: string } | undefined): CardImage | undefined =>
+    ref && {
+      fileId: ref.fileId,
+      fileKey: ref.key,
+      targetDrive: GetTargetDriveFromProfileId(BuiltInProfiles.StandardProfileId),
+      probablyEncrypted: profileCard?.kind === 'circle',
+    };
 
   const data: CardData = {
     odinId,
@@ -114,15 +130,15 @@ export const useCardData = (): CardData | undefined => {
           targetDrive: HomePageConfig.HomepageTargetDrive,
         }
       : undefined,
-    own: ownPhoto
-      ? {
-          fileId: ownPhoto.fileId,
-          fileKey: ownPhoto.key,
-          targetDrive: GetTargetDriveFromProfileId(BuiltInProfiles.StandardProfileId),
-          probablyEncrypted: profileCard?.kind === 'circle',
-        }
-      : undefined,
-    links: (links ?? []).map(({ id, text, target }) => ({ id, text, target })),
+    own: profileImage(ownPhoto),
+    links: (links ?? []).map(({ id, text, target, style, icon, thumb }) => ({
+      id,
+      text,
+      target,
+      style,
+      icon,
+      thumb: profileImage(readImageRef(thumb)),
+    })),
     socials: cardSocials(socials ?? []),
     posts: flattenInfinteData<HomebaseFile<PostContent>>(postPages, BLOG_POST_INFIITE_PAGE_SIZE)
       .slice(0, LOADED_POSTS)

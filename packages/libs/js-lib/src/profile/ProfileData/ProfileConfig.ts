@@ -36,6 +36,9 @@ export class MinimalProfileFields {
 export class LinkFields {
   static readonly LinkText: string = 'link_text';
   static readonly LinkTarget: string = 'link_target';
+  static readonly LinkStyle: string = 'link_style';
+  static readonly LinkIcon: string = 'link_icon';
+  static readonly LinkThumb: string = 'link_thumb';
 }
 
 export class LocationFields {
