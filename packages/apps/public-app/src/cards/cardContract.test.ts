@@ -58,6 +58,7 @@ const APP_DATA_KEYS = [
 ];
 
 vi.mock('@homebase-id/common-app', () => ({
+  HOME_ROOT_PATH: '/home/',
   t: (text: string) => text,
   toSocialLink: ({ type, username }: { type: string; username: string }) => ({
     type,
