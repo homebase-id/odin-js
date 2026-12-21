@@ -108,6 +108,25 @@ import {Whatsapp} from './Whatsapp';
 import {Youtube} from './Youtube';
 import {Wordpress} from './Wordpress';
 import { Happy } from './Happy';
+import {Bluesky} from './Bluesky';
+import {Book} from './Book';
+import {Briefcase} from './Briefcase';
+import {Calendar} from './Calendar';
+import {Camera} from './Camera';
+import {Coffee} from './Coffee';
+import {Gamepad} from './Gamepad';
+import {Gift} from './Gift';
+import {MapPin} from './MapPin';
+import {Mastodon} from './Mastodon';
+import {Music} from './Music';
+import {Pinterest} from './Pinterest';
+import {Podcast} from './Podcast';
+import {Spotify} from './Spotify';
+import {Star} from './Star';
+import {Telegram} from './Telegram';
+import {Threads} from './Threads';
+import {Twitch} from './Twitch';
+import {Video} from './Video';
 
 export {
     AddressBook,
@@ -240,6 +259,25 @@ export {
     Youtube,
     ThumbsUp,
     Wordpress,
+    Bluesky,
+    Book,
+    Briefcase,
+    Calendar,
+    Camera,
+    Coffee,
+    Gamepad,
+    Gift,
+    MapPin,
+    Mastodon,
+    Music,
+    Pinterest,
+    Podcast,
+    Spotify,
+    Star,
+    Telegram,
+    Threads,
+    Twitch,
+    Video,
 };
 
 export * from './Types';

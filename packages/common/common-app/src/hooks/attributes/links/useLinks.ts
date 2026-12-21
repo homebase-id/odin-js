@@ -13,6 +13,9 @@ import { useDotYouClientContext } from '../../auth/useDotYouClientContext';
 interface LinkData {
   text: string;
   target: string;
+  style?: string;
+  icon?: string;
+  thumb?: { fileId?: string; key?: string };
   id: string;
   priority: number;
 }
@@ -40,6 +43,9 @@ export const useLinks = (props?: { odinId: string } | undefined) => {
               return {
                 text: attribute.data[LinkFields.LinkText] as string,
                 target: attribute.data[LinkFields.LinkTarget] as string,
+                style: attribute.data[LinkFields.LinkStyle],
+                icon: attribute.data[LinkFields.LinkIcon],
+                thumb: attribute.data[LinkFields.LinkThumb],
                 id: attribute.id,
                 priority: attribute.priority,
               };
@@ -66,6 +72,9 @@ export const useLinks = (props?: { odinId: string } | undefined) => {
             return {
               text: attr.data?.[LinkFields.LinkText] as string,
               target: attr.data?.[LinkFields.LinkTarget] as string,
+              style: attr.data?.[LinkFields.LinkStyle],
+              icon: attr.data?.[LinkFields.LinkIcon],
+              thumb: attr.data?.[LinkFields.LinkThumb],
               id: attr.id,
               priority: attr.priority,
             };

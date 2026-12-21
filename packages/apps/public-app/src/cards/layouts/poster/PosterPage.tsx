@@ -8,7 +8,7 @@ import {
   type PortraitSize,
 } from '../../CardDesign';
 import type { CardData, CardPost } from '../../useCardData';
-import { CardBlocks, hairlineBlocks, isUsableLink } from '../../parts/Blocks';
+import { CardBlocks, featuredLink, hairlineBlocks } from '../../parts/Blocks';
 import { CardName } from '../../parts/Type';
 import { CardSocials } from '../../parts/Socials';
 import { POSTS_HREF, postDate } from '../../parts/posts';
@@ -62,7 +62,7 @@ const SignIn = () => (
 );
 
 const TopBar = ({ data }: { data: CardData }) => {
-  const first = data.links.find(isUsableLink);
+  const first = featuredLink(data.links);
   // Full ink rather than the reference's 85%: the nav sits on the photo
   const link = `text-sm text-[color:var(--card-ink)] underline-offset-4 hover:underline ${FOCUS}`;
   return (

@@ -5,7 +5,7 @@ import { CARD_FOCUS as FOCUS, CARD_TEXT_PLATE, type LayoutProps } from '../../Ca
 import type { CardData, CardPost } from '../../useCardData';
 import { CardGround } from '../../parts/Ground';
 import { CardName } from '../../parts/Type';
-import { CardBlock, isDrawnEntry, isHairline, isUsableLink } from '../../parts/Blocks';
+import { CardBlock, featuredLink, isDrawnEntry, isHairline } from '../../parts/Blocks';
 import { CardSocials } from '../../parts/Socials';
 import { POSTS_HREF, postDate } from '../../parts/posts';
 import { CardSignIn } from '../../parts/SignIn';
@@ -39,7 +39,7 @@ const AuthControl = () => (
 );
 
 const TopBar = ({ data }: { data: CardData }) => {
-  const firstLink = data.links.find(isUsableLink);
+  const firstLink = featuredLink(data.links);
   return (
     <header className="absolute right-[30px] top-5 z-20 flex items-center gap-5">
       {data.posts.length || firstLink ? (
@@ -141,7 +141,7 @@ export const CollagePage = ({ design, data }: LayoutProps) => {
   const socials = data.socials;
   const linksBlock = design.blocks.find((b) => b.kind === 'links');
   // The top bar carries the first link
-  const firstLink = data.links.find(isUsableLink);
+  const firstLink = featuredLink(data.links);
   const moreLinks = linksBlock
     ? data.links.filter((entry) => entry !== firstLink && isDrawnEntry(entry))
     : [];

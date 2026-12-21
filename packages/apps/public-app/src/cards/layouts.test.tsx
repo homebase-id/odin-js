@@ -920,3 +920,143 @@ describe('hairline rows', () => {
     }
   );
 });
+
+describe('link style and featured link', () => {
+  const links = [
+    { id: 'a', text: 'Shire Weekly', target: 'https://shire.example/weekly' },
+    { id: 'b', text: 'Code', target: 'https://github.com/homebase-id' },
+    { id: 'c', text: 'Red Book', target: 'https://bree.example/red-book', featured: true },
+  ];
+  const draw = (
+    layout: keyof typeof CARD_PRESETS,
+    entries: CardData['links'],
+    page = false,
+    overrides?: unknown
+  ) => {
+    const design = applyOverrides(CARD_PRESETS[layout], overrides);
+    const node = { ...data, links: entries };
+    return renderToStaticMarkup(
+      <MemoryRouter>
+        {page ? (
+          <CardPage design={design} data={node} />
+        ) : (
+          <HomebaseCard design={design} data={node} />
+        )}
+      </MemoryRouter>
+    );
+  };
+  const tileOf = (html: string, href: string) => {
+    const start = html.indexOf(`<a href="${href}"`);
+    return html.slice(start, html.indexOf('</a>', start));
+  };
+  const thumb = { src: 'data:image/png;base64,iVBORw0KGgo=' };
+
+  it('links design draws the featured link as the featured tile, the rest in their order', () => {
+    const html = draw('links', links);
+    expect(tileOf(html, 'https://bree.example/red-book')).toContain('text-[20px]');
+    expect(tileOf(html, 'https://shire.example/weekly')).not.toContain('text-[20px]');
+    expect(html.indexOf('Red Book')).toBeLessThan(html.indexOf('Shire Weekly'));
+    expect(html.indexOf('Shire Weekly')).toBeLessThan(html.indexOf('>Code<'));
+  });
+
+  it('links design keeps the first link featured when none is chosen', () => {
+    const html = draw(
+      'links',
+      links.map((link) => ({ ...link, featured: false }))
+    );
+    expect(tileOf(html, 'https://shire.example/weekly')).toContain('text-[20px]');
+  });
+
+  it.each(['poster', 'board', 'collage', 'dossier'] as const)(
+    '%s page puts the featured link in its top bar',
+    (layout) => {
+      const html = draw(layout, links, true);
+      const nav = html.slice(html.indexOf('<header'), html.indexOf('</header>'));
+      expect(nav).toContain('Red Book');
+      expect(nav).not.toContain('Shire Weekly');
+    }
+  );
+
+  it('a featured link that cannot be drawn leaves the first one featured', () => {
+    const html = draw('board', [links[0], { ...links[2], text: '' }], true);
+    const nav = html.slice(html.indexOf('<header'), html.indexOf('</header>'));
+    expect(nav).toContain('Shire Weekly');
+  });
+
+  it('links design draws a known site as its brand glyph instead of a favicon', () => {
+    const tile = tileOf(draw('links', links), 'https://github.com/homebase-id');
+    expect(tile).toContain('<svg');
+    expect(tile).not.toContain('favicon.ico');
+  });
+
+  it('links design draws the chosen icon, no mark for none, and a square thumbnail', () => {
+    const html = draw('links', [
+      links[0],
+      { id: 'i', text: 'Icon', target: 'https://icon.example', style: 'icon', icon: 'book' },
+      { id: 'n', text: 'None', target: 'https://none.example', style: 'none' },
+      { id: 't', text: 'Thumb', target: 'https://thumb.example', style: 'thumb', thumb },
+    ]);
+    const icon = tileOf(html, 'https://icon.example');
+    expect(icon).not.toContain('favicon.ico');
+    expect(icon).toContain('<svg');
+    const none = tileOf(html, 'https://none.example');
+    expect(none).not.toContain('favicon.ico');
+    expect(none).not.toContain('>N<');
+    const square = tileOf(html, 'https://thumb.example');
+    expect(square).toContain(`src="${thumb.src}"`);
+    expect(square).toContain('h-10 w-10');
+    expect(square).not.toContain('favicon.ico');
+  });
+
+  it('links design runs the featured thumbnail across the tile', () => {
+    const html = draw('links', [{ ...links[0], style: 'thumb', thumb }]);
+    const tile = tileOf(html, 'https://shire.example/weekly');
+    expect(tile).toContain('aspect-[2/1]');
+    expect(tile).toContain(`src="${thumb.src}"`);
+  });
+
+  it('shared rows draw the brand glyph or chosen icon in place of the globe, and nothing for none', () => {
+    const rows = { blocks: [{ kind: 'links', presentation: 'row' }] };
+    const html = draw(
+      'dossier',
+      [links[1], { id: 'n', text: 'None', target: 'https://none.example', style: 'none' }],
+      false,
+      rows
+    );
+    expect(tileOf(html, 'https://github.com/homebase-id')).toContain('<svg');
+    expect(tileOf(html, 'https://none.example')).not.toContain('<svg');
+  });
+
+  it('app mode keeps a data: thumbnail and the featured flag, and drops a thumbnail by address', () => {
+    const dropped = vi.fn();
+    const node = toCardData(
+      {
+        odinId: 'frodo.dotyou.cloud',
+        links: [
+          { id: '1', text: 'A', target: 'https://a.example', style: 'thumb', thumb },
+          {
+            id: '2',
+            text: 'B',
+            target: 'https://b.example',
+            style: 'thumb',
+            thumb: { src: 'https://b.example/og.png' },
+            featured: true,
+          },
+        ],
+      },
+      dropped
+    );
+    expect(node.links).toEqual([
+      { id: '1', text: 'A', target: 'https://a.example', style: 'thumb', thumb },
+      {
+        id: '2',
+        text: 'B',
+        target: 'https://b.example',
+        style: 'thumb',
+        thumb: undefined,
+        featured: true,
+      },
+    ]);
+    expect(dropped).toHaveBeenCalledWith('links[1].thumb.src is not a data: URL, dropped');
+  });
+});
