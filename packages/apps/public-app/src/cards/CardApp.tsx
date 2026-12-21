@@ -9,6 +9,7 @@ import { HomebaseCard } from './HomebaseCard';
 import { resolveRequestDesign } from './resolveDesign';
 import { useMinWidth } from './useMinWidth';
 import { snapshotFilter } from './snapshotFilter';
+import { drawUntilStill } from './drawUntilStill';
 import { decodeImages } from './decodeImages';
 import { toCardData, type AppData } from './toCardData';
 import type { CardAudience, CardData } from './useCardData';
@@ -88,7 +89,17 @@ const rasterize = async (element: HTMLElement) => {
   canvas.height = Math.round(height * ratio);
   const context = canvas.getContext('2d');
   if (!context) throw new Error('no 2d canvas');
-  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  const thumb = document.createElement('canvas');
+  thumb.width = thumb.height = 32;
+  const thumbContext = thumb.getContext('2d', { willReadFrequently: true });
+  if (!thumbContext) throw new Error('no 2d canvas');
+  await drawUntilStill(() => {
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    thumbContext.clearRect(0, 0, 32, 32);
+    thumbContext.drawImage(canvas, 0, 0, 32, 32);
+    return thumbContext.getImageData(0, 0, 32, 32).data.join();
+  });
   return canvas;
 };
 
