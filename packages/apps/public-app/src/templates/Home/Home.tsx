@@ -1,14 +1,24 @@
-import { Helmet } from 'react-helmet-async';
 import { HomePageTheme } from '@homebase-id/js-lib/public';
 import HomeClassic from './Classic/HomeClassic';
 import HomeContent from './Content/HomeContent';
 import HomeCover from './Cover/HomeCover';
-import { ThemeCoverSettings, useSiteData } from '@homebase-id/common-app';
+import { t, ThemeCoverSettings, useSiteData } from '@homebase-id/common-app';
 import HomeLinks from './Links/HomeLinks';
 import { useMemo } from 'react';
+import { useLocation } from 'react-router-dom';
+import { useDocumentTitle } from '../../hooks/title/useDocumentTitle';
+
+const TAB_TITLES: Record<string, string> = {
+  about: 'About',
+  links: 'Links',
+  posts: 'Posts',
+  connections: 'Connections',
+};
 
 const Home = () => {
-  const { home, owner } = useSiteData().data ?? {};
+  const { home } = useSiteData().data ?? {};
+  const tabTitle = TAB_TITLES[useLocation().pathname.split('/')[1]];
+  useDocumentTitle('', tabTitle ? t(tabTitle) : 'Homebase.id');
 
   const body = useMemo(() => {
     const themeId = home?.templateSettings?.themeId;
@@ -25,14 +35,7 @@ const Home = () => {
 
   if (!home) return null;
 
-  return (
-    <>
-      <Helmet>
-        <title>{`${owner?.firstName ?? 'Home'} | Homebase`}</title>
-      </Helmet>
-      {body}
-    </>
-  );
+  return body;
 };
 
 export default Home;

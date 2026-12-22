@@ -5,6 +5,7 @@ import '@fontsource-variable/inter';
 import { t } from '../../../helpers';
 import { Image } from '../../../media/Image';
 import { openingExcerpt } from '../../ArticleReader/abstractSubtitle';
+import { PostPermalink } from '../../PostListItem/PostPermalink';
 
 // The reader's font (Journal's Inter)
 const INTER_STYLE = {
@@ -15,9 +16,12 @@ const INTER_STYLE = {
 export const ArticleTeaser = ({
   postFile,
   odinId,
+  permalink,
 }: {
   postFile: HomebaseFile<PostContent>;
   odinId?: string;
+  /** Links the title to the post */
+  permalink?: string;
 }) => {
   const article = postFile.fileMetadata.appData.content as Article;
   const minutes = article.readingTimeStats?.minutes;
@@ -50,7 +54,7 @@ export const ArticleTeaser = ({
         className="line-clamp-2 text-[20px] font-semibold leading-[1.3] text-foreground"
         style={INTER_STYLE}
       >
-        {article.caption}
+        <PostPermalink href={permalink}>{article.caption}</PostPermalink>
       </h1>
       {summary ? (
         <p

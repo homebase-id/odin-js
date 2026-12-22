@@ -10,6 +10,7 @@ import { ArticleBody, RichTextRenderer, captionBlocksClassName } from '../../../
 import { EmbeddedPostContent } from './EmbeddedPostContent';
 import { PayloadDescriptor, TargetDrive } from '@homebase-id/js-lib/core';
 import { usePostBody } from '../../../hooks/socialFeed/post/usePostBody';
+import { PostPermalink } from '../../PostListItem/PostPermalink';
 
 const MAX_CHAR_FOR_SUMMARY = 400;
 
@@ -21,6 +22,7 @@ export const PostBody = ({
   globalTransitId,
   payloads,
   lastModified,
+  permalink,
 }: {
   post: PostContent;
   odinId?: string;
@@ -29,6 +31,8 @@ export const PostBody = ({
   globalTransitId: string | undefined;
   payloads?: PayloadDescriptor[];
   lastModified: number | undefined;
+  /** Links an article's title to the post */
+  permalink?: string;
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
 
@@ -59,7 +63,9 @@ export const PostBody = ({
 
     return (
       <>
-        <h1 className={`text-foreground`}>{post.caption}</h1>
+        <h1 className={`text-foreground`}>
+          <PostPermalink href={permalink}>{post.caption}</PostPermalink>
+        </h1>
         <div className="text-foreground leading-relaxed text-opacity-70">
           <Expander
             abstract={ellipsisAtMaxChar(articlePost.abstract, MAX_CHAR_FOR_SUMMARY)}

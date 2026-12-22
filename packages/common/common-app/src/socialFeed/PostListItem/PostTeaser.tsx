@@ -51,6 +51,7 @@ export const PostTeaser: FC<PostTeaserProps> = ({
   const targetPath = `${postPath}${
     post.type !== 'Article' && post.primaryMediaFile?.fileId ? '/0' : ''
   }`;
+  const titleIsLink = post.type === 'Article' && !!post.caption;
 
   return (
     <div className={`w-full ${className ?? ''}`}>
@@ -95,6 +96,7 @@ export const PostTeaser: FC<PostTeaserProps> = ({
                     postFile={postFile}
                     channel={showChannel ? channel : undefined}
                     authorOdinId={postFile.fileMetadata.originalAuthor}
+                    permalink={titleIsLink ? undefined : postPath}
                   />
                 ) : null}
               </div>
@@ -106,6 +108,7 @@ export const PostTeaser: FC<PostTeaserProps> = ({
                 globalTransitId={postFile.fileMetadata.globalTransitId}
                 lastModified={postFile.fileMetadata.updated}
                 payloads={postFile.fileMetadata.payloads}
+                permalink={titleIsLink ? postPath : undefined}
               />
             </div>
             <PostInteracts

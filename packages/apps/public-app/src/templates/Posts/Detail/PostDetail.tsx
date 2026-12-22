@@ -1,5 +1,4 @@
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { Helmet } from 'react-helmet-async';
 import {
   ArticleReader,
   HOME_ROOT_PATH,
@@ -11,16 +10,17 @@ import {
   usePost,
 } from '@homebase-id/common-app';
 import Breadcrumbs from '../../../components/ui/Layout/Breadcrumbs/Breadcrumbs';
-import { Article } from '@homebase-id/js-lib/public';
 import { useState } from 'react';
 import LoginDialog from '../../../components/Dialog/LoginDialog/LoginDialog';
+import { captionToTitle } from '../../../hooks/title/captionToTitle';
+import { useDocumentTitle } from '../../../hooks/title/useDocumentTitle';
 import { SiteNav } from '../../../components/ui/Layout/Header/Header';
 
 const PostDetail = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { channelKey, postKey } = useParams();
-  const { data: channel } = useChannel({ channelKey }).fetch;
+  const { data: channel, isFetched: channelFetched } = useChannel({ channelKey }).fetch;
   const { data: postData, isLoading: postDataLoading } = usePost({
     channelKey,
     postKey,
@@ -31,6 +31,15 @@ const PostDetail = () => {
   const isAuthenticated = dotYouClient.isAuthenticated();
   const [isLogin, setIsLogin] = useState(false);
 
+  const post = postData?.fileMetadata.appData.content;
+  useDocumentTitle(
+    post &&
+      ((post.type === 'Article' ? post.caption : captionToTitle(post.caption)) ||
+        (channelFetched ? '' : undefined)),
+    // The channel's name only once the post is there: not while it loads
+    (post && channel?.fileMetadata.appData.content.name) || t('Posts')
+  );
+
   if (!postData && !postDataLoading) {
     return (
       <section className="py-5">
@@ -39,19 +48,9 @@ const PostDetail = () => {
     );
   }
 
-  const post = postData?.fileMetadata.appData.content;
-
   if (postData && post?.type === 'Article') {
     return (
       <>
-        <Helmet>
-          <title>
-            {post.caption || channel?.fileMetadata.appData.content.name || ''} | Homebase
-          </title>
-          <meta name="og:title" content={post.caption ?? ''} />
-          <meta name="og:description" content={(post as Article).abstract ?? ''} />
-        </Helmet>
-
         <ArticleReader
           channel={channel || undefined}
           postFile={postData}
@@ -79,12 +78,6 @@ const PostDetail = () => {
 
   return (
     <>
-      <Helmet>
-        <title>{`${post?.caption || channel?.fileMetadata.appData.content.name || ''} | Homebase`}</title>
-        <meta name="og:title" content={post?.caption ?? ''} />
-        <meta name="og:description" content="" />
-      </Helmet>
-
       <section className="py-5">
         <div className="mx-auto mb-10 max-w-3xl sm:px-5 lg:w-2/3">
           <Breadcrumbs
