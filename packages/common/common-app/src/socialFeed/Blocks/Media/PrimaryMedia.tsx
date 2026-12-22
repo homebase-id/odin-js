@@ -51,8 +51,8 @@ export const PrimaryMedia = ({
     file.contentType?.startsWith('video') ||
     file.contentType?.startsWith('application/vnd.apple.mpegurl');
   // const isAudio = file.contentType?.startsWith('audio');
-  const isImage = file.contentType?.startsWith('image');
   const isLink = file.key === POST_LINKS_PAYLOAD_KEY;
+  const isImage = !isLink && file.contentType?.startsWith('image');
 
   return (
     <div onClick={doNavigate}>

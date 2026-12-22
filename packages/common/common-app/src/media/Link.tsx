@@ -25,7 +25,7 @@ export const LinkPreviewTextual = ({
   return (
     <a
       className={`block group w-full ${className || ''}`}
-      href={linkPreview?.url}
+      href={linkPreview?.url || descriptor?.url}
       target="_blank"
       rel="noopener noreferrer"
     >
@@ -178,7 +178,7 @@ export const LinkPreviewItem = ({
     : undefined;
 
   // ATM We only use the first one
-  const linkPreview = linkMetadata?.[0];
+  const linkPreview = linkMetadata?.[0] && { ...descriptorInfo, ...linkMetadata[0] };
   // if (!linkPreview && !linkMetadataLoading) return null;
 
   return (

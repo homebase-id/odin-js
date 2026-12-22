@@ -1,8 +1,9 @@
-import { SystemFileType, TargetDrive, getPayloadAsJson } from '@homebase-id/js-lib/core';
+import { SystemFileType, TargetDrive, getPayloadBytes } from '@homebase-id/js-lib/core';
+import { byteArrayToString, tryJsonParse, uint8ArrayToBase64 } from '@homebase-id/js-lib/helpers';
 import { LinkPreview } from '@homebase-id/js-lib/media';
 import {
-  getPayloadAsJsonOverPeer,
-  getPayloadAsJsonOverPeerByGlobalTransitId,
+  getPayloadBytesOverPeer,
+  getPayloadBytesOverPeerByGlobalTransitId,
 } from '@homebase-id/js-lib/peer';
 import { useQuery } from '@tanstack/react-query';
 import { useDotYouClientContext } from '../auth/useDotYouClientContext';
@@ -24,37 +25,45 @@ export const useLinkMetadata = ({
 }) => {
   const dotYouClient = useDotYouClientContext();
 
+  const fetchPayload = async () => {
+    if (odinId && dotYouClient.getHostIdentity() !== odinId) {
+      if (globalTransitId) {
+        return getPayloadBytesOverPeerByGlobalTransitId(
+          dotYouClient,
+          odinId,
+          targetDrive,
+          globalTransitId,
+          payloadKey,
+          { systemFileType, decrypt: true }
+        );
+      } else if (fileId) {
+        return getPayloadBytesOverPeer(dotYouClient, odinId, targetDrive, fileId, payloadKey, {
+          systemFileType,
+          decrypt: true,
+        });
+      }
+    }
+
+    if (!fileId) return null;
+    return getPayloadBytes(dotYouClient, targetDrive, fileId, payloadKey, { systemFileType });
+  };
+
   return useQuery({
     queryKey: ['link-metadata', targetDrive.alias, fileId, payloadKey],
     queryFn: async () => {
-      if (odinId && dotYouClient.getHostIdentity() !== odinId) {
-        if (globalTransitId) {
-          return getPayloadAsJsonOverPeerByGlobalTransitId<LinkPreview[]>(
-            dotYouClient,
-            odinId,
-            targetDrive,
-            globalTransitId,
-            payloadKey,
-            {
-              systemFileType,
-            }
-          );
-        } else if (fileId) {
-          return getPayloadAsJsonOverPeer<LinkPreview[]>(
-            dotYouClient,
-            odinId,
-            targetDrive,
-            fileId,
-            payloadKey,
-            { systemFileType }
-          );
-        }
+      const payload = await fetchPayload();
+      if (!payload) return null;
+
+      // The mobile apps store the preview image itself; its text lives in the descriptor
+      if (payload.contentType.startsWith('image/')) {
+        return [
+          {
+            imageUrl: `data:${payload.contentType};base64,${uint8ArrayToBase64(payload.bytes)}`,
+          } as LinkPreview,
+        ];
       }
 
-      if (!fileId) return [];
-      return getPayloadAsJson<LinkPreview[]>(dotYouClient, targetDrive, fileId, payloadKey, {
-        systemFileType,
-      });
+      return tryJsonParse<LinkPreview[]>(byteArrayToString(payload.bytes));
     },
     staleTime: 1000 * 60 * 60 * 24, // 24 hours
   });
