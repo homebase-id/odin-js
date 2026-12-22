@@ -18,13 +18,14 @@ const RelatedArticleCard = ({
   channelSlug?: string;
 }) => {
   const post = postFile.fileMetadata.appData.content;
+  const href = `${HOME_ROOT_PATH}posts/${channelSlug ?? post.channelId}/${post.slug ?? post.id}`;
 
   return (
     <FakeAnchor
-      href={`${HOME_ROOT_PATH}posts/${channelSlug ?? post.channelId}/${post.slug ?? post.id}`}
+      href={href}
       className="block rounded-lg border border-outline-variant bg-background p-4 transition-colors hover:shadow-md dark:shadow-black/30"
     >
-      <ArticleTeaser postFile={postFile} />
+      <ArticleTeaser postFile={postFile} permalink={href} />
     </FakeAnchor>
   );
 };

@@ -12,6 +12,7 @@ import { EditPostDialog } from '../../EditPostDialog/EditPostDialog';
 import { Persons, UserX, Times, Flag, Link, Trash, Lock } from '../../../ui/Icons';
 import { FEED_ROOT_PATH, HOME_ROOT_PATH } from '../../../constants';
 import { useDotYouClientContext } from '../../../hooks';
+import { PostPermalink } from '../../PostListItem/PostPermalink';
 
 type PostMetaChannel =
   | HomebaseFile<ChannelDefinitionVm | ChannelDefinition>
@@ -29,6 +30,8 @@ interface PostMetaWithPostFileProps {
   className?: string;
   size?: 'text-xs' | 'text-sm';
   excludeContextMenu?: boolean;
+  /** Links the date to the post */
+  permalink?: string;
 }
 
 interface PostMetaWithEmbeddedPostContentProps {
@@ -42,6 +45,8 @@ interface PostMetaWithEmbeddedPostContentProps {
   className?: string;
   size?: 'text-xs' | 'text-sm';
   excludeContextMenu?: boolean;
+  /** Links the date to the post */
+  permalink?: string;
 }
 
 export const PostMeta = ({
@@ -53,6 +58,7 @@ export const PostMeta = ({
   className,
   size = 'text-xs',
   excludeContextMenu,
+  permalink,
 }: PostMetaWithPostFileProps | PostMetaWithEmbeddedPostContentProps) => {
   const dotYouClient = useDotYouClientContext();
   const isOwner = dotYouClient.isOwner();
@@ -78,7 +84,9 @@ export const PostMeta = ({
         className ?? ''
       }`}
     >
-      <span>{date.toLocaleDateString(undefined, format)}</span>
+      <span>
+        <PostPermalink href={permalink}>{date.toLocaleDateString(undefined, format)}</PostPermalink>
+      </span>
       {channel ? (
         <a
           className="text-primary ml-1 flex flex-row items-center gap-1 border-l border-outline-variant pl-1 hover:underline"

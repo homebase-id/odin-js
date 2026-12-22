@@ -7,12 +7,13 @@ import {
 } from '@homebase-id/common-app';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useMemo, useState } from 'react';
-import { Helmet } from 'react-helmet-async';
 import LoginDialog from '../../../components/Dialog/LoginDialog/LoginDialog';
+import { captionToTitle } from '../../../hooks/title/captionToTitle';
+import { useDocumentTitle } from '../../../hooks/title/useDocumentTitle';
 
 const PostImageDetail = () => {
   const { channelKey, postKey, attachmentKey } = useParams();
-  const { data: channel } = useChannel({ channelKey }).fetch;
+  const { data: channel, isFetched: channelFetched } = useChannel({ channelKey }).fetch;
   const { data: postData } = usePost({
     channelKey,
     postKey,
@@ -33,13 +34,16 @@ const PostImageDetail = () => {
   }, [window.location.pathname]);
 
   const post = postData?.fileMetadata.appData.content;
+  useDocumentTitle(
+    post &&
+      ((post.type === 'Article' ? post.caption : captionToTitle(post.caption)) ||
+        (channelFetched ? '' : undefined)),
+    // The channel's name only once the post is there: not while it loads
+    (post && channel?.fileMetadata.appData.content.name) || t('Posts')
+  );
 
   return (
     <>
-      <Helmet>
-        <title>{`${post?.caption || channel?.fileMetadata.appData.content.name || ''} | Homebase`}</title>
-        <meta name="og:title" content={post?.caption ?? ''} />
-      </Helmet>
       <div className="absolute inset-0 z-40 bg-page-background bg-opacity-90 backdrop-blur-sm lg:fixed lg:overflow-hidden">
         <PostImageDetailCard
           channel={channel || undefined}

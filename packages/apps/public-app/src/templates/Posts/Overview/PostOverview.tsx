@@ -1,5 +1,3 @@
-import { Helmet } from 'react-helmet-async';
-
 import { useParams } from 'react-router-dom';
 import {
   BlogConfig,
@@ -31,6 +29,7 @@ import FollowLink from '../../../components/ConnectionActions/FollowLink/FollowL
 import Breadcrumbs from '../../../components/ui/Layout/Breadcrumbs/Breadcrumbs';
 import { HomebaseFile, SecurityGroupType } from '@homebase-id/js-lib/core';
 import { SaveCollaborativeChannelLink } from '../../../components/CollaborativeChannels/SaveCollaborativeChannelLink';
+import { useDocumentTitle } from '../../../hooks/title/useDocumentTitle';
 import { PublicPostComposer } from '../../../components/CollaborativeChannels/PublicPostComposer';
 
 const PostOverview = () => {
@@ -39,6 +38,11 @@ const PostOverview = () => {
   const { data: activeChannel, isFetched: channelFetched } = useChannel({
     channelKey: channelKey || BlogConfig.PublicChannelId,
   }).fetch;
+
+  useDocumentTitle(
+    channelFetched ? '' : undefined,
+    activeChannel?.fileMetadata.appData.content.name || t('Posts')
+  );
 
   const {
     data,
@@ -87,10 +91,6 @@ const PostOverview = () => {
 
   return (
     <>
-      <Helmet>
-        <title>{`${activeChannel ? activeChannel.fileMetadata.appData.content.name : t('Posts')} | Homebase`}</title>
-      </Helmet>
-
       <section className="py-5">
         <div className="container mx-auto px-2 sm:px-5">
           <div className="mb-8 flex flex-col items-center sm:flex-row">
