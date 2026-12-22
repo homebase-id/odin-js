@@ -112,8 +112,8 @@ const MediaItem = ({
     payload.contentType?.startsWith('video') ||
     payload.contentType === 'application/vnd.apple.mpegurl';
   const isAudio = payload.contentType?.startsWith('audio');
-  const isImage = payload.contentType?.startsWith('image');
   const isLink = payload.key === COMMUNITY_LINKS_PAYLOAD_KEY;
+  const isImage = !isLink && payload.contentType?.startsWith('image');
   const duration = isVideo
     ? tryJsonParse<BaseVideoMetadata>(payload.descriptorContent || '{}')?.duration
     : undefined;

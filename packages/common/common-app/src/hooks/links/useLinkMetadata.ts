@@ -44,7 +44,7 @@ export const useLinkMetadata = ({
       }
     }
 
-    if (!fileId) return undefined;
+    if (!fileId) return null;
     return getPayloadBytes(dotYouClient, targetDrive, fileId, payloadKey, { systemFileType });
   };
 
@@ -52,19 +52,18 @@ export const useLinkMetadata = ({
     queryKey: ['link-metadata', targetDrive.alias, fileId, payloadKey],
     queryFn: async () => {
       const payload = await fetchPayload();
-      if (payload === undefined) return [];
       if (!payload) return null;
 
       // The mobile apps store the preview image itself; its text lives in the descriptor
       if (payload.contentType.startsWith('image/')) {
         return [
           {
-            imageUrl: `data:${payload.contentType};base64,${uint8ArrayToBase64(new Uint8Array(payload.bytes))}`,
+            imageUrl: `data:${payload.contentType};base64,${uint8ArrayToBase64(payload.bytes)}`,
           } as LinkPreview,
         ];
       }
 
-      return tryJsonParse<LinkPreview[]>(byteArrayToString(new Uint8Array(payload.bytes)));
+      return tryJsonParse<LinkPreview[]>(byteArrayToString(payload.bytes));
     },
     staleTime: 1000 * 60 * 60 * 24, // 24 hours
   });
