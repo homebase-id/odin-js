@@ -148,7 +148,7 @@ export const useCreateIdentity = () => {
         { headers }
       )
     );
-    forgetSignupPass();
+    forgetSignupPass(identity.domain);
     return response.data;
   };
 

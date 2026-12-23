@@ -1,6 +1,12 @@
 import axios, { AxiosError, AxiosResponse } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { checkSignup, requestSignupPass, SignupRefusedError, withSignupPass } from './signupPass';
+import {
+  checkSignup,
+  forgetSignupPass,
+  requestSignupPass,
+  SignupRefusedError,
+  withSignupPass,
+} from './signupPass';
 
 const failure = (status: number, data: unknown = {}) =>
   new AxiosError('failed', undefined, undefined, undefined, { status, data } as AxiosResponse);
@@ -87,6 +93,25 @@ describe('signupPass', () => {
     post.mockRejectedValueOnce(failure(404));
     await withSignupPass('sam.id.pub', null, create);
     expect(create.mock.calls).toEqual([[{}], [{}]]);
+  });
+
+  it('keeps the pass of each name, and shows the one that lasts longest', async () => {
+    post.mockResolvedValueOnce({ data: { answer: 'pass', passId: 'own', expiresAt: 9000 } });
+    post.mockResolvedValueOnce({ data: { answer: 'pass', passId: 'managed', expiresAt: 100 } });
+    get.mockResolvedValue({ data: { answer: 'pass' } });
+    await requestSignupPass('sam.example', null);
+    await requestSignupPass('sam.id.pub', null);
+
+    await checkSignup();
+    forgetSignupPass('sam.id.pub');
+    await checkSignup();
+    forgetSignupPass('sam.example');
+    await checkSignup();
+
+    const sent = get.mock.calls.map(
+      (call) => (call[1] as { headers: Record<string, string> }).headers['Signup-Pass']
+    );
+    expect(sent).toEqual(['own', 'own', undefined]);
   });
 
   it('says whether the form can be shown', async () => {

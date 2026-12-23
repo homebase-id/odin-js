@@ -1,7 +1,7 @@
 import axios, { AxiosError } from 'axios';
 
 const root = '/api/registration/v1';
-const STORAGE_KEY = 'signup-pass';
+const STORAGE_KEY = 'signup-passes';
 
 export type SignupRefusal = 'busy' | 'later' | 'unavailable';
 
@@ -20,8 +20,12 @@ export const REFUSALS: Record<SignupRefusal, { title: string; text: string }> = 
   },
 };
 
-type SignupPass = { answer: 'pass' | SignupRefusal; passId?: string | null };
-type HeldPass = { domain: string; passId: string };
+type SignupPass = {
+  answer: 'pass' | SignupRefusal;
+  passId?: string | null;
+  expiresAt?: number | null;
+};
+type HeldPass = { passId: string; expiresAt: number };
 
 export class SignupRefusedError extends Error {
   constructor(public readonly refusal: SignupRefusal) {
@@ -29,21 +33,29 @@ export class SignupRefusedError extends Error {
   }
 }
 
-// In localStorage because setting up the DNS of an own domain can take days
-const heldPass = (): HeldPass | null => {
+// In localStorage because setting up the DNS of an own domain can take days, and by
+// name because someone may try another one meanwhile
+const heldPasses = (): Record<string, HeldPass> => {
   try {
-    return JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? 'null');
+    return JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '{}');
   } catch {
-    return null;
+    return {};
   }
 };
 
-const heldPassFor = (domain: string) => {
-  const held = heldPass();
-  return held?.domain === domain ? held.passId : undefined;
-};
+const keepPasses = (passes: Record<string, HeldPass>) =>
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(passes));
 
-export const forgetSignupPass = () => window.localStorage.removeItem(STORAGE_KEY);
+const heldPassFor = (domain: string): string | undefined => heldPasses()[domain]?.passId;
+
+const longestPass = () =>
+  Object.values(heldPasses()).sort((a, b) => b.expiresAt - a.expiresAt)[0]?.passId;
+
+export const forgetSignupPass = (domain: string) => {
+  const passes = heldPasses();
+  delete passes[domain];
+  keepPasses(passes);
+};
 
 const headersFor = (passId?: string | null): Record<string, string> =>
   passId ? { 'Signup-Pass': passId } : {};
@@ -51,7 +63,7 @@ const headersFor = (passId?: string | null): Record<string, string> =>
 export const checkSignup = async (): Promise<SignupPass['answer']> => {
   try {
     const response = await axios.get<SignupPass>(`${root}/registration/check-signup`, {
-      headers: headersFor(heldPass()?.passId),
+      headers: headersFor(longestPass()),
     });
     return response.data.answer;
   } catch (error) {
@@ -85,7 +97,10 @@ export const requestSignupPass = async (
   if (pass.answer !== 'pass') throw new SignupRefusedError(pass.answer);
   if (!pass.passId) return undefined;
 
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ domain, passId: pass.passId }));
+  keepPasses({
+    ...heldPasses(),
+    [domain]: { passId: pass.passId, expiresAt: pass.expiresAt ?? 0 },
+  });
   return pass.passId;
 };
 

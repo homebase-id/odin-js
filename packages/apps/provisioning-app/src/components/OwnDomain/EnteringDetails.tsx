@@ -101,6 +101,8 @@ const EnteringDetails = ({
                 }}
                 className="max-w-3xl"
             >
+                {/* Locked meanwhile: the pass is for the domain as it was submitted */}
+                <fieldset disabled={isRequestingPass} className="min-w-0">
                 <div className="flex flex-row flex-wrap items-center">
                     <Label htmlFor="domain">{t('Your own domain')}</Label>
                     {isOwnDomainAvailable === false && domain ? (
@@ -180,6 +182,7 @@ const EnteringDetails = ({
                         {t('Register your domain')}
                     </ActionButton>
                 </div>
+                </fieldset>
             </form>
         </>
     );
