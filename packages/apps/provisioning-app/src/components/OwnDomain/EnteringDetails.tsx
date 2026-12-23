@@ -6,6 +6,7 @@ import {
     useFetchIsOwnDomainAvailable,
 } from '../../hooks/ownDomain/useOwnDomain';
 import {useFetchManagedDomainsApexes} from '../../hooks/managedDomain/useManagedDomain';
+import {useRequestSignupPass} from '../../hooks/signupPass/useSignupPass';
 import {AlertError} from '../ErrorAlert/ErrorAlert';
 import {RegionPicker} from '../Region/RegionPicker';
 import {Region, RegionSource} from '../../helpers/region';
@@ -57,6 +58,9 @@ const EnteringDetails = ({
         fetchManagedDomainApexes: {data: managedDomainApexes},
     } = useFetchManagedDomainsApexes();
 
+    // Before the DNS instructions: nobody should set those up and only then hear that we're busy
+    const {mutate: requestPass, isPending: isRequestingPass, error: requestPassError} = useRequestSignupPass();
+
     const needsRegion = !!onRegionChange && !region;
 
     //
@@ -65,7 +69,7 @@ const EnteringDetails = ({
 
     return (
         <>
-            <AlertError error={errorIsOwnDomainAvailable}/>
+            <AlertError error={errorIsOwnDomainAvailable || requestPassError}/>
             <form
                 onSubmit={(e) => {
                     e.preventDefault();
@@ -83,11 +87,15 @@ const EnteringDetails = ({
                     if (
                         cleaned &&
                         !needsRegion &&
+                        !isRequestingPass &&
                         e.currentTarget.checkValidity() &&
                         isOwnDomainAvailable &&
                         statusIsOwnDomainAvailable === 'success'
                     )
-                        setProvisionState('DnsRecords');
+                        requestPass(
+                            {domain: cleaned, invitationCode},
+                            {onSuccess: () => setProvisionState('DnsRecords')}
+                        );
 
                     return false;
                 }}
@@ -164,7 +172,9 @@ const EnteringDetails = ({
                         buttonType="submit"
                         isDisabled={needsRegion || !(isOwnDomainAvailable && statusIsOwnDomainAvailable === 'success')}
                         state={
-                            statusIsOwnDomainAvailable !== 'success' ? statusIsOwnDomainAvailable : undefined
+                            statusIsOwnDomainAvailable !== 'success'
+                                ? statusIsOwnDomainAvailable
+                                : isRequestingPass ? 'loading' : undefined
                         }
                     >
                         {t('Register your domain')}

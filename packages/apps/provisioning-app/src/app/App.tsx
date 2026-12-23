@@ -26,6 +26,8 @@ import { config } from './config';
 import { ErrorBoundary, NotFound } from '@homebase-id/common-app';
 import { useConfiguration } from '../hooks/configuration/useConfiguration';
 import { useFetchManagedDomainsApexes } from '../hooks/managedDomain/useManagedDomain';
+import { useCheckSignup } from '../hooks/signupPass/useSignupPass';
+import SignupRefused from '../components/SignupRefused/SignupRefused';
 import { useRegionHostRouting } from '../hooks/region/useRegionHostRouting';
 import { Loader } from '@homebase-id/common-app/icons';
 
@@ -109,14 +111,18 @@ function App() {
 
 const RootRoute = ({ children }: { children: ReactNode }) => {
   const { data: configuration, isLoading } = useConfiguration();
+  const { data: signup, isLoading: isCheckingSignup, isFetching, refetch } = useCheckSignup();
   const isRoot = useMatch('/');
 
-  if (isLoading)
+  if (isLoading || isCheckingSignup)
     return (
       <div className="flex flex-grow flex-col">
         <Loader className="m-auto h-20 w-20" />
       </div>
     );
+
+  if (signup && signup !== 'pass')
+    return <SignupRefused refusal={signup} isChecking={isFetching} onRetry={() => refetch()} />;
 
   if (!configuration?.invitationCodeEnabled && !!isRoot) {
     // Keep the query string: returnUrl, plan-id, invitation-code and region all arrive on `/`.
