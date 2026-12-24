@@ -143,3 +143,11 @@ export const spilledCaptionRichText = (caption: string, tree?: RichText): RichTe
   tree?.some((node) => node.type && node.type !== 'a' && node.type !== 'mention')
     ? tree
     : markdownToRichText(caption);
+
+// Posts from the app carry only the Markdown caption
+export const captionRichText = (
+  caption: string,
+  tree: RichText | undefined,
+  spilled: boolean | undefined
+): RichText | undefined =>
+  spilled ? spilledCaptionRichText(caption, tree) : (tree ?? markdownToRichText(caption));
