@@ -21,7 +21,7 @@ import {
   ToGroupBlock,
   PostSource,
 } from '../../..';
-import { spilledCaptionRichText } from '../../helpers';
+import { captionRichText } from '../../helpers';
 import {
   DEFAULT_PAYLOAD_DESCRIPTOR_KEY,
   DEFAULT_PAYLOAD_KEY,
@@ -58,10 +58,7 @@ export const PostDetailCard = ({
     (p) => p.key === POST_FULL_TEXT_PAYLOAD_KEY
   );
   const captionAsRichText = useMemo(
-    () =>
-      post && hasFullTextPayload
-        ? spilledCaptionRichText(post.caption, post.captionAsRichText)
-        : post?.captionAsRichText,
+    () => post && captionRichText(post.caption, post.captionAsRichText, hasFullTextPayload),
     [post, hasFullTextPayload]
   );
 

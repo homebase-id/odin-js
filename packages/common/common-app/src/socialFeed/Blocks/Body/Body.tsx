@@ -5,7 +5,7 @@ import {
   getChannelDrive,
 } from '@homebase-id/js-lib/public';
 import { ReactNode, useMemo, useState } from 'react';
-import { ellipsisAtMaxChar, spilledCaptionRichText, t } from '../../../helpers';
+import { captionRichText, ellipsisAtMaxChar, t } from '../../../helpers';
 import { ArticleBody, RichTextRenderer, captionBlocksClassName } from '../../../richText';
 import { EmbeddedPostContent } from './EmbeddedPostContent';
 import { PayloadDescriptor, TargetDrive } from '@homebase-id/js-lib/core';
@@ -99,20 +99,18 @@ export const PostBody = ({
   // Only allow 7 new lines in caption; Remove the other new lines with regular spaces
   const splitCaption = effectivePost.caption.split('\n');
   const filteredCaption = splitCaption.slice(0, 7).join('\n') + splitCaption.slice(7).join(' ');
+  const captionAsRichText = useMemo(
+    () =>
+      captionRichText(effectivePost.caption, effectivePost.captionAsRichText, hasFullTextPayload),
+    [effectivePost, hasFullTextPayload]
+  );
   const hasMoreToShowNonArticle = useMemo(() => {
     return (
       !!hasFullTextPayload ||
       (effectivePost.caption?.length ?? 0) > MAX_CHAR_FOR_SUMMARY ||
-      (!!effectivePost.captionAsRichText && effectivePost.caption.split('\n').length > 7)
+      (!!captionAsRichText && effectivePost.caption.split('\n').length > 7)
     );
-  }, [effectivePost, hasFullTextPayload]);
-  const captionAsRichText = useMemo(
-    () =>
-      hasFullTextPayload
-        ? spilledCaptionRichText(effectivePost.caption, effectivePost.captionAsRichText)
-        : effectivePost.captionAsRichText,
-    [effectivePost, hasFullTextPayload]
-  );
+  }, [effectivePost, hasFullTextPayload, captionAsRichText]);
   return (
     <>
       <h1 className="text-foreground">
