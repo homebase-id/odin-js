@@ -108,7 +108,7 @@ export const PostBody = ({
     return (
       !!hasFullTextPayload ||
       (effectivePost.caption?.length ?? 0) > MAX_CHAR_FOR_SUMMARY ||
-      (!!captionAsRichText && effectivePost.caption.split('\n').length > 7)
+      (!!captionAsRichText && splitCaption.length > 7)
     );
   }, [effectivePost, hasFullTextPayload, captionAsRichText]);
   return (
