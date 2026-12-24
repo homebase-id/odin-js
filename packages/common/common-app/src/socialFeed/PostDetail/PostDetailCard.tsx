@@ -13,6 +13,7 @@ import {
   t,
   PostMeta,
   RichTextRenderer,
+  captionBlocksClassName,
   ArticleBody,
   PostInteracts,
   MediaGallery,
@@ -126,6 +127,7 @@ export const PostDetailCard = ({
                 <RichTextRenderer
                   body={captionAsRichText}
                   odinId={odinId}
+                  className={captionBlocksClassName}
                   options={{
                     defaultFileId: postFile?.fileId,
                     imageDrive: getChannelDrive(post.channelId),
