@@ -51,7 +51,9 @@ const CreateIdentityView = ({ domain, email, planId, invitationCode, region }: P
   const isRefused =
     createIdentityError instanceof AxiosError && createIdentityError.response?.status === 400;
   useEffect(() => {
-    if (isRefused) refetchConfiguration();
+    if (!isRefused) return;
+    refetchConfiguration();
+    invitationCodeField.checkAgain();
   }, [isRefused]);
 
   const doCreateIdentity = () => createIdentity({ domain, email, planId, invitationCode, region });

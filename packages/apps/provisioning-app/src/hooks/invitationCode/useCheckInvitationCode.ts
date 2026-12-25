@@ -16,7 +16,8 @@ export const useCheckInvitationCode = (code?: string) => {
       enabled: takesInvitationCodes !== undefined,
       retry: 1,
       gcTime: Infinity,
-      staleTime: 1000 * 60 * 60, // 1 hour
+      // Short: someone else can use a code up meanwhile
+      staleTime: 1000 * 60,
     }),
   };
 };
