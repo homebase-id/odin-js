@@ -126,17 +126,18 @@ const RootRoute = ({ children }: { children: ReactNode }) => {
       </div>
     );
 
-  if (signup && signup !== 'pass')
+  // Without the configuration nobody could tell whether a code is needed
+  const refusal = signup && signup !== 'pass' ? signup : !configuration ? 'unavailable' : null;
+  if (refusal)
     return (
       <SignupRefused
-        refusal={signup}
+        refusal={refusal}
         isChecking={isFetching || isFetchingConfiguration}
-        // The configuration first: while the server could not ask, it said a code was needed
-        onRetry={() => refetchConfiguration().then(() => refetch())}
+        onRetry={() => Promise.all([refetchConfiguration(), refetch()])}
       />
     );
 
-  if (!configuration?.invitationCodeNeeded && !!isRoot) {
+  if (configuration?.invitationCodeNeeded === false && !!isRoot) {
     // Keep the query string: returnUrl, plan-id, invitation-code and region all arrive on `/`.
     return <Navigate to={`${ROOT_PATH}${window.location.search}`} />;
   }

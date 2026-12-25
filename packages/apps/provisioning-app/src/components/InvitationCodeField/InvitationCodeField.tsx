@@ -5,7 +5,7 @@ import { StatusLine, StatusTone } from '../ui/StatusLine/StatusLine';
 
 // Nothing on a host without invitation codes
 export const InvitationCodeField = ({ field }: { field: InvitationCodeFieldState }) => {
-  const { code, setCode, state, isNeeded, isShown } = field;
+  const { code, setCode, onBlur, checkAgain, state, isNeeded, isShown } = field;
   if (!isShown) return null;
 
   const status = ((): { tone: StatusTone; text: string } => {
@@ -22,7 +22,7 @@ export const InvitationCodeField = ({ field }: { field: InvitationCodeFieldState
       case 'valid':
         return { tone: 'ok', text: t('Invitation code accepted') };
       case 'unknown':
-        return { tone: 'bad', text: t(`Couldn't check that code, try again in a few minutes`) };
+        return { tone: 'bad', text: t(`Couldn't check that code`) };
       case 'invalid':
         return {
           tone: 'bad',
@@ -48,9 +48,15 @@ export const InvitationCodeField = ({ field }: { field: InvitationCodeFieldState
         value={code}
         placeholder="K7QX-M2PD-9FHW"
         onChange={(e) => setCode(e.target.value)}
+        onBlur={onBlur}
       />
       <StatusLine tone={status.tone} className="min-h-[1.5rem]">
         {status.text}
+        {state === 'unknown' ? (
+          <button type="button" className="underline" onClick={checkAgain}>
+            {t('Try again')}
+          </button>
+        ) : null}
       </StatusLine>
     </div>
   );
