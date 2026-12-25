@@ -1,6 +1,8 @@
 import axios, { AxiosError } from 'axios';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Region } from '../../helpers/region';
+import { domainFromPrefixAndApex } from '../../helpers/common';
+import { withSignupPass } from '../../helpers/signupPass';
 
 const root = '//' + window.location.host + '/api/registration/v1';
 
@@ -77,11 +79,15 @@ export const useCreateManagedDomain = () => {
     if (region) params.set('region', region);
 
     const query = params.toString();
-    await axios.post(query ? `${url}?${query}` : url);
+    await withSignupPass(
+      domainFromPrefixAndApex(domainPrefix, domainApex),
+      invitationCode,
+      (headers) => axios.post(query ? `${url}?${query}` : url, undefined, { headers })
+    );
   };
 
   return {
-    createManagedDomain: useMutation<void, AxiosError, PrefixAndApex>({
+    createManagedDomain: useMutation<void, Error, PrefixAndApex>({
       mutationFn: createManagedDomain,
     }),
   };

@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import axios, { AxiosError } from 'axios';
 import { Region } from '../../helpers/region';
+import { forgetSignupPass, withSignupPass } from '../../helpers/signupPass';
 
 export type DnsRecordStatus =
   | 'unknown'
@@ -136,16 +137,23 @@ export const useCreateIdentity = () => {
     const url = root + `/registration/create-identity-on-domain/${identity.domain}`;
     const query = identity.region ? `?${new URLSearchParams({ region: identity.region })}` : '';
 
-    const response = await axios.post(url + query, {
-      email: identity.email,
-      planId: identity.planId,
-      invitationCode: identity.invitationCode,
-    });
+    const response = await withSignupPass(identity.domain, identity.invitationCode, (headers) =>
+      axios.post(
+        url + query,
+        {
+          email: identity.email,
+          planId: identity.planId,
+          invitationCode: identity.invitationCode,
+        },
+        { headers }
+      )
+    );
+    forgetSignupPass(identity.domain);
     return response.data;
   };
 
   return {
-    createIdentity: useMutation<string, AxiosError, CreateIdentityKey>({
+    createIdentity: useMutation<string, Error, CreateIdentityKey>({
       mutationFn: createIdentity,
     }),
   };

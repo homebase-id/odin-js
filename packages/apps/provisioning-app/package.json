@@ -29,6 +29,7 @@
     "serve": "vite serve",
     "start": "npm run dev",
     "build": "tsc && vite build",
+    "test": "vitest run",
     "lint": "eslint ./src/"
   },
   "browserslist": {

@@ -7,7 +7,6 @@ import ConfirmIdentity from '../../components/ClaimIdentity/ConfirmIdentity';
 import CreateIdentityView from '../../components/CreateIdentityView/CreateIdentityView';
 import { config } from '../../app/config';
 import { t } from '../../helpers/i18n/dictionary';
-import { useConfiguration } from '../../hooks/configuration/useConfiguration';
 import {
   ManagedDomainApex,
   useFetchManagedDomainsApexes,
@@ -53,18 +52,8 @@ const ClaimIdentity = () => {
   const planIdParam = searchParams.get('plan-id');
   const planId = planIdParam || 'free';
 
-  // The invitation code is a field on step 1, prefilled from ?invitation-code=. It lives in the query
-  // string, so a reload or a region redirect keeps what was typed. The server checks it when the name is
-  // claimed, and says so if it is not valid.
+  // The field for it is on step 1. The server checks it when the name is claimed, and says so if it is not valid
   const invitationCode = searchParams.get('invitation-code') ?? '';
-  const setInvitationCode = (code: string) => {
-    const params = new URLSearchParams(searchParams);
-    if (code) params.set('invitation-code', code);
-    else params.delete('invitation-code');
-    setSearchParams(params, { replace: true });
-  };
-  const { data: configuration } = useConfiguration();
-  const invitationCodeNeeded = configuration?.invitationCodeEnabled === true;
 
   const { region, source: regionSource, chooseRegion } = useRegionChoice();
 
@@ -118,7 +107,8 @@ const ClaimIdentity = () => {
 
   const goToOwnDomain = () => {
     // Carry the whole query over — own-domain needs returnUrl too — with the resolved region on top.
-    const params = new URLSearchParams(searchParams);
+    // Not searchParams: it can miss an invitation code entered a moment ago.
+    const params = new URLSearchParams(window.location.search);
     if (region) params.set('region', region);
 
     const query = params.toString();
@@ -139,9 +129,6 @@ const ClaimIdentity = () => {
           domainPrefix={domainPrefix}
           apexesError={errorManagedDomainApexes}
           autoClaimDomain={resumeClaim}
-          invitationCode={invitationCode}
-          invitationCodeNeeded={invitationCodeNeeded}
-          onInvitationCodeChange={setInvitationCode}
           onClaim={() => {
             setResumeClaim(null);
             setStep('Confirm');
