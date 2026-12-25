@@ -107,7 +107,8 @@ const ClaimIdentity = () => {
 
   const goToOwnDomain = () => {
     // Carry the whole query over — own-domain needs returnUrl too — with the resolved region on top.
-    const params = new URLSearchParams(searchParams);
+    // Not searchParams: it can miss an invitation code entered a moment ago.
+    const params = new URLSearchParams(window.location.search);
     if (region) params.set('region', region);
 
     const query = params.toString();

@@ -84,7 +84,11 @@ const CreateIdentityView = ({ domain, email, planId, invitationCode, region }: P
 
   return (
     <div className="mx-auto w-full max-w-xl">
-      <AlertError error={createIdentityError} doRetry={doCreateIdentity} />
+      <AlertError
+        error={createIdentityError}
+        // Not before the code in the field is the one that would be sent
+        doRetry={!isRefused || invitationCodeField.isAccepted ? doCreateIdentity : undefined}
+      />
       {isRefused ? <InvitationCodeField field={invitationCodeField} /> : null}
 
       <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
