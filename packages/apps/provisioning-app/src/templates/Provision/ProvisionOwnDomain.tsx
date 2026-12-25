@@ -4,8 +4,7 @@ import { t } from '../../helpers/i18n/dictionary';
 import EnteringDetails from '../../components/OwnDomain/EnteringDetails';
 import ValidatingDnsRecords from '../../components/OwnDomain/ValidatingDnsRecords';
 import CreateIdentityView from '../../components/CreateIdentityView/CreateIdentityView';
-import { Navigate, useSearchParams } from 'react-router-dom';
-import { useCheckInvitationCode } from '../../hooks/invitationCode/useCheckInvitationCode';
+import { useSearchParams } from 'react-router-dom';
 import { Times } from '@homebase-id/common-app/icons';
 import { OwnDomainProvisionState } from '../../hooks/ownDomain/useOwnDomain';
 import { cleanDomain } from '../../helpers/common';
@@ -41,7 +40,8 @@ const ProvisionOwnDomain = () => {
   });
 
   const [planId] = useState<string>(searchParams.get('plan-id') || 'free');
-  const [invitationCode] = useState<string | null>(searchParams.get('invitation-code'));
+  // Its field is on step 1
+  const invitationCode = searchParams.get('invitation-code');
 
   // The region decides which cluster serves this flow, and with it which
   // nameservers and IP addresses the DNS instructions name — so it is settled
@@ -64,8 +64,6 @@ const ProvisionOwnDomain = () => {
     setSearchParams(params, { replace: true });
   }, []);
 
-  const { data: isValid } = useCheckInvitationCode(invitationCode || undefined).checkInvitationCode;
-
   useEffect(() => {
     if (provisionState === 'DnsRecords') {
       window.localStorage.setItem(LOCAL_DOMAIN_STORAGE_KEY, domain);
@@ -77,8 +75,6 @@ const ProvisionOwnDomain = () => {
       window.localStorage.removeItem(LOCAL_EMAIL_STORAGE_KEY);
     }
   }, [provisionState]);
-
-  if (isValid === false) return <Navigate to={`/${window.location.search}`} />;
 
   return (
     <section className="mb-10 flex flex-grow flex-col">

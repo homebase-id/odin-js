@@ -6,6 +6,8 @@ import {
     useFetchIsOwnDomainAvailable,
 } from '../../hooks/ownDomain/useOwnDomain';
 import {useFetchManagedDomainsApexes} from '../../hooks/managedDomain/useManagedDomain';
+import {useInvitationCodeField} from '../../hooks/invitationCode/useInvitationCodeField';
+import {InvitationCodeField} from '../InvitationCodeField/InvitationCodeField';
 import {useRequestSignupPass} from '../../hooks/signupPass/useSignupPass';
 import {AlertError} from '../ErrorAlert/ErrorAlert';
 import {RegionPicker} from '../Region/RegionPicker';
@@ -62,6 +64,7 @@ const EnteringDetails = ({
     const {mutate: requestPass, isPending: isRequestingPass, error: requestPassError} = useRequestSignupPass();
 
     const needsRegion = !!onRegionChange && !region;
+    const codeField = useInvitationCodeField();
 
     //
     // RENDERING
@@ -87,6 +90,7 @@ const EnteringDetails = ({
                     if (
                         cleaned &&
                         !needsRegion &&
+                        codeField.isAccepted &&
                         !isRequestingPass &&
                         e.currentTarget.checkValidity() &&
                         isOwnDomainAvailable &&
@@ -103,6 +107,7 @@ const EnteringDetails = ({
             >
                 {/* Locked meanwhile: the pass is for the domain as it was submitted */}
                 <fieldset disabled={isRequestingPass} className="min-w-0">
+                <InvitationCodeField field={codeField}/>
                 <div className="flex flex-row flex-wrap items-center">
                     <Label htmlFor="domain">{t('Your own domain')}</Label>
                     {isOwnDomainAvailable === false && domain ? (
@@ -172,7 +177,7 @@ const EnteringDetails = ({
                         className="h-[2.66rem]"
                         icon={Arrow}
                         buttonType="submit"
-                        isDisabled={needsRegion || !(isOwnDomainAvailable && statusIsOwnDomainAvailable === 'success')}
+                        isDisabled={needsRegion || !codeField.isAccepted || !(isOwnDomainAvailable && statusIsOwnDomainAvailable === 'success')}
                         state={
                             statusIsOwnDomainAvailable !== 'success'
                                 ? statusIsOwnDomainAvailable

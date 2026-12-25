@@ -110,7 +110,12 @@ function App() {
 }
 
 const RootRoute = ({ children }: { children: ReactNode }) => {
-  const { data: configuration, isLoading } = useConfiguration();
+  const {
+    data: configuration,
+    isLoading,
+    isFetching: isFetchingConfiguration,
+    refetch: refetchConfiguration,
+  } = useConfiguration();
   const { data: signup, isLoading: isCheckingSignup, isFetching, refetch } = useCheckSignup();
   const isRoot = useMatch('/');
 
@@ -122,7 +127,14 @@ const RootRoute = ({ children }: { children: ReactNode }) => {
     );
 
   if (signup && signup !== 'pass')
-    return <SignupRefused refusal={signup} isChecking={isFetching} onRetry={() => refetch()} />;
+    return (
+      <SignupRefused
+        refusal={signup}
+        isChecking={isFetching || isFetchingConfiguration}
+        // The configuration first: while the server could not ask, it said a code was needed
+        onRetry={() => refetchConfiguration().then(() => refetch())}
+      />
+    );
 
   if (!configuration?.invitationCodeNeeded && !!isRoot) {
     // Keep the query string: returnUrl, plan-id, invitation-code and region all arrive on `/`.

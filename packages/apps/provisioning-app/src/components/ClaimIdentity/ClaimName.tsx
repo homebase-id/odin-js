@@ -1,12 +1,13 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { Input, Label } from '@homebase-id/common-app';
+import { Label } from '@homebase-id/common-app';
 import { Arrow, Globe } from '@homebase-id/common-app/icons';
 import ActionButton from '../ui/Buttons/ActionButton';
 import { AlertError } from '../ErrorAlert/ErrorAlert';
 import { StatusLine, StatusTone } from '../ui/StatusLine/StatusLine';
 import { IdentityPreviewCard } from './IdentityPreviewCard';
 import { t } from '../../helpers/i18n/dictionary';
-import { useCheckInvitationCode } from '../../hooks/invitationCode/useCheckInvitationCode';
+import { useInvitationCodeField } from '../../hooks/invitationCode/useInvitationCodeField';
+import { InvitationCodeField } from '../InvitationCodeField/InvitationCodeField';
 import { config } from '../../app/config';
 import {
   ManagedDomainApex,
@@ -34,11 +35,6 @@ interface ClaimNameProps {
   // itself once this cluster's registry says it is free, and stays put with the
   // usual "taken" line when it is not.
   autoClaimDomain: string | null;
-  invitationCode: string;
-  invitationCodeNeeded: boolean;
-  // Off on a host without codes: then there is no field. One that takes them has it, needed or not
-  takesInvitationCodes: boolean;
-  onInvitationCodeChange: (code: string) => void;
   onClaim: () => void;
   onUseOwnDomain: () => void;
 }
@@ -52,10 +48,6 @@ const ClaimName = ({
   domainPrefix,
   apexesError,
   autoClaimDomain,
-  invitationCode,
-  invitationCodeNeeded,
-  takesInvitationCodes,
-  onInvitationCodeChange,
   onClaim,
   onUseOwnDomain,
 }: ClaimNameProps) => {
@@ -79,47 +71,11 @@ const ClaimName = ({
   // already moved on from
   const isSettled = debouncedPrefix === domainPrefix;
 
-  // The invitation code is checked with the server as it is typed, debounced like the name, and the
-  // name cannot be claimed until it is accepted. An optional one can be left empty, but not wrong
-  const trimmedCode = invitationCode.trim();
-  const [debouncedCode, setDebouncedCode] = useState<string>(trimmedCode);
-  useEffect(() => {
-    const timeout = setTimeout(() => setDebouncedCode(trimmedCode), 500);
-    return () => clearTimeout(timeout);
-  }, [trimmedCode]);
-
-  const {
-    checkInvitationCode: { data: isCodeValid, status: codeStatus },
-  } = useCheckInvitationCode(takesInvitationCodes && debouncedCode ? debouncedCode : undefined);
-
-  const isCodeSettled = debouncedCode === trimmedCode;
-  const isCodeAccepted =
-    !takesInvitationCodes ||
-    (trimmedCode
-      ? isCodeSettled && codeStatus === 'success' && isCodeValid === true
-      : !invitationCodeNeeded);
-
-  const codeStatusLine = ((): { tone: StatusTone; text: string } => {
-    if (!trimmedCode)
-      return {
-        tone: 'idle',
-        text: invitationCodeNeeded
-          ? t('Enter the code from your invitation')
-          : t('No code? Leave this empty'),
-      };
-    if (!isCodeSettled || codeStatus === 'pending')
-      return { tone: 'checking', text: t('Checking your invitation code …') };
-    if (isCodeValid) return { tone: 'ok', text: t('Invitation code accepted') };
-    return {
-      tone: 'bad',
-      text: invitationCodeNeeded
-        ? t(`That code isn't valid (anymore)`)
-        : t(`That code isn't valid (anymore). You can leave this empty`),
-    };
-  })();
+  // The name cannot be claimed until the code is accepted
+  const invitationCode = useInvitationCodeField();
 
   const canClaim =
-    !!domainPrefix && isSettled && status === 'success' && isAvailable === true && isCodeAccepted;
+    !!domainPrefix && isSettled && status === 'success' && isAvailable === true && invitationCode.isAccepted;
   const isTaken = !!domainPrefix && isSettled && status === 'success' && isAvailable === false;
 
   // Gated on domainPrefix: the query is disabled until there is one, and a
@@ -180,27 +136,7 @@ const ClaimName = ({
           if (canClaim) onClaim();
         }}
       >
-        {takesInvitationCodes ? (
-          <div className="mb-8">
-            <Label htmlFor="invitationCode">
-              {invitationCodeNeeded ? t('Your invitation code') : t('Invitation code (optional)')}
-            </Label>
-            <Input
-              id="invitationCode"
-              name="invitation-code"
-              required={invitationCodeNeeded}
-              autoComplete="off"
-              autoCapitalize="characters"
-              spellCheck={false}
-              value={invitationCode}
-              placeholder="K7QX-M2PD-9FHW"
-              onChange={(e) => onInvitationCodeChange(e.target.value)}
-            />
-            <StatusLine tone={codeStatusLine.tone} className="min-h-[1.5rem]">
-              {codeStatusLine.text}
-            </StatusLine>
-          </div>
-        ) : null}
+        <InvitationCodeField field={invitationCode} />
 
         <div className="flex flex-row flex-wrap items-baseline justify-between gap-2">
           <Label htmlFor="prefix0" className="mb-0">
