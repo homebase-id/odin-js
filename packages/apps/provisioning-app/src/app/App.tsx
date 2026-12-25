@@ -10,7 +10,7 @@ import {
 import { Helmet, HelmetProvider } from 'react-helmet-async';
 import { Layout } from '../components/ui/Layout/Layout';
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import './App.css';
 
@@ -19,12 +19,16 @@ import InvitationCodeCheck from '../templates/InvitationCode/InvitationCodeCheck
 const ClaimIdentity = lazy(() => import('../templates/Provision/ClaimIdentity'));
 const ProvisionOwnDomain = lazy(() => import('../templates/Provision/ProvisionOwnDomain'));
 
-const queryClient = new QueryClient();
+const queryClient: QueryClient = new QueryClient({
+  mutationCache: new MutationCache({
+    onError: (error) => refreshInvitationCodeRules(queryClient, error),
+  }),
+});
 export const ROOT_PATH = '/sign-up';
 
 import { config } from './config';
 import { ErrorBoundary, NotFound } from '@homebase-id/common-app';
-import { useConfiguration } from '../hooks/configuration/useConfiguration';
+import { refreshInvitationCodeRules } from '../hooks/configuration/useConfiguration';
 import { useFetchManagedDomainsApexes } from '../hooks/managedDomain/useManagedDomain';
 import { useCheckSignup } from '../hooks/signupPass/useSignupPass';
 import SignupRefused from '../components/SignupRefused/SignupRefused';
@@ -110,34 +114,22 @@ function App() {
 }
 
 const RootRoute = ({ children }: { children: ReactNode }) => {
-  const {
-    data: configuration,
-    isLoading,
-    isFetching: isFetchingConfiguration,
-    refetch: refetchConfiguration,
-  } = useConfiguration();
-  const { data: signup, isLoading: isCheckingSignup, isFetching, refetch } = useCheckSignup();
+  const { data: signup, isLoading, isFetching, refetch } = useCheckSignup();
   const isRoot = useMatch('/');
 
-  if (isLoading || isCheckingSignup)
+  if (isLoading || !signup)
     return (
       <div className="flex flex-grow flex-col">
         <Loader className="m-auto h-20 w-20" />
       </div>
     );
 
-  // Without the configuration nobody could tell whether a code is needed
-  const refusal = signup && signup !== 'pass' ? signup : !configuration ? 'unavailable' : null;
-  if (refusal)
+  if (signup.answer !== 'pass')
     return (
-      <SignupRefused
-        refusal={refusal}
-        isChecking={isFetching || isFetchingConfiguration}
-        onRetry={() => Promise.all([refetchConfiguration(), refetch()])}
-      />
+      <SignupRefused refusal={signup.answer} isChecking={isFetching} onRetry={() => refetch()} />
     );
 
-  if (configuration?.invitationCodeNeeded === false && !!isRoot) {
+  if (!signup.invitationCodeNeeded && !!isRoot) {
     // Keep the query string: returnUrl, plan-id, invitation-code and region all arrive on `/`.
     return <Navigate to={`${ROOT_PATH}${window.location.search}`} />;
   }

@@ -115,11 +115,25 @@ describe('signupPass', () => {
   });
 
   it('says whether the form can be shown', async () => {
-    get.mockResolvedValueOnce({ data: { answer: 'busy' } });
-    expect(await checkSignup()).toBe('busy');
-    get.mockRejectedValueOnce(failure(404));
-    expect(await checkSignup()).toBe('pass');
     get.mockRejectedValueOnce(failure(500));
-    expect(await checkSignup()).toBe('unavailable');
+    expect((await checkSignup()).answer).toBe('unavailable');
+  });
+
+  it('asks everything the page needs to open in one call', async () => {
+    const check = { answer: 'pass', invitationCodeNeeded: false, takesInvitationCodes: true };
+    get.mockResolvedValueOnce({ data: check });
+    expect(await checkSignup()).toEqual(check);
+    expect(get).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([true, false])('takes codes where an older server needs them (%s)', async (needed) => {
+    get.mockRejectedValueOnce(failure(404)).mockResolvedValueOnce({ data: needed });
+    expect(await checkSignup()).toEqual({
+      answer: 'pass',
+      invitationCodeNeeded: needed,
+      takesInvitationCodes: needed,
+    });
+    get.mockRejectedValueOnce(failure(404)).mockRejectedValueOnce(failure(503));
+    expect((await checkSignup()).answer).toBe('unavailable');
   });
 });

@@ -12,24 +12,9 @@ export type InvitationCodeRules = {
 const isNotFound = (error: unknown) =>
   error instanceof AxiosError && error.response?.status === 404;
 
-export const fetchInvitationCodeRules = async (): Promise<InvitationCodeRules> => {
-  const [invitationCodeNeeded, takesInvitationCodes] = await Promise.all([
-    axios.get<boolean>(`${root}/is-invitation-code-needed`).then((response) => response.data),
-    axios
-      .get<boolean>(`${root}/takes-invitation-codes`)
-      .then((response) => response.data)
-      .catch((error) => {
-        // A server from before codes could be optional takes them only where it needs them
-        if (isNotFound(error)) return false;
-        throw error;
-      }),
-  ]);
-
-  return {
-    invitationCodeNeeded,
-    takesInvitationCodes: takesInvitationCodes || invitationCodeNeeded,
-  };
-};
+// Throws when the server cannot tell either
+export const isInvitationCodeNeeded = async (): Promise<boolean> =>
+  (await axios.get<boolean>(`${root}/is-invitation-code-needed`)).data;
 
 // Throws when the server cannot tell: a good code is not called a bad one
 export const isValidInvitationCode = async (code: string): Promise<boolean> => {

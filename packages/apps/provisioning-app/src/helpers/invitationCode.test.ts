@@ -1,10 +1,6 @@
 import axios, { AxiosError, AxiosResponse } from 'axios';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  fetchInvitationCodeRules,
-  isInvitationCodeAccepted,
-  isValidInvitationCode,
-} from './invitationCode';
+import { isInvitationCodeAccepted, isValidInvitationCode } from './invitationCode';
 
 const failure = (status: number) =>
   new AxiosError('failed', undefined, undefined, undefined, { status } as AxiosResponse);
@@ -17,29 +13,6 @@ const serverSays = (answers: Record<string, boolean | number>) =>
   });
 
 afterEach(() => vi.restoreAllMocks());
-
-describe('fetchInvitationCodeRules', () => {
-  it('knows a code that is taken but not needed', async () => {
-    serverSays({ 'is-invitation-code-needed': false, 'takes-invitation-codes': true });
-    expect(await fetchInvitationCodeRules()).toEqual({
-      invitationCodeNeeded: false,
-      takesInvitationCodes: true,
-    });
-  });
-
-  it.each([true, false])('takes codes where an older server needs them (%s)', async (needed) => {
-    serverSays({ 'is-invitation-code-needed': needed, 'takes-invitation-codes': 404 });
-    expect(await fetchInvitationCodeRules()).toEqual({
-      invitationCodeNeeded: needed,
-      takesInvitationCodes: needed,
-    });
-  });
-
-  it('does not take a failing server for one without codes', async () => {
-    serverSays({ 'is-invitation-code-needed': false, 'takes-invitation-codes': 502 });
-    await expect(fetchInvitationCodeRules()).rejects.toThrow();
-  });
-});
 
 describe('isValidInvitationCode', () => {
   it('tells a wrong code from a server that cannot say', async () => {

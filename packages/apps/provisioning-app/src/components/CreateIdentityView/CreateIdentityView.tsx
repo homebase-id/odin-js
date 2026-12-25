@@ -13,7 +13,6 @@ import { config } from '../../app/config';
 import { AlertError } from '../ErrorAlert/ErrorAlert';
 import { Card, CardRow } from '../ui/Card/Card';
 import { StatusLine } from '../ui/StatusLine/StatusLine';
-import { useConfiguration } from '../../hooks/configuration/useConfiguration';
 import { useInvitationCodeField } from '../../hooks/invitationCode/useInvitationCodeField';
 import { InvitationCodeField } from '../InvitationCodeField/InvitationCodeField';
 import { AxiosError } from 'axios';
@@ -47,14 +46,8 @@ const CreateIdentityView = ({ domain, email, planId, invitationCode, region }: P
   // A code can stop being good, or start being needed, while the domain comes online. They can enter one here:
   // the name is theirs already, so starting over would not get it
   const invitationCodeField = useInvitationCodeField();
-  const { refetch: refetchConfiguration } = useConfiguration();
   const isRefused =
     createIdentityError instanceof AxiosError && createIdentityError.response?.status === 400;
-  useEffect(() => {
-    if (!isRefused) return;
-    refetchConfiguration();
-    invitationCodeField.checkAgain();
-  }, [isRefused]);
 
   const doCreateIdentity = () => createIdentity({ domain, email, planId, invitationCode, region });
   const canProvision = canConnectToPort80 && canConnectToPort443;

@@ -1,4 +1,5 @@
 import axios, { AxiosError } from 'axios';
+import { InvitationCodeRules, isInvitationCodeNeeded } from './invitationCode';
 
 const root = '/api/registration/v1';
 const STORAGE_KEY = 'signup-passes';
@@ -25,6 +26,7 @@ type SignupPass = {
   passId?: string | null;
   expiresAt?: number | null;
 };
+export type SignupCheck = { answer: SignupPass['answer'] } & InvitationCodeRules;
 type HeldPass = { passId: string; expiresAt: number };
 
 export class SignupRefusedError extends Error {
@@ -60,16 +62,32 @@ export const forgetSignupPass = (domain: string) => {
 const headersFor = (passId?: string | null): Record<string, string> =>
   passId ? { 'Signup-Pass': passId } : {};
 
-export const checkSignup = async (): Promise<SignupPass['answer']> => {
+// All the page waits for when it opens
+export const checkSignup = async (): Promise<SignupCheck> => {
   try {
-    const response = await axios.get<SignupPass>(`${root}/registration/check-signup`, {
+    const response = await axios.get<SignupCheck>(`${root}/registration/check-signup`, {
       headers: headersFor(longestPass()),
     });
-    return response.data.answer;
+    return response.data;
   } catch (error) {
-    // A server from before the sign-up guard limits nothing
-    if (error instanceof AxiosError && error.response?.status === 404) return 'pass';
-    return 'unavailable';
+    if (error instanceof AxiosError && error.response?.status === 404) return checkOlderServer();
+    return UNAVAILABLE;
+  }
+};
+
+const UNAVAILABLE: SignupCheck = {
+  answer: 'unavailable',
+  invitationCodeNeeded: true,
+  takesInvitationCodes: true,
+};
+
+// One from before the sign-up guard limits nothing, and takes codes only where it needs them
+const checkOlderServer = async (): Promise<SignupCheck> => {
+  try {
+    const needed = await isInvitationCodeNeeded();
+    return { answer: 'pass', invitationCodeNeeded: needed, takesInvitationCodes: needed };
+  } catch {
+    return UNAVAILABLE;
   }
 };
 
