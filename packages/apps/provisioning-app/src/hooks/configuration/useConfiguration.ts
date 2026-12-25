@@ -5,11 +5,21 @@ const root = '/api/registration/v1';
 
 export const useConfiguration = () => {
   const fetchConfiguration = async () => {
-    const response = await axios
-      .get<boolean>(root + `/registration/is-invitation-code-needed`)
-      .then((response) => response.data);
+    const [invitationCodeNeeded, takesInvitationCodes] = await Promise.all([
+      axios
+        .get<boolean>(root + `/registration/is-invitation-code-needed`)
+        .then((response) => response.data),
+      // A server from before codes could be optional has no answer: it takes them where it needs them
+      axios
+        .get<boolean>(root + `/registration/takes-invitation-codes`)
+        .then((response) => response.data === true)
+        .catch(() => false),
+    ]);
 
-    return { invitationCodeEnabled: response };
+    return {
+      invitationCodeNeeded,
+      takesInvitationCodes: takesInvitationCodes || invitationCodeNeeded,
+    };
   };
 
   return useQuery({

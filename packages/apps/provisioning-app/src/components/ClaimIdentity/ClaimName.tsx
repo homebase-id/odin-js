@@ -35,8 +35,9 @@ interface ClaimNameProps {
   // usual "taken" line when it is not.
   autoClaimDomain: string | null;
   invitationCode: string;
-  // Off on a host that takes signups without a code: then there is no field
   invitationCodeNeeded: boolean;
+  // Off on a host without codes: then there is no field. One that takes them has it, needed or not
+  takesInvitationCodes: boolean;
   onInvitationCodeChange: (code: string) => void;
   onClaim: () => void;
   onUseOwnDomain: () => void;
@@ -53,6 +54,7 @@ const ClaimName = ({
   autoClaimDomain,
   invitationCode,
   invitationCodeNeeded,
+  takesInvitationCodes,
   onInvitationCodeChange,
   onClaim,
   onUseOwnDomain,
@@ -78,7 +80,7 @@ const ClaimName = ({
   const isSettled = debouncedPrefix === domainPrefix;
 
   // The invitation code is checked with the server as it is typed, debounced like the name, and the
-  // name cannot be claimed until it is accepted
+  // name cannot be claimed until it is accepted. An optional one can be left empty, but not wrong
   const trimmedCode = invitationCode.trim();
   const [debouncedCode, setDebouncedCode] = useState<string>(trimmedCode);
   useEffect(() => {
@@ -88,19 +90,32 @@ const ClaimName = ({
 
   const {
     checkInvitationCode: { data: isCodeValid, status: codeStatus },
-  } = useCheckInvitationCode(invitationCodeNeeded && debouncedCode ? debouncedCode : undefined);
+  } = useCheckInvitationCode(takesInvitationCodes && debouncedCode ? debouncedCode : undefined);
 
   const isCodeSettled = debouncedCode === trimmedCode;
   const isCodeAccepted =
-    !invitationCodeNeeded ||
-    (!!trimmedCode && isCodeSettled && codeStatus === 'success' && isCodeValid === true);
+    !takesInvitationCodes ||
+    (trimmedCode
+      ? isCodeSettled && codeStatus === 'success' && isCodeValid === true
+      : !invitationCodeNeeded);
 
   const codeStatusLine = ((): { tone: StatusTone; text: string } => {
-    if (!trimmedCode) return { tone: 'idle', text: t('Enter the code from your invitation') };
+    if (!trimmedCode)
+      return {
+        tone: 'idle',
+        text: invitationCodeNeeded
+          ? t('Enter the code from your invitation')
+          : t('No code? Leave this empty'),
+      };
     if (!isCodeSettled || codeStatus === 'pending')
       return { tone: 'checking', text: t('Checking your invitation code …') };
     if (isCodeValid) return { tone: 'ok', text: t('Invitation code accepted') };
-    return { tone: 'bad', text: t(`That code isn't valid (anymore)`) };
+    return {
+      tone: 'bad',
+      text: invitationCodeNeeded
+        ? t(`That code isn't valid (anymore)`)
+        : t(`That code isn't valid (anymore). You can leave this empty`),
+    };
   })();
 
   const canClaim =
@@ -165,13 +180,15 @@ const ClaimName = ({
           if (canClaim) onClaim();
         }}
       >
-        {invitationCodeNeeded ? (
+        {takesInvitationCodes ? (
           <div className="mb-8">
-            <Label htmlFor="invitationCode">{t('Your invitation code')}</Label>
+            <Label htmlFor="invitationCode">
+              {invitationCodeNeeded ? t('Your invitation code') : t('Invitation code (optional)')}
+            </Label>
             <Input
               id="invitationCode"
               name="invitation-code"
-              required
+              required={invitationCodeNeeded}
               autoComplete="off"
               autoCapitalize="characters"
               spellCheck={false}

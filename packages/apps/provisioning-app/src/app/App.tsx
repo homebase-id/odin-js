@@ -124,7 +124,7 @@ const RootRoute = ({ children }: { children: ReactNode }) => {
   if (signup && signup !== 'pass')
     return <SignupRefused refusal={signup} isChecking={isFetching} onRetry={() => refetch()} />;
 
-  if (!configuration?.invitationCodeEnabled && !!isRoot) {
+  if (!configuration?.invitationCodeNeeded && !!isRoot) {
     // Keep the query string: returnUrl, plan-id, invitation-code and region all arrive on `/`.
     return <Navigate to={`${ROOT_PATH}${window.location.search}`} />;
   }

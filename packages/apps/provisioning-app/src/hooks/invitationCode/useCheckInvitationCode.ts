@@ -8,7 +8,7 @@ export const useCheckInvitationCode = (code?: string) => {
   const { data: config, isFetched: configFetched } = useConfiguration();
 
   const doCheckInvitationCode = async (code: string) => {
-    if (config?.invitationCodeEnabled === false) return true;
+    if (config?.takesInvitationCodes === false) return true;
 
     if (!code) return false;
 

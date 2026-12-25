@@ -64,7 +64,8 @@ const ClaimIdentity = () => {
     setSearchParams(params, { replace: true });
   };
   const { data: configuration } = useConfiguration();
-  const invitationCodeNeeded = configuration?.invitationCodeEnabled === true;
+  const invitationCodeNeeded = configuration?.invitationCodeNeeded === true;
+  const takesInvitationCodes = configuration?.takesInvitationCodes === true;
 
   const { region, source: regionSource, chooseRegion } = useRegionChoice();
 
@@ -141,6 +142,7 @@ const ClaimIdentity = () => {
           autoClaimDomain={resumeClaim}
           invitationCode={invitationCode}
           invitationCodeNeeded={invitationCodeNeeded}
+          takesInvitationCodes={takesInvitationCodes}
           onInvitationCodeChange={setInvitationCode}
           onClaim={() => {
             setResumeClaim(null);
