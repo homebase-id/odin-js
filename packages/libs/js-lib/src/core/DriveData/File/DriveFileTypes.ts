@@ -131,12 +131,20 @@ export interface ThumbnailFile extends ImageSize {
   skipEncryption?: boolean;
 }
 
+export interface PayloadHash {
+  algorithm: 'blake3' | 'sha256';
+  storedHash: Uint8Array;
+  contentHash: Uint8Array;
+}
+
 export interface BasePayloadFile {
   key: string;
   payload: File | Blob;
   previewThumbnail?: EmbeddedThumb;
   descriptorContent?: string;
   skipEncryption?: boolean;
+  // Checked against the bytes as sent: on an encrypted file, only for a payload the caller encrypted
+  hash?: PayloadHash;
 }
 
 export interface PayloadFileWithRegularEncryption extends BasePayloadFile {
@@ -227,6 +235,7 @@ export interface UploadPayloadDescriptor {
   previewThumbnail?: EmbeddedThumb;
   contentType: ContentType;
   iv: Uint8Array | undefined;
+  hash?: PayloadHash;
 }
 
 interface AppendPayloadInstruction extends UploadPayloadDescriptor {

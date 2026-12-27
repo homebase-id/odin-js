@@ -90,6 +90,7 @@ export const buildManifest = (
       iv:
         (payload as PayloadFileWithManualEncryption).iv ||
         (generateIv ? getRandom16ByteArray() : undefined),
+      hash: payload.hash,
     })),
   };
 };
@@ -118,6 +119,7 @@ export const buildUpdateManifest = (
         iv:
           (payload as PayloadFileWithManualEncryption).iv ||
           (generateIv ? getRandom16ByteArray() : undefined),
+        hash: payload.hash,
         payloadUpdateOperationType: 'appendOrOverwrite' as const,
       })) || []),
       ...(toDeletePayloads?.map((toDelete) => ({
