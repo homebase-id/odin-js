@@ -1,4 +1,4 @@
-export const isLocalStorageAvailable = () => {
+const canWriteLocalStorage = () => {
   const test = 'test';
   try {
     localStorage.setItem(test, test);
@@ -8,6 +8,10 @@ export const isLocalStorageAvailable = () => {
     return false;
   }
 };
+
+// Each test write is told to every other open tab, so a yes is kept for the page; a refused write tells nobody
+let localStorageWorks = false;
+export const isLocalStorageAvailable = () => (localStorageWorks ||= canWriteLocalStorage());
 
 export const isTouchDevice = () => 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 
