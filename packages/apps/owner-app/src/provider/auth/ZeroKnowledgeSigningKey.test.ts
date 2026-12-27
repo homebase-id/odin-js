@@ -13,7 +13,10 @@ import {
   zkLock,
   zkOpen,
 } from '@homebase-id/js-lib/auth';
-import { backfillAppKeys, ensureZeroKnowledgeKeys } from './ZeroKnowledgeProvider';
+import { AppPermissionType } from '@homebase-id/js-lib/network';
+import { WrongPasswordError, backfillAppKeys, ensureZeroKnowledgeKeys } from './ZeroKnowledgeProvider';
+import { ZkPasswordNeededError, installApp, updateAppPermissions } from '../../hooks/apps/useApp';
+import type { AppRegistrationRequest } from '../app/AppManagementProviderTypes';
 
 // The browser's real keys against a server that, like the real one, stores what it is given and opens nothing.
 
@@ -24,6 +27,9 @@ vi.mock('@homebase-id/js-lib/core', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@homebase-id/js-lib/core')>()),
   getDrivesByType: async () => ({ results: [] }),
 }));
+// Hooks beside the ones under test, which no test here calls
+vi.mock('../../hooks/drives/useDrive', () => ({}));
+vi.mock('../../hooks/apps/useApps', () => ({}));
 
 const storage = new Map<string, string>();
 vi.stubGlobal('window', {
@@ -39,6 +45,17 @@ afterEach(() => vi.restoreAllMocks());
 const PASSWORD = 'a password';
 const SIGNING_KEY_ROUTE = '/security/zk/signing-key';
 const APP_KEYS_ROUTE = '/security/zk/app-keys';
+const APP_ROUTE = 'app-management/app';
+const REGISTER_ROUTE = 'app-management/register/app';
+const PERMISSIONS_ROUTE = 'app-management/register/update-app-permissions';
+const SIGN = { keys: [AppPermissionType.SignDocuments] };
+
+interface PermissionsBody {
+  appId: string;
+  appSlug?: string;
+  permissionSet?: { keys?: number[] };
+}
+const givesSigning = (body: PermissionsBody) => !!body.permissionSet?.keys?.includes(AppPermissionType.SignDocuments);
 
 const refusal = (errorCode: string) =>
   Object.assign(new Error('400'), { response: { data: { errorCode } } });
@@ -98,7 +115,33 @@ const makeServer = (keys: ZkKeysRequest | undefined, apps: ServerApp[] = []) => 
       }
     },
 
+    /** The permission to sign is saved only on an identity that has a signing key. */
+    assertSigningKeyFor: (body: PermissionsBody) => {
+      if (givesSigning(body) && !server.signingKey) throw refusal('argumentError');
+    },
+
+    registerApp: (body: PermissionsBody) => {
+      server.assertSigningKeyFor(body);
+      server.apps.push({ appId: body.appId, appSlug: body.appSlug ?? '', maySignDocuments: givesSigning(body) });
+    },
+
+    /** An app that holds the permission keeps it through any other change; one that loses it loses its copy. */
+    updatePermissions: (body: PermissionsBody) => {
+      const target = server.apps.find((a) => a.appId === body.appId);
+      if (!target) throw refusal('appNotRegistered');
+      if (!target.maySignDocuments) server.assertSigningKeyFor(body);
+      target.maySignDocuments = givesSigning(body);
+      if (!target.maySignDocuments) target.zkAppKeyEncryptedSigningPrivateKey = undefined;
+    },
+
+    registration: (appId: string) => {
+      const target = server.apps.find((a) => a.appId === appId);
+      return target && { appId, grant: { permissionSet: { keys: target.maySignDocuments ? SIGN.keys : [] }, driveGrants: [] } };
+    },
+
     sentTo: (url: string) => server.sent.filter((request) => request.url === url),
+    /** What was sent to be saved, in the order sent: every request but the read of an app. */
+    saves: () => server.sent.map((request) => request.url).filter((url) => url !== APP_ROUTE),
     /** The apps sent a copy of the signing key, in the order sent. */
     appsSentACopy: () =>
       (server.sentTo(APP_KEYS_ROUTE).map((request) => request.body) as ZkAppKeysRequest[])
@@ -135,6 +178,9 @@ const makeServer = (keys: ZkKeysRequest | undefined, apps: ServerApp[] = []) => 
       server.storeSigningKey(body as ZkSigningKeyRequest);
     }
     if (url === APP_KEYS_ROUTE) server.saveAppKeys(body as ZkAppKeysRequest);
+    if (url === APP_ROUTE) return { data: server.registration((body as PermissionsBody).appId) };
+    if (url === REGISTER_ROUTE) server.registerApp(body as PermissionsBody);
+    if (url === PERMISSIONS_ROUTE) server.updatePermissions(body as PermissionsBody);
     return { data: {} };
   };
 
@@ -346,6 +392,116 @@ describe("an app's copy when the owner grants it the permission to sign", () => 
     await backfillAppKeys(client, masterKey, removed.appId);
 
     expect(server.sent).toEqual([]);
+    expect(server.statusReads).toBe(0);
+  });
+});
+
+describe('giving an app the permission to sign documents', () => {
+  const reader = () => app(1, 'reader', { maySignDocuments: false });
+  const toSign = (target: ServerApp) => ({ appId: target.appId, permissionSet: SIGN, drives: [] });
+
+  it('is refused by the server while the identity has no signing key', async () => {
+    const target = reader();
+    const { server, client } = await identityWithKeys([target]);
+    const post = client.createAxiosClient().post;
+
+    await expect(post(PERMISSIONS_ROUTE, toSign(target))).rejects.toMatchObject({
+      response: { data: { errorCode: 'argumentError' } },
+    });
+    await expect(post(REGISTER_ROUTE, toSign(app(2, 'new-app')))).rejects.toMatchObject({
+      response: { data: { errorCode: 'argumentError' } },
+    });
+    expect(target.maySignDocuments).toBe(false);
+    expect(server.apps).toHaveLength(1);
+  });
+
+  it('at install makes the signing key the identity lacks before the app is registered, then gives the app its copy', async () => {
+    const { server, client, masterKey } = await identityWithKeys();
+    const request = { ...toSign(app(1, 'signer')), appSlug: 'signer', name: 'Signer', drives: undefined };
+
+    await installApp(client, request as AppRegistrationRequest, PASSWORD);
+
+    expect(server.saves()).toEqual([SIGNING_KEY_ROUTE, REGISTER_ROUTE, APP_KEYS_ROUTE]);
+    expect(server.apps[0].maySignDocuments).toBe(true);
+    expect(await openAppCopy(server.apps[0], masterKey)).toEqual(await signingPrivateKey(server.signingKey, masterKey));
+  });
+
+  it('to an app that is there makes the signing key the identity lacks before the permission is saved, then gives the app its copy', async () => {
+    const target = reader();
+    const { server, client, masterKey } = await identityWithKeys([target]);
+
+    await updateAppPermissions(client, toSign(target), PASSWORD);
+
+    expect(server.saves()).toEqual([SIGNING_KEY_ROUTE, PERMISSIONS_ROUTE, APP_KEYS_ROUTE]);
+    expect(target.maySignDocuments).toBe(true);
+    expect(await openAppCopy(target, masterKey)).toEqual(await signingPrivateKey(server.signingKey, masterKey));
+  });
+
+  it("needs no password in a session that holds the zero-knowledge master key, and makes no second signing key", async () => {
+    const target = reader();
+    const { server, client, masterKey } = await identityWithKeys([target]);
+    await ensureZeroKnowledgeKeys(client, PASSWORD);
+    const existing = server.signingKey;
+    server.sent.length = 0;
+
+    await updateAppPermissions(client, toSign(target));
+
+    expect(server.saves()).toEqual([PERMISSIONS_ROUTE, APP_KEYS_ROUTE]);
+    expect(server.signingKey).toEqual(existing);
+    expect(await openAppCopy(target, masterKey)).toEqual(await signingPrivateKey(existing, masterKey));
+  });
+
+  it("makes the signing key with the session's key when the session began before a login could make it", async () => {
+    const target = reader();
+    const { server, client, masterKey } = await identityWithKeys([target]);
+    await ensureZeroKnowledgeKeys(client, PASSWORD);
+    server.signingKey = undefined;
+    server.sent.length = 0;
+
+    await updateAppPermissions(client, toSign(target));
+
+    expect(server.saves()).toEqual([SIGNING_KEY_ROUTE, PERMISSIONS_ROUTE, APP_KEYS_ROUTE]);
+    expect(await openAppCopy(target, masterKey)).toEqual(await signingPrivateKey(server.signingKey, masterKey));
+  });
+
+  it('asks for the password when the session holds no zero-knowledge master key, and saves nothing', async () => {
+    const target = reader();
+    const { server, client } = await identityWithKeys([target]);
+
+    await expect(updateAppPermissions(client, toSign(target))).rejects.toBeInstanceOf(ZkPasswordNeededError);
+
+    expect(server.saves()).toEqual([]);
+    expect(target.maySignDocuments).toBe(false);
+    expect(server.signingKey).toBeUndefined();
+  });
+
+  it('saves nothing with a wrong password', async () => {
+    const target = reader();
+    const { server, client } = await identityWithKeys([target]);
+
+    await expect(updateAppPermissions(client, toSign(target), 'not the password')).rejects.toBeInstanceOf(WrongPasswordError);
+
+    expect(server.saves()).toEqual([]);
+    expect(target.maySignDocuments).toBe(false);
+  });
+
+  it('is kept by an app that holds it through another save, with no password and nothing made', async () => {
+    const target = app(1, 'signer');
+    const { server, client } = await identityWithKeys([target]);
+
+    await updateAppPermissions(client, toSign(target));
+
+    expect(server.saves()).toEqual([PERMISSIONS_ROUTE]);
+    expect(target.maySignDocuments).toBe(true);
+  });
+
+  it('is not looked at for a request that does not give it: only the permissions are sent', async () => {
+    const target = reader();
+    const { server, client } = await identityWithKeys([target]);
+
+    await updateAppPermissions(client, { appId: target.appId, permissionSet: { keys: [10] }, drives: [] });
+
+    expect(server.sent.map((request) => request.url)).toEqual([PERMISSIONS_ROUTE]);
     expect(server.statusReads).toBe(0);
   });
 });

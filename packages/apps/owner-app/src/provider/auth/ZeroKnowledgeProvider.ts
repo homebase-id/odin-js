@@ -91,6 +91,10 @@ const ensureSigningKey = async (dotYouClient: DotYouClient, status: ZkStatus, ma
   });
 };
 
+/** Before an app is given the permission to sign documents, which the server refuses on an identity that has no signing key. */
+export const ensureIdentitySigningKey = async (dotYouClient: DotYouClient, masterKey: Uint8Array) =>
+  ensureSigningKey(dotYouClient, await getZkStatus(dotYouClient), masterKey);
+
 /** Opened only to lock an app's copy, never kept. Undefined when a reset forgot the key that locked it. */
 const openSigningPrivateKey = async (dotYouClient: DotYouClient, masterKey: Uint8Array) => {
   let status = await getZkStatus(dotYouClient);

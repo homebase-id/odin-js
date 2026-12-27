@@ -12,10 +12,11 @@ import {
   getDrives,
   getRequestedDriveChanges,
   isZeroKnowledgeSharingModel,
+  PermissionSet,
 } from '@homebase-id/js-lib/core';
 import { drivesEqual, stringGuidsEqual } from '@homebase-id/js-lib/helpers';
 import { BlogConfig } from '@homebase-id/js-lib/public';
-import { DriveGrant } from '@homebase-id/js-lib/network';
+import { AppPermissionType, DriveGrant } from '@homebase-id/js-lib/network';
 import { getWellKnownDriveOwningAppId } from '../../provider/app/wellKnownDrives';
 import {
   AllowApp,
@@ -41,6 +42,7 @@ import {
 } from '@homebase-id/common-app';
 import {
   backfillAppKeys,
+  ensureIdentitySigningKey,
   getZkMasterKey,
   openZkMasterKeyWithPassword,
 } from '../../provider/auth/ZeroKnowledgeProvider';
@@ -50,17 +52,23 @@ interface PermissionExtensionRequest extends Omit<PermissionUpdateRequest, 'driv
 }
 
 /**
- * The password field of a page that may create private drives: shown once a request needed the password
- * (ZkPasswordNeededError), and kept, so a wrong password shows its error and the owner types it again.
+ * The password field of a page that may create private drives or give an app the permission to sign documents: shown
+ * once a request needed the password (ZkPasswordNeededError), and kept, so a wrong password shows its error and the
+ * owner types it again.
  */
 export const useZkPasswordPrompt = () => {
-  const [needsPassword, setNeedsPassword] = useState(false);
+  const [needed, setNeeded] = useState<ZkPasswordNeededError>();
+  const needsPassword = !!needed;
   return {
     needsPassword,
+    /** What the field says when the password is for the signing key; its own text is for private drives. */
+    text: needed?.toSign ? needed.message : undefined,
     /** Call with a request's error: the one asking for the password shows the field. */
     onError: (error: unknown) => {
-      if (error instanceof ZkPasswordNeededError) setNeedsPassword(true);
+      if (error instanceof ZkPasswordNeededError) setNeeded(error);
     },
+    /** For a dialog, whose page stays: closed, it asks for nothing the next time it opens. */
+    reset: () => setNeeded(undefined),
     /** The error to show: not the one asking for the password, which the field answers. */
     shownError: (error: unknown) => (error instanceof ZkPasswordNeededError ? undefined : error),
     /** While the field is shown, a failed attempt leaves the button ready for the next. */
@@ -70,14 +78,27 @@ export const useZkPasswordPrompt = () => {
 };
 
 /**
- * A drive the app asked for Private or Private Share is new, and this session holds no zero-knowledge master key:
- * the page asks for the password and tries again with it.
+ * A drive the app asked for Private or Private Share is new, or the app is given the permission to sign documents
+ * (`toSign`), and this session holds no zero-knowledge master key: the page asks for the password and tries again
+ * with it.
  */
 export class ZkPasswordNeededError extends Error {
-  constructor() {
-    super(t('Enter your password to create the zero-knowledge drives this app asked for'));
+  constructor(readonly toSign = false) {
+    super(
+      toSign
+        ? t('Enter your password to let this app sign documents as you')
+        : t('Enter your password to create the zero-knowledge drives this app asked for')
+    );
   }
 }
+
+/** The zero-knowledge master key, from this session or opened with `password`; without either the page asks for it. */
+const zkMasterKeyOrAsk = async (dotYouClient: DotYouClient, password: string | undefined, toSign?: boolean) => {
+  const key = await getZkMasterKey(dotYouClient);
+  if (key) return key;
+  if (!password) throw new ZkPasswordNeededError(toSign);
+  return await openZkMasterKeyWithPassword(dotYouClient, password);
+};
 
 /**
  * The create requests for the drives an app asked for that do not exist yet, stamped with that app as their owner.
@@ -121,13 +142,7 @@ const appOwnedDriveRequests = async (
 
   // Asked for only when a zero-knowledge drive is to be created, and once for all of them
   let zkMasterKey: Promise<Uint8Array> | undefined;
-  const getMasterKey = () =>
-    (zkMasterKey ??= (async () => {
-      const key = await getZkMasterKey(dotYouClient);
-      if (key) return key;
-      if (!password) throw new ZkPasswordNeededError();
-      return await openZkMasterKeyWithPassword(dotYouClient, password);
-    })());
+  const getMasterKey = () => (zkMasterKey ??= zkMasterKeyOrAsk(dotYouClient, password));
 
   const requests = await Promise.all(
     drives.map(async (driveGrant) => {
@@ -178,12 +193,32 @@ const appOwnedDriveRequests = async (
   };
 };
 
+export const maySignDocuments = (permissionSet?: PermissionSet | null) =>
+  !!permissionSet?.keys?.includes(AppPermissionType.SignDocuments);
+
+/** Whether saving `permissionSet` gives the permission to sign documents to an app that does not hold it. */
+const givesSigningTo = async (dotYouClient: DotYouClient, appId: string, permissionSet?: PermissionSet | null) =>
+  maySignDocuments(permissionSet) &&
+  !maySignDocuments((await GetAppRegistration(dotYouClient, { appId }))?.grant.permissionSet);
+
+/**
+ * Before an app is given the permission to sign documents: the zero-knowledge master key its copy of the signing key
+ * is locked with once the permission is saved, `opened` by a drive's request, the session's, or opened with
+ * `password`; without any it throws ZkPasswordNeededError and nothing is saved. The identity's signing key is made
+ * here when it has none, as the server refuses the permission without one.
+ */
+const prepareSigning = async (dotYouClient: DotYouClient, opened: Uint8Array | undefined, password?: string) => {
+  const zkMasterKey = opened ?? (await zkMasterKeyOrAsk(dotYouClient, password, true));
+  await ensureIdentitySigningKey(dotYouClient, zkMasterKey);
+  return zkMasterKey;
+};
+
 /**
  * The app's copy of each zero-knowledge drive it is granted and lacks one of: a drive just created for it, and one
  * that already existed, such as Filesync's drive when Chat is granted it. Done with the key this page opened, or the
  * session's; without either, the app's next sign-in or the owner's next login fills it in. Its copy of the signing
- * key too, which only a login fills in: the permission is saved first, as the server takes that copy only for an app
- * that holds it.
+ * key too, when it was just given the permission to sign (prepareSigning): after the permission is saved, as the
+ * server takes that copy only for an app that holds it. A copy that could not be saved is left to the next login.
  */
 const lockGrantedDrivesForApp = async (
   dotYouClient: DotYouClient,
@@ -239,12 +274,15 @@ export const installApp = async (
   appRegRequest: AppRegistrationRequest,
   password?: string
 ) => {
-  const { requests: ownDrives, zkMasterKey } = await appOwnedDriveRequests(
+  const { requests: ownDrives, zkMasterKey: drivesKey } = await appOwnedDriveRequests(
     dotYouClient,
     appRegRequest.appId,
     appRegRequest.drives,
     password
   );
+  const zkMasterKey = maySignDocuments(appRegRequest.permissionSet)
+    ? await prepareSigning(dotYouClient, drivesKey, password)
+    : drivesKey;
 
   await RegisterApp(dotYouClient, { ...appRegRequest, drives: appRegRequest.drives ?? [], ownDrives });
   await lockGrantedDrivesForApp(dotYouClient, appRegRequest.appId, zkMasterKey);
@@ -253,11 +291,56 @@ export const installApp = async (
     await applyRequestedDriveChanges(dotYouClient, appRegRequest.drives, appRegRequest.appId);
 };
 
+/** What an app asked for on top of what it holds: its new drives are created before it is granted them. */
+export const extendAppPermissions = async (
+  dotYouClient: DotYouClient,
+  { appId, permissionSet, drives }: PermissionExtensionRequest,
+  password?: string
+) => {
+  const { requests, zkMasterKey: drivesKey } = await appOwnedDriveRequests(dotYouClient, appId, drives, password);
+  const zkMasterKey = (await givesSigningTo(dotYouClient, appId, permissionSet))
+    ? await prepareSigning(dotYouClient, drivesKey, password)
+    : drivesKey;
+  await Promise.all(requests.map((request) => createDrive(dotYouClient, request)));
+
+  const updated = await UpdatePermissions(dotYouClient, {
+    appId,
+    permissionSet,
+    drives: drives || [],
+  });
+  await lockGrantedDrivesForApp(dotYouClient, appId, zkMasterKey);
+  return updated;
+};
+
+/**
+ * `lockGrantedDrives: false` leaves the app's copies of its private drives' keys to the caller: a page that updates
+ * several apps locks them once afterwards (backfillAppKeys), rather than reading every app's keys per app. An app
+ * given the permission to sign documents gets its copy of the signing key here all the same.
+ */
+export const updateAppPermissions = async (
+  dotYouClient: DotYouClient,
+  { appId, permissionSet, drives, lockGrantedDrives = true }: PermissionUpdateRequest & { lockGrantedDrives?: boolean },
+  password?: string
+) => {
+  const zkMasterKey = (await givesSigningTo(dotYouClient, appId, permissionSet))
+    ? await prepareSigning(dotYouClient, undefined, password)
+    : undefined;
+
+  const updated = await UpdatePermissions(dotYouClient, {
+    appId,
+    permissionSet,
+    drives,
+  });
+  // A zero-knowledge drive granted from the console's own editors: the app's copy of its key
+  if (lockGrantedDrives || zkMasterKey) await lockGrantedDrivesForApp(dotYouClient, appId, zkMasterKey);
+  return updated;
+};
+
 export const useApp = ({ appId }: { appId?: string }) => {
   const queryClient = useQueryClient();
   const dotYouClient = useDotYouClientContext();
-  // The owner's password, when creating a zero-knowledge drive needs it (ZkPasswordNeededError). Read by the mutations rather
-  // than passed to them, so react-query's mutation cache never holds it.
+  // The owner's password, when creating a zero-knowledge drive or giving the permission to sign documents needs it
+  // (ZkPasswordNeededError). Read by the mutations rather than passed to them, so react-query's mutation cache never holds it.
   const zkPassword = useRef<string>(undefined);
 
   const fetch = async ({ appId }: { appId: string }) => {
@@ -301,46 +384,14 @@ export const useApp = ({ appId }: { appId?: string }) => {
     });
   };
 
-  const extendPermissions = async ({
-    appId,
-    permissionSet,
-    drives,
-  }: PermissionExtensionRequest) => {
-    // The app exists here, so its new drives are created before it is granted them
-    const { requests, zkMasterKey } = await appOwnedDriveRequests(dotYouClient, appId, drives, zkPassword.current);
-    await Promise.all(requests.map((request) => createDrive(dotYouClient, request)));
-
-    const updated = await UpdatePermissions(dotYouClient, {
-      appId,
-      permissionSet,
-      drives: drives || [],
-    });
-    await lockGrantedDrivesForApp(dotYouClient, appId, zkMasterKey);
-    return updated;
-  };
+  const extendPermissions = async (request: PermissionExtensionRequest) =>
+    await extendAppPermissions(dotYouClient, request, zkPassword.current);
 
   const applyDriveChanges = async (drives: DriveGrantRequest[]) =>
     await applyRequestedDriveChanges(dotYouClient, drives);
 
-  /**
-   * `lockGrantedDrives: false` leaves the app's copies of its private drives' keys to the caller: a page that updates
-   * several apps locks them once afterwards (backfillAppKeys), rather than reading every app's keys per app.
-   */
-  const updatePermissions = async ({
-    appId,
-    permissionSet,
-    drives,
-    lockGrantedDrives = true,
-  }: PermissionUpdateRequest & { lockGrantedDrives?: boolean }) => {
-    const updated = await UpdatePermissions(dotYouClient, {
-      appId,
-      permissionSet,
-      drives,
-    });
-    // A zero-knowledge drive granted from the console's own editors: the app's copy of its key
-    if (lockGrantedDrives) await lockGrantedDrivesForApp(dotYouClient, appId);
-    return updated;
-  };
+  const updatePermissions = async (request: PermissionUpdateRequest & { lockGrantedDrives?: boolean }) =>
+    await updateAppPermissions(dotYouClient, request, zkPassword.current);
 
   return {
     setZkPassword: (password: string | undefined) => (zkPassword.current = password),

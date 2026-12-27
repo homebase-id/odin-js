@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { ReactNode, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ActionButton,
@@ -23,6 +23,7 @@ const PermissionSelectorDialog = ({
 
   onConfirm,
   onCancel,
+  children,
 }: {
   title: string;
   isOpen: boolean;
@@ -33,6 +34,8 @@ const PermissionSelectorDialog = ({
 
   onConfirm: (permissionSet: PermissionSet) => void;
   onCancel: () => void;
+  /** Shown between the permissions and the buttons, inside the form */
+  children?: ReactNode;
 }) => {
   const target = usePortal('modal-container');
 
@@ -58,6 +61,7 @@ const PermissionSelectorDialog = ({
             permissionSet={permissionSet}
             onChange={setPermissionSet}
           />
+          {children}
 
           <div className="flex flex-col gap-2 py-3 sm:flex-row-reverse">
             <ActionButton icon={Arrow} state={confirmState}>
