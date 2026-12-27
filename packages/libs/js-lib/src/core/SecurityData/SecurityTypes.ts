@@ -14,9 +14,8 @@ export interface PermissionGroup {
 
 export interface PermissionContext {
   permissionGroups: PermissionGroup[];
-  // An app's copy of the identity's signing private key (PKCS8), locked with the app's zero-knowledge key; only
-  // for an app that may sign documents and has its copy
-  zkAppKeyEncryptedSigningPrivateKey?: string | null;
+  // Only for an app that may sign documents and has its copy: the signing private key locked with the app's key
+  zkAppKeyEncryptedSigningPrivateKey?: string;
 }
 
 export interface SecurityContex {

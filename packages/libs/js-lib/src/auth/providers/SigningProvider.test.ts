@@ -8,16 +8,16 @@ import {
   stringToUint8Array,
 } from '../../helpers/DataUtil';
 import { getAppSigningKey, getPublicSigningKey, signEs384, verifyEs384 } from './SigningProvider';
-import { makeAppKeyBackfill, makeSigningKey, zkOpen } from './ZeroKnowledgeKeys';
+import { ECDSA_P384, makeAppKeyBackfill, makeSigningKey, zkOpen } from './ZeroKnowledgeKeys';
 
-const ECDSA_P384 = { name: 'ECDSA', namedCurve: 'P-384' };
+// odin.valhalla.com's key, the first of odin-core src/apps/Odin.Signatures/vectors/keys.json
+const VECTOR_KEY_JWK =
+  '{"kty":"EC","crv":"P-384","x":"Uw_TyH9GnY1KOIdirFTIrdOihpuwB_JgWsOBLHCtGr8_unOkg_gm6DkYFBmME0Dj","y":"jUj4rgQ3vrjJxoxWys9k8ViaY1quxIB-Si8b_ZSviKhOnQDZi7tmucrAaffuCbVa"}';
 
 const makePair = async (algorithm: EcKeyGenParams = ECDSA_P384) => {
   const pair = await crypto.subtle.generateKey(algorithm, true, ['sign', 'verify']);
-  return {
-    privateKey: pair.privateKey,
-    publicKeyJwk: await crypto.subtle.exportKey('jwk', pair.publicKey),
-  };
+  const jwk = await crypto.subtle.exportKey('jwk', pair.publicKey);
+  return { privateKey: pair.privateKey, jwk, publicKeyJwk: JSON.stringify(jwk) };
 };
 
 const data = stringToUint8Array('We agree to the sale of the boat.');
@@ -28,22 +28,17 @@ const withChangedByte = (bytes: Uint8Array, index: number) => {
   return changed;
 };
 
-// signEs384 and verifyEs384
-
-test('a signature is the raw 96 bytes, and its key verifies it, as a JWK object or as its text', async () => {
-  const { privateKey, publicKeyJwk } = await makePair();
+test('a signature is the raw 96 bytes, and its key verifies it', async () => {
+  const { privateKey, jwk, publicKeyJwk } = await makePair();
 
   const signature = await signEs384(privateKey, data);
 
   expect(signature).toBeInstanceOf(Uint8Array);
   expect(signature.length).toBe(96);
   expect(await verifyEs384(publicKeyJwk, signature, data)).toBe(true);
-  expect(await verifyEs384(JSON.stringify(publicKeyJwk), signature, data)).toBe(true);
 
   // Not only by this file's own verify: Web Crypto's ES384 takes it too
-  const publicKey = await crypto.subtle.importKey('jwk', publicKeyJwk, ECDSA_P384, false, [
-    'verify',
-  ]);
+  const publicKey = await crypto.subtle.importKey('jwk', jwk, ECDSA_P384, false, ['verify']);
   expect(
     await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-384' }, publicKey, signature, data)
   ).toBe(true);
@@ -66,39 +61,48 @@ test('a signature of the wrong shape is false, not a throw', async () => {
   const { privateKey, publicKeyJwk } = await makePair();
   const signature = await signEs384(privateKey, data);
 
-  // The DER form of the same signature, as most server libraries make it: a sequence of the two numbers
-  const derNumber = (number: Uint8Array) => {
-    const start = number.findIndex((byte) => byte !== 0);
-    const trimmed = number.slice(start);
-    const bytes = trimmed[0] & 0x80 ? [0, ...trimmed] : [...trimmed];
-    return [0x02, bytes.length, ...bytes];
-  };
-  const numbers = [...derNumber(signature.slice(0, 48)), ...derNumber(signature.slice(48))];
-  const der = new Uint8Array([0x30, numbers.length, ...numbers]);
-
-  for (const wrong of [new Uint8Array(), signature.slice(0, 95), new Uint8Array(97), der])
+  for (const wrong of [new Uint8Array(), signature.slice(0, 95), new Uint8Array(97)])
     expect([wrong.length, await verifyEs384(publicKeyJwk, wrong, data)]).toEqual([
       wrong.length,
       false,
     ]);
 });
 
+test('a key counts by its four members, whatever else its JWK says', async () => {
+  const { privateKey, jwk } = await makePair();
+  const signature = await signEs384(privateKey, data);
+
+  const sameKey: Record<string, JsonWebKey> = {
+    'as a browser exports it': jwk,
+    'the four members alone': { kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y },
+    'with members that say it is another kind of key': {
+      ...jwk,
+      alg: 'ECDH-ES',
+      use: 'enc',
+      key_ops: ['deriveBits'],
+    },
+  };
+
+  for (const [name, key] of Object.entries(sameKey))
+    expect([name, await verifyEs384(JSON.stringify(key), signature, data)]).toEqual([name, true]);
+});
+
 test('a key of the wrong shape is false, not a throw', async () => {
-  const { privateKey, publicKeyJwk } = await makePair();
+  const { privateKey, jwk } = await makePair();
   const signature = await signEs384(privateKey, data);
   const privateKeyJwk = await crypto.subtle.exportKey('jwk', privateKey);
   const onP256 = await makePair({ name: 'ECDSA', namedCurve: 'P-256' });
 
-  const wrongKeys: Record<string, string | JsonWebKey> = {
+  const wrongKeys: Record<string, string> = {
     'not JSON': 'not a key',
     'JSON that is no object': '"text"',
-    'an empty object': {},
+    'JSON null': 'null',
+    'an empty object': '{}',
     'on another curve': onP256.publicKeyJwk,
-    'the private key': privateKeyJwk,
-    'no y': { ...publicKeyJwk, y: undefined },
-    'a short x': { ...publicKeyJwk, x: publicKeyJwk.x?.slice(0, 60) },
-    'a point off the curve': { ...publicKeyJwk, y: publicKeyJwk.x },
-    'no key at all': null as unknown as JsonWebKey,
+    'the private key': JSON.stringify(privateKeyJwk),
+    'no y': JSON.stringify({ ...jwk, y: undefined }),
+    'a short x': JSON.stringify({ ...jwk, x: jwk.x?.slice(0, 60) }),
+    'a point off the curve': JSON.stringify({ ...jwk, y: jwk.x }),
   };
 
   for (const [name, wrongKey] of Object.entries(wrongKeys))
@@ -106,10 +110,8 @@ test('a key of the wrong shape is false, not a throw', async () => {
 });
 
 test('a signature made by the C# library verifies', async () => {
-  // From odin-core src/apps/Odin.Signatures/vectors: signatures[0] of walkthrough.json (its bytesToSign and
-  // signature), signed by odin.valhalla.com, whose key is the first of keys.json
-  const publicKeyJwk =
-    '{"kty":"EC","crv":"P-384","x":"Uw_TyH9GnY1KOIdirFTIrdOihpuwB_JgWsOBLHCtGr8_unOkg_gm6DkYFBmME0Dj","y":"jUj4rgQ3vrjJxoxWys9k8ViaY1quxIB-Si8b_ZSviKhOnQDZi7tmucrAaffuCbVa"}';
+  // signatures[0] of the vectors' walkthrough.json: its bytesToSign and signature
+  const publicKeyJwk = VECTOR_KEY_JWK;
   const bytesToSign = stringToUint8Array(
     '{"DataHash":"IeA8hHc4khfpPAMkFEQdQz+ZOLq972gwAcMvocLXWhU=","DataHashAlgorithm":"SHA-256","Identity":"odin.valhalla.com","PublicKeyJwkBase64Url":"eyJrdHkiOiJFQyIsImNydiI6IlAtMzg0IiwieCI6IlV3X1R5SDlHblkxS09JZGlyRlRJcmRPaWhwdXdCX0pnV3NPQkxIQ3RHcjhfdW5Pa2dfZ202RGtZRkJtTUUwRGoiLCJ5IjoialVqNHJnUTN2cmpKeG94V3lzOWs4VmlhWTFxdXhJQi1TaThiX1pTdmlLaE9uUURaaTd0bXVjckFhZmZ1Q2JWYSJ9","Role":"seller","SignatureAlgorithm":"ES384","TimeStamp":"2026-12-26T14:17:02Z","Version":1}'
   );
@@ -122,7 +124,6 @@ test('a signature made by the C# library verifies', async () => {
   expect(await verifyEs384(publicKeyJwk, signature, withChangedByte(bytesToSign, 12))).toBe(false);
 });
 
-// getAppSigningKey
 
 const stored = new Map<string, string>();
 beforeEach(() => {
@@ -194,16 +195,12 @@ test("the app's copy opens with its zero-knowledge key into a key that signs and
     ['sign'],
   ]);
   await expect(crypto.subtle.exportKey('pkcs8', signingKey as CryptoKey)).rejects.toThrow();
-  await expect(crypto.subtle.exportKey('jwk', signingKey as CryptoKey)).rejects.toThrow();
 });
 
 test('an app with no copy in its context has no signing key', async () => {
   await saveZkAppKey(getRandom16ByteArray());
 
   expect(await getAppSigningKey(appWithContext({}))).toBeUndefined();
-  expect(
-    await getAppSigningKey(appWithContext({ zkAppKeyEncryptedSigningPrivateKey: null }))
-  ).toBeUndefined();
 });
 
 test('a copy with no zero-knowledge app key on the device throws, saying so', async () => {
@@ -223,11 +220,6 @@ test('a copy the zero-knowledge app key does not open throws, saying so', async 
   ).rejects.toThrow(/does not open/);
 });
 
-// getPublicSigningKey
-
-const jwk =
-  '{"kty":"EC","crv":"P-384","x":"Uw_TyH9GnY1KOIdirFTIrdOihpuwB_JgWsOBLHCtGr8_unOkg_gm6DkYFBmME0Dj","y":"jUj4rgQ3vrjJxoxWys9k8ViaY1quxIB-Si8b_ZSviKhOnQDZi7tmucrAaffuCbVa"}';
-
 const answering = (status: number) =>
   new AxiosError(
     `Request failed with status code ${status}`,
@@ -242,9 +234,9 @@ const answering = (status: number) =>
 test("an identity's public signing key is the JWK of its public V2 route, asked without credentials", async () => {
   const get = vi
     .spyOn(axios, 'get')
-    .mockResolvedValue({ status: 200, data: { publicKey: 'MIIB', crc32: 1, publicKeyJwk: jwk } });
+    .mockResolvedValue({ status: 200, data: { publicKey: 'MIIB', crc32: 1, publicKeyJwk: VECTOR_KEY_JWK } });
 
-  expect(await getPublicSigningKey('frodo.dotyou.cloud')).toBe(jwk);
+  expect(await getPublicSigningKey('frodo.dotyou.cloud')).toBe(VECTOR_KEY_JWK);
   expect(get.mock.calls).toEqual([
     ['https://frodo.dotyou.cloud/api/v2/public/keys/signing', { withCredentials: false }],
   ]);

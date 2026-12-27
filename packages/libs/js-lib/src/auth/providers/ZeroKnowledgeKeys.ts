@@ -60,6 +60,7 @@ export const zkOpen = async (locked64: string, key: Uint8Array, aad?: Uint8Array
 };
 
 const ECDH_P384 = { name: 'ECDH', namedCurve: 'P-384' };
+export const ECDSA_P384 = { name: 'ECDSA', namedCurve: 'P-384' };
 const SEAL_VERSION = 1;
 // Private Share's sealed circle keys: the same layout, bound to an AAD
 const SEAL_VERSION_WITH_AAD = 2;
@@ -233,7 +234,7 @@ export interface ZkSigningKeyRequest {
  * only locked, so it can never sign. Nothing here signs: Web Crypto wants the `sign` usage to make the pair.
  */
 export const makeSigningKey = async (zkMasterKey: Uint8Array): Promise<ZkSigningKeyRequest> => {
-  const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-384' }, true, ['sign', 'verify']);
+  const pair = await crypto.subtle.generateKey(ECDSA_P384, true, ['sign', 'verify']);
   return {
     signingPublicKeyJwk: await exportEccPublicKey(pair.publicKey),
     zkMasterKeyEncryptedSigningPrivateKey: await zkLock(

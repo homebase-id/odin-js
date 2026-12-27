@@ -1,10 +1,9 @@
 import { expect, test } from 'vitest';
 import { getRandom16ByteArray } from '../../helpers/DataUtil';
-import { makeSigningKey, zkOpen } from './ZeroKnowledgeKeys';
+import { ECDSA_P384, makeSigningKey, zkOpen } from './ZeroKnowledgeKeys';
 
 // odin-core's SigningKeyTests play the same steps against the server.
 
-const ECDSA_P384 = { name: 'ECDSA', namedCurve: 'P-384' };
 
 /** Whether `privateKeyPkcs8` and `publicKeyJwk` are the two halves of one ECDSA P-384 pair. */
 const isOnePair = async (privateKeyPkcs8: Uint8Array, publicKeyJwk: string) => {
