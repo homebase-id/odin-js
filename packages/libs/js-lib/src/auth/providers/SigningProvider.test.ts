@@ -202,15 +202,15 @@ test("the app's copy opens with its zero-knowledge key into a key that signs and
   const signingKey = await getAppSigningKey(appWithContext({ zkAppKeyEncryptedSigningPrivateKey }));
 
   expect(signingKey).toBeDefined();
-  const signature = await signEs384(signingKey as CryptoKey, data);
+  const { privateKey, publicKeyJwk: ownPublicKeyJwk } = signingKey!;
+  const signature = await signEs384(privateKey, data);
   expect(await verifyEs384(publicKeyJwk, signature, data)).toBe(true);
+  // The public half it names is this key's own, in its four members: what the identity published for it
+  expect(JSON.parse(ownPublicKeyJwk)).toEqual(JSON.parse(publicKeyJwk));
+  expect(await verifyEs384(ownPublicKeyJwk, signature, data)).toBe(true);
 
-  expect([signingKey?.type, signingKey?.extractable, signingKey?.usages]).toEqual([
-    'private',
-    false,
-    ['sign'],
-  ]);
-  await expect(crypto.subtle.exportKey('pkcs8', signingKey as CryptoKey)).rejects.toThrow();
+  expect([privateKey.type, privateKey.extractable, privateKey.usages]).toEqual(['private', false, ['sign']]);
+  await expect(crypto.subtle.exportKey('pkcs8', privateKey)).rejects.toThrow();
 });
 
 test('an app with no copy in its context has no signing key', async () => {
@@ -236,30 +236,30 @@ test('a copy the zero-knowledge app key does not open throws, saying so', async 
   ).rejects.toThrow(/does not open/);
 });
 
-const answering = (status: number) =>
-  new AxiosError(
-    `Request failed with status code ${status}`,
-    'ERR_BAD_RESPONSE',
-    undefined,
-    undefined,
-    {
-      status,
-    } as AxiosError['response']
-  );
+const answering = (status: number, data?: unknown) =>
+  new AxiosError(`Request failed with status code ${status}`, 'ERR_BAD_RESPONSE', undefined, undefined, {
+    status,
+    data,
+  } as AxiosError['response']);
+
+// The function asks through an axios instance of its own
+const answeringWith = (get: ReturnType<typeof vi.fn>) =>
+  vi.spyOn(axios, 'create').mockReturnValue({ get } as unknown as ReturnType<typeof axios.create>);
+
+const URL = 'https://frodo.dotyou.cloud/api/v2/public/keys/signing';
 
 test("an identity's public signing key is the JWK of its public V2 route, asked without credentials", async () => {
-  const get = vi
-    .spyOn(axios, 'get')
-    .mockResolvedValue({ status: 200, data: { publicKey: 'MIIB', crc32: 1, publicKeyJwk: VECTOR_KEY_JWK } });
+  const get = vi.fn().mockResolvedValue({ status: 200, data: { publicKey: 'MIIB', crc32: 1, publicKeyJwk: VECTOR_KEY_JWK } });
+  const create = answeringWith(get);
 
   expect(await getPublicSigningKey('frodo.dotyou.cloud')).toBe(VECTOR_KEY_JWK);
-  expect(get.mock.calls).toEqual([
-    ['https://frodo.dotyou.cloud/api/v2/public/keys/signing', { withCredentials: false }],
-  ]);
+  expect(create.mock.calls).toEqual([[{ withCredentials: false, timeout: 10_000 }]]);
+  expect(get.mock.calls).toEqual([[URL]]);
 });
 
-test('an identity with no signing key (404) has none; any other failure is thrown', async () => {
-  const get = vi.spyOn(axios, 'get').mockRejectedValue(answering(404));
+test('an identity with no signing key (its own 404) has none; any other failure is thrown', async () => {
+  const get = vi.fn().mockRejectedValue(answering(404, { status: 404, errorCode: 'noErrorCode' }));
+  answeringWith(get);
   expect(await getPublicSigningKey('frodo.dotyou.cloud')).toBeUndefined();
 
   get.mockRejectedValue(answering(500));
@@ -270,13 +270,35 @@ test('an identity with no signing key (404) has none; any other failure is throw
 });
 
 test('an answer that is not an identity\'s is thrown, not read as "no signing key"', async () => {
-  vi.spyOn(axios, 'get').mockResolvedValue({ status: 200, data: '<!doctype html><html></html>' });
-  await expect(getPublicSigningKey('example.com')).rejects.toThrow('did not answer as a Homebase identity');
+  const get = vi.fn();
+  answeringWith(get);
+  const notAnIdentity = 'did not answer as a Homebase identity';
+
+  get.mockResolvedValue({ status: 200, data: '<!doctype html><html></html>' });
+  await expect(getPublicSigningKey('example.com')).rejects.toThrow(notAnIdentity);
+
+  get.mockResolvedValue({ status: 200, data: { publicKeyJwk: '' } });
+  await expect(getPublicSigningKey('example.com')).rejects.toThrow(notAnIdentity);
+
+  get.mockRejectedValue(answering(404, '<html>Not Found</html>'));
+  await expect(getPublicSigningKey('example.com')).rejects.toThrow(notAnIdentity);
 });
 
 test('only a domain name is asked: the name often comes from a document someone else wrote', async () => {
-  const get = vi.spyOn(axios, 'get');
-  for (const name of ['', 'frodo', 'frodo.dotyou.cloud#', '10.0.0.5:8080/x?', 'a@frodo.dotyou.cloud', 'frodo.dotyou.cloud/owner'])
-    await expect(getPublicSigningKey(name)).rejects.toThrow('Not a domain name');
-  expect(get).not.toHaveBeenCalled();
+  const create = vi.spyOn(axios, 'create');
+  const notNames = [
+    '',
+    'frodo',
+    'frodo.dotyou.cloud#',
+    '10.0.0.5:8080/x?',
+    'a@frodo.dotyou.cloud',
+    'frodo.dotyou.cloud/owner',
+    '10.0.0.5',
+    '1.1',
+    '0x7f.1',
+    '127.0.0.0x1',
+  ];
+  for (const name of notNames) await expect(getPublicSigningKey(name)).rejects.toThrow('Not a domain name');
+  await expect(getPublicSigningKey('a'.repeat(5000))).rejects.toThrow(/^Not a domain name: a{60}$/);
+  expect(create).not.toHaveBeenCalled();
 });
