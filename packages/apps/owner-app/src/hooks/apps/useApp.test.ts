@@ -72,7 +72,7 @@ vi.mock('../../provider/auth/ZeroKnowledgeProvider', () => ({
     if (wrongPassword) throw wrongPassword;
     return masterKey;
   },
-  ensureIdentitySigningKey: async (_client: DotYouClient, key: Uint8Array) => {
+  prepareSigningKeyFor: async (_client: DotYouClient, key: Uint8Array) => {
     if (signingKeyRefusal) throw signingKeyRefusal;
     sent.push(key === masterKey ? 'signing key' : 'signing key with another key');
   },

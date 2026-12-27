@@ -42,7 +42,7 @@ import {
 } from '@homebase-id/common-app';
 import {
   backfillAppKeys,
-  ensureIdentitySigningKey,
+  prepareSigningKeyFor,
   getZkMasterKey,
   openZkMasterKeyWithPassword,
 } from '../../provider/auth/ZeroKnowledgeProvider';
@@ -92,7 +92,6 @@ export class ZkPasswordNeededError extends Error {
   }
 }
 
-/** The zero-knowledge master key, from this session or opened with `password`; without either the page asks for it. */
 const zkMasterKeyOrAsk = async (dotYouClient: DotYouClient, password: string | undefined, toSign?: boolean) => {
   const key = await getZkMasterKey(dotYouClient);
   if (key) return key;
@@ -196,15 +195,19 @@ const appOwnedDriveRequests = async (
 export const maySignDocuments = (permissionSet?: PermissionSet | null) =>
   !!permissionSet?.keys?.includes(AppPermissionType.SignDocuments);
 
-/** Whether saving `permissionSet` gives the permission to sign documents to an app that does not hold it. */
 const givesSigningTo = async (dotYouClient: DotYouClient, appId: string, permissionSet?: PermissionSet | null) =>
   maySignDocuments(permissionSet) &&
   !maySignDocuments((await GetAppRegistration(dotYouClient, { appId }))?.grant.permissionSet);
 
-/** Before the permission to sign is saved: the server refuses it on an identity without a signing key, and the app's copy needs this key. */
-const prepareSigning = async (dotYouClient: DotYouClient, opened: Uint8Array | undefined, password?: string) => {
+/** Before the permission to sign is saved, so none is saved for a copy that can't be written; `appId` for an app that is there already. */
+const prepareSigning = async (
+  dotYouClient: DotYouClient,
+  opened: Uint8Array | undefined,
+  password?: string,
+  appId?: string
+) => {
   const zkMasterKey = opened ?? (await zkMasterKeyOrAsk(dotYouClient, password, true));
-  await ensureIdentitySigningKey(dotYouClient, zkMasterKey);
+  await prepareSigningKeyFor(dotYouClient, zkMasterKey, appId);
   return zkMasterKey;
 };
 
@@ -286,7 +289,7 @@ export const installApp = async (
     await applyRequestedDriveChanges(dotYouClient, appRegRequest.drives, appRegRequest.appId);
 };
 
-/** What an app asked for on top of what it holds: its new drives are created before it is granted them. */
+/** Its new drives are created before it is granted them. */
 export const extendAppPermissions = async (
   dotYouClient: DotYouClient,
   { appId, permissionSet, drives }: PermissionExtensionRequest,
@@ -294,7 +297,7 @@ export const extendAppPermissions = async (
 ) => {
   const { requests, zkMasterKey: drivesKey } = await appOwnedDriveRequests(dotYouClient, appId, drives, password);
   const zkMasterKey = (await givesSigningTo(dotYouClient, appId, permissionSet))
-    ? await prepareSigning(dotYouClient, drivesKey, password)
+    ? await prepareSigning(dotYouClient, drivesKey, password, appId)
     : drivesKey;
   await Promise.all(requests.map((request) => createDrive(dotYouClient, request)));
 
@@ -314,7 +317,7 @@ export const updateAppPermissions = async (
   password?: string
 ) => {
   const zkMasterKey = (await givesSigningTo(dotYouClient, appId, permissionSet))
-    ? await prepareSigning(dotYouClient, undefined, password)
+    ? await prepareSigning(dotYouClient, undefined, password, appId)
     : undefined;
 
   const updated = await UpdatePermissions(dotYouClient, {

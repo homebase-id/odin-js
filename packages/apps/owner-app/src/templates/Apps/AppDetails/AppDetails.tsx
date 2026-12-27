@@ -96,11 +96,8 @@ const AppDetails = () => {
   const [isDrivesEditOpen, setIsDrivesEditOpen] = useState(false);
 
   const closePermissionEdit = () => {
-    if (passwordPrompt.needsPassword) {
-      setZkPassword(undefined);
-      passwordPrompt.reset();
-      resetUpdatePermissions();
-    }
+    setZkPassword(undefined);
+    passwordPrompt.reset();
     setIsPermissionEditOpen(false);
   };
 
@@ -624,34 +621,41 @@ const AppDetails = () => {
           setCircleEditState(undefined);
         }}
       />
-      <PermissionSelectorDialog
-        title={`${t('Edit permissions')} "${app.name}"`}
-        defaultValue={app.grant.permissionSet}
-        error={passwordPrompt.shownError(updatePermissionsError)}
-        confirmState={passwordPrompt.buttonState(updatePermissionsState)}
-        isOpen={isPermissionEditOpen}
-        onCancel={closePermissionEdit}
-        onConfirm={async (newPermissionSet) => {
-          const request = {
-            appId: app.appId,
-            permissionSet: newPermissionSet,
-            drives: app.grant.driveGrants,
-          };
-          // With the permission to sign documents the save may ask for the password: the dialog stays until it is saved
-          if (maySignDocuments(newPermissionSet))
-            return updatePermissions(request, {
-              onSuccess: closePermissionEdit,
-              onError: passwordPrompt.onError,
-            });
+      {/* Mounted only while open: ticks that were not saved, the permission to sign among them, are gone at the next opening */}
+      {isPermissionEditOpen ? (
+        <PermissionSelectorDialog
+          title={`${t('Edit permissions')} "${app.name}"`}
+          defaultValue={app.grant.permissionSet}
+          error={passwordPrompt.shownError(updatePermissionsError)}
+          confirmState={passwordPrompt.buttonState(updatePermissionsState)}
+          isOpen
+          onCancel={() => {
+            resetUpdatePermissions();
+            closePermissionEdit();
+          }}
+          onConfirm={(newPermissionSet) => {
+            if (updatePermissionsState === 'pending') return;
+            const request = {
+              appId: app.appId,
+              permissionSet: newPermissionSet,
+              drives: app.grant.driveGrants,
+            };
+            // With the permission to sign documents the save may ask for the password: the dialog stays until it is saved
+            if (maySignDocuments(newPermissionSet))
+              return updatePermissions(request, {
+                onSuccess: closePermissionEdit,
+                onError: passwordPrompt.onError,
+              });
 
-          await updatePermissions(request);
-          setIsPermissionEditOpen(false);
-        }}
-      >
-        {passwordPrompt.needsPassword ? (
-          <ZkPasswordField onChange={setZkPassword} text={passwordPrompt.text} />
-        ) : null}
-      </PermissionSelectorDialog>
+            updatePermissions(request);
+            closePermissionEdit();
+          }}
+        >
+          {passwordPrompt.needsPassword ? (
+            <ZkPasswordField onChange={setZkPassword} text={passwordPrompt.text} required={false} />
+          ) : null}
+        </PermissionSelectorDialog>
+      ) : null}
       <DrivePermissionSelectorDialog
         title={`${t('Edit drive access by')} "${app.name}"`}
         defaultValue={app.grant.driveGrants}

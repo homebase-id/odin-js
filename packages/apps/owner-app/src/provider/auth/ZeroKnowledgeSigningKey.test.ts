@@ -448,6 +448,30 @@ describe('giving an app the permission to sign documents', () => {
     expect(await openAppCopy(target, masterKey)).toEqual(await signingPrivateKey(server.signingKey, masterKey));
   });
 
+  it("is not saved for an app whose key this master key cannot open: its copy could never be written", async () => {
+    const target = reader();
+    target.zkMasterKeyEncryptedAppKey = await zkLock(getRandom16ByteArray(), getRandom16ByteArray());
+    const { server, client, masterKey } = await identityWithKeys([target]);
+    server.storeSigningKey(await makeSigningKey(masterKey));
+
+    await expect(updateAppPermissions(client, toSign(target), PASSWORD)).rejects.toThrow("This app's key cannot be opened");
+
+    expect(server.saves()).toEqual([]);
+    expect(target.maySignDocuments).toBe(false);
+  });
+
+  it('is not saved while the signing key is one this master key cannot open', async () => {
+    const target = reader();
+    const { server, client } = await identityWithKeys([target]);
+    server.storeSigningKey(await makeSigningKey(getRandom16ByteArray()));
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    await expect(updateAppPermissions(client, toSign(target), PASSWORD)).rejects.toThrow('The signing key cannot be opened');
+
+    expect(server.saves()).toEqual([]);
+    expect(target.maySignDocuments).toBe(false);
+  });
+
   it('saves nothing with a wrong password', async () => {
     const target = reader();
     const { server, client } = await identityWithKeys([target]);

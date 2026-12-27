@@ -91,10 +91,6 @@ const ensureSigningKey = async (dotYouClient: DotYouClient, status: ZkStatus, ma
   });
 };
 
-/** Before an app is given the permission to sign documents, which the server refuses on an identity that has no signing key. */
-export const ensureIdentitySigningKey = async (dotYouClient: DotYouClient, masterKey: Uint8Array) =>
-  ensureSigningKey(dotYouClient, await getZkStatus(dotYouClient), masterKey);
-
 /** Opened only to lock an app's copy, never kept. Undefined when a reset forgot the key that locked it. */
 const openSigningPrivateKey = async (dotYouClient: DotYouClient, masterKey: Uint8Array) => {
   let status = await getZkStatus(dotYouClient);
@@ -110,6 +106,23 @@ const openSigningPrivateKey = async (dotYouClient: DotYouClient, masterKey: Uint
     console.warn('The signing key does not open with this zero-knowledge master key', error);
     return undefined;
   });
+};
+
+/**
+ * Before an app is given the permission to sign documents: the signing key is made when the identity has none, as the
+ * server refuses the permission without one, and what the app's copy is locked from and with must open, so no
+ * permission is saved for a copy that could never be written. `appId` for an app that is registered already.
+ */
+export const prepareSigningKeyFor = async (dotYouClient: DotYouClient, masterKey: Uint8Array, appId?: string) => {
+  if (!(await openSigningPrivateKey(dotYouClient, masterKey)))
+    throw new Error(t('The signing key cannot be opened, so no app can be given the permission to sign documents'));
+  if (!appId) return;
+
+  const lockedAppKey = (await getZkAppKeys(dotYouClient)).find(isClientIdOf(appId))?.zkMasterKeyEncryptedAppKey;
+  if (lockedAppKey)
+    await zkOpen(lockedAppKey, masterKey).catch(() => {
+      throw new Error(t("This app's key cannot be opened, so it cannot be given the permission to sign documents"));
+    });
 };
 
 // These want the password itself, not just the session, so the login proves it again. Each copy is
