@@ -229,10 +229,8 @@ export interface ZkSigningKeyRequest {
 }
 
 /**
- * The identity's signing key pair (odin-core docs/owner-keys.md, "The signing key"): ECDSA P-384, made once, by the
- * browser of an identity that has none. The server gets the private half only locked by the zero-knowledge master
- * key, so it can never sign; an app the owner lets sign gets a copy locked by its own key (`makeAppKeyBackfill`).
- * Nothing here signs: the `sign` usage is what Web Crypto asks for to make the pair.
+ * The identity's signing key pair (odin-core docs/owner-keys.md, "The signing key"). The server gets the private half
+ * only locked, so it can never sign. Nothing here signs: Web Crypto wants the `sign` usage to make the pair.
  */
 export const makeSigningKey = async (zkMasterKey: Uint8Array): Promise<ZkSigningKeyRequest> => {
   const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-384' }, true, ['sign', 'verify']);

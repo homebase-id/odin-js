@@ -266,12 +266,14 @@ describe('the signing key at owner login', () => {
     const { server, client } = await identityWithKeys([signer]);
     const lost = await makeSigningKey(getRandom16ByteArray());
     server.storeSigningKey(lost);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
     await ensureZeroKnowledgeKeys(client, PASSWORD);
 
     expect(server.sentTo(SIGNING_KEY_ROUTE)).toEqual([]);
     expect(server.signingKey).toEqual(lost);
     expect(server.appsSentACopy()).toEqual([]);
+    expect(warn).toHaveBeenCalledTimes(1);
   });
 
   it('signs nothing, and keeps the opened private key nowhere', async () => {
@@ -314,13 +316,26 @@ describe("an app's copy when the owner grants it the permission to sign", () => 
     expect(server.appsSentACopy()).toEqual(['granted']);
   });
 
-  it('waits for the next login while the identity has no signing key', async () => {
+  it('makes the signing key first when the identity has none: the session began before a login could make it', async () => {
     const granted = app(1, 'granted');
     const { server, client, masterKey } = await identityWithKeys([granted]);
 
     await backfillAppKeys(client, masterKey, granted.appId);
 
-    expect(server.sentTo(APP_KEYS_ROUTE)).toEqual([]);
+    expect(server.sentTo(SIGNING_KEY_ROUTE)).toHaveLength(1);
+    expect(await openAppCopy(granted, masterKey)).toEqual(await signingPrivateKey(server.signingKey, masterKey));
+  });
+
+  it("gets the other session's key when that one stored its key first", async () => {
+    const granted = app(1, 'granted');
+    const { server, client, masterKey } = await identityWithKeys([granted]);
+    const theirs = await makeSigningKey(masterKey);
+    server.beforeSigningKeyIsStored = () => server.storeSigningKey(theirs);
+
+    await backfillAppKeys(client, masterKey, granted.appId);
+
+    expect(server.signingKey).toEqual(theirs);
+    expect(await openAppCopy(granted, masterKey)).toEqual(await signingPrivateKey(theirs, masterKey));
   });
 
   it('is nothing the console sends for an app whose permission was taken away: saving the permissions was enough', async () => {

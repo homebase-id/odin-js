@@ -82,7 +82,7 @@ const saveZkKeys = async (dotYouClient: DotYouClient, request: ZkKeysRequest) =>
 const saveSigningKey = async (dotYouClient: DotYouClient, request: ZkSigningKeyRequest) =>
   dotYouClient.createAxiosClient().post('/security/zk/signing-key', request);
 
-/** Made by the login that finds none. The server keeps the first one stored: a login that loses the race uses the other's. */
+/** Made where the identity is found to have none. The server keeps the first one stored: whoever loses the race uses the other's. */
 const ensureSigningKey = async (dotYouClient: DotYouClient, status: ZkStatus, masterKey: Uint8Array) => {
   if (status.signingPublicKeyJwk) return;
 
@@ -91,10 +91,21 @@ const ensureSigningKey = async (dotYouClient: DotYouClient, status: ZkStatus, ma
   });
 };
 
-/** Opened only to lock an app's copy, never kept. Undefined when there is none, or a reset forgot the key that locked it. */
+/** Opened only to lock an app's copy, never kept. Undefined when a reset forgot the key that locked it. */
 const openSigningPrivateKey = async (dotYouClient: DotYouClient, masterKey: Uint8Array) => {
-  const locked = (await getZkStatus(dotYouClient)).zkMasterKeyEncryptedSigningPrivateKey;
-  return locked ? await zkOpen(locked, masterKey).catch(() => undefined) : undefined;
+  let status = await getZkStatus(dotYouClient);
+  if (!status.signingPublicKeyJwk) {
+    // A session that began before the identity had one: no login has made it yet
+    await ensureSigningKey(dotYouClient, status, masterKey);
+    status = await getZkStatus(dotYouClient);
+  }
+
+  const locked = status.zkMasterKeyEncryptedSigningPrivateKey;
+  if (!locked) return undefined;
+  return zkOpen(locked, masterKey).catch((error) => {
+    console.warn('The signing key does not open with this zero-knowledge master key', error);
+    return undefined;
+  });
 };
 
 // These want the password itself, not just the session, so the login proves it again. Each copy is
@@ -500,10 +511,11 @@ export const isClientIdOf =
 export const backfillAppKeys = async (dotYouClient: DotYouClient, masterKey: Uint8Array, appId?: string) => {
   const apps = (await getZkAppKeys(dotYouClient)).filter((a) => !appId || isClientIdOf(appId)(a));
 
-  // Read only when an app waits for its copy, and its failure leaves the drives' copies to go on
+  // Read, or made when the identity has none, only when an app waits for its copy; its failure leaves the drives'
+  // copies to go on
   const signingPrivateKey = apps.some(needsSigningKeyCopy)
     ? await openSigningPrivateKey(dotYouClient, masterKey).catch((error) => {
-        console.warn("The signing key could not be read; the next login gives the apps' copies", error);
+        console.warn("The signing key could not be read or made; the next login gives the apps' copies", error);
         return undefined;
       })
     : undefined;
