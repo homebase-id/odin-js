@@ -67,8 +67,6 @@ export const useZkPasswordPrompt = () => {
     onError: (error: unknown) => {
       if (error instanceof ZkPasswordNeededError) setNeeded(error);
     },
-    /** For a dialog, whose page stays: closed, it asks for nothing the next time it opens. */
-    reset: () => setNeeded(undefined),
     /** The error to show: not the one asking for the password, which the field answers. */
     shownError: (error: unknown) => (error instanceof ZkPasswordNeededError ? undefined : error),
     /** While the field is shown, a failed attempt leaves the button ready for the next. */

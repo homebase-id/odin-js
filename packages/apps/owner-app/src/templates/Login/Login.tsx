@@ -3,6 +3,7 @@ import { Helmet } from 'react-helmet-async';
 import { RETURN_URL_PARAM, useAuth, useValidateAuthorization } from '../../hooks/auth/useAuth';
 import {
   REDEAL_APP_KEY,
+  REDEAL_SIGN,
   REDEAL_DRIVE_PRIVATE,
   REDEAL_VAULT_PRIVATE,
   RedealReason,
@@ -32,6 +33,8 @@ const REDEAL_MESSAGES: Record<RedealReason, string> = {
   '1': 'Your recovery email changed. Log in once more so your recovery uses the new address.',
   [REDEAL_APP_KEY]:
     'This app reads your private drives. Enter your password once more to continue.',
+  [REDEAL_SIGN]:
+    'Enter your password once more to let an app sign documents as you, then save the permission again.',
   [REDEAL_VAULT_PRIVATE]: UPGRADE_MESSAGE,
   [REDEAL_DRIVE_PRIVATE]: UPGRADE_MESSAGE,
 };
