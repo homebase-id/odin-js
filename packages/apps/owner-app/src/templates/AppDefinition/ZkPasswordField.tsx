@@ -6,15 +6,7 @@ import { PasswordInput } from '../../components/Password/PasswordInput';
  * master key to make their keys with (ZkPasswordNeededError). `text` says what else the password is for: giving the
  * app the permission to sign documents.
  */
-export const ZkPasswordField = ({
-  onChange,
-  text,
-  required = true,
-}: {
-  onChange: (password: string) => void;
-  text?: string;
-  required?: boolean;
-}) => (
+export const ZkPasswordField = ({ onChange, text }: { onChange: (password: string) => void; text?: string }) => (
   <div className="my-6">
     <p className="mb-2 text-muted-foreground">
       {text ??
@@ -29,7 +21,7 @@ export const ZkPasswordField = ({
       name="zk-password"
       id="zk-password"
       autoFocus
-      required={required}
+      required
       onChange={(e) => onChange(e.target.value)}
       autoComplete="current-password"
     />

@@ -108,11 +108,7 @@ const openSigningPrivateKey = async (dotYouClient: DotYouClient, masterKey: Uint
   });
 };
 
-/**
- * Before an app is given the permission to sign documents: the signing key is made when the identity has none, as the
- * server refuses the permission without one, and what the app's copy is locked from and with must open, so no
- * permission is saved for a copy that could never be written. `appId` for an app that is registered already.
- */
+/** Before an app is given the permission to sign: the server refuses it without a signing key, and none is saved for a copy that can't be written. */
 export const prepareSigningKeyFor = async (dotYouClient: DotYouClient, masterKey: Uint8Array, appId?: string) => {
   if (!(await openSigningPrivateKey(dotYouClient, masterKey)))
     throw new Error(t('The signing key cannot be opened, so no app can be given the permission to sign documents'));

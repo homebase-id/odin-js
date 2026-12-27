@@ -34,7 +34,7 @@ const PermissionSelectorDialog = ({
 
   onConfirm: (permissionSet: PermissionSet) => void;
   onCancel: () => void;
-  children?: ReactNode;
+  children?: (chosen: PermissionSet) => ReactNode;
 }) => {
   const target = usePortal('modal-container');
 
@@ -60,7 +60,7 @@ const PermissionSelectorDialog = ({
             permissionSet={permissionSet}
             onChange={setPermissionSet}
           />
-          {children}
+          {children?.(permissionSet)}
 
           <div className="flex flex-col gap-2 py-3 sm:flex-row-reverse">
             <ActionButton icon={Arrow} state={confirmState}>
