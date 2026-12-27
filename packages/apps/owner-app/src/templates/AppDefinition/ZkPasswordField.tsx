@@ -3,8 +3,7 @@ import { PasswordInput } from '../../components/Password/PasswordInput';
 
 /**
  * The owner's password, asked for when an app wants drives created zero knowledge and this session holds no zero-knowledge
- * master key to make their keys with (ZkPasswordNeededError). `text` says what else the password is for: giving the
- * app the permission to sign documents.
+ * master key to make their keys with (ZkPasswordNeededError).
  */
 export const ZkPasswordField = ({ onChange, text }: { onChange: (password: string) => void; text?: string }) => (
   <div className="my-6">

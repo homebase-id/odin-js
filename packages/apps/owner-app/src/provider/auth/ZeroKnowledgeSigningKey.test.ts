@@ -460,6 +460,19 @@ describe('giving an app the permission to sign documents', () => {
     expect(target.maySignDocuments).toBe(false);
   });
 
+  it("is not saved from the app page either for an app whose key the session's master key cannot open", async () => {
+    const target = reader();
+    target.zkMasterKeyEncryptedAppKey = await zkLock(getRandom16ByteArray(), getRandom16ByteArray());
+    const { server, client } = await identityWithKeys([target]);
+    await ensureZeroKnowledgeKeys(client, PASSWORD);
+    server.sent.length = 0;
+
+    await expect(updateAppPermissions(client, toSign(target))).rejects.toThrow("This app's key cannot be opened");
+
+    expect(server.saves()).toEqual([]);
+    expect(target.maySignDocuments).toBe(false);
+  });
+
   it('is not saved while the signing key is one this master key cannot open', async () => {
     const target = reader();
     const { server, client } = await identityWithKeys([target]);

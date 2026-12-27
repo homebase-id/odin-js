@@ -52,9 +52,8 @@ interface PermissionExtensionRequest extends Omit<PermissionUpdateRequest, 'driv
 }
 
 /**
- * The password field of a page that may create private drives or give an app the permission to sign documents: shown
- * once a request needed the password (ZkPasswordNeededError), and kept, so a wrong password shows its error and the
- * owner types it again.
+ * The password field of a page that may create private drives: shown once a request needed the password
+ * (ZkPasswordNeededError), and kept, so a wrong password shows its error and the owner types it again.
  */
 export const useZkPasswordPrompt = () => {
   const [needed, setNeeded] = useState<ZkPasswordNeededError>();
@@ -76,9 +75,8 @@ export const useZkPasswordPrompt = () => {
 };
 
 /**
- * A drive the app asked for Private or Private Share is new, or the app is given the permission to sign documents
- * (`toSign`), and this session holds no zero-knowledge master key: a consent page asks for the password and tries
- * again with it; the app page sends the owner to the login page.
+ * A drive the app asked for Private or Private Share is new, and this session holds no zero-knowledge master key:
+ * the page asks for the password and tries again with it.
  */
 export class ZkPasswordNeededError extends Error {
   constructor(readonly toSign = false) {
@@ -308,10 +306,7 @@ export const extendAppPermissions = async (
   return updated;
 };
 
-/**
- * A save from the console's own editors: an app granted a zero-knowledge drive there gets its copy of the drive's key.
- * No password here: when giving the permission to sign needs it, the page sends the owner to the login page.
- */
+/** No password here: when giving the permission to sign needs it, the app page sends the owner to the login page. */
 export const updateAppPermissions = async (
   dotYouClient: DotYouClient,
   { appId, permissionSet, drives }: PermissionUpdateRequest

@@ -12,8 +12,7 @@ export const REDEAL_PARAM = 'redeal';
  * Why the login was asked for again (REDEAL_PARAM): '1' after a recovery email change; 'app-key' for an app's
  * sign-in; 'drive-private' when an app sends the owner to upgrade one of its drives to zero knowledge
  * (`drive=<alias>&model=<private|selectiveShare>`), which needs the password; 'vault-private', the Vault app's
- * older form of it, makes Vault Private; 'sign' before an app is given the permission to sign documents, when this
- * session holds no zero-knowledge master key.
+ * older form of it, makes Vault Private; 'sign' before an app is given the permission to sign documents.
  */
 export const REDEAL_APP_KEY = 'app-key';
 export const REDEAL_SIGN = 'sign';

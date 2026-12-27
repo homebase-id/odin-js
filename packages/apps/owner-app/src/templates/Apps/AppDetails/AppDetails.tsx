@@ -141,7 +141,15 @@ const AppDetails = () => {
 
   return (
     <>
-      <ErrorNotification error={allowAppError || revokeAppError || uninstallAppError} />
+      <ErrorNotification
+        error={
+          allowAppError ||
+          revokeAppError ||
+          uninstallAppError ||
+          // A refused save: its dialog has closed by then. Not the one the login page answers
+          (updatePermissionsError instanceof ZkPasswordNeededError ? undefined : updatePermissionsError)
+        }
+      />
       <DrivePurgeStatus appId={decodedAppKey} className="mb-5" />
       <PageMeta
         icon={Grid}
