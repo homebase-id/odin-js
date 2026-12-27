@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// A localStorage that counts its writes; `refuses` makes it take none, as a browser with storage switched off
-const fakeStorage = () => {
+// Puts a localStorage in place that counts its writes; one that refuses takes none, as with storage switched off
+const stubStorage = (refuses = false) => {
   const values = new Map<string, string>();
   const storage = {
     writes: 0,
-    refuses: false,
+    refuses,
     getItem: (key: string) => values.get(key) ?? null,
     setItem: (key: string, value: string) => {
       if (storage.refuses) throw new DOMException('refused', 'QuotaExceededError');
@@ -17,6 +17,7 @@ const fakeStorage = () => {
       values.delete(key);
     },
   };
+  vi.stubGlobal('localStorage', storage);
   return storage;
 };
 
@@ -26,8 +27,7 @@ describe('isLocalStorageAvailable', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('writes to test storage once, however often it is asked', async () => {
-    const storage = fakeStorage();
-    vi.stubGlobal('localStorage', storage);
+    const storage = stubStorage();
     const { isLocalStorageAvailable } = await import('./BrowserUtil');
 
     expect(isLocalStorageAvailable()).toBe(true);
@@ -39,14 +39,12 @@ describe('isLocalStorageAvailable', () => {
   });
 
   it('writes once for any number of reads of the identity and of request clients', async () => {
-    const storage = fakeStorage();
-    vi.stubGlobal('localStorage', storage);
+    const storage = stubStorage();
     const { retrieveIdentity, saveIdentity } = await import('../auth/providers/IdentityProvider');
     const { ApiType, DotYouClient } = await import('../core/DotYouClient');
 
     saveIdentity('frodo.dotyou.cloud');
-    const afterSaving = storage.writes;
-    expect(afterSaving, 'the test value written and removed, and the identity saved').toBe(3);
+    expect(storage.writes, 'the test value written and removed, and the identity saved').toBe(3);
 
     const client = new DotYouClient({ api: ApiType.Guest, hostIdentity: 'frodo.dotyou.cloud' });
     for (let i = 0; i < 20; i++) {
@@ -54,7 +52,7 @@ describe('isLocalStorageAvailable', () => {
       client.createAxiosClient();
     }
 
-    expect(storage.writes).toBe(afterSaving);
+    expect(storage.writes).toBe(3);
   });
 
   it('says no where there is no localStorage, every time', async () => {
@@ -65,9 +63,7 @@ describe('isLocalStorageAvailable', () => {
   });
 
   it('says no while storage takes no writes, and yes once it does', async () => {
-    const storage = fakeStorage();
-    storage.refuses = true;
-    vi.stubGlobal('localStorage', storage);
+    const storage = stubStorage(true);
     const { isLocalStorageAvailable } = await import('./BrowserUtil');
 
     expect(isLocalStorageAvailable()).toBe(false);
