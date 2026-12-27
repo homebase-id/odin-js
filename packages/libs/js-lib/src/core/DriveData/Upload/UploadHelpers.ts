@@ -31,6 +31,7 @@ import {
   KeyHeader,
   EncryptedKeyHeader,
   PayloadFileWithManualEncryption,
+  UploadPayloadDescriptor,
   TargetDrive,
   FileIdFileIdentifier,
   GlobalTransitIdFileIdentifier,
@@ -68,29 +69,38 @@ export const encryptMetaData = async (
     : metadata;
 };
 
+const toPayloadDescriptor = (
+  payload: PayloadFile,
+  thumbnails: ThumbnailFile[] | undefined,
+  generateIv?: boolean
+): UploadPayloadDescriptor => ({
+  payloadKey: payload.key,
+  descriptorContent: payload.descriptorContent,
+  previewThumbnail: payload.previewThumbnail,
+  contentType: payload.payload.type,
+  thumbnails: thumbnails
+    ?.filter((thumb) => thumb.key === payload.key)
+    .map((thumb) => ({
+      thumbnailKey: thumb.key + thumb.pixelWidth,
+      pixelWidth: thumb.pixelWidth,
+      pixelHeight: thumb.pixelHeight,
+      contentType: thumb.payload.type,
+    })),
+  iv:
+    (payload as PayloadFileWithManualEncryption).iv ||
+    (generateIv ? getRandom16ByteArray() : undefined),
+  hash: payload.hash,
+});
+
 export const buildManifest = (
   payloads: PayloadFile[] | undefined,
   thumbnails: ThumbnailFile[] | undefined,
   generateIv?: boolean
 ): UploadManifest => {
   return {
-    PayloadDescriptors: payloads?.map((payload) => ({
-      payloadKey: payload.key,
-      descriptorContent: payload.descriptorContent,
-      previewThumbnail: payload.previewThumbnail,
-      contentType: payload.payload.type,
-      thumbnails: thumbnails
-        ?.filter((thumb) => thumb.key === payload.key)
-        .map((thumb) => ({
-          thumbnailKey: thumb.key + thumb.pixelWidth,
-          pixelWidth: thumb.pixelWidth,
-          pixelHeight: thumb.pixelHeight,
-          contentType: thumb.payload.type,
-        })),
-      iv:
-        (payload as PayloadFileWithManualEncryption).iv ||
-        (generateIv ? getRandom16ByteArray() : undefined),
-    })),
+    PayloadDescriptors: payloads?.map((payload) =>
+      toPayloadDescriptor(payload, thumbnails, generateIv)
+    ),
   };
 };
 
@@ -103,21 +113,7 @@ export const buildUpdateManifest = (
   return {
     PayloadDescriptors: [
       ...(payloads?.map((payload) => ({
-        payloadKey: payload.key,
-        descriptorContent: payload.descriptorContent,
-        previewThumbnail: payload.previewThumbnail,
-        contentType: payload.payload.type,
-        thumbnails: thumbnails
-          ?.filter((thumb) => thumb.key === payload.key)
-          .map((thumb) => ({
-            thumbnailKey: thumb.key + thumb.pixelWidth,
-            pixelWidth: thumb.pixelWidth,
-            pixelHeight: thumb.pixelHeight,
-            contentType: thumb.payload.type,
-          })),
-        iv:
-          (payload as PayloadFileWithManualEncryption).iv ||
-          (generateIv ? getRandom16ByteArray() : undefined),
+        ...toPayloadDescriptor(payload, thumbnails, generateIv),
         payloadUpdateOperationType: 'appendOrOverwrite' as const,
       })) || []),
       ...(toDeletePayloads?.map((toDelete) => ({
@@ -171,15 +167,19 @@ export const buildFormData = async (
   if (payloads) {
     for (let i = 0; i < payloads.length; i++) {
       const payload = payloads[i];
-      const encryptedPayload =
-        keyHeader && !payload.skipEncryption
-          ? await encryptWithKeyheader(payload.payload, {
-              ...keyHeader,
-              iv:
-                manifest?.PayloadDescriptors?.find((p) => p.payloadKey === payload.key)?.iv ||
-                keyHeader.iv,
-            })
-          : payload.payload;
+      const encryptHere = keyHeader && !payload.skipEncryption;
+      if (encryptHere && payload.hash)
+        throw new Error(
+          `Payload ${payload.key} has a hash, which is of the bytes as sent: encrypt it yourself and set skipEncryption`
+        );
+      const encryptedPayload = encryptHere
+        ? await encryptWithKeyheader(payload.payload, {
+            ...keyHeader,
+            iv:
+              manifest?.PayloadDescriptors?.find((p) => p.payloadKey === payload.key)?.iv ||
+              keyHeader.iv,
+          })
+        : payload.payload;
 
       data.append('payload', encryptedPayload, payload.key);
     }
