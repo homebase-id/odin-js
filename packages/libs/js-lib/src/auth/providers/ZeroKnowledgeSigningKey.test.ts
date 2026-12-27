@@ -2,7 +2,6 @@ import { expect, test } from 'vitest';
 import { getRandom16ByteArray } from '../../helpers/DataUtil';
 import { makeSigningKey, zkOpen } from './ZeroKnowledgeKeys';
 
-// The identity's signing key (odin-core docs/owner-keys.md, "The signing key"), as the owner console makes it.
 // odin-core's SigningKeyTests play the same steps against the server.
 
 const ECDSA_P384 = { name: 'ECDSA', namedCurve: 'P-384' };

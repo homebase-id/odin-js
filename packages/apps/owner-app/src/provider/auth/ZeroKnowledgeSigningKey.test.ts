@@ -15,8 +15,7 @@ import {
 } from '@homebase-id/js-lib/auth';
 import { backfillAppKeys, ensureZeroKnowledgeKeys } from './ZeroKnowledgeProvider';
 
-// The identity's signing key as the owner console makes it at login and gives an app that may sign its copy, with
-// the browser's real keys against a server that, like the real one, stores what it is given and opens nothing.
+// The browser's real keys against a server that, like the real one, stores what it is given and opens nothing.
 
 // common-app's index reads `window` on import.
 vi.mock('@homebase-id/common-app', () => ({ OWNER_ZK_MASTER_KEY: 'zk', t: (text: string) => text }));
@@ -59,7 +58,7 @@ const app = (number: number, appSlug: string, extra: Partial<ServerApp> = {}): S
   ...extra,
 });
 
-/** An identity's server: the routes the console calls, with the signing key's rules as odin-core has them. */
+/** An identity's server: the routes the console calls, refusing what odin-core refuses. */
 const makeServer = (keys: ZkKeysRequest | undefined, apps: ServerApp[] = []) => {
   const server = {
     keys,

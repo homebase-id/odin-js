@@ -506,13 +506,12 @@ export const isClientIdOf =
 /**
  * The login's backfill, for every app missing a copy, or for the one `appId` names (after it was granted a drive created
  * zero knowledge, or the permission to sign documents): one app's failure doesn't hold up the others, and its next
- * sign-in, or the next login, fills it in.
+ * sign-in, or the next login, fills it in (the signing key's copy: only the next login).
  */
 export const backfillAppKeys = async (dotYouClient: DotYouClient, masterKey: Uint8Array, appId?: string) => {
   const apps = (await getZkAppKeys(dotYouClient)).filter((a) => !appId || isClientIdOf(appId)(a));
 
-  // Read, or made when the identity has none, only when an app waits for its copy; its failure leaves the drives'
-  // copies to go on
+  // Only when an app waits for its copy; a failure leaves the drives' copies to go on
   const signingPrivateKey = apps.some(needsSigningKeyCopy)
     ? await openSigningPrivateKey(dotYouClient, masterKey).catch((error) => {
         console.warn("The signing key could not be read or made; the next login gives the apps' copies", error);

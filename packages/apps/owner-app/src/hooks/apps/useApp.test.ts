@@ -104,7 +104,7 @@ describe('installApp', () => {
   });
 
   // The server takes a copy of the signing key only for an app that holds the permission, so it is saved first
-  it("locks the keys of an app that asked for no drive, the signing key's copy among them, after its registration", async () => {
+  it("locks the keys of an app that asked for no drive after its registration, with the session's key", async () => {
     sessionKey = masterKey;
     await installApp(dotYouClient, { appId: 's' } as AppRegistrationRequest);
     expect(sent).toEqual(['register', 'lock']);

@@ -183,7 +183,7 @@ export interface ZkStatus {
    * than today's. A password login deals it again, to the same holders, then writes the password copy.
    */
   dealNeedsDealing?: boolean;
-  /** The identity's signing public key (a JWK) once a browser stored the pair; null until a password login makes it. */
+  /** The identity's signing public key (a JWK); null until the owner's browser makes the pair. */
   signingPublicKeyJwk?: string | null;
   /** With it: the signing private key (PKCS8) locked by the zero-knowledge master key. */
   zkMasterKeyEncryptedSigningPrivateKey?: string | null;
