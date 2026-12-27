@@ -131,6 +131,7 @@ export interface ThumbnailFile extends ImageSize {
   skipEncryption?: boolean;
 }
 
+// What each value is over: docs/payload-hashes.md in odin-core
 export interface PayloadHash {
   algorithm: 'blake3' | 'sha256';
   storedHash: Uint8Array;
@@ -143,7 +144,6 @@ export interface BasePayloadFile {
   previewThumbnail?: EmbeddedThumb;
   descriptorContent?: string;
   skipEncryption?: boolean;
-  // Over the bytes as sent: on an encrypted file, only with skipEncryption
   hash?: PayloadHash;
 }
 

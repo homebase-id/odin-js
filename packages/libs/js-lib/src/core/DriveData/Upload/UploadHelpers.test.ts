@@ -1,6 +1,11 @@
 import { KeyHeader, PayloadFile, PayloadHash } from '../File/DriveFileTypes';
 import { UploadFileMetadata } from './DriveUploadTypes';
-import { buildManifest, buildUpdateManifest, encryptMetaData } from './UploadHelpers';
+import {
+  buildFormData,
+  buildManifest,
+  buildUpdateManifest,
+  encryptMetaData,
+} from './UploadHelpers';
 import { jsonStringify64 } from '../../../helpers/DataUtil';
 import { test, expect } from 'vitest';
 
@@ -58,4 +63,24 @@ test.each(builders)('%s sends the hash a payload carries', (_, build) => {
 
 test.each(builders)('%s sends no hash member for a payload without one', (_, build) => {
   expect(sent(build(payload))).not.toHaveProperty('hash');
+});
+
+const keyHeader: KeyHeader = { iv: new Uint8Array(16), aesKey: new Uint8Array(16) };
+const formDataFor = (payload: PayloadFile, keyHeader: KeyHeader | undefined) =>
+  buildFormData({ storageOptions: null }, undefined, [payload], undefined, keyHeader, {});
+
+test('A payload with a hash is refused when js-lib would encrypt it', async () => {
+  await expect(formDataFor({ ...payload, hash }, keyHeader)).rejects.toThrow('skipEncryption');
+});
+
+test('A payload with a hash goes out as handed in when the caller encrypted it or nothing is encrypted', async () => {
+  const encryptedByCaller = { ...payload, hash, skipEncryption: true as const, iv: keyHeader.iv };
+  expect((await formDataFor(encryptedByCaller, keyHeader)).get('payload')).toHaveProperty(
+    'size',
+    1
+  );
+  expect((await formDataFor({ ...payload, hash }, undefined)).get('payload')).toHaveProperty(
+    'size',
+    1
+  );
 });
