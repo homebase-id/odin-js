@@ -18,6 +18,7 @@ const InvitationCodeCheck = () => {
     data: isValid,
     isLoading,
     status,
+    refetch,
   } = useCheckInvitationCode(invitationCode || undefined).checkInvitationCode;
 
   if (invitationCode && isLoading && !isEnterCode) return <Loader className="m-auto h-16 w-16" />;
@@ -29,6 +30,8 @@ const InvitationCodeCheck = () => {
       searchParams.delete('invitation-code');
       setInvitationCode(null);
     } else {
+      // The same one again is a retry, after it could not be checked
+      if (newCode === invitationCode) refetch();
       searchParams.set('invitation-code', newCode);
       setInvitationCode(newCode);
     }
@@ -60,6 +63,10 @@ const InvitationCodeCheck = () => {
               <small className="block text-base text-destructive">
                 {t(`The code you supplied isn't valid (anymore)`)}
               </small>
+            ) : invitationCode && status === 'error' ? (
+              <small className="block text-base text-destructive">
+                {t(`We couldn't check your code. Please try again in a few minutes.`)}
+              </small>
             ) : null}
           </p>
           {isEnterCode ? (
@@ -68,7 +75,13 @@ const InvitationCodeCheck = () => {
                 <Label htmlFor="invitationCode" className="text-left">
                   {t('Your invitation code')}:
                 </Label>
-                <Input id="invitationCode" name="invitation-code" required key={'input'} />
+                <Input
+                  id="invitationCode"
+                  name="invitation-code"
+                  required
+                  defaultValue={invitationCode ?? ''}
+                  key={'input'}
+                />
               </div>
               <div className="flex flex-row-reverse gap-2">
                 <ActionButton

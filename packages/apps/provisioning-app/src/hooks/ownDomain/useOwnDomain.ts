@@ -1,6 +1,7 @@
 import axios, { AxiosError } from 'axios';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { DnsConfig } from '../commonDomain/commonDomain';
+import { withSignupPass } from '../../helpers/signupPass';
 
 export type OwnDomainProvisionState = 'EnteringDetails' | 'DnsRecords' | 'Provisioning' | 'Failed';
 
@@ -52,8 +53,12 @@ export const useCreateOwnDomainZone = () => {
     const query = invitationCode
       ? `?${new URLSearchParams({ 'invitation-code': invitationCode })}`
       : '';
-    const response = await axios.post<CreateOwnDomainZoneResult>(
-      `${root}/registration/create-own-domain-zone/${domain}${query}`
+    const response = await withSignupPass(domain, invitationCode, (headers) =>
+      axios.post<CreateOwnDomainZoneResult>(
+        `${root}/registration/create-own-domain-zone/${domain}${query}`,
+        undefined,
+        { headers }
+      )
     );
     return response.data;
   };
@@ -61,7 +66,7 @@ export const useCreateOwnDomainZone = () => {
   return {
     createOwnDomainZone: useMutation<
       CreateOwnDomainZoneResult,
-      AxiosError,
+      Error,
       { domain: string; invitationCode: string | null }
     >({
       mutationFn: createOwnDomainZone,

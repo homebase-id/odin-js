@@ -58,7 +58,8 @@ export const useRegionChoice = () => {
       carryInFragment?: Record<string, string | null>;
     }
   ) => {
-    const params = new URLSearchParams(searchParams);
+    // Not searchParams: it can miss an invitation code entered a moment ago
+    const params = new URLSearchParams(window.location.search);
     params.set('region', next);
 
     const redirectParams = new URLSearchParams(params);

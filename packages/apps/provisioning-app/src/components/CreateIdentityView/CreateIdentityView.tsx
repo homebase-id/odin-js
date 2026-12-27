@@ -13,6 +13,9 @@ import { config } from '../../app/config';
 import { AlertError } from '../ErrorAlert/ErrorAlert';
 import { Card, CardRow } from '../ui/Card/Card';
 import { StatusLine } from '../ui/StatusLine/StatusLine';
+import { useInvitationCodeField } from '../../hooks/invitationCode/useInvitationCodeField';
+import { InvitationCodeField } from '../InvitationCodeField/InvitationCodeField';
+import { AxiosError } from 'axios';
 import { Region } from '../../helpers/region';
 
 interface Props {
@@ -39,6 +42,12 @@ const CreateIdentityView = ({ domain, email, planId, invitationCode, region }: P
   const {
     fetchDomainHasValidCertificate: { data: domainHasValidCertificate },
   } = useDomainHasValidCertificate(domain, createIdentityStatus !== 'idle');
+
+  // A code can stop being good, or start being needed, while the domain comes online. They can enter one here:
+  // the name is theirs already, so starting over would not get it
+  const invitationCodeField = useInvitationCodeField();
+  const isRefused =
+    createIdentityError instanceof AxiosError && createIdentityError.response?.status === 400;
 
   const doCreateIdentity = () => createIdentity({ domain, email, planId, invitationCode, region });
   const canProvision = canConnectToPort80 && canConnectToPort443;
@@ -75,7 +84,12 @@ const CreateIdentityView = ({ domain, email, planId, invitationCode, region }: P
 
   return (
     <div className="mx-auto w-full max-w-xl">
-      <AlertError error={createIdentityError} doRetry={doCreateIdentity} />
+      <AlertError
+        error={createIdentityError}
+        // Not before the code in the field is the one that would be sent
+        doRetry={!isRefused || invitationCodeField.isAccepted ? doCreateIdentity : undefined}
+      />
+      {isRefused ? <InvitationCodeField field={invitationCodeField} /> : null}
 
       <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
         {isDone ? t('Your identity is live') : t(`We're building`)}

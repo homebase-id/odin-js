@@ -1,32 +1,23 @@
 import { useQuery } from '@tanstack/react-query';
-import axios from 'axios';
 import { useConfiguration } from '../configuration/useConfiguration';
-
-const root = '//' + window.location.host + '/api/registration/v1';
+import { isValidInvitationCode } from '../../helpers/invitationCode';
 
 export const useCheckInvitationCode = (code?: string) => {
-  const { data: config, isFetched: configFetched } = useConfiguration();
-
-  const doCheckInvitationCode = async (code: string) => {
-    if (config?.invitationCodeEnabled === false) return true;
-
-    if (!code) return false;
-
-    const response = await axios
-      .get(`${root}/registration/is-valid-invitation-code/${encodeURIComponent(code)}`)
-      .catch((err) => ({ status: err.status }));
-
-    return response.status === 200;
-  };
+  const { data: config } = useConfiguration();
+  const takesInvitationCodes = config?.takesInvitationCodes;
 
   return {
     checkInvitationCode: useQuery({
-      queryKey: ['invitation-code', code],
-      queryFn: () => doCheckInvitationCode(code as string),
-      enabled: configFetched,
-      retry: false,
+      queryKey: ['invitation-code', takesInvitationCodes, code],
+      queryFn: async () => {
+        if (!takesInvitationCodes) return true;
+        return !!code && (await isValidInvitationCode(code));
+      },
+      enabled: takesInvitationCodes !== undefined,
+      retry: 1,
       gcTime: Infinity,
-      staleTime: 1000 * 60 * 60, // 1 hour
+      // Short: someone else can use a code up meanwhile
+      staleTime: 1000 * 60,
     }),
   };
 };

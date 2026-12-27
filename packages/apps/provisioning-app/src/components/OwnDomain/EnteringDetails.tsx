@@ -6,6 +6,9 @@ import {
     useFetchIsOwnDomainAvailable,
 } from '../../hooks/ownDomain/useOwnDomain';
 import {useFetchManagedDomainsApexes} from '../../hooks/managedDomain/useManagedDomain';
+import {useInvitationCodeField} from '../../hooks/invitationCode/useInvitationCodeField';
+import {InvitationCodeField} from '../InvitationCodeField/InvitationCodeField';
+import {useRequestSignupPass} from '../../hooks/signupPass/useSignupPass';
 import {AlertError} from '../ErrorAlert/ErrorAlert';
 import {RegionPicker} from '../Region/RegionPicker';
 import {Region, RegionSource} from '../../helpers/region';
@@ -57,7 +60,11 @@ const EnteringDetails = ({
         fetchManagedDomainApexes: {data: managedDomainApexes},
     } = useFetchManagedDomainsApexes();
 
+    // Before the DNS instructions: nobody should set those up and only then hear that we're busy
+    const {mutate: requestPass, isPending: isRequestingPass, error: requestPassError} = useRequestSignupPass();
+
     const needsRegion = !!onRegionChange && !region;
+    const codeField = useInvitationCodeField();
 
     //
     // RENDERING
@@ -65,7 +72,7 @@ const EnteringDetails = ({
 
     return (
         <>
-            <AlertError error={errorIsOwnDomainAvailable}/>
+            <AlertError error={errorIsOwnDomainAvailable || requestPassError}/>
             <form
                 onSubmit={(e) => {
                     e.preventDefault();
@@ -83,16 +90,24 @@ const EnteringDetails = ({
                     if (
                         cleaned &&
                         !needsRegion &&
+                        codeField.isAccepted &&
+                        !isRequestingPass &&
                         e.currentTarget.checkValidity() &&
                         isOwnDomainAvailable &&
                         statusIsOwnDomainAvailable === 'success'
                     )
-                        setProvisionState('DnsRecords');
+                        requestPass(
+                            {domain: cleaned, invitationCode},
+                            {onSuccess: () => setProvisionState('DnsRecords')}
+                        );
 
                     return false;
                 }}
                 className="max-w-3xl"
             >
+                {/* Locked meanwhile: the pass is for the domain as it was submitted */}
+                <fieldset disabled={isRequestingPass} className="min-w-0">
+                <InvitationCodeField field={codeField}/>
                 <div className="flex flex-row flex-wrap items-center">
                     <Label htmlFor="domain">{t('Your own domain')}</Label>
                     {isOwnDomainAvailable === false && domain ? (
@@ -162,14 +177,17 @@ const EnteringDetails = ({
                         className="h-[2.66rem]"
                         icon={Arrow}
                         buttonType="submit"
-                        isDisabled={needsRegion || !(isOwnDomainAvailable && statusIsOwnDomainAvailable === 'success')}
+                        isDisabled={needsRegion || !codeField.isAccepted || !(isOwnDomainAvailable && statusIsOwnDomainAvailable === 'success')}
                         state={
-                            statusIsOwnDomainAvailable !== 'success' ? statusIsOwnDomainAvailable : undefined
+                            statusIsOwnDomainAvailable !== 'success'
+                                ? statusIsOwnDomainAvailable
+                                : isRequestingPass ? 'loading' : undefined
                         }
                     >
                         {t('Register your domain')}
                     </ActionButton>
                 </div>
+                </fieldset>
             </form>
         </>
     );
