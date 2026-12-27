@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// Puts a localStorage in place that counts its writes; one that refuses takes none, as with storage switched off
+// A storage that refuses stands for a browser with storage switched off
 const stubStorage = (refuses = false) => {
   const values = new Map<string, string>();
   const storage = {
@@ -56,6 +56,7 @@ describe('isLocalStorageAvailable', () => {
   });
 
   it('says no where there is no localStorage, every time', async () => {
+    vi.stubGlobal('localStorage', undefined);
     const { isLocalStorageAvailable } = await import('./BrowserUtil');
 
     expect(isLocalStorageAvailable()).toBe(false);
@@ -73,5 +74,17 @@ describe('isLocalStorageAvailable', () => {
     storage.refuses = false;
     expect(isLocalStorageAvailable()).toBe(true);
     expect(storage.writes).toBe(2);
+  });
+
+  it('keeps its yes when storage stops taking writes later: the write that fails says so itself', async () => {
+    const storage = stubStorage();
+    const { isLocalStorageAvailable } = await import('./BrowserUtil');
+    const { saveIdentity } = await import('../auth/providers/IdentityProvider');
+    expect(isLocalStorageAvailable()).toBe(true);
+
+    storage.refuses = true;
+
+    expect(isLocalStorageAvailable()).toBe(true);
+    expect(() => saveIdentity('frodo.dotyou.cloud')).toThrow('refused');
   });
 });
