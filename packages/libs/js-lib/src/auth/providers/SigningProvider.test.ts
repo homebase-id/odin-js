@@ -8,7 +8,8 @@ import {
   stringToUint8Array,
 } from '../../helpers/DataUtil';
 import { getAppSigningKey, getPublicSigningKey, signEs384, verifyEs384 } from './SigningProvider';
-import { ECDSA_P384, makeAppKeyBackfill, makeSigningKey, zkOpen } from './ZeroKnowledgeKeys';
+import { ECDSA_P384 } from './EcdsaP384';
+import { makeAppKeyBackfill, makeSigningKey, zkOpen } from './ZeroKnowledgeKeys';
 
 // odin.valhalla.com's key, the first of odin-core src/apps/Odin.Signatures/vectors/keys.json
 const VECTOR_KEY_JWK =
@@ -122,8 +123,23 @@ test('a signature made by the C# library verifies', async () => {
   expect(signature.length).toBe(96);
   expect(await verifyEs384(publicKeyJwk, signature, bytesToSign)).toBe(true);
   expect(await verifyEs384(publicKeyJwk, signature, withChangedByte(bytesToSign, 12))).toBe(false);
+
+  // The same key in spellings some runtimes take and the C# reader refuses
+  const key = JSON.parse(VECTOR_KEY_JWK);
+  const otherSpellings: Record<string, string> = {
+    'the standard alphabet': key.x.replaceAll('_', '/'),
+    padding: key.x + '=',
+    'a trailing newline': key.x + '\n',
+    'a space inside': key.x.slice(0, 10) + ' ' + key.x.slice(10),
+  };
+  for (const [name, x] of Object.entries(otherSpellings))
+    expect([name, await verifyEs384(JSON.stringify({ ...key, x }), signature, bytesToSign)]).toEqual([name, false]);
 });
 
+test('signEs384 refuses a key on another curve', async () => {
+  const onP256 = await makePair({ name: 'ECDSA', namedCurve: 'P-256' });
+  await expect(signEs384(onP256.privateKey, data)).rejects.toThrow('P-384');
+});
 
 const stored = new Map<string, string>();
 beforeEach(() => {
@@ -251,4 +267,16 @@ test('an identity with no signing key (404) has none; any other failure is throw
 
   get.mockRejectedValue(new AxiosError('Network Error', 'ERR_NETWORK'));
   await expect(getPublicSigningKey('frodo.dotyou.cloud')).rejects.toThrow(/Network Error/);
+});
+
+test('an answer that is not an identity\'s is thrown, not read as "no signing key"', async () => {
+  vi.spyOn(axios, 'get').mockResolvedValue({ status: 200, data: '<!doctype html><html></html>' });
+  await expect(getPublicSigningKey('example.com')).rejects.toThrow('did not answer as a Homebase identity');
+});
+
+test('only a domain name is asked: the name often comes from a document someone else wrote', async () => {
+  const get = vi.spyOn(axios, 'get');
+  for (const name of ['', 'frodo', 'frodo.dotyou.cloud#', '10.0.0.5:8080/x?', 'a@frodo.dotyou.cloud', 'frodo.dotyou.cloud/owner'])
+    await expect(getPublicSigningKey(name)).rejects.toThrow('Not a domain name');
+  expect(get).not.toHaveBeenCalled();
 });

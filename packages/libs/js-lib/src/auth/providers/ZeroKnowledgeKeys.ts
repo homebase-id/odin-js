@@ -14,6 +14,7 @@ import { bip39Decode } from '../../helpers/Bip39';
 import { crc32 } from '../../helpers/Crc32';
 import { sha256 } from '../../helpers/HashUtil';
 import { createEccPair, exportEccPublicKey } from './EccKeyProvider';
+import { ECDSA_P384 } from './EcdsaP384';
 
 // The owner's zero-knowledge keys (odin-core docs/zero-knowledge-keys-plan.md) and recovery in the
 // browser (docs/zero-knowledge-recovery-plan.md). Every key here is made and opened in the browser;
@@ -60,7 +61,6 @@ export const zkOpen = async (locked64: string, key: Uint8Array, aad?: Uint8Array
 };
 
 const ECDH_P384 = { name: 'ECDH', namedCurve: 'P-384' };
-export const ECDSA_P384 = { name: 'ECDSA', namedCurve: 'P-384' };
 const SEAL_VERSION = 1;
 // Private Share's sealed circle keys: the same layout, bound to an AAD
 const SEAL_VERSION_WITH_AAD = 2;
