@@ -1,4 +1,3 @@
-import axios from 'axios';
 import { ApiType, DotYouClient } from '../../core/DotYouClient';
 import { getZkAppKey } from '../../core/DriveData/SecurityHelpers';
 import { getSecurityContext } from '../../core/SecurityData/SecurityProvider';
@@ -27,7 +26,7 @@ export const getAppSigningKey = async (
   const appKey = await getZkAppKey();
   if (!appKey)
     throw new Error(
-      'This device holds no zero-knowledge app key to open the signing key with: the app must call setZkKeyStorage and sign in with zkAppKey'
+      'This device holds no zero-knowledge app key to open the signing key with: the app must call setZkKeyStorage, sign in with zkAppKey and keep the key with saveZkAppKey'
     );
 
   const privateKeyPkcs8 = await zkOpen(lockedCopy, appKey).catch((cause) => {
@@ -67,19 +66,26 @@ export const verifyEs384 = async (
 ): Promise<boolean> => {
   if (!globalThis.crypto?.subtle) throw new Error('Web Crypto is not available here (a page not served over https?)');
 
-  let publicKey: CryptoKey;
+  // The length too is checked here, not left to the runtime
+  if (signature.length !== 96) return false;
+
+  let jwk: JsonWebKey;
   try {
     // Only these four count: a browser lets `alg`, `use` or `key_ops` decide, and runtimes differ in the spellings they take
     const { kty, crv, x, y, d } = JSON.parse(publicKeyJwk);
     if (kty !== 'EC' || crv !== 'P-384' || d !== undefined) return false;
     if (typeof x !== 'string' || typeof y !== 'string' || !COORDINATE.test(x) || !COORDINATE.test(y)) return false;
-
-    publicKey = await crypto.subtle.importKey('jwk', { kty, crv, x, y }, ECDSA_P384, false, ['verify']);
-  } catch (error) {
-    // A runtime without P-384 can't check at all, which is not the key's fault
-    if ((error as Error)?.name === 'NotSupportedError') throw error;
+    jwk = { kty, crv, x, y };
+  } catch {
     return false;
   }
+
+  const publicKey = await crypto.subtle.importKey('jwk', jwk, ECDSA_P384, false, ['verify']).catch((error) => {
+    // What is left for a key of the right shape is a point off the curve; anything else means it could not be checked
+    if (error?.name !== 'DataError') throw error;
+    return undefined;
+  });
+  if (!publicKey) return false;
   return crypto.subtle.verify(ES384, publicKey, signature, data);
 };
 
@@ -89,24 +95,25 @@ const DOMAIN_NAME =
 
 /** The public signing key an identity publishes, as a JWK string; undefined for an identity with no signing key. */
 export const getPublicSigningKey = async (odinId: string): Promise<string | undefined> => {
-  // The name often comes from a document someone else wrote: nothing but a domain name goes into the URL
+  // The name often comes from a document someone else wrote: this keeps it from being a URL or an IP address, no more
   if (!DOMAIN_NAME.test(odinId)) throw new Error(`Not a domain name: ${odinId.slice(0, 60)}`);
   const endpoint = new DotYouClient({ hostIdentity: odinId, api: ApiType.Guest }).getEndpoint();
   const notAnIdentity = () => new Error(`${odinId} did not answer as a Homebase identity`);
 
-  // An instance of its own, so nothing an app set on the shared one goes to a host a document named
-  const response = await axios
-    .create({ withCredentials: false, timeout: 10_000 })
-    .get<{ publicKeyJwk?: unknown }>(`${endpoint}/public/keys/signing`)
-    .catch((error) => {
-      if (error?.response?.status !== 404) throw error;
-      // An identity's own "not found" is a problem answer with an error code; any web server has a 404
-      if (typeof error.response.data?.errorCode !== 'string') throw notAnIdentity();
-      return undefined;
-    });
-  if (!response) return undefined;
+  // No credentials, no redirects, and a limit: the host is whatever a document named
+  const response = await fetch(`${endpoint}/public/keys/signing`, {
+    credentials: 'omit',
+    redirect: 'error',
+    signal: AbortSignal.timeout(10_000),
+  });
+  const answer = await response.json().catch(() => undefined);
 
-  const { publicKeyJwk } = response.data ?? {};
+  // An identity's own "not found" is a problem answer with an error code; any web server has a 404
+  if (response.status === 404 && typeof answer?.errorCode === 'string') return undefined;
+  if (!response.ok && response.status !== 404)
+    throw new Error(`${odinId} answered ${response.status} when asked for its signing key`);
+
+  const publicKeyJwk = response.ok ? answer?.publicKeyJwk : undefined;
   if (typeof publicKeyJwk !== 'string' || !publicKeyJwk) throw notAnIdentity();
   return publicKeyJwk;
 };

@@ -1,4 +1,3 @@
-import axios, { AxiosError } from 'axios';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { ApiType, DotYouClient } from '../../core/DotYouClient';
 import { saveZkAppKey, setZkKeyStorage } from '../../core/DriveData/SecurityHelpers';
@@ -227,6 +226,17 @@ test('a copy with no zero-knowledge app key on the device throws, saying so', as
   ).rejects.toThrow(/holds no zero-knowledge app key/);
 });
 
+test('a copy that is not a locked value at all throws its own error, not "the app key does not open it"', async () => {
+  await saveZkAppKey(getRandom16ByteArray());
+
+  const failure = await getAppSigningKey(appWithContext({ zkAppKeyEncryptedSigningPrivateKey: '*** not base64 ***' })).catch(
+    (error) => error
+  );
+
+  expect(failure).toBeInstanceOf(Error);
+  expect(String(failure.message)).not.toContain('does not open with this device');
+});
+
 test('a copy the zero-knowledge app key does not open throws, saying so', async () => {
   const { zkAppKeyEncryptedSigningPrivateKey } = await makeSigningKeyWithAppCopy();
   await saveZkAppKey(getRandom16ByteArray());
@@ -236,56 +246,48 @@ test('a copy the zero-knowledge app key does not open throws, saying so', async 
   ).rejects.toThrow(/does not open/);
 });
 
-const answering = (status: number, data?: unknown) =>
-  new AxiosError(`Request failed with status code ${status}`, 'ERR_BAD_RESPONSE', undefined, undefined, {
-    status,
-    data,
-  } as AxiosError['response']);
+const answering = (status: number, body: unknown) =>
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+    new Response(typeof body === 'string' ? body : JSON.stringify(body), { status })
+  );
 
-// The function asks through an axios instance of its own
-const answeringWith = (get: ReturnType<typeof vi.fn>) =>
-  vi.spyOn(axios, 'create').mockReturnValue({ get } as unknown as ReturnType<typeof axios.create>);
-
-const URL = 'https://frodo.dotyou.cloud/api/v2/public/keys/signing';
-
-test("an identity's public signing key is the JWK of its public V2 route, asked without credentials", async () => {
-  const get = vi.fn().mockResolvedValue({ status: 200, data: { publicKey: 'MIIB', crc32: 1, publicKeyJwk: VECTOR_KEY_JWK } });
-  const create = answeringWith(get);
+test("an identity's public signing key is the JWK of its public V2 route, asked without credentials or redirects", async () => {
+  const asked = answering(200, { publicKey: 'MIIB', crc32: 1, publicKeyJwk: VECTOR_KEY_JWK });
 
   expect(await getPublicSigningKey('frodo.dotyou.cloud')).toBe(VECTOR_KEY_JWK);
-  expect(create.mock.calls).toEqual([[{ withCredentials: false, timeout: 10_000 }]]);
-  expect(get.mock.calls).toEqual([[URL]]);
+  expect(asked.mock.calls).toHaveLength(1);
+  const [url, options] = asked.mock.calls[0];
+  expect(url).toBe('https://frodo.dotyou.cloud/api/v2/public/keys/signing');
+  expect(options).toMatchObject({ credentials: 'omit', redirect: 'error' });
+  expect(options?.signal).toBeInstanceOf(AbortSignal);
 });
 
 test('an identity with no signing key (its own 404) has none; any other failure is thrown', async () => {
-  const get = vi.fn().mockRejectedValue(answering(404, { status: 404, errorCode: 'noErrorCode' }));
-  answeringWith(get);
+  answering(404, { status: 404, errorCode: 'noErrorCode' });
   expect(await getPublicSigningKey('frodo.dotyou.cloud')).toBeUndefined();
 
-  get.mockRejectedValue(answering(500));
-  await expect(getPublicSigningKey('frodo.dotyou.cloud')).rejects.toThrow(/status code 500/);
+  answering(500, { status: 500 });
+  await expect(getPublicSigningKey('frodo.dotyou.cloud')).rejects.toThrow('answered 500');
 
-  get.mockRejectedValue(new AxiosError('Network Error', 'ERR_NETWORK'));
-  await expect(getPublicSigningKey('frodo.dotyou.cloud')).rejects.toThrow(/Network Error/);
+  vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('fetch failed'));
+  await expect(getPublicSigningKey('frodo.dotyou.cloud')).rejects.toThrow('fetch failed');
 });
 
 test('an answer that is not an identity\'s is thrown, not read as "no signing key"', async () => {
-  const get = vi.fn();
-  answeringWith(get);
   const notAnIdentity = 'did not answer as a Homebase identity';
 
-  get.mockResolvedValue({ status: 200, data: '<!doctype html><html></html>' });
+  answering(200, '<!doctype html><html></html>');
   await expect(getPublicSigningKey('example.com')).rejects.toThrow(notAnIdentity);
 
-  get.mockResolvedValue({ status: 200, data: { publicKeyJwk: '' } });
+  answering(200, { publicKeyJwk: '' });
   await expect(getPublicSigningKey('example.com')).rejects.toThrow(notAnIdentity);
 
-  get.mockRejectedValue(answering(404, '<html>Not Found</html>'));
+  answering(404, '<html>Not Found</html>');
   await expect(getPublicSigningKey('example.com')).rejects.toThrow(notAnIdentity);
 });
 
 test('only a domain name is asked: the name often comes from a document someone else wrote', async () => {
-  const create = vi.spyOn(axios, 'create');
+  const asked = vi.spyOn(globalThis, 'fetch');
   const notNames = [
     '',
     'frodo',
@@ -300,5 +302,18 @@ test('only a domain name is asked: the name often comes from a document someone 
   ];
   for (const name of notNames) await expect(getPublicSigningKey(name)).rejects.toThrow('Not a domain name');
   await expect(getPublicSigningKey('a'.repeat(5000))).rejects.toThrow(/^Not a domain name: a{60}$/);
-  expect(create).not.toHaveBeenCalled();
+  expect(asked).not.toHaveBeenCalled();
+});
+
+test('verifyEs384 throws when it cannot check at all, where a bad key is only false', async () => {
+  const { privateKey, publicKeyJwk } = await makePair();
+  const signature = await signEs384(privateKey, data);
+
+  const unsupported = Object.assign(new Error('no P-384 here'), { name: 'NotSupportedError' });
+  vi.spyOn(crypto.subtle, 'importKey').mockRejectedValueOnce(unsupported);
+  await expect(verifyEs384(publicKeyJwk, signature, data)).rejects.toBe(unsupported);
+
+  vi.stubGlobal('crypto', {});
+  await expect(verifyEs384(publicKeyJwk, signature, data)).rejects.toThrow('Web Crypto is not available');
+  vi.unstubAllGlobals();
 });
