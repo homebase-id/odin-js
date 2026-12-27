@@ -143,7 +143,7 @@ export interface BasePayloadFile {
   previewThumbnail?: EmbeddedThumb;
   descriptorContent?: string;
   skipEncryption?: boolean;
-  // Checked against the bytes as sent: on an encrypted file, only for a payload the caller encrypted
+  // Over the bytes as sent: on an encrypted file, only with skipEncryption
   hash?: PayloadHash;
 }
 

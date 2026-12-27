@@ -31,6 +31,7 @@ import {
   KeyHeader,
   EncryptedKeyHeader,
   PayloadFileWithManualEncryption,
+  UploadPayloadDescriptor,
   TargetDrive,
   FileIdFileIdentifier,
   GlobalTransitIdFileIdentifier,
@@ -68,30 +69,38 @@ export const encryptMetaData = async (
     : metadata;
 };
 
+const toPayloadDescriptor = (
+  payload: PayloadFile,
+  thumbnails: ThumbnailFile[] | undefined,
+  generateIv?: boolean
+): UploadPayloadDescriptor => ({
+  payloadKey: payload.key,
+  descriptorContent: payload.descriptorContent,
+  previewThumbnail: payload.previewThumbnail,
+  contentType: payload.payload.type,
+  thumbnails: thumbnails
+    ?.filter((thumb) => thumb.key === payload.key)
+    .map((thumb) => ({
+      thumbnailKey: thumb.key + thumb.pixelWidth,
+      pixelWidth: thumb.pixelWidth,
+      pixelHeight: thumb.pixelHeight,
+      contentType: thumb.payload.type,
+    })),
+  iv:
+    (payload as PayloadFileWithManualEncryption).iv ||
+    (generateIv ? getRandom16ByteArray() : undefined),
+  hash: payload.hash,
+});
+
 export const buildManifest = (
   payloads: PayloadFile[] | undefined,
   thumbnails: ThumbnailFile[] | undefined,
   generateIv?: boolean
 ): UploadManifest => {
   return {
-    PayloadDescriptors: payloads?.map((payload) => ({
-      payloadKey: payload.key,
-      descriptorContent: payload.descriptorContent,
-      previewThumbnail: payload.previewThumbnail,
-      contentType: payload.payload.type,
-      thumbnails: thumbnails
-        ?.filter((thumb) => thumb.key === payload.key)
-        .map((thumb) => ({
-          thumbnailKey: thumb.key + thumb.pixelWidth,
-          pixelWidth: thumb.pixelWidth,
-          pixelHeight: thumb.pixelHeight,
-          contentType: thumb.payload.type,
-        })),
-      iv:
-        (payload as PayloadFileWithManualEncryption).iv ||
-        (generateIv ? getRandom16ByteArray() : undefined),
-      hash: payload.hash,
-    })),
+    PayloadDescriptors: payloads?.map((payload) =>
+      toPayloadDescriptor(payload, thumbnails, generateIv)
+    ),
   };
 };
 
@@ -104,22 +113,7 @@ export const buildUpdateManifest = (
   return {
     PayloadDescriptors: [
       ...(payloads?.map((payload) => ({
-        payloadKey: payload.key,
-        descriptorContent: payload.descriptorContent,
-        previewThumbnail: payload.previewThumbnail,
-        contentType: payload.payload.type,
-        thumbnails: thumbnails
-          ?.filter((thumb) => thumb.key === payload.key)
-          .map((thumb) => ({
-            thumbnailKey: thumb.key + thumb.pixelWidth,
-            pixelWidth: thumb.pixelWidth,
-            pixelHeight: thumb.pixelHeight,
-            contentType: thumb.payload.type,
-          })),
-        iv:
-          (payload as PayloadFileWithManualEncryption).iv ||
-          (generateIv ? getRandom16ByteArray() : undefined),
-        hash: payload.hash,
+        ...toPayloadDescriptor(payload, thumbnails, generateIv),
         payloadUpdateOperationType: 'appendOrOverwrite' as const,
       })) || []),
       ...(toDeletePayloads?.map((toDelete) => ({

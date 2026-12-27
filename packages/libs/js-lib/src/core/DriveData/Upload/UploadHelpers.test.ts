@@ -41,19 +41,15 @@ const hash: PayloadHash = {
   storedHash: new Uint8Array(32).fill(1),
   contentHash: new Uint8Array(48).fill(2),
 };
-const sentPayload = (payload: Partial<PayloadFile>, build: typeof buildManifest) =>
-  JSON.parse(
-    jsonStringify64(
-      build([{ key: 'document', payload: new Blob(['x']), ...payload } as PayloadFile], undefined)
-    )
-  ).PayloadDescriptors[0];
-const builders = [
-  ['an upload', buildManifest],
-  ['an update', (payloads, thumbnails) => buildUpdateManifest(payloads, undefined, thumbnails)],
-] as [string, typeof buildManifest][];
+const payload = { key: 'document', payload: new Blob(['x']) };
+const sent = (manifest: object) => JSON.parse(jsonStringify64(manifest)).PayloadDescriptors[0];
+const builders: [string, (payload: PayloadFile) => object][] = [
+  ['an upload', (payload) => buildManifest([payload], undefined)],
+  ['an update', (payload) => buildUpdateManifest([payload], undefined, undefined)],
+];
 
 test.each(builders)('%s sends the hash a payload carries', (_, build) => {
-  expect(sentPayload({ hash }, build).hash).toEqual({
+  expect(sent(build({ ...payload, hash })).hash).toEqual({
     algorithm: 'blake3',
     storedHash: 'AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=',
     contentHash: 'AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIC',
@@ -61,5 +57,5 @@ test.each(builders)('%s sends the hash a payload carries', (_, build) => {
 });
 
 test.each(builders)('%s sends no hash member for a payload without one', (_, build) => {
-  expect(sentPayload({}, build)).not.toHaveProperty('hash');
+  expect(sent(build(payload))).not.toHaveProperty('hash');
 });
