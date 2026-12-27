@@ -34,7 +34,6 @@ const PermissionSelectorDialog = ({
 
   onConfirm: (permissionSet: PermissionSet) => void;
   onCancel: () => void;
-  /** Shown between the permissions and the buttons, inside the form */
   children?: ReactNode;
 }) => {
   const target = usePortal('modal-container');

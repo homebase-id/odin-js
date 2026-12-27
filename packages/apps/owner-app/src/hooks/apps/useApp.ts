@@ -201,12 +201,7 @@ const givesSigningTo = async (dotYouClient: DotYouClient, appId: string, permiss
   maySignDocuments(permissionSet) &&
   !maySignDocuments((await GetAppRegistration(dotYouClient, { appId }))?.grant.permissionSet);
 
-/**
- * Before an app is given the permission to sign documents: the zero-knowledge master key its copy of the signing key
- * is locked with once the permission is saved, `opened` by a drive's request, the session's, or opened with
- * `password`; without any it throws ZkPasswordNeededError and nothing is saved. The identity's signing key is made
- * here when it has none, as the server refuses the permission without one.
- */
+/** Before the permission to sign is saved: the server refuses it on an identity without a signing key, and the app's copy needs this key. */
 const prepareSigning = async (dotYouClient: DotYouClient, opened: Uint8Array | undefined, password?: string) => {
   const zkMasterKey = opened ?? (await zkMasterKeyOrAsk(dotYouClient, password, true));
   await ensureIdentitySigningKey(dotYouClient, zkMasterKey);
@@ -312,14 +307,10 @@ export const extendAppPermissions = async (
   return updated;
 };
 
-/**
- * `lockGrantedDrives: false` leaves the app's copies of its private drives' keys to the caller: a page that updates
- * several apps locks them once afterwards (backfillAppKeys), rather than reading every app's keys per app. An app
- * given the permission to sign documents gets its copy of the signing key here all the same.
- */
+/** A save from the console's own editors: an app granted a zero-knowledge drive there gets its copy of the drive's key. */
 export const updateAppPermissions = async (
   dotYouClient: DotYouClient,
-  { appId, permissionSet, drives, lockGrantedDrives = true }: PermissionUpdateRequest & { lockGrantedDrives?: boolean },
+  { appId, permissionSet, drives }: PermissionUpdateRequest,
   password?: string
 ) => {
   const zkMasterKey = (await givesSigningTo(dotYouClient, appId, permissionSet))
@@ -331,8 +322,7 @@ export const updateAppPermissions = async (
     permissionSet,
     drives,
   });
-  // A zero-knowledge drive granted from the console's own editors: the app's copy of its key
-  if (lockGrantedDrives || zkMasterKey) await lockGrantedDrivesForApp(dotYouClient, appId, zkMasterKey);
+  await lockGrantedDrivesForApp(dotYouClient, appId, zkMasterKey);
   return updated;
 };
 
@@ -390,7 +380,7 @@ export const useApp = ({ appId }: { appId?: string }) => {
   const applyDriveChanges = async (drives: DriveGrantRequest[]) =>
     await applyRequestedDriveChanges(dotYouClient, drives);
 
-  const updatePermissions = async (request: PermissionUpdateRequest & { lockGrantedDrives?: boolean }) =>
+  const updatePermissions = async (request: PermissionUpdateRequest) =>
     await updateAppPermissions(dotYouClient, request, zkPassword.current);
 
   return {

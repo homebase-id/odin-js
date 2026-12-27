@@ -66,8 +66,7 @@ export const ExtendAppPermissions = () => {
     setOwningApp: { mutateAsync: setOwningApp },
   } = useDrive();
 
-  // A drive the app asked for Private or Private Share, or the permission to sign documents, needs the password when
-  // this session holds no zero-knowledge key
+  // A private drive the app asked for, or the permission to sign documents, needs the password when this session holds no zero-knowledge key
   const passwordPrompt = useZkPasswordPrompt();
 
   const doUpdateApp = async () => {

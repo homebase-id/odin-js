@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DotYouClient } from '@homebase-id/js-lib/core';
+import { AppPermissionType } from '@homebase-id/js-lib/network';
 import type { AppRegistrationRequest } from '../../provider/app/AppManagementProviderTypes';
 import {
   ZkPasswordNeededError,
@@ -91,16 +92,20 @@ const photos = {
   ],
 } as AppRegistrationRequest;
 
-describe('installApp', () => {
-  beforeEach(() => {
-    sent.length = 0;
-    registered = undefined;
-    registerRefusals = [];
-    driveIsThere = false;
-    requestRefusal = undefined;
-    sessionKey = undefined;
-  });
+beforeEach(() => {
+  sent.length = 0;
+  registered = undefined;
+  registerRefusals = [];
+  driveIsThere = false;
+  requestRefusal = undefined;
+  sessionKey = undefined;
+  heldKeys = [];
+  passwordsTried.length = 0;
+  wrongPassword = undefined;
+  signingKeyRefusal = undefined;
+});
 
+describe('installApp', () => {
   it('sends the drives it owns with its registration, in one call', async () => {
     await installApp(dotYouClient, photos, 'password');
     expect(sent).toEqual(['register', 'lock']);
@@ -149,22 +154,8 @@ describe('installApp', () => {
   });
 });
 
-const SIGN_DOCUMENTS = 1010;
-const signer = { appId: 's', permissionSet: { keys: [10, SIGN_DOCUMENTS] } };
-const SAVES = ['signing key', 'register', 'update', 'drive created alone', 'lock'];
-const saved = () => sent.filter((step) => SAVES.includes(step));
-
-const resetSigning = () => {
-  sent.length = 0;
-  registerRefusals = [];
-  driveIsThere = false;
-  requestRefusal = undefined;
-  sessionKey = undefined;
-  heldKeys = [];
-  passwordsTried.length = 0;
-  wrongPassword = undefined;
-  signingKeyRefusal = undefined;
-};
+const signer = { appId: 's', permissionSet: { keys: [10, AppPermissionType.SignDocuments] } };
+const saved = () => sent.filter((step) => step !== 'read app');
 
 describe.each([
   {
@@ -183,8 +174,6 @@ describe.each([
     steps: ['read app', 'signing key', 'update', 'lock'],
   },
 ])('giving an app the permission to sign documents $how', ({ give, steps }) => {
-  beforeEach(resetSigning);
-
   it("makes sure of the signing key, then saves the permission, then locks the app's copy, with the session's key", async () => {
     sessionKey = masterKey;
     await give();
@@ -223,7 +212,6 @@ describe.each([
 });
 
 describe('a request that does not give the permission to sign documents', () => {
-  beforeEach(resetSigning);
   const reader = { appId: 'r', permissionSet: { keys: [10] }, drives: [] };
 
   it('is saved from the app page as before, and asks for no password', async () => {
@@ -241,18 +229,11 @@ describe('a request that does not give the permission to sign documents', () => 
     await updateAppPermissions(dotYouClient, reader);
     expect(sent).toEqual(['update', 'lock']);
   });
-
-  it("leaves the app's copies to a caller that locks them itself", async () => {
-    sessionKey = masterKey;
-    await updateAppPermissions(dotYouClient, { ...reader, lockGrantedDrives: false });
-    expect(sent).toEqual(['update']);
-  });
 });
 
 describe('an app that already holds the permission to sign documents', () => {
   beforeEach(() => {
-    resetSigning();
-    heldKeys = [SIGN_DOCUMENTS];
+    heldKeys = [AppPermissionType.SignDocuments];
   });
 
   it('keeps it through a save from the app page, with no password asked and no signing key made', async () => {
@@ -267,7 +248,6 @@ describe('an app that already holds the permission to sign documents', () => {
 });
 
 describe('the permission to sign documents together with drives', () => {
-  beforeEach(resetSigning);
   const signerWithPhotos = { ...signer, drives: photos.drives };
   const plainDrive = {
     permissionedDrive: { drive: { alias: 'f', type: 'g' } },
@@ -291,13 +271,7 @@ describe('the permission to sign documents together with drives', () => {
     expect(saved()).toEqual([]);
 
     await extendAppPermissions(dotYouClient, request, 'password');
-    expect(sent.slice(-4)).toEqual(['signing key', 'drive created alone', 'update', 'lock']);
-  });
-
-  it('gives an app page caller that locks drive keys itself the copy of the signing key all the same', async () => {
-    sessionKey = masterKey;
-    await updateAppPermissions(dotYouClient, { ...signer, drives: [], lockGrantedDrives: false });
-    expect(sent).toEqual(['read app', 'signing key', 'update', 'lock']);
+    expect(saved()).toEqual(['signing key', 'drive created alone', 'update', 'lock']);
   });
 });
 
