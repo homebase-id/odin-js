@@ -25,8 +25,10 @@ vi.mock('@homebase-id/common-app', () => ({ OWNER_ZK_MASTER_KEY: 'zk', t: (text:
 
 vi.mock('@homebase-id/js-lib/core', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@homebase-id/js-lib/core')>()),
-  getDrivesByType: async () => ({ results: [] }),
+  getDrivesByType: async () => ({ results: drives }),
 }));
+// The identity's drives as the console lists them: none, unless a test has the Shard Recovery drive converted
+let drives: unknown[] = [];
 // Hooks beside the ones under test, which no test here calls
 vi.mock('../../hooks/drives/useDrive', () => ({}));
 vi.mock('../../hooks/apps/useApps', () => ({}));
@@ -39,11 +41,15 @@ vi.stubGlobal('window', {
     removeItem: (key: string) => storage.delete(key),
   },
 });
-beforeEach(() => storage.clear());
+beforeEach(() => {
+  storage.clear();
+  drives = [];
+});
 afterEach(() => vi.restoreAllMocks());
 
 const PASSWORD = 'a password';
 const SIGNING_KEY_ROUTE = '/security/zk/signing-key';
+const CONVERSION_ROUTE = '/security/zk/convert-shard-recovery-drive';
 const APP_KEYS_ROUTE = '/security/zk/app-keys';
 const APP_ROUTE = 'app-management/app';
 const REGISTER_ROUTE = 'app-management/register/app';
@@ -84,6 +90,9 @@ const makeServer = (keys: ZkKeysRequest | undefined, apps: ServerApp[] = []) => 
     sent: [] as { url: string; body: unknown }[],
     statusReads: 0,
     notSetUpYet: false,
+    /** Holds a signing key that arrives until it resolves: a slow request. */
+    signingKeyGate: undefined as Promise<void> | undefined,
+    onConversionRefused: undefined as (() => void) | undefined,
     /** Runs when a signing key arrives, before it is looked at: another login getting there first, or a failure. */
     beforeSigningKeyIsStored: undefined as (() => void) | undefined,
 
@@ -174,8 +183,12 @@ const makeServer = (keys: ZkKeysRequest | undefined, apps: ServerApp[] = []) => 
     server.sent.push({ url, body });
     if (url === '/security/zk/keys') server.keys = body as ZkKeysRequest;
     // A new identity's first login comes before its setup, which makes the drive
-    if (url === '/security/zk/convert-shard-recovery-drive' && server.notSetUpYet) throw refusal('invalidDrive');
+    if (url === CONVERSION_ROUTE && server.notSetUpYet) {
+      server.onConversionRefused?.();
+      throw refusal('invalidDrive');
+    }
     if (url === SIGNING_KEY_ROUTE) {
+      await server.signingKeyGate;
       server.beforeSigningKeyIsStored?.();
       server.storeSigningKey(body as ZkSigningKeyRequest);
     }
@@ -217,12 +230,13 @@ describe('the signing key at owner login', () => {
     await expect(signingPrivateKey(server.signingKey, masterKey)).resolves.toBeDefined();
   });
 
-  it("is made by the first login of an identity that had no zero-knowledge keys, after the keys that lock it", async () => {
+  it('is made by the first login of an identity that had no zero-knowledge keys, after the keys that lock it', async () => {
     const { server, client } = makeServer(undefined);
 
     await ensureZeroKnowledgeKeys(client, PASSWORD);
 
     const urls = server.sent.map((request) => request.url);
+    expect(urls.indexOf('/security/zk/keys')).toBeGreaterThanOrEqual(0);
     expect(urls.indexOf(SIGNING_KEY_ROUTE)).toBeGreaterThan(urls.indexOf('/security/zk/keys'));
     const masterKey = await openZkMasterKey(PASSWORD, server.status());
     await expect(signingPrivateKey(server.signingKey, masterKey)).resolves.toBeDefined();
@@ -234,12 +248,40 @@ describe('the signing key at owner login', () => {
 
     await ensureZeroKnowledgeKeys(client, PASSWORD).catch(() => undefined);
 
-    expect(server.sentTo('/security/zk/convert-shard-recovery-drive')).toHaveLength(1);
+    expect(server.sentTo(CONVERSION_ROUTE)).toHaveLength(1);
     const urls = server.sent.map((request) => request.url);
     expect(urls.indexOf('/security/zk/keys')).toBeGreaterThanOrEqual(0);
     expect(urls.indexOf(SIGNING_KEY_ROUTE)).toBeGreaterThan(urls.indexOf('/security/zk/keys'));
     const masterKey = await openZkMasterKey(PASSWORD, server.status());
     await expect(signingPrivateKey(server.signingKey, masterKey)).resolves.toBeDefined();
+  });
+
+  it('is stored before that login gives up, also when its request answers after the refusal', async () => {
+    const { server, client } = makeServer(undefined);
+    server.notSetUpYet = true;
+    let release = () => {};
+    server.signingKeyGate = new Promise<void>((resolve) => (release = resolve));
+    server.onConversionRefused = () => setTimeout(release, 30);
+
+    await ensureZeroKnowledgeKeys(client, PASSWORD).catch(() => undefined);
+
+    expect(server.signingKey).toBeDefined();
+  });
+
+  it('is made, and given to an app that may sign, by a login whose Shard Recovery drive needs no conversion', async () => {
+    const signer = app(1, 'signer');
+    const { server, client, masterKey } = await identityWithKeys([signer]);
+    drives = [
+      {
+        targetDriveInfo: { alias: '46242d0d67604b2aa683f05cd48d4aef', type: '43138ae90206480b9ff493580ca147ee' },
+        zkMasterKeyEncryptedStorageKey: await zkLock(getRandom16ByteArray(), masterKey),
+      },
+    ];
+
+    await ensureZeroKnowledgeKeys(client, PASSWORD);
+
+    expect(server.sentTo(CONVERSION_ROUTE)).toEqual([]);
+    expect(await openAppCopy(signer, masterKey)).toEqual(await signingPrivateKey(server.signingKey, masterKey));
   });
 
   it('is left as it is by a login that finds one', async () => {

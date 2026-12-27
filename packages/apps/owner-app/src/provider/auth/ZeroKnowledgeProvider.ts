@@ -406,8 +406,8 @@ export const getZkMasterKey = async (dotYouClient: DotYouClient): Promise<Uint8A
 /**
  * Runs after every owner login, while the browser still has the password: makes the keys the first
  * time, writes the password copies (the phrase's, the friends') when they are missing, makes the
- * identity's signing key when there is none, converts the Shard Recovery drive when it needs it, gives
- * the apps that may sign their copies, deals the automated deal again when the server made it (or
+ * identity's signing key when there is none, beside converting the Shard Recovery drive when it needs
+ * it, gives the apps that may sign their copies of the signing key, deals the automated deal again when the server made it (or
  * a reset forgot its copies), and takes the recovery phrase over. Nobody sees any of it. Each step is
  * safe to cut off; the next login picks up where this one stopped.
  */
@@ -444,18 +444,17 @@ export const ensureZeroKnowledgeKeys = async (dotYouClient: DotYouClient, passwo
   const signingKey = ensureSigningKey(dotYouClient, status, masterKey).catch((error) =>
     console.warn('The signing key could not be stored; the next login tries again', error)
   );
-  try {
-    if (!(await shardRecoveryDriveOpens(shardRecoveryDriveKey, masterKey))) {
-      const { request } = await makeZkDriveKeys(SHARD_RECOVERY_DRIVE.alias, masterKey);
-      await convertShardRecoveryDrive(dotYouClient, request);
-    }
-  } finally {
-    // A new identity's first login comes before its setup and stops at the conversion: the signing key is stored all the same
-    await signingKey;
+  if (!(await shardRecoveryDriveOpens(shardRecoveryDriveKey, masterKey))) {
+    const { request } = await makeZkDriveKeys(SHARD_RECOVERY_DRIVE.alias, masterKey);
+    await convertShardRecoveryDrive(dotYouClient, request).catch(async (error) => {
+      // A new identity's first login comes before its setup and stops here: the signing key is stored all the same
+      await signingKey;
+      throw error;
+    });
   }
 
-  // Alongside the deal, which doesn't depend on it.
-  const backfilled = completeZkDrivesAndAppKeys(dotYouClient, masterKey);
+  // Alongside the deal, which doesn't depend on it. After the signing key: the apps' copies are made from it.
+  const backfilled = signingKey.then(() => completeZkDrivesAndAppKeys(dotYouClient, masterKey));
 
   // Before the takeover: a deal dealt here no longer locks the phrase, so the takeover needn't move
   // it. Its own failure stops nothing: the takeover moves an old deal itself, and the next login
