@@ -51,6 +51,7 @@ const enLocale = [
   ['publishstaticcontent', 'Publish Static Content'],
   ['managefeed', 'Manage feed'],
   ['sendintroductions', 'Send introductions'],
+  ['signdocuments', 'This app can sign documents as you'],
 
   // Transfer Statusses:
   [

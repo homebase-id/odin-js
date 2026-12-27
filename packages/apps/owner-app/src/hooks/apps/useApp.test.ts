@@ -45,12 +45,13 @@ vi.mock('../../provider/app/AppManagementProvider', () => ({
   },
 }));
 
-// No key in the session: the app's copy is locked only with the key the drive's request opened.
+// No key in the session unless a test gives it one: the app's copy is locked only with the key the drive's request opened.
+let sessionKey: Uint8Array | undefined;
 vi.mock('../../provider/auth/ZeroKnowledgeProvider', () => ({
-  getZkMasterKey: async () => undefined,
+  getZkMasterKey: async () => sessionKey,
   openZkMasterKeyWithPassword: async () => masterKey,
-  backfillAppKeys: async (_client: DotYouClient, key: Uint8Array) =>
-    sent.push(key === masterKey ? 'lock' : 'lock with another key'),
+  backfillAppKeys: async (_client: DotYouClient, key: Uint8Array, appId: string) =>
+    sent.push(key === masterKey ? 'lock' : key === sessionKey ? `lock ${appId} with the session's key` : 'lock with another key'),
 }));
 
 const dotYouClient = {} as DotYouClient;
@@ -72,6 +73,7 @@ describe('installApp', () => {
     registerRefusals = [];
     driveIsThere = false;
     requestRefusal = undefined;
+    sessionKey = undefined;
   });
 
   it('sends the drives it owns with its registration, in one call', async () => {
@@ -99,6 +101,21 @@ describe('installApp', () => {
     await installApp(dotYouClient, photos, 'password');
     expect(sent).toEqual(['register']);
     expect(registered?.ownDrives).toEqual([]);
+  });
+
+  // The server takes a copy of the signing key only for an app that holds the permission, so it is saved first
+  it("locks the keys of an app that asked for no drive, the signing key's copy among them, after its registration", async () => {
+    sessionKey = new Uint8Array([4, 5, 6]);
+    const signer = { appId: 's', permissionSet: { keys: [1010] } } as AppRegistrationRequest;
+    await installApp(dotYouClient, signer);
+    expect(sent).toEqual(['register', "lock s with the session's key"]);
+    expect(registered?.permissionSet?.keys).toEqual([1010]);
+  });
+
+  it('leaves the keys to the next login when this session holds no zero-knowledge master key', async () => {
+    const signer = { appId: 's', permissionSet: { keys: [1010] } } as AppRegistrationRequest;
+    await installApp(dotYouClient, signer);
+    expect(sent).toEqual(['register']);
   });
 
   it('registers nothing when its drives cannot be prepared', async () => {

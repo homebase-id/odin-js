@@ -33,6 +33,8 @@ const app = (overrides: Partial<ZkAppKeys> = {}): ZkAppKeys => ({
   appSlug: 'chat',
   zkMasterKeyEncryptedAppKey: null,
   drives: [],
+  maySignDocuments: false,
+  hasSigningKeyCopy: false,
   ...overrides,
 });
 

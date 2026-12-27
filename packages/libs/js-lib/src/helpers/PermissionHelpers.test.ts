@@ -1,9 +1,12 @@
 import { expect, test } from 'vitest';
 import {
+  getAppPermissionFromNumber,
   getDrivePermissionFromString,
+  getPermissionKeyName,
   getPermissionNumberFromDrivePermission,
 } from './PermissionHelpers';
 import { DrivePermissionType } from '../core/DriveData/Drive/DriveTypes';
+import { AppPermissionType } from '../network/permission/PermissionTypes';
 
 test('Get read write permissions', () => {
   // Individual permissions
@@ -70,4 +73,10 @@ test('Drive permission flags combine into one number', () => {
   // Overlapping flags, as getUniqueDrivesWithHighestPermission's unions can hold them.
   expect(toNumber([3, DrivePermissionType.Read])).toBe(3);
   expect(toNumber([])).toBe(0);
+});
+
+test('The permission to sign documents is 1010, named where an app asks for it and where a grant is shown', () => {
+  expect(AppPermissionType.SignDocuments).toBe(1010);
+  expect(getAppPermissionFromNumber(1010)).toBe('SignDocuments');
+  expect(getPermissionKeyName(1010)).toBe('SignDocuments');
 });

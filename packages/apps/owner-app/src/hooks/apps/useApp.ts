@@ -180,8 +180,10 @@ const appOwnedDriveRequests = async (
 
 /**
  * The app's copy of each zero-knowledge drive it is granted and lacks one of: a drive just created for it, and one
- * that already existed, such as Filesync's drive when Chat is granted it. Done with the key this page opened, or the
- * session's; without either, the app's next sign-in or the owner's next login fills it in.
+ * that already existed, such as Filesync's drive when Chat is granted it. And, for an app just given the permission
+ * to sign documents, its copy of the signing key: the permission is saved first, as the server takes a copy only for
+ * an app that holds it. Done with the key this page opened, or the session's; without either, the app's next sign-in
+ * or the owner's next login fills in the drives, and the next login the signing key.
  */
 const lockGrantedDrivesForApp = async (
   dotYouClient: DotYouClient,

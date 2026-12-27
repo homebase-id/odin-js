@@ -22,6 +22,7 @@ vi.mock('@homebase-id/js-lib/auth', async (importOriginal) => ({
     return masterKey;
   },
   makeZkDriveKeys: async () => ({ request: {} }),
+  makeSigningKey: async () => ({}),
   // An app's key is its slug; the app slugged 'broken' can't have one
   makeAppKeyBackfill: async (app: { appSlug: string }) => {
     if (app.appSlug === 'broken') throw new Error('no key');
