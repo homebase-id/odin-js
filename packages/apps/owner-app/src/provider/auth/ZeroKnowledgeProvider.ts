@@ -441,15 +441,18 @@ export const ensureZeroKnowledgeKeys = async (dotYouClient: DotYouClient, passwo
     );
   }
 
+  // Before the steps that need the identity set up: a new identity's first login comes before its setup and stops below
+  await ensureSigningKey(dotYouClient, status, masterKey).catch((error) =>
+    console.warn('The signing key could not be stored; the next login tries again', error)
+  );
+
   if (!(await shardRecoveryDriveOpens(shardRecoveryDriveKey, masterKey))) {
     const { request } = await makeZkDriveKeys(SHARD_RECOVERY_DRIVE.alias, masterKey);
     await convertShardRecoveryDrive(dotYouClient, request);
   }
 
-  // Alongside the deal, which doesn't depend on it. The signing key first: the apps' copies are made from it.
-  const backfilled = ensureSigningKey(dotYouClient, status, masterKey)
-    .catch((error) => console.warn('The signing key could not be stored; the next login tries again', error))
-    .then(() => completeZkDrivesAndAppKeys(dotYouClient, masterKey));
+  // Alongside the deal, which doesn't depend on it.
+  const backfilled = completeZkDrivesAndAppKeys(dotYouClient, masterKey);
 
   // Before the takeover: a deal dealt here no longer locks the phrase, so the takeover needn't move
   // it. Its own failure stops nothing: the takeover moves an old deal itself, and the next login

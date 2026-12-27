@@ -83,6 +83,7 @@ const makeServer = (keys: ZkKeysRequest | undefined, apps: ServerApp[] = []) => 
     apps,
     sent: [] as { url: string; body: unknown }[],
     statusReads: 0,
+    notSetUpYet: false,
     /** Runs when a signing key arrives, before it is looked at: another login getting there first, or a failure. */
     beforeSigningKeyIsStored: undefined as (() => void) | undefined,
 
@@ -172,6 +173,8 @@ const makeServer = (keys: ZkKeysRequest | undefined, apps: ServerApp[] = []) => 
   const post = async (url: string, body: unknown) => {
     server.sent.push({ url, body });
     if (url === '/security/zk/keys') server.keys = body as ZkKeysRequest;
+    // A new identity's first login comes before its setup, which makes the drive
+    if (url === '/security/zk/convert-shard-recovery-drive' && server.notSetUpYet) throw refusal('invalidDrive');
     if (url === SIGNING_KEY_ROUTE) {
       server.beforeSigningKeyIsStored?.();
       server.storeSigningKey(body as ZkSigningKeyRequest);
@@ -222,6 +225,18 @@ describe('the signing key at owner login', () => {
     const urls = server.sent.map((request) => request.url);
     expect(urls.indexOf('/security/zk/keys')).toBeGreaterThanOrEqual(0);
     expect(urls.indexOf(SIGNING_KEY_ROUTE)).toBeGreaterThan(urls.indexOf('/security/zk/keys'));
+    const masterKey = await openZkMasterKey(PASSWORD, server.status());
+    await expect(signingPrivateKey(server.signingKey, masterKey)).resolves.toBeDefined();
+  });
+
+  it("is made by a new identity's first login though the identity is not set up yet and the login's later steps stop there", async () => {
+    const { server, client } = makeServer(undefined);
+    server.notSetUpYet = true;
+
+    await expect(ensureZeroKnowledgeKeys(client, PASSWORD)).rejects.toMatchObject({
+      response: { data: { errorCode: 'invalidDrive' } },
+    });
+
     const masterKey = await openZkMasterKey(PASSWORD, server.status());
     await expect(signingPrivateKey(server.signingKey, masterKey)).resolves.toBeDefined();
   });
