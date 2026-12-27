@@ -405,8 +405,8 @@ export const getZkMasterKey = async (dotYouClient: DotYouClient): Promise<Uint8A
 
 /**
  * Runs after every owner login, while the browser still has the password: makes the keys the first
- * time, writes the password copies (the phrase's, the friends') when they are missing, converts the
- * Shard Recovery drive when it needs it, makes the identity's signing key when there is none and gives
+ * time, writes the password copies (the phrase's, the friends') when they are missing, makes the
+ * identity's signing key when there is none, converts the Shard Recovery drive when it needs it, gives
  * the apps that may sign their copies, deals the automated deal again when the server made it (or
  * a reset forgot its copies), and takes the recovery phrase over. Nobody sees any of it. Each step is
  * safe to cut off; the next login picks up where this one stopped.
