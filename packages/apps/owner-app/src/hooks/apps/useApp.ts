@@ -180,10 +180,10 @@ const appOwnedDriveRequests = async (
 
 /**
  * The app's copy of each zero-knowledge drive it is granted and lacks one of: a drive just created for it, and one
- * that already existed, such as Filesync's drive when Chat is granted it. And, for an app just given the permission
- * to sign documents, its copy of the signing key: the permission is saved first, as the server takes a copy only for
- * an app that holds it. Done with the key this page opened, or the session's; without either, the app's next sign-in
- * or the owner's next login fills in the drives, and the next login the signing key.
+ * that already existed, such as Filesync's drive when Chat is granted it. Done with the key this page opened, or the
+ * session's; without either, the app's next sign-in or the owner's next login fills it in. Its copy of the signing
+ * key too, which only a login fills in: the permission is saved first, as the server takes that copy only for an app
+ * that holds it.
  */
 const lockGrantedDrivesForApp = async (
   dotYouClient: DotYouClient,
@@ -194,7 +194,7 @@ const lockGrantedDrivesForApp = async (
   if (!zkMasterKey) return;
   await backfillAppKeys(dotYouClient, zkMasterKey, appId).catch((error) =>
     console.warn(
-      "The app's copy of its private drives' keys could not be saved; its next sign-in does",
+      "The app's copies of its keys could not be saved; the next login does",
       error
     )
   );

@@ -9,6 +9,7 @@ import {
   createExportedEccPair,
   makeAppKeyBackfill,
   makeConversionKeepingKey,
+  makeSigningKey,
   openOrMakeAppKey,
   sealAppKeyToSignIn,
   zkLock,
@@ -135,6 +136,51 @@ test('nothing missing, nothing to save', async () => {
   const keys = app({ zkMasterKeyEncryptedAppKey: await zkLock(getRandom16ByteArray(), masterKey) });
 
   expect((await makeAppKeyBackfill(keys, masterKey)).request).toBeUndefined();
+});
+
+test('an app that may sign and has no copy gets the signing private key locked by its own key, and a key if it has none', async () => {
+  const masterKey = getRandom16ByteArray();
+  const privateKeyPkcs8 = await zkOpen(
+    (await makeSigningKey(masterKey)).zkMasterKeyEncryptedSigningPrivateKey,
+    masterKey
+  );
+
+  const { appKey, request } = await makeAppKeyBackfill(app({ maySignDocuments: true }), masterKey, privateKeyPkcs8);
+
+  expect(await zkOpen(request!.zkMasterKeyEncryptedAppKey as string, masterKey)).toEqual(appKey);
+  expect(request!.zkAppKeyEncryptedStorageKeys).toEqual({});
+  const copy = request!.zkAppKeyEncryptedSigningPrivateKey as string;
+  expect(await zkOpen(copy, appKey)).toEqual(privateKeyPkcs8);
+  // Only the app's key opens it: the zero-knowledge master key opens the identity's copy, not the app's
+  await expect(zkOpen(copy, masterKey)).rejects.toThrow();
+  // The server's limit on a locked private half
+  expect(copy.length).toBeLessThanOrEqual(1024);
+});
+
+test('an app that has its key gets the signing key copy locked by that key, and no new key', async () => {
+  const masterKey = getRandom16ByteArray();
+  const appKey = getRandom16ByteArray();
+  const privateKeyPkcs8 = getRandom16ByteArray();
+
+  const { request } = await makeAppKeyBackfill(
+    app({ maySignDocuments: true, zkMasterKeyEncryptedAppKey: await zkLock(appKey, masterKey) }),
+    masterKey,
+    privateKeyPkcs8
+  );
+
+  expect(request?.zkMasterKeyEncryptedAppKey).toBeUndefined();
+  expect(await zkOpen(request!.zkAppKeyEncryptedSigningPrivateKey as string, appKey)).toEqual(privateKeyPkcs8);
+});
+
+test('no signing key copy for an app that may not sign, for one that has its copy, or without the signing key', async () => {
+  const masterKey = getRandom16ByteArray();
+  const privateKeyPkcs8 = getRandom16ByteArray();
+  const copyFor = async (keys: ZkAppKeys, signingPrivateKey?: Uint8Array) =>
+    (await makeAppKeyBackfill(keys, masterKey, signingPrivateKey)).request?.zkAppKeyEncryptedSigningPrivateKey;
+
+  expect(await copyFor(app(), privateKeyPkcs8)).toBeUndefined();
+  expect(await copyFor(app({ maySignDocuments: true, hasSigningKeyCopy: true }), privateKeyPkcs8)).toBeUndefined();
+  expect(await copyFor(app({ maySignDocuments: true }))).toBeUndefined();
 });
 
 test("the app key sealed to a sign-in's base64url JWK opens only with that sign-in's private key", async () => {

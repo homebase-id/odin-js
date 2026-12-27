@@ -82,11 +82,7 @@ const saveZkKeys = async (dotYouClient: DotYouClient, request: ZkKeysRequest) =>
 const saveSigningKey = async (dotYouClient: DotYouClient, request: ZkSigningKeyRequest) =>
   dotYouClient.createAxiosClient().post('/security/zk/signing-key', request);
 
-/**
- * The identity's signing key pair (odin-core docs/owner-keys.md, "The signing key"), made by the login that finds
- * none. The server stores one only on an identity without one: when another login was first, its key stands, and
- * the apps' copies are made from what the status then holds. This console signs nothing with it.
- */
+/** Made by the login that finds none. The server keeps the first one stored: a login that loses the race uses the other's. */
 const ensureSigningKey = async (dotYouClient: DotYouClient, status: ZkStatus, masterKey: Uint8Array) => {
   if (status.signingPublicKeyJwk) return;
 
@@ -95,10 +91,7 @@ const ensureSigningKey = async (dotYouClient: DotYouClient, status: ZkStatus, ma
   });
 };
 
-/**
- * The signing private key (PKCS8), opened only to lock an app's copy and never kept. Undefined when the identity has
- * none yet, or the zero-knowledge master key doesn't open it (a reset forgot the key that locked it).
- */
+/** Opened only to lock an app's copy, never kept. Undefined when there is none, or a reset forgot the key that locked it. */
 const openSigningPrivateKey = async (dotYouClient: DotYouClient, masterKey: Uint8Array) => {
   const locked = (await getZkStatus(dotYouClient)).zkMasterKeyEncryptedSigningPrivateKey;
   return locked ? await zkOpen(locked, masterKey).catch(() => undefined) : undefined;
@@ -470,10 +463,7 @@ const getZkAppKeys = (dotYouClient: DotYouClient) =>
 const saveZkAppKeys = (dotYouClient: DotYouClient, request: ZkAppKeysRequest) =>
   dotYouClient.createAxiosClient().post('/security/zk/app-keys', request);
 
-/**
- * Saves what an app is missing: its key, its copy of each zero-knowledge drive it is granted, and, with
- * `signingPrivateKey`, its copy of the signing key when it may sign documents.
- */
+/** Saves what an app is missing: its key, and its copy of each zero-knowledge drive it is granted and of the signing key. */
 const backfillAppKey = async (
   dotYouClient: DotYouClient,
   app: ZkAppKeys,
@@ -505,8 +495,7 @@ export const isClientIdOf =
 /**
  * The login's backfill, for every app missing a copy, or for the one `appId` names (after it was granted a drive created
  * zero knowledge, or the permission to sign documents): one app's failure doesn't hold up the others, and its next
- * sign-in, or the next login, fills it in. An app that may sign documents gets its copy of the signing key here, and
- * only here; the next login gives what this pass could not.
+ * sign-in, or the next login, fills it in.
  */
 export const backfillAppKeys = async (dotYouClient: DotYouClient, masterKey: Uint8Array, appId?: string) => {
   const apps = (await getZkAppKeys(dotYouClient)).filter((a) => !appId || isClientIdOf(appId)(a));

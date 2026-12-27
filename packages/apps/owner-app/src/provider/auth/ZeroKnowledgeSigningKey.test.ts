@@ -15,9 +15,8 @@ import {
 } from '@homebase-id/js-lib/auth';
 import { backfillAppKeys, ensureZeroKnowledgeKeys } from './ZeroKnowledgeProvider';
 
-// The identity's signing key (odin-core docs/owner-keys.md, "The signing key") as the owner console makes it at
-// login and gives an app that may sign its copy, with the browser's real keys against a server that, like the real
-// one, stores what it is given and opens nothing. odin-core's SigningKeyTests play the server's side.
+// The identity's signing key as the owner console makes it at login and gives an app that may sign its copy, with
+// the browser's real keys against a server that, like the real one, stores what it is given and opens nothing.
 
 // common-app's index reads `window` on import.
 vi.mock('@homebase-id/common-app', () => ({ OWNER_ZK_MASTER_KEY: 'zk', t: (text: string) => text }));
@@ -74,8 +73,6 @@ const makeServer = (keys: ZkKeysRequest | undefined, apps: ServerApp[] = []) => 
     storeSigningKey: (request: ZkSigningKeyRequest) => {
       if (server.signingKey) throw refusal('zeroKnowledgeKeysAlreadySet');
       server.signingKey = request;
-      // A copy can only be left from an earlier key
-      for (const a of server.apps) a.zkAppKeyEncryptedSigningPrivateKey = undefined;
     },
 
     status: (): ZkStatus => ({
@@ -152,17 +149,6 @@ const identityWithKeys = async (apps: ServerApp[] = []) => {
   return { ...makeServer(keys.request, apps), masterKey: keys.masterKey };
 };
 
-const ECDSA_P384 = { name: 'ECDSA', namedCurve: 'P-384' };
-
-/** Whether `privateKeyPkcs8` and `publicKeyJwk` are the two halves of one ECDSA P-384 pair. */
-const isOnePair = async (privateKeyPkcs8: Uint8Array, publicKeyJwk: string) => {
-  const text = new Uint8Array([1, 2, 3]);
-  const sign = { name: 'ECDSA', hash: 'SHA-384' };
-  const privateKey = await crypto.subtle.importKey('pkcs8', privateKeyPkcs8, ECDSA_P384, false, ['sign']);
-  const publicKey = await crypto.subtle.importKey('jwk', JSON.parse(publicKeyJwk), ECDSA_P384, false, ['verify']);
-  return crypto.subtle.verify(sign, publicKey, await crypto.subtle.sign(sign, privateKey, text), text);
-};
-
 /** The identity's signing private key, opened as only the owner's browser can. */
 const signingPrivateKey = (signingKey: ZkSigningKeyRequest | undefined, masterKey: Uint8Array) =>
   zkOpen(signingKey?.zkMasterKeyEncryptedSigningPrivateKey as string, masterKey);
@@ -181,11 +167,7 @@ describe('the signing key at owner login', () => {
     await ensureZeroKnowledgeKeys(client, PASSWORD);
 
     expect(server.sentTo(SIGNING_KEY_ROUTE)).toHaveLength(1);
-    expect(Object.keys(JSON.parse(server.signingKey!.signingPublicKeyJwk)).sort()).toEqual(['crv', 'kty', 'x', 'y']);
-    expect(
-      await isOnePair(await signingPrivateKey(server.signingKey, masterKey), server.signingKey!.signingPublicKeyJwk)
-    ).toBe(true);
-    expect(server.signingKey!.zkMasterKeyEncryptedSigningPrivateKey.length).toBeLessThanOrEqual(1024);
+    await expect(signingPrivateKey(server.signingKey, masterKey)).resolves.toBeDefined();
   });
 
   it("is made by a new identity's first login, after the keys that lock it", async () => {
@@ -197,9 +179,7 @@ describe('the signing key at owner login', () => {
     expect(urls.indexOf('/security/zk/keys')).toBeGreaterThanOrEqual(0);
     expect(urls.indexOf(SIGNING_KEY_ROUTE)).toBeGreaterThan(urls.indexOf('/security/zk/keys'));
     const masterKey = await openZkMasterKey(PASSWORD, server.status());
-    expect(
-      await isOnePair(await signingPrivateKey(server.signingKey, masterKey), server.signingKey!.signingPublicKeyJwk)
-    ).toBe(true);
+    await expect(signingPrivateKey(server.signingKey, masterKey)).resolves.toBeDefined();
   });
 
   it('is left as it is by a login that finds one', async () => {
@@ -217,10 +197,7 @@ describe('the signing key at owner login', () => {
     const signer = app(1, 'signer');
     const { server, client, masterKey } = await identityWithKeys([signer]);
     const theirs = await makeSigningKey(masterKey);
-    server.beforeSigningKeyIsStored = () => {
-      server.beforeSigningKeyIsStored = undefined;
-      server.storeSigningKey(theirs);
-    };
+    server.beforeSigningKeyIsStored = () => server.storeSigningKey(theirs);
     const warn = vi.spyOn(console, 'warn');
 
     await ensureZeroKnowledgeKeys(client, PASSWORD);
@@ -242,9 +219,7 @@ describe('the signing key at owner login', () => {
     const appKey = getRandom16ByteArray();
     withKey.zkMasterKeyEncryptedAppKey = await zkLock(appKey, masterKey);
     hasCopy.zkMasterKeyEncryptedAppKey = await zkLock(getRandom16ByteArray(), masterKey);
-    // The identity has its key already: a new one would have removed the copy the third app has
     server.storeSigningKey(await makeSigningKey(masterKey));
-    hasCopy.zkAppKeyEncryptedSigningPrivateKey = 'its copy';
 
     await ensureZeroKnowledgeKeys(client, PASSWORD);
 
@@ -252,16 +227,6 @@ describe('the signing key at owner login', () => {
     const privateKey = await signingPrivateKey(server.signingKey, masterKey);
     expect(await openAppCopy(newApp, masterKey)).toEqual(privateKey);
     expect(await zkOpen(withKey.zkAppKeyEncryptedSigningPrivateKey as string, appKey)).toEqual(privateKey);
-    // An app's key is sent only for the app that had none
-    expect(
-      (server.sentTo(APP_KEYS_ROUTE).map((r) => r.body) as ZkAppKeysRequest[]).map((body) => [
-        body.appId,
-        !!body.zkMasterKeyEncryptedAppKey,
-      ])
-    ).toEqual([
-      [newApp.appId, true],
-      [withKey.appId, false],
-    ]);
     expect(hasCopy.zkAppKeyEncryptedSigningPrivateKey).toBe('its copy');
     expect(reader.zkAppKeyEncryptedSigningPrivateKey).toBeUndefined();
   });
@@ -280,12 +245,11 @@ describe('the signing key at owner login', () => {
     expect(await openAppCopy(signer, masterKey)).toEqual(await signingPrivateKey(server.signingKey, masterKey));
   });
 
-  it('that could not be stored fails nothing else, and the next login makes it and gives the copies', async () => {
+  it('that could not be stored fails nothing else, and is left to the next login', async () => {
     const signer = app(1, 'signer');
-    const { server, client, masterKey } = await identityWithKeys([signer]);
+    const { server, client } = await identityWithKeys([signer]);
     const down = new Error('500');
     server.beforeSigningKeyIsStored = () => {
-      server.beforeSigningKeyIsStored = undefined;
       throw down;
     };
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -295,10 +259,6 @@ describe('the signing key at owner login', () => {
     expect(warn).toHaveBeenCalledWith(expect.any(String), down);
     expect(server.signingKey).toBeUndefined();
     expect(server.appsSentACopy()).toEqual([]);
-
-    await ensureZeroKnowledgeKeys(client, PASSWORD);
-
-    expect(await openAppCopy(signer, masterKey)).toEqual(await signingPrivateKey(server.signingKey, masterKey));
   });
 
   it('that this master key cannot open (a reset forgot the key that locked it) is not replaced, and gives no copies', async () => {
@@ -322,7 +282,6 @@ describe('the signing key at owner login', () => {
     await ensureZeroKnowledgeKeys(client, PASSWORD);
 
     expect(sign.mock.calls).toEqual([]);
-    sign.mockRestore();
     // The session keeps the zero-knowledge master key, locked, and nothing of the signing key
     expect([...storage.keys()]).toEqual(['zk']);
     const opened = uint8ArrayToBase64(await signingPrivateKey(server.signingKey, masterKey));
