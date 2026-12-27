@@ -1,12 +1,19 @@
+// The test writes, and a browser tells every other open tab of the site about each write. So a yes is remembered for
+// the life of the page. A no is tested again: a write that is refused tells nobody.
+let localStorageWorks = false;
+
 export const isLocalStorageAvailable = () => {
+  if (localStorageWorks) return true;
+
   const test = 'test';
   try {
     localStorage.setItem(test, test);
     localStorage.removeItem(test);
-    return true;
+    localStorageWorks = true;
   } catch {
-    return false;
+    // No localStorage here, or it takes no writes
   }
+  return localStorageWorks;
 };
 
 export const isTouchDevice = () => 'ontouchstart' in window || navigator.maxTouchPoints > 0;
