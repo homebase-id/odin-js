@@ -162,18 +162,22 @@ describe.each([
     how: 'at install',
     give: (password?: string) => installApp(dotYouClient, signer as AppRegistrationRequest, password),
     steps: ['signing key', 'register', 'lock'],
+    takesPassword: true,
   },
   {
+    // The app page takes no password: asked for one, it sends the owner to the login page
     how: 'from the app page',
-    give: (password?: string) => updateAppPermissions(dotYouClient, { ...signer, drives: [] }, password),
+    give: () => updateAppPermissions(dotYouClient, { ...signer, drives: [] }),
     steps: ['read app', 'signing key', 'update', 'lock'],
+    takesPassword: false,
   },
   {
     how: 'when the app asks for more',
     give: (password?: string) => extendAppPermissions(dotYouClient, signer, password),
     steps: ['read app', 'signing key', 'update', 'lock'],
+    takesPassword: true,
   },
-])('giving an app the permission to sign documents $how', ({ give, steps }) => {
+])('giving an app the permission to sign documents $how', ({ give, steps, takesPassword }) => {
   it("makes sure of the signing key, then saves the permission, then locks the app's copy, with the session's key", async () => {
     sessionKey = masterKey;
     await give();
@@ -191,13 +195,13 @@ describe.each([
     expect(saved()).toEqual([]);
   });
 
-  it('does the same with the key the password opens', async () => {
+  it.runIf(takesPassword)('does the same with the key the password opens', async () => {
     await give('password');
     expect(sent).toEqual(steps);
     expect(passwordsTried).toEqual(['password']);
   });
 
-  it('saves nothing when the password is wrong', async () => {
+  it.runIf(takesPassword)('saves nothing when the password is wrong', async () => {
     wrongPassword = new Error('Wrong password');
     await expect(give('guess')).rejects.toBe(wrongPassword);
     expect(saved()).toEqual([]);

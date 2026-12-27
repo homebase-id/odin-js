@@ -77,8 +77,8 @@ export const useZkPasswordPrompt = () => {
 
 /**
  * A drive the app asked for Private or Private Share is new, or the app is given the permission to sign documents
- * (`toSign`), and this session holds no zero-knowledge master key: the page asks for the password and tries again
- * with it.
+ * (`toSign`), and this session holds no zero-knowledge master key: a consent page asks for the password and tries
+ * again with it; the app page sends the owner to the login page.
  */
 export class ZkPasswordNeededError extends Error {
   constructor(readonly toSign = false) {
@@ -190,7 +190,7 @@ const appOwnedDriveRequests = async (
   };
 };
 
-export const maySignDocuments = (permissionSet?: PermissionSet | null) =>
+const maySignDocuments = (permissionSet?: PermissionSet | null) =>
   !!permissionSet?.keys?.includes(AppPermissionType.SignDocuments);
 
 const givesSigningTo = async (dotYouClient: DotYouClient, appId: string, permissionSet?: PermissionSet | null) =>
@@ -308,14 +308,16 @@ export const extendAppPermissions = async (
   return updated;
 };
 
-/** A save from the console's own editors: an app granted a zero-knowledge drive there gets its copy of the drive's key. */
+/**
+ * A save from the console's own editors: an app granted a zero-knowledge drive there gets its copy of the drive's key.
+ * No password here: when giving the permission to sign needs it, the page sends the owner to the login page.
+ */
 export const updateAppPermissions = async (
   dotYouClient: DotYouClient,
-  { appId, permissionSet, drives }: PermissionUpdateRequest,
-  password?: string
+  { appId, permissionSet, drives }: PermissionUpdateRequest
 ) => {
   const zkMasterKey = (await givesSigningTo(dotYouClient, appId, permissionSet))
-    ? await prepareSigning(dotYouClient, undefined, password, appId)
+    ? await prepareSigning(dotYouClient, undefined, undefined, appId)
     : undefined;
 
   const updated = await UpdatePermissions(dotYouClient, {
@@ -382,7 +384,7 @@ export const useApp = ({ appId }: { appId?: string }) => {
     await applyRequestedDriveChanges(dotYouClient, drives);
 
   const updatePermissions = async (request: PermissionUpdateRequest) =>
-    await updateAppPermissions(dotYouClient, request, zkPassword.current);
+    await updateAppPermissions(dotYouClient, request);
 
   return {
     setZkPassword: (password: string | undefined) => (zkPassword.current = password),

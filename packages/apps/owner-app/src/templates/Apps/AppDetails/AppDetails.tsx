@@ -91,8 +91,7 @@ const AppDetails = () => {
   const [showAllDevices, setShowAllDevices] = useState(false);
   const [isDrivesEditOpen, setIsDrivesEditOpen] = useState(false);
 
-  // Giving the permission to sign documents needs the password when this session holds no zero-knowledge key:
-  // nothing was saved, and the login page asks for it and comes back here
+  // Giving the permission to sign documents needs the password when this session holds no zero-knowledge key
   const askPasswordToSign = (error: unknown) => {
     if (error instanceof ZkPasswordNeededError)
       window.location.href = loginHref(`${window.location.pathname}${window.location.search}`, {
@@ -648,14 +647,11 @@ const AppDetails = () => {
         isOpen={isDrivesEditOpen}
         onCancel={() => setIsDrivesEditOpen(false)}
         onConfirm={async (newDriveGrants) => {
-          await updatePermissions(
-            {
-              appId: app.appId,
-              permissionSet: app.grant.permissionSet,
-              drives: newDriveGrants,
-            },
-            { onError: askPasswordToSign }
-          );
+          await updatePermissions({
+            appId: app.appId,
+            permissionSet: app.grant.permissionSet,
+            drives: newDriveGrants,
+          });
           setIsDrivesEditOpen(false);
         }}
       />

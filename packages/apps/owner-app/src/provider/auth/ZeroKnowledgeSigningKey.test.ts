@@ -15,7 +15,7 @@ import {
 } from '@homebase-id/js-lib/auth';
 import { AppPermissionType } from '@homebase-id/js-lib/network';
 import { WrongPasswordError, backfillAppKeys, ensureZeroKnowledgeKeys } from './ZeroKnowledgeProvider';
-import { installApp, updateAppPermissions } from '../../hooks/apps/useApp';
+import { extendAppPermissions, installApp, updateAppPermissions } from '../../hooks/apps/useApp';
 import type { AppRegistrationRequest } from '../app/AppManagementProviderTypes';
 
 // The browser's real keys against a server that, like the real one, stores what it is given and opens nothing.
@@ -414,7 +414,7 @@ describe('giving an app the permission to sign documents', () => {
     const target = reader();
     const { server, client, masterKey } = await identityWithKeys([target]);
 
-    await updateAppPermissions(client, toSign(target), PASSWORD);
+    await extendAppPermissions(client, toSign(target), PASSWORD);
 
     expect(server.saves()).toEqual([SIGNING_KEY_ROUTE, PERMISSIONS_ROUTE, APP_KEYS_ROUTE]);
     expect(target.maySignDocuments).toBe(true);
@@ -454,7 +454,7 @@ describe('giving an app the permission to sign documents', () => {
     const { server, client, masterKey } = await identityWithKeys([target]);
     server.storeSigningKey(await makeSigningKey(masterKey));
 
-    await expect(updateAppPermissions(client, toSign(target), PASSWORD)).rejects.toThrow("This app's key cannot be opened");
+    await expect(extendAppPermissions(client, toSign(target), PASSWORD)).rejects.toThrow("This app's key cannot be opened");
 
     expect(server.saves()).toEqual([]);
     expect(target.maySignDocuments).toBe(false);
@@ -466,7 +466,7 @@ describe('giving an app the permission to sign documents', () => {
     server.storeSigningKey(await makeSigningKey(getRandom16ByteArray()));
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
-    await expect(updateAppPermissions(client, toSign(target), PASSWORD)).rejects.toThrow('The signing key cannot be opened');
+    await expect(extendAppPermissions(client, toSign(target), PASSWORD)).rejects.toThrow('The signing key cannot be opened');
 
     expect(server.saves()).toEqual([]);
     expect(target.maySignDocuments).toBe(false);
@@ -476,7 +476,7 @@ describe('giving an app the permission to sign documents', () => {
     const target = reader();
     const { server, client } = await identityWithKeys([target]);
 
-    await expect(updateAppPermissions(client, toSign(target), 'not the password')).rejects.toBeInstanceOf(WrongPasswordError);
+    await expect(extendAppPermissions(client, toSign(target), 'not the password')).rejects.toBeInstanceOf(WrongPasswordError);
 
     expect(server.saves()).toEqual([]);
     expect(target.maySignDocuments).toBe(false);

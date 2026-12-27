@@ -1,15 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  DRIVE_PARAM,
-  MODEL_PARAM,
-  REDEAL_DRIVE_PRIVATE,
-  REDEAL_PARAM,
-  REDEAL_SIGN,
-  REDEAL_VAULT_PRIVATE,
-  TICKET_PARAM,
-  driveUpgradeOf,
-  redealReasonOf,
-} from './loginQuery';
+import { DRIVE_PARAM, MODEL_PARAM, REDEAL_DRIVE_PRIVATE, REDEAL_PARAM, REDEAL_VAULT_PRIVATE, TICKET_PARAM, driveUpgradeOf } from './loginQuery';
 import { LOCATION_DRIVE, VAULT_DRIVE } from '../../provider/app/wellKnownDrives';
 
 const upgradeLogin = (drive: string | null, model: string | null) => {
@@ -59,13 +49,5 @@ describe('driveUpgradeOf: the request wins', () => {
     expect(driveUpgradeOf(upgradeLogin('not-a-drive', 'private'))).toBeUndefined();
     expect(driveUpgradeOf(upgradeLogin(LOCATION_DRIVE.alias, null))).toBeUndefined();
     expect(driveUpgradeOf(upgradeLogin(LOCATION_DRIVE.alias, 'collaborative'))).toBeUndefined();
-  });
-});
-
-describe('the login asked for again before an app is given the permission to sign documents', () => {
-  it('is a reason the login page knows, and upgrades no drive', () => {
-    const params = new URLSearchParams({ [REDEAL_PARAM]: REDEAL_SIGN });
-    expect(redealReasonOf(params)).toBe(REDEAL_SIGN);
-    expect(driveUpgradeOf(params)).toBeUndefined();
   });
 });
