@@ -27,6 +27,7 @@ export enum AppPermissionType {
   SendPushNotifications = 405,
   PublishStaticContent = 505,
   SendIntroductions = 909,
+  SignDocuments = 1010,
 }
 
 /**
@@ -56,4 +57,5 @@ export enum PermissionKeyType {
   SendOnBehalfOfOwner = 707,
   AllowIntroductions = 808,
   SendIntroductions = 909,
+  SignDocuments = 1010,
 }

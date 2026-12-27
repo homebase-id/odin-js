@@ -30,7 +30,7 @@ import {
   useDotYouClient,
 } from '@homebase-id/common-app';
 import { useQueryClient } from '@tanstack/react-query';
-import { REDEAL_APP_KEY, REDEAL_PARAM, driveUpgradeOf, redealReasonOf } from './loginQuery';
+import { REDEAL_APP_KEY, REDEAL_PARAM, REDEAL_SIGN, driveUpgradeOf, redealReasonOf } from './loginQuery';
 import { forgetRecoveryKey } from '../../provider/auth/SecurityRecoveryProvider';
 
 const ZERO_KNOWLEDGE_KEYS_TIMEOUT_MS = 10_000;
@@ -51,7 +51,7 @@ export const HOME_PATH = '/owner';
  */
 export const loginHref = (
   returnUrl: string | null,
-  options?: { redeal?: boolean | typeof REDEAL_APP_KEY }
+  options?: { redeal?: boolean | typeof REDEAL_APP_KEY | typeof REDEAL_SIGN }
 ) => {
   const query = new URLSearchParams();
   if (options?.redeal) query.set(REDEAL_PARAM, options.redeal === true ? '1' : options.redeal);

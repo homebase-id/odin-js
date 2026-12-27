@@ -183,6 +183,10 @@ export interface ZkStatus {
    * than today's. A password login deals it again, to the same holders, then writes the password copy.
    */
   dealNeedsDealing?: boolean;
+  /** The identity's signing public key (a JWK); null until the owner's browser makes the pair. */
+  signingPublicKeyJwk?: string | null;
+  /** With it: the signing private key (PKCS8) locked by the zero-knowledge master key. */
+  zkMasterKeyEncryptedSigningPrivateKey?: string | null;
 }
 
 /**
@@ -214,6 +218,28 @@ export const makeZkKeys = async (
       phrasePublicKeyEncryptedPassword: phrasePublicKeyJwk ? await sealPassword(password, phrasePublicKeyJwk) : undefined,
       shamirPublicKeyEncryptedPassword: shamirPublicKeyJwk ? await sealPassword(password, shamirPublicKeyJwk) : undefined,
     },
+  };
+};
+
+export interface ZkSigningKeyRequest {
+  /** The public half, a JWK of `kty`, `crv`, `x` and `y`: what the identity publishes. */
+  signingPublicKeyJwk: string;
+  /** The private half (PKCS8) locked by the zero-knowledge master key. */
+  zkMasterKeyEncryptedSigningPrivateKey: string;
+}
+
+/**
+ * The identity's signing key pair (odin-core docs/owner-keys.md, "The signing key"). The server gets the private half
+ * only locked, so it can never sign. Nothing here signs: Web Crypto wants the `sign` usage to make the pair.
+ */
+export const makeSigningKey = async (zkMasterKey: Uint8Array): Promise<ZkSigningKeyRequest> => {
+  const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-384' }, true, ['sign', 'verify']);
+  return {
+    signingPublicKeyJwk: await exportEccPublicKey(pair.publicKey),
+    zkMasterKeyEncryptedSigningPrivateKey: await zkLock(
+      new Uint8Array(await crypto.subtle.exportKey('pkcs8', pair.privateKey)),
+      zkMasterKey
+    ),
   };
 };
 
@@ -412,7 +438,15 @@ export interface ZkAppKeys {
   /** Null until this browser made the app's key. */
   zkMasterKeyEncryptedAppKey?: string | null;
   drives: ZkAppDrive[];
+  /** Whether the app holds the permission to sign documents, so may be given a copy of the signing key. */
+  maySignDocuments: boolean;
+  /** Whether the app has its copy of the signing private key, locked by its own key. */
+  hasSigningKeyCopy: boolean;
 }
+
+/** An app that may sign documents and has no copy of the signing key yet: what a backfill locks for it. */
+export const needsSigningKeyCopy = (app: Pick<ZkAppKeys, 'maySignDocuments' | 'hasSigningKeyCopy'>) =>
+  app.maySignDocuments && !app.hasSigningKeyCopy;
 
 export interface ZkAppKeysRequest {
   appId: string;
@@ -420,6 +454,8 @@ export interface ZkAppKeysRequest {
   zkMasterKeyEncryptedAppKey?: string;
   /** By drive id: the drive's key locked by the app's key. */
   zkAppKeyEncryptedStorageKeys: Record<string, string>;
+  /** The identity's signing private key (PKCS8) locked by the app's key: only for an app that may sign documents. */
+  zkAppKeyEncryptedSigningPrivateKey?: string;
 }
 
 /** The app's key, opened with the zero-knowledge master key; or a new one, with its locked copy to save. */
@@ -438,11 +474,13 @@ export const openOrMakeAppKey = async (
  * granted that has none (a drive converted before the app had a key, or granted without this browser). No request
  * when nothing is missing. A drive whose key the zero-knowledge master key no longer opens (locked by one a reset
  * forgot, so lost) is skipped: it must not keep the app from its key and its other drives. `locked` is the app's key as the server holds it once the request is saved: a sign-in's
- * consent names it, and the server refuses it if a concurrent sign-in saved another key first.
+ * consent names it, and the server refuses it if a concurrent sign-in saved another key first. With
+ * `signingPrivateKey` (PKCS8, opened by the caller), an app that may sign documents and has no copy gets one too.
  */
 export const makeAppKeyBackfill = async (
   app: ZkAppKeys,
-  zkMasterKey: Uint8Array
+  zkMasterKey: Uint8Array,
+  signingPrivateKey?: Uint8Array
 ): Promise<{ appKey: Uint8Array; locked: string; request?: ZkAppKeysRequest }> => {
   const { appKey, newLocked } = await openOrMakeAppKey(app, zkMasterKey);
   const missing = missingAppCopies(app);
@@ -455,12 +493,20 @@ export const makeAppKeyBackfill = async (
     if (driveKey) copies[drive.driveId] = await zkLock(driveKey, appKey);
   }
 
+  const signingCopy =
+    signingPrivateKey && needsSigningKeyCopy(app) ? await zkLock(signingPrivateKey, appKey) : undefined;
+
   const locked = newLocked ?? (app.zkMasterKeyEncryptedAppKey as string);
-  if (!newLocked && !Object.keys(copies).length) return { appKey, locked };
+  if (!newLocked && !Object.keys(copies).length && !signingCopy) return { appKey, locked };
   return {
     appKey,
     locked,
-    request: { appId: app.appId, zkMasterKeyEncryptedAppKey: newLocked, zkAppKeyEncryptedStorageKeys: copies },
+    request: {
+      appId: app.appId,
+      zkMasterKeyEncryptedAppKey: newLocked,
+      zkAppKeyEncryptedStorageKeys: copies,
+      zkAppKeyEncryptedSigningPrivateKey: signingCopy,
+    },
   };
 };
 

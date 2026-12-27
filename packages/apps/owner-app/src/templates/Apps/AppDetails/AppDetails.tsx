@@ -1,7 +1,9 @@
 import { TRANSIENT_TEMP_DRIVE_ALIAS } from '@homebase-id/js-lib/core';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { DrivePurgeStatus } from '../../../components/Drives/DrivePurgeStatus/DrivePurgeStatus';
-import { useApp } from '../../../hooks/apps/useApp';
+import { ZkPasswordNeededError, useApp } from '../../../hooks/apps/useApp';
+import { loginHref } from '../../../hooks/auth/useAuth';
+import { REDEAL_SIGN } from '../../../hooks/auth/loginQuery';
 import LoadingDetailPage from '../../../components/ui/Loaders/LoadingDetailPage/LoadingDetailPage';
 import DrivePermissionView from '../../../components/PermissionViews/DrivePermissionView/DrivePermissionView';
 import PermissionView from '../../../components/PermissionViews/PermissionView/PermissionView';
@@ -89,6 +91,14 @@ const AppDetails = () => {
   const [showAllDevices, setShowAllDevices] = useState(false);
   const [isDrivesEditOpen, setIsDrivesEditOpen] = useState(false);
 
+  // Giving the permission to sign documents needs the password when this session holds no zero-knowledge key
+  const askPasswordToSign = (error: unknown) => {
+    if (error instanceof ZkPasswordNeededError)
+      window.location.href = loginHref(`${window.location.pathname}${window.location.search}`, {
+        redeal: REDEAL_SIGN,
+      });
+  };
+
   const permissionKeys = app?.grant.permissionSet?.keys?.reduce((acc: number[], key: number) => {
     if (!acc.includes(key)) acc.push(key);
     else console.warn('Duplicate permission key', key);
@@ -131,7 +141,15 @@ const AppDetails = () => {
 
   return (
     <>
-      <ErrorNotification error={allowAppError || revokeAppError || uninstallAppError} />
+      <ErrorNotification
+        error={
+          allowAppError ||
+          revokeAppError ||
+          uninstallAppError ||
+          // A refused save: its dialog has closed by then. Not the one the login page answers
+          (updatePermissionsError instanceof ZkPasswordNeededError ? undefined : updatePermissionsError)
+        }
+      />
       <DrivePurgeStatus appId={decodedAppKey} className="mb-5" />
       <PageMeta
         icon={Grid}
@@ -617,11 +635,14 @@ const AppDetails = () => {
         isOpen={isPermissionEditOpen}
         onCancel={() => setIsPermissionEditOpen(false)}
         onConfirm={async (newPermissionSet) => {
-          await updatePermissions({
-            appId: app.appId,
-            permissionSet: newPermissionSet,
-            drives: app.grant.driveGrants,
-          });
+          await updatePermissions(
+            {
+              appId: app.appId,
+              permissionSet: newPermissionSet,
+              drives: app.grant.driveGrants,
+            },
+            { onError: askPasswordToSign }
+          );
           setIsPermissionEditOpen(false);
         }}
       />

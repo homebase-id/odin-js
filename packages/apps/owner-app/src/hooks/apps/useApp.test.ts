@@ -1,7 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DotYouClient } from '@homebase-id/js-lib/core';
+import { AppPermissionType } from '@homebase-id/js-lib/network';
 import type { AppRegistrationRequest } from '../../provider/app/AppManagementProviderTypes';
-import { applyRequestedDriveChanges, installApp } from './useApp';
+import {
+  ZkPasswordNeededError,
+  applyRequestedDriveChanges,
+  extendAppPermissions,
+  installApp,
+  updateAppPermissions,
+} from './useApp';
 
 // common-app's index reads `window` on import.
 vi.mock('@homebase-id/common-app', () => ({ t: (text: string) => text }));
@@ -43,12 +50,32 @@ vi.mock('../../provider/app/AppManagementProvider', () => ({
     if (refusal) throw refusal;
     registered = request;
   },
+  GetAppRegistration: async () => {
+    sent.push('read app');
+    return { grant: { permissionSet: { keys: heldKeys } } };
+  },
+  UpdatePermissions: async () => sent.push('update'),
 }));
 
-// No key in the session: the app's copy is locked only with the key the drive's request opened.
+// The permissions the app holds, as the server has them
+let heldKeys: number[] = [];
+
+// No key in the session unless a test gives it one: the app's copy is locked only with the key the drive's request opened.
+let sessionKey: Uint8Array | undefined;
+const passwordsTried: string[] = [];
+let wrongPassword: unknown;
+let signingKeyRefusal: unknown;
 vi.mock('../../provider/auth/ZeroKnowledgeProvider', () => ({
-  getZkMasterKey: async () => undefined,
-  openZkMasterKeyWithPassword: async () => masterKey,
+  getZkMasterKey: async () => sessionKey,
+  openZkMasterKeyWithPassword: async (_client: DotYouClient, password: string) => {
+    passwordsTried.push(password);
+    if (wrongPassword) throw wrongPassword;
+    return masterKey;
+  },
+  prepareSigningKeyFor: async (_client: DotYouClient, key: Uint8Array) => {
+    if (signingKeyRefusal) throw signingKeyRefusal;
+    sent.push(key === masterKey ? 'signing key' : 'signing key with another key');
+  },
   backfillAppKeys: async (_client: DotYouClient, key: Uint8Array) =>
     sent.push(key === masterKey ? 'lock' : 'lock with another key'),
 }));
@@ -65,15 +92,20 @@ const photos = {
   ],
 } as AppRegistrationRequest;
 
-describe('installApp', () => {
-  beforeEach(() => {
-    sent.length = 0;
-    registered = undefined;
-    registerRefusals = [];
-    driveIsThere = false;
-    requestRefusal = undefined;
-  });
+beforeEach(() => {
+  sent.length = 0;
+  registered = undefined;
+  registerRefusals = [];
+  driveIsThere = false;
+  requestRefusal = undefined;
+  sessionKey = undefined;
+  heldKeys = [];
+  passwordsTried.length = 0;
+  wrongPassword = undefined;
+  signingKeyRefusal = undefined;
+});
 
+describe('installApp', () => {
   it('sends the drives it owns with its registration, in one call', async () => {
     await installApp(dotYouClient, photos, 'password');
     expect(sent).toEqual(['register', 'lock']);
@@ -101,6 +133,13 @@ describe('installApp', () => {
     expect(registered?.ownDrives).toEqual([]);
   });
 
+  // The server takes a copy of the signing key only for an app that holds the permission, so it is saved first
+  it("locks the keys of an app that asked for no drive after its registration, with the session's key", async () => {
+    sessionKey = masterKey;
+    await installApp(dotYouClient, { appId: 's' } as AppRegistrationRequest);
+    expect(sent).toEqual(['register', 'lock']);
+  });
+
   it('registers nothing when its drives cannot be prepared', async () => {
     requestRefusal = new Error('no password for the private drive');
     await expect(installApp(dotYouClient, photos)).rejects.toBe(requestRefusal);
@@ -112,6 +151,131 @@ describe('installApp', () => {
     registerRefusals = [refusal];
     await expect(installApp(dotYouClient, photos, 'password')).rejects.toBe(refusal);
     expect(sent).toEqual(['register refused']);
+  });
+});
+
+const signer = { appId: 's', permissionSet: { keys: [10, AppPermissionType.SignDocuments] } };
+const saved = () => sent.filter((step) => step !== 'read app');
+
+describe.each([
+  {
+    how: 'at install',
+    give: (password?: string) => installApp(dotYouClient, signer as AppRegistrationRequest, password),
+    steps: ['signing key', 'register', 'lock'],
+    takesPassword: true,
+  },
+  {
+    // The app page takes no password: asked for one, it sends the owner to the login page
+    how: 'from the app page',
+    give: () => updateAppPermissions(dotYouClient, { ...signer, drives: [] }),
+    steps: ['read app', 'signing key', 'update', 'lock'],
+    takesPassword: false,
+  },
+  {
+    how: 'when the app asks for more',
+    give: (password?: string) => extendAppPermissions(dotYouClient, signer, password),
+    steps: ['read app', 'signing key', 'update', 'lock'],
+    takesPassword: true,
+  },
+])('giving an app the permission to sign documents $how', ({ give, steps, takesPassword }) => {
+  it("makes sure of the signing key, then saves the permission, then locks the app's copy, with the session's key", async () => {
+    sessionKey = masterKey;
+    await give();
+    expect(sent).toEqual(steps);
+    expect(passwordsTried).toEqual([]);
+  });
+
+  it('asks for the password when the session holds no key, and saves nothing', async () => {
+    const asked = await give().catch((error) => error);
+    expect(asked).toBeInstanceOf(ZkPasswordNeededError);
+    expect(asked).toMatchObject({
+      toSign: true,
+      message: 'Enter your password to let this app sign documents as you',
+    });
+    expect(saved()).toEqual([]);
+  });
+
+  it.runIf(takesPassword)('does the same with the key the password opens', async () => {
+    await give('password');
+    expect(sent).toEqual(steps);
+    expect(passwordsTried).toEqual(['password']);
+  });
+
+  it.runIf(takesPassword)('saves nothing when the password is wrong', async () => {
+    wrongPassword = new Error('Wrong password');
+    await expect(give('guess')).rejects.toBe(wrongPassword);
+    expect(saved()).toEqual([]);
+  });
+
+  it('does not save the permission when the signing key could not be made', async () => {
+    sessionKey = masterKey;
+    signingKeyRefusal = new Error('500');
+    await expect(give()).rejects.toBe(signingKeyRefusal);
+    expect(saved()).toEqual([]);
+  });
+});
+
+describe('a request that does not give the permission to sign documents', () => {
+  const reader = { appId: 'r', permissionSet: { keys: [10] }, drives: [] };
+
+  it('is saved from the app page as before, and asks for no password', async () => {
+    await updateAppPermissions(dotYouClient, reader);
+    expect(sent).toEqual(['update']);
+  });
+
+  it('is saved when the app asks for more as before, and asks for no password', async () => {
+    await extendAppPermissions(dotYouClient, reader);
+    expect(sent).toEqual(['update']);
+  });
+
+  it("still locks the app's copies of its drives' keys with the session's key", async () => {
+    sessionKey = masterKey;
+    await updateAppPermissions(dotYouClient, reader);
+    expect(sent).toEqual(['update', 'lock']);
+  });
+});
+
+describe('an app that already holds the permission to sign documents', () => {
+  beforeEach(() => {
+    heldKeys = [AppPermissionType.SignDocuments];
+  });
+
+  it('keeps it through a save from the app page, with no password asked and no signing key made', async () => {
+    await updateAppPermissions(dotYouClient, { ...signer, drives: [] });
+    expect(sent).toEqual(['read app', 'update']);
+  });
+
+  it('keeps it when it asks for more, with no password asked and no signing key made', async () => {
+    await extendAppPermissions(dotYouClient, signer);
+    expect(sent).toEqual(['read app', 'update']);
+  });
+});
+
+describe('the permission to sign documents together with drives', () => {
+  const signerWithPhotos = { ...signer, drives: photos.drives };
+  const plainDrive = {
+    permissionedDrive: { drive: { alias: 'f', type: 'g' } },
+    driveMeta: { name: 'Notes', driveTypeSlug: 'notes' },
+  };
+
+  it('asks once, as for the private drive, and opens the key with the password once', async () => {
+    const asked = await installApp(dotYouClient, signerWithPhotos as AppRegistrationRequest).catch((error) => error);
+    expect(asked).toBeInstanceOf(ZkPasswordNeededError);
+    expect(asked.toSign).toBe(false);
+    expect(saved()).toEqual([]);
+
+    await installApp(dotYouClient, signerWithPhotos as AppRegistrationRequest, 'password');
+    expect(passwordsTried).toEqual(['password']);
+    expect(saved()).toEqual(['signing key', 'register', 'lock']);
+  });
+
+  it('asks for the password before a drive the app asked for is created', async () => {
+    const request = { ...signer, drives: [plainDrive] } as Parameters<typeof extendAppPermissions>[1];
+    await expect(extendAppPermissions(dotYouClient, request)).rejects.toBeInstanceOf(ZkPasswordNeededError);
+    expect(saved()).toEqual([]);
+
+    await extendAppPermissions(dotYouClient, request, 'password');
+    expect(saved()).toEqual(['signing key', 'drive created alone', 'update', 'lock']);
   });
 });
 

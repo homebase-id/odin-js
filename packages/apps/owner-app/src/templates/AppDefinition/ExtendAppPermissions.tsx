@@ -66,7 +66,7 @@ export const ExtendAppPermissions = () => {
     setOwningApp: { mutateAsync: setOwningApp },
   } = useDrive();
 
-  // A drive the app asked for Private or Private Share needs the password when this session holds no zero-knowledge key
+  // A private drive the app asked for, or the permission to sign documents, needs the password when this session holds no zero-knowledge key
   const passwordPrompt = useZkPasswordPrompt();
 
   const doUpdateApp = async () => {
@@ -237,7 +237,9 @@ export const ExtendAppPermissions = () => {
               </p>
             ) : null}
 
-            {passwordPrompt.needsPassword ? <ZkPasswordField onChange={setZkPassword} /> : null}
+            {passwordPrompt.needsPassword ? (
+              <ZkPasswordField onChange={setZkPassword} text={passwordPrompt.text} />
+            ) : null}
 
             <div className="flex flex-col items-center gap-2 sm:flex-row-reverse">
               {adoptionError ? (

@@ -132,7 +132,7 @@ const RegisterApp = () => {
     error: registerAppError,
   } = registerNewApp;
 
-  // A drive the app asked for Private or Private Share needs the password when this session holds no zero-knowledge key
+  // A private drive the app asked for, or the permission to sign documents, needs the password when this session holds no zero-knowledge key
   const passwordPrompt = useZkPasswordPrompt();
   const doRegisterApp = async (request: AppRegistrationRequest) => {
     try {
@@ -184,6 +184,7 @@ const RegisterApp = () => {
               registerApp={doRegisterApp}
               registerAppState={passwordPrompt.buttonState(registerAppState)}
               needsPassword={passwordPrompt.needsPassword}
+              passwordText={passwordPrompt.text}
               onPassword={setZkPassword}
               doCancel={doCancel}
             />
@@ -210,6 +211,7 @@ const AppRegistration = ({
   registerApp,
   registerAppState,
   needsPassword,
+  passwordText,
   onPassword,
   doCancel,
 }: {
@@ -226,6 +228,7 @@ const AppRegistration = ({
   registerApp: (data: AppRegistrationRequest) => Promise<void>;
   registerAppState: ActionButtonState;
   needsPassword: boolean;
+  passwordText?: string;
   onPassword: (password: string) => void;
   doCancel: () => void;
 }) => {
@@ -434,7 +437,7 @@ const AppRegistration = ({
         </div>
       ) : (
         <>
-          {needsPassword ? <ZkPasswordField onChange={onPassword} /> : null}
+          {needsPassword ? <ZkPasswordField onChange={onPassword} text={passwordText} /> : null}
           <div className="flex flex-col gap-2 sm:flex-row-reverse">
             <ActionButton
               onClick={doRegisterApp}
