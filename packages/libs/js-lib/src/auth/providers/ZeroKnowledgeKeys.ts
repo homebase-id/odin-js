@@ -14,6 +14,7 @@ import { bip39Decode } from '../../helpers/Bip39';
 import { crc32 } from '../../helpers/Crc32';
 import { sha256 } from '../../helpers/HashUtil';
 import { createEccPair, exportEccPublicKey } from './EccKeyProvider';
+import { ECDSA_P384 } from './EcdsaP384';
 
 // The owner's zero-knowledge keys (odin-core docs/zero-knowledge-keys-plan.md) and recovery in the
 // browser (docs/zero-knowledge-recovery-plan.md). Every key here is made and opened in the browser;
@@ -233,7 +234,7 @@ export interface ZkSigningKeyRequest {
  * only locked, so it can never sign. Nothing here signs: Web Crypto wants the `sign` usage to make the pair.
  */
 export const makeSigningKey = async (zkMasterKey: Uint8Array): Promise<ZkSigningKeyRequest> => {
-  const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-384' }, true, ['sign', 'verify']);
+  const pair = await crypto.subtle.generateKey(ECDSA_P384, true, ['sign', 'verify']);
   return {
     signingPublicKeyJwk: await exportEccPublicKey(pair.publicKey),
     zkMasterKeyEncryptedSigningPrivateKey: await zkLock(

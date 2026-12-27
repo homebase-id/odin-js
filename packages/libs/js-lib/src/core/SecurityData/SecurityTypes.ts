@@ -14,6 +14,8 @@ export interface PermissionGroup {
 
 export interface PermissionContext {
   permissionGroups: PermissionGroup[];
+  // Only for an app that may sign documents and has its copy: the signing private key locked with the app's key
+  zkAppKeyEncryptedSigningPrivateKey?: string;
 }
 
 export interface SecurityContex {
