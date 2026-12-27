@@ -441,14 +441,17 @@ export const ensureZeroKnowledgeKeys = async (dotYouClient: DotYouClient, passwo
     );
   }
 
-  // Before the steps that need the identity set up: a new identity's first login comes before its setup and stops below
-  await ensureSigningKey(dotYouClient, status, masterKey).catch((error) =>
+  const signingKey = ensureSigningKey(dotYouClient, status, masterKey).catch((error) =>
     console.warn('The signing key could not be stored; the next login tries again', error)
   );
-
-  if (!(await shardRecoveryDriveOpens(shardRecoveryDriveKey, masterKey))) {
-    const { request } = await makeZkDriveKeys(SHARD_RECOVERY_DRIVE.alias, masterKey);
-    await convertShardRecoveryDrive(dotYouClient, request);
+  try {
+    if (!(await shardRecoveryDriveOpens(shardRecoveryDriveKey, masterKey))) {
+      const { request } = await makeZkDriveKeys(SHARD_RECOVERY_DRIVE.alias, masterKey);
+      await convertShardRecoveryDrive(dotYouClient, request);
+    }
+  } finally {
+    // A new identity's first login comes before its setup and stops at the conversion: the signing key is stored all the same
+    await signingKey;
   }
 
   // Alongside the deal, which doesn't depend on it.

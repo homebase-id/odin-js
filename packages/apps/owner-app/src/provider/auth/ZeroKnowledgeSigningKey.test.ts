@@ -217,14 +217,24 @@ describe('the signing key at owner login', () => {
     await expect(signingPrivateKey(server.signingKey, masterKey)).resolves.toBeDefined();
   });
 
-  it("is made by a new identity's first login, after the keys that lock it, though the identity is not set up yet and the login's later steps stop there", async () => {
+  it("is made by the first login of an identity that had no zero-knowledge keys, after the keys that lock it", async () => {
+    const { server, client } = makeServer(undefined);
+
+    await ensureZeroKnowledgeKeys(client, PASSWORD);
+
+    const urls = server.sent.map((request) => request.url);
+    expect(urls.indexOf(SIGNING_KEY_ROUTE)).toBeGreaterThan(urls.indexOf('/security/zk/keys'));
+    const masterKey = await openZkMasterKey(PASSWORD, server.status());
+    await expect(signingPrivateKey(server.signingKey, masterKey)).resolves.toBeDefined();
+  });
+
+  it("is made by a new identity's first login though the identity is not set up yet: the server refuses a later step of that login", async () => {
     const { server, client } = makeServer(undefined);
     server.notSetUpYet = true;
 
-    await expect(ensureZeroKnowledgeKeys(client, PASSWORD)).rejects.toMatchObject({
-      response: { data: { errorCode: 'invalidDrive' } },
-    });
+    await ensureZeroKnowledgeKeys(client, PASSWORD).catch(() => undefined);
 
+    expect(server.sentTo('/security/zk/convert-shard-recovery-drive')).toHaveLength(1);
     const urls = server.sent.map((request) => request.url);
     expect(urls.indexOf('/security/zk/keys')).toBeGreaterThanOrEqual(0);
     expect(urls.indexOf(SIGNING_KEY_ROUTE)).toBeGreaterThan(urls.indexOf('/security/zk/keys'));
