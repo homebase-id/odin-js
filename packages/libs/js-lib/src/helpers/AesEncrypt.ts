@@ -111,35 +111,32 @@ export const streamEncryptWithCbc = async (
   const BLOCK_SIZE = 16;
 
   function encryptStream() {
-    let lastBlock: Uint8Array | undefined;
-    let lastPadding: Uint8Array | undefined;
+    let lastBlock = iv;
+    let rest = new Uint8Array(0);
 
     return new TransformStream<Uint8Array, Uint8Array>(
       {
-        // Assumed that each chunk (apart from last one) is a multiple of 16 bytes
         async transform(chunk, controller) {
-          // Encrypt with iv or previous block as iv
-          const encrypted = await innerEncrypt(lastBlock || iv, subtleKey, chunk);
+          const data = rest.length ? mergeByteArrays([rest, chunk]) : chunk;
+          const wholeBlocks = data.length - (data.length % BLOCK_SIZE);
+          rest = data.slice(wholeBlocks);
+          if (!wholeBlocks) return;
 
-          // Get padding
-          lastPadding = encrypted.slice(encrypted.length - BLOCK_SIZE);
+          // Web Crypto pads every call; only the end of the stream is padded, in flush
+          const encrypted = (
+            await innerEncrypt(lastBlock, subtleKey, data.subarray(0, wholeBlocks))
+          ).slice(0, wholeBlocks);
+          lastBlock = encrypted.slice(wholeBlocks - BLOCK_SIZE);
 
-          // Remove padding
-          const removedPadding = encrypted.slice(0, encrypted.length - BLOCK_SIZE);
-
-          // Get last block
-          lastBlock = removedPadding.slice(removedPadding.length - BLOCK_SIZE);
-
-          controller.enqueue(removedPadding);
+          controller.enqueue(encrypted);
         },
         async flush(controller) {
-          // Re-add last padding to have a clear end of the stream
-          controller.enqueue(lastPadding);
+          controller.enqueue(await innerEncrypt(lastBlock, subtleKey, rest));
           controller.terminate();
         },
       },
       undefined,
-      { highWaterMark: 64 } // Highwatermark should set the chunkSize to a multiple of 16 bytes
+      { highWaterMark: 64 }
     );
   }
 
