@@ -51,17 +51,22 @@ describe('the sharing model an app asks a drive to be created as (sm)', () => {
   });
 });
 
-describe('the listing and reach an app asks a new drive to have (be, oo)', () => {
-  it('carries block listing and owner-only into the drive request, absent stays absent', () => {
-    const meta = drivesParamToDriveGrantRequest(drive({ r: true, be: true, oo: false }))?.[0].driveMeta;
+describe('the listing, reach and payload hashes an app asks a new drive to have (be, oo, ph)', () => {
+  it('carries each into the drive request, absent stays absent', () => {
+    const meta = drivesParamToDriveGrantRequest(drive({ r: true, be: true, oo: false, ph: true }))?.[0]
+      .driveMeta;
     expect(meta?.blockEnumeration).toBe(true);
     expect(meta?.ownerOnly).toBe(false);
-    expect(drivesParamToDriveGrantRequest(drive({}))?.[0].driveMeta?.blockEnumeration).toBeUndefined();
+    expect(meta?.requirePayloadHashes).toBe(true);
+    const absent = drivesParamToDriveGrantRequest(drive({}))?.[0].driveMeta;
+    expect(absent?.blockEnumeration).toBeUndefined();
+    expect(absent?.requirePayloadHashes).toBeUndefined();
   });
 
   it('refuses a value that is not true or false', () => {
     expect(drivesParamProblems(drive({ be: 'yes' }), 'd')).toHaveLength(1);
     expect(drivesParamProblems(drive({ oo: 1 }), 'd')).toHaveLength(1);
+    expect(drivesParamProblems(drive({ ph: 'true' }), 'd')).toHaveLength(1);
   });
 
   it('refuses a drive that blocks listing and allows subscriptions, which the server refuses', () => {

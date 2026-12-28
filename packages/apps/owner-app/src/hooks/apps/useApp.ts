@@ -177,6 +177,7 @@ const appOwnedDriveRequests = async (
         ...request,
         blockEnumeration: driveMeta.blockEnumeration,
         ownerOnly: driveMeta.ownerOnly,
+        requirePayloadHashes: driveMeta.requirePayloadHashes,
       };
       return withSettings;
     })
