@@ -207,6 +207,7 @@ export const decryptChunkedBytesResponse = async (
   response: AxiosResponse<ArrayBuffer>,
   startOffset: number,
   chunkStart: number,
+  askedLength: number,
   payloadKeyHeader?: KeyHeader
 ) => {
   const responseBa = new Uint8Array(response.data);
@@ -215,28 +216,36 @@ export const decryptChunkedBytesResponse = async (
   if (keyHeader) {
     const key = keyHeader.aesKey;
     const { iv, cipher, offset } = await (async () => {
-      const padding = new Uint8Array(16).fill(16);
-      const encryptedPadding = (
-        await cbcEncrypt(padding, responseBa.slice(responseBa.length - 16), key)
-      ).slice(0, 16);
+      // Shorter than asked for: the payload ended here, so the answer ends in the payload's own padding
+      const reachedEnd = !askedLength || responseBa.length < askedLength;
+      const madePadding = reachedEnd
+        ? undefined
+        : (
+            await cbcEncrypt(
+              new Uint8Array(16).fill(16),
+              responseBa.slice(responseBa.length - 16),
+              key
+            )
+          ).slice(0, 16);
+      const padded = (stored: Uint8Array) =>
+        madePadding ? mergeByteArrays([stored, madePadding]) : stored;
 
       if (chunkStart === 0) {
         //First block
-        return {
-          iv: keyHeader.iv,
-          cipher: mergeByteArrays([responseBa, encryptedPadding]),
-          offset: startOffset,
-        };
+        return { iv: keyHeader.iv, cipher: padded(responseBa), offset: startOffset };
       }
 
       // Center blocks
       return {
         iv: responseBa.slice(0, 16),
-        cipher: mergeByteArrays([responseBa.slice(16), encryptedPadding]),
+        cipher: padded(responseBa.subarray(16)),
         // Its first 16 bytes went to the IV
         offset: startOffset - 16,
       };
     })();
+
+    // A range that starts where the stored bytes end
+    if (!cipher.length) return cipher;
 
     const decryptedBytes = await cbcDecrypt(cipher, iv, key);
 
