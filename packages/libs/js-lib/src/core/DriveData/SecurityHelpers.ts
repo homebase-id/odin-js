@@ -216,30 +216,29 @@ export const decryptChunkedBytesResponse = async (
   if (keyHeader) {
     const key = keyHeader.aesKey;
     const { iv, cipher, offset } = await (async () => {
-      // An answer shorter than asked for ends where the payload does: its padding is the payload's own, and
-      // decrypting takes it off. Any other ends in the extra block getRangePath asked for, which is dropped, and a
-      // padding block is made in its place
+      // Shorter than asked for: the payload ended here, so the answer ends in the payload's own padding
       const reachedEnd = !askedLength || responseBa.length < askedLength;
-      const stored = reachedEnd ? responseBa : responseBa.slice(0, responseBa.length - 16);
       const madePadding = reachedEnd
-        ? new Uint8Array(0)
+        ? undefined
         : (
-            await cbcEncrypt(new Uint8Array(16).fill(16), stored.slice(stored.length - 16), key)
+            await cbcEncrypt(
+              new Uint8Array(16).fill(16),
+              responseBa.slice(responseBa.length - 16),
+              key
+            )
           ).slice(0, 16);
+      const padded = (stored: Uint8Array) =>
+        madePadding ? mergeByteArrays([stored, madePadding]) : stored;
 
       if (chunkStart === 0) {
         //First block
-        return {
-          iv: keyHeader.iv,
-          cipher: mergeByteArrays([stored, madePadding]),
-          offset: startOffset,
-        };
+        return { iv: keyHeader.iv, cipher: padded(responseBa), offset: startOffset };
       }
 
       // Center blocks
       return {
-        iv: stored.slice(0, 16),
-        cipher: mergeByteArrays([stored.slice(16), madePadding]),
+        iv: responseBa.slice(0, 16),
+        cipher: padded(responseBa.subarray(16)),
         // Its first 16 bytes went to the IV
         offset: startOffset - 16,
       };

@@ -63,6 +63,8 @@ test('a range read decrypts to exactly the bytes asked for, wherever it starts',
 });
 
 test('a range read that reaches the end of the payload stops where its content does', async () => {
+  const reads = { 'by id': getPayloadBytes, 'by unique id': getPayloadBytesByUniqueId };
+
   // The second fills its last block, so its padding is a block of its own
   for (const plain of [text, text.slice(0, 80)]) {
     const dotYouClient = await serving(plain);
@@ -71,21 +73,15 @@ test('a range read that reaches the end of the payload stops where its content d
     for (const chunkStart of [0, 20, 40, 64, plain.length - 1, plain.length, storedLength]) {
       for (const chunkEnd of [plain.length, storedLength, storedLength + 100, undefined]) {
         if (chunkEnd !== undefined && chunkEnd < chunkStart) continue;
-        const expected = plain.slice(chunkStart);
-        const options = { chunkStart, chunkEnd, decrypt: true };
-        const asked = `${plain.length} bytes, from ${chunkStart} to ${chunkEnd}`;
 
-        const byId = await getPayloadBytes(dotYouClient, drive, 'file-id', 'pay_key', options);
-        expect(byteArrayToString(byId!.bytes), `by id: ${asked}`).toBe(expected);
-
-        const byUid = await getPayloadBytesByUniqueId(
-          dotYouClient,
-          drive,
-          'uid',
-          'pay_key',
-          options
-        );
-        expect(byteArrayToString(byUid!.bytes), `by unique id: ${asked}`).toBe(expected);
+        for (const [how, read] of Object.entries(reads)) {
+          const options = { chunkStart, chunkEnd, decrypt: true };
+          const got = await read(dotYouClient, drive, 'id', 'pay_key', options);
+          expect(
+            byteArrayToString(got!.bytes),
+            `${how}: ${plain.length} bytes, from ${chunkStart} to ${chunkEnd}`
+          ).toBe(plain.slice(chunkStart));
+        }
       }
     }
   }
