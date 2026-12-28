@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { gcmDecrypt } from './AesEncrypt';
+import { cbcEncrypt, gcmDecrypt, streamEncryptWithCbc } from './AesEncrypt';
+import { streamToByteArray } from './BlobHelpers';
 import { base64ToUint8Array, byteArrayToString } from './DataUtil';
 
 // Produced by odin-core's AesGcm.Encrypt(plain, key, iv): 16-byte key, 16-byte IV whose first 12
@@ -27,4 +28,32 @@ test('gcmDecrypt refuses the wrong key', async () => {
   const wrongKey = new Uint8Array(KEY);
   wrongKey[0] ^= 0x01;
   await expect(gcmDecrypt(CIPHER, IV, wrongKey)).rejects.toThrow();
+});
+
+const encryptedInPieces = async (pieces: Uint8Array[]) => {
+  const plain = new ReadableStream<Uint8Array>({
+    start(controller) {
+      pieces.forEach((piece) => controller.enqueue(piece));
+      controller.close();
+    },
+  });
+  return streamToByteArray(await streamEncryptWithCbc(plain, KEY, IV), '');
+};
+
+test('streamEncryptWithCbc gives the bytes cbcEncrypt gives, however the stream is cut', async () => {
+  const plain = Uint8Array.from({ length: 100 }, (_, i) => i);
+  const whole = await cbcEncrypt(plain, IV, KEY);
+
+  for (const cuts of [[], [100], [32, 64], [16, 96], [5, 37], [1, 2, 20, 21, 99], [33]]) {
+    const bounds = [0, ...cuts, plain.length];
+    const pieces = bounds.slice(1).map((end, i) => plain.slice(bounds[i], end));
+    expect(await encryptedInPieces(pieces), `cut at ${cuts}`).toEqual(whole);
+  }
+});
+
+test('streamEncryptWithCbc gives the padding block for a stream with no bytes', async () => {
+  const whole = await cbcEncrypt(new Uint8Array(0), IV, KEY);
+
+  expect(await encryptedInPieces([])).toEqual(whole);
+  expect(await encryptedInPieces([new Uint8Array(0)])).toEqual(whole);
 });
