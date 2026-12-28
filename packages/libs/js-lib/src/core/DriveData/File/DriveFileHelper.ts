@@ -49,6 +49,9 @@ export const getRangePath = (chunkStart?: number, chunkEnd?: number) => {
   if (chunkStart === undefined) {
     return { startOffset: 0, updatedChunkStart: undefined, askedLength: 0, rangePath: '' };
   }
+  // Its length could come out as 0, which reads to the end
+  if (chunkEnd !== undefined && chunkEnd < chunkStart)
+    throw new Error(`A range from ${chunkStart} cannot end at ${chunkEnd}`);
 
   // A block before the start is the IV of the first one read; a start in the first 32 bytes reads from 0
   const updatedChunkStart = Math.max(0, roundToSmallerMultipleOf16(chunkStart - 16));

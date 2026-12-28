@@ -33,6 +33,11 @@ describe('getRangePath', () => {
     });
   });
 
+  it('refuses a range that ends before it starts', () => {
+    expect(() => getRangePath(100, 50)).toThrow();
+    expect(getRangePath(100, 100).rangePath).toBe('/80/48');
+  });
+
   it('reads to the end with a length of 0 when there is no end', () => {
     expect(getRangePath(50).rangePath).toBe('/32/0');
   });
