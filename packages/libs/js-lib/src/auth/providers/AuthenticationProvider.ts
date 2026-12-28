@@ -135,6 +135,8 @@ export interface AppDriveAuthorizationParams {
   be?: boolean;
   /** ownerOnly: see {@link TargetDriveAccessRequest.ownerOnly}. */
   oo?: boolean;
+  /** requirePayloadHashes: see {@link TargetDriveAccessRequest.requirePayloadHashes}. */
+  ph?: boolean;
 }
 
 export interface TargetDriveAccessRequest extends TargetDrive {
@@ -178,6 +180,9 @@ export interface TargetDriveAccessRequest extends TargetDrive {
 
   /** Only the owner may reach a new drive. */
   ownerOnly?: boolean;
+
+  /** A new drive takes no payload without its hash (odin-core docs/payload-hashes.md). */
+  requirePayloadHashes?: boolean;
 }
 
 //checks if the authentication token (stored in a cookie) is valid
@@ -216,6 +221,7 @@ export const parseDriveAccessRequest = (
     sm: TargetDriveAccessRequest.sharingModel,
     be: TargetDriveAccessRequest.blockEnumeration,
     oo: TargetDriveAccessRequest.ownerOnly,
+    ph: TargetDriveAccessRequest.requirePayloadHashes,
   };
 };
 

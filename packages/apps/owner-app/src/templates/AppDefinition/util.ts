@@ -55,7 +55,7 @@ export const drivesParamProblems = (
     if (!d?.ts) problems.push(`${which}: ${t('missing its drive type slug (ts)')}`);
     else if (!isValidSlug(d.ts))
       problems.push(`${which}: ${t('drive type slug (ts) is not a valid slug')} ("${d.ts}")`);
-    for (const [key, value] of [['be', d?.be], ['oo', d?.oo]] as const)
+    for (const [key, value] of [['be', d?.be], ['oo', d?.oo], ['ph', d?.ph]] as const)
       if (value !== undefined && typeof value !== 'boolean')
         problems.push(`${which}: ${key} ${t('is not true or false')} ("${value}")`);
     // The server refuses these pairs (DriveManager.CreateDriveAsync); refused here before approval
@@ -126,6 +126,7 @@ export const drivesParamToDriveGrantRequest = (
         sharingModel: d.sm,
         blockEnumeration: d.be,
         ownerOnly: d.oo,
+        requirePayloadHashes: d.ph,
       },
     })
   );

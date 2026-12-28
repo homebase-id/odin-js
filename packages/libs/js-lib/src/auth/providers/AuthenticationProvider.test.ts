@@ -153,7 +153,7 @@ test('a zkAppKey that does not open still signs in, with no zero-knowledge key',
   expect(result.sharedSecret).toBe(base64('secret'));
 });
 
-test("an install link's drive carries block listing (be) and owner-only (oo)", () => {
+test("an install link's drive carries block listing (be), owner-only (oo) and required payload hashes (ph)", () => {
   const entry = parseDriveAccessRequest({
     alias: 'a',
     type: 't',
@@ -165,7 +165,9 @@ test("an install link's drive carries block listing (be) and owner-only (oo)", (
     driveTypeSlug: 'webdrop',
     blockEnumeration: true,
     ownerOnly: false,
+    requirePayloadHashes: true,
   });
   expect(entry.be).toBe(true);
   expect(entry.oo).toBe(false);
+  expect(entry.ph).toBe(true);
 });

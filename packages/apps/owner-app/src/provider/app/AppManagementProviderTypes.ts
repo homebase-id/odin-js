@@ -91,6 +91,7 @@ export interface DriveGrantRequest {
     attributes?: { [key: string]: string };
     blockEnumeration?: boolean;
     ownerOnly?: boolean;
+    requirePayloadHashes?: boolean;
 
     /**
      * The drive half of `/apps/{appSlug}/drives/{driveSlug}`, declared by the app asking for the
