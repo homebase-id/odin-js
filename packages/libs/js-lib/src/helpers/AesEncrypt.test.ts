@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { cbcEncrypt, gcmDecrypt, streamEncryptWithCbc } from './AesEncrypt';
-import { base64ToUint8Array, byteArrayToString, mergeByteArrays } from './DataUtil';
+import { streamToByteArray } from './BlobHelpers';
+import { base64ToUint8Array, byteArrayToString } from './DataUtil';
 
 // Produced by odin-core's AesGcm.Encrypt(plain, key, iv): 16-byte key, 16-byte IV whose first 12
 // bytes are the nonce, and the 16-byte tag appended to the ciphertext. It is the layout the YouAuth
@@ -36,18 +37,14 @@ const encryptedInPieces = async (pieces: Uint8Array[]) => {
       controller.close();
     },
   });
-  const reader = (await streamEncryptWithCbc(plain, KEY, IV)).getReader();
-  const encrypted: Uint8Array[] = [];
-  for (let read = await reader.read(); !read.done; read = await reader.read())
-    encrypted.push(read.value);
-  return mergeByteArrays(encrypted);
+  return streamToByteArray(await streamEncryptWithCbc(plain, KEY, IV), '');
 };
 
 test('streamEncryptWithCbc gives the bytes cbcEncrypt gives, however the stream is cut', async () => {
   const plain = Uint8Array.from({ length: 100 }, (_, i) => i);
   const whole = await cbcEncrypt(plain, IV, KEY);
 
-  for (const cuts of [[100], [32, 64], [16, 96], [5, 37], [1, 2, 20, 21, 99], [33], [100, 100]]) {
+  for (const cuts of [[], [100], [32, 64], [16, 96], [5, 37], [1, 2, 20, 21, 99], [33]]) {
     const bounds = [0, ...cuts, plain.length];
     const pieces = bounds.slice(1).map((end, i) => plain.slice(bounds[i], end));
     expect(await encryptedInPieces(pieces), `cut at ${cuts}`).toEqual(whole);
