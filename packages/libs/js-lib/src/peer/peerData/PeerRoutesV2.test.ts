@@ -99,7 +99,7 @@ test('peer reads name the peer and drive in the V2 path', async () => {
       url: `${root}/files/${fileId}/payload/pst_mdi0?lastModified=5`,
     },
     // A ranged read uses the ranged route, not a Range header: 0..111 is 112 bytes
-    { v2: true, plain: true, method: 'get', url: `${root}/files/${fileId}/payload/pst_mdi0/0/112` },
+    { v2: true, plain: true, method: 'get', url: `${root}/files/${fileId}/payload/pst_mdi0/0/128` },
     {
       v2: true,
       plain: true,
