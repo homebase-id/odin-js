@@ -72,7 +72,10 @@ export const getPeerPayloadBytesV2 = async (
 ): Promise<{ bytes: Uint8Array; contentType: ContentType } | null> => {
   const { systemFileType, chunkStart, chunkEnd, decrypt, lastModified } = options;
   const client = getAxiosClientV2(dotYouClient, systemFileType, { noSharedSecret: true });
-  const { startOffset, updatedChunkStart, rangePath } = getRangePath(chunkStart, chunkEnd);
+  const { startOffset, updatedChunkStart, askedLength, rangePath } = getRangePath(
+    chunkStart,
+    chunkEnd
+  );
 
   return client
     .get<ArrayBuffer>(
@@ -102,6 +105,7 @@ export const getPeerPayloadBytesV2 = async (
                   response,
                   startOffset,
                   updatedChunkStart,
+                  askedLength,
                   payloadKeyHeader
                 )
               ).slice(

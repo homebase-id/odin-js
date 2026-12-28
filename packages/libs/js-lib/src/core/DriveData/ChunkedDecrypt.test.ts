@@ -20,14 +20,14 @@ const text =
   'abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-a-payload-of-several-blocks';
 
 /** A client whose ranged payload route answers as the identity server does */
-const serving = async () => {
+const serving = async (plain = text) => {
   const dotYouClient = new DotYouClient({
     api: ApiType.App,
     hostIdentity: 'frodo.dotyou.cloud',
     sharedSecret: getRandom16ByteArray(),
   });
   const keyHeader = { iv: getRandom16ByteArray(), aesKey: getRandom16ByteArray() };
-  const cipher = await cbcEncrypt(stringToUint8Array(text), keyHeader.iv, keyHeader.aesKey);
+  const cipher = await cbcEncrypt(stringToUint8Array(plain), keyHeader.iv, keyHeader.aesKey);
   const encrypted = await encryptKeyHeader(dotYouClient, keyHeader, getRandom16ByteArray());
   const header64 = uint8ArrayToBase64(
     mergeByteArrays([encrypted.iv, encrypted.encryptedAesKey, new Uint8Array(4)])
@@ -36,7 +36,7 @@ const serving = async () => {
     const [, start, length] = url.match(/\/payload\/[^/]+\/(\d+)\/(\d+)/) ?? [];
     expect(start, url).toBeDefined();
     return {
-      data: cipher.slice(+start, +start + +length).buffer,
+      data: cipher.slice(+start, +length ? +start + +length : undefined).buffer,
       headers: { payloadencrypted: 'True', sharedsecretencryptedheader64: header64 },
     };
   };
@@ -59,5 +59,34 @@ test('a range read decrypts to exactly the bytes asked for, wherever it starts',
 
     const byUid = await getPayloadBytesByUniqueId(dotYouClient, drive, 'uid', 'pay_key', options);
     expect(byteArrayToString(byUid!.bytes), `by unique id from ${chunkStart}`).toBe(expected);
+  }
+});
+
+test('a range read that reaches the end of the payload stops where its content does', async () => {
+  // The second fills its last block, so its padding is a block of its own
+  for (const plain of [text, text.slice(0, 80)]) {
+    const dotYouClient = await serving(plain);
+    const storedLength = plain.length + 16 - (plain.length % 16);
+
+    for (const chunkStart of [0, 20, 40, 64, plain.length - 1, plain.length, storedLength]) {
+      for (const chunkEnd of [plain.length, storedLength, storedLength + 100, undefined]) {
+        if (chunkEnd !== undefined && chunkEnd < chunkStart) continue;
+        const expected = plain.slice(chunkStart);
+        const options = { chunkStart, chunkEnd, decrypt: true };
+        const asked = `${plain.length} bytes, from ${chunkStart} to ${chunkEnd}`;
+
+        const byId = await getPayloadBytes(dotYouClient, drive, 'file-id', 'pay_key', options);
+        expect(byteArrayToString(byId!.bytes), `by id: ${asked}`).toBe(expected);
+
+        const byUid = await getPayloadBytesByUniqueId(
+          dotYouClient,
+          drive,
+          'uid',
+          'pay_key',
+          options
+        );
+        expect(byteArrayToString(byUid!.bytes), `by unique id: ${asked}`).toBe(expected);
+      }
+    }
   }
 });

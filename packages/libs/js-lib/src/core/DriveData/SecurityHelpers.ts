@@ -207,6 +207,7 @@ export const decryptChunkedBytesResponse = async (
   response: AxiosResponse<ArrayBuffer>,
   startOffset: number,
   chunkStart: number,
+  askedLength: number,
   payloadKeyHeader?: KeyHeader
 ) => {
   const responseBa = new Uint8Array(response.data);
@@ -215,28 +216,37 @@ export const decryptChunkedBytesResponse = async (
   if (keyHeader) {
     const key = keyHeader.aesKey;
     const { iv, cipher, offset } = await (async () => {
-      const padding = new Uint8Array(16).fill(16);
-      const encryptedPadding = (
-        await cbcEncrypt(padding, responseBa.slice(responseBa.length - 16), key)
-      ).slice(0, 16);
+      // An answer shorter than asked for ends where the payload does: its padding is the payload's own, and
+      // decrypting takes it off. Any other ends in the extra block getRangePath asked for, which is dropped, and a
+      // padding block is made in its place
+      const reachedEnd = !askedLength || responseBa.length < askedLength;
+      const stored = reachedEnd ? responseBa : responseBa.slice(0, responseBa.length - 16);
+      const madePadding = reachedEnd
+        ? new Uint8Array(0)
+        : (
+            await cbcEncrypt(new Uint8Array(16).fill(16), stored.slice(stored.length - 16), key)
+          ).slice(0, 16);
 
       if (chunkStart === 0) {
         //First block
         return {
           iv: keyHeader.iv,
-          cipher: mergeByteArrays([responseBa, encryptedPadding]),
+          cipher: mergeByteArrays([stored, madePadding]),
           offset: startOffset,
         };
       }
 
       // Center blocks
       return {
-        iv: responseBa.slice(0, 16),
-        cipher: mergeByteArrays([responseBa.slice(16), encryptedPadding]),
+        iv: stored.slice(0, 16),
+        cipher: mergeByteArrays([stored.slice(16), madePadding]),
         // Its first 16 bytes went to the IV
         offset: startOffset - 16,
       };
     })();
+
+    // A range that starts where the stored bytes end
+    if (!cipher.length) return cipher;
 
     const decryptedBytes = await cbcDecrypt(cipher, iv, key);
 
