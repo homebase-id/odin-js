@@ -134,8 +134,9 @@ export interface UploadFileMetadata {
 
 export interface SealToRecipientsOptions {
   /**
-   * The write-only public key (`getDrivePublicKey`) of each recipient's drive. A zero-knowledge drive's file reaches
-   * only the recipients named here: its server can't lock the key for the others.
+   * The write-only public key (`getDrivePublicKey`) of the drive of each of the file's recipients. A zero-knowledge
+   * drive's server can't lock the file's key itself: a recipient missing here isn't sent the file. The server takes a
+   * comment or a transient file only with every recipient here.
    */
   sealToRecipients?: Record<string, string>;
 }

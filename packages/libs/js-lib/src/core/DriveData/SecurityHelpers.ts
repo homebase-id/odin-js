@@ -450,7 +450,6 @@ export interface ClientLockOptions {
   throughShare?: boolean;
 }
 
-/** Sealed to a drive's write-only public key (12/'sealed'), under the file's own IV: only the drive's owner opens it */
 const sealToDriveKey = async (
   keyHeader: KeyHeader,
   publicKeyJwk: string
@@ -463,21 +462,26 @@ const sealToDriveKey = async (
   type: 12,
 });
 
-/** The key header sealed for each recipient, by their name in lower case, as the server takes them */
+/** A key comes from its recipient's own server: one that can't be used leaves out that recipient, not the whole send */
 export const sealKeyHeaderForRecipients = async (
   keyHeader: KeyHeader | undefined,
   publicKeyJwks: Record<string, string> | undefined
-): Promise<Record<string, EncryptedKeyHeader> | undefined> =>
-  keyHeader &&
-  publicKeyJwks &&
-  Object.fromEntries(
-    await Promise.all(
-      Object.entries(publicKeyJwks).map(async ([odinId, publicKeyJwk]) => [
-        odinId.toLowerCase(),
-        await sealToDriveKey(keyHeader, publicKeyJwk),
-      ])
-    )
+): Promise<Record<string, EncryptedKeyHeader> | undefined> => {
+  if (!keyHeader || !publicKeyJwks) return undefined;
+
+  const sealed: Record<string, EncryptedKeyHeader> = {};
+  await Promise.all(
+    Object.entries(publicKeyJwks).map(async ([odinId, publicKeyJwk]) => {
+      try {
+        // The server knows a recipient by their name in lower case
+        sealed[odinId.toLowerCase()] = await sealToDriveKey(keyHeader, publicKeyJwk);
+      } catch (error) {
+        console.warn(`[odin-js:sealKeyHeaderForRecipients] ${odinId} has no usable key`, error);
+      }
+    })
   );
+  return sealed;
+};
 
 /** Throws on a zero-knowledge drive this device can't open: the server would refuse an `aes` key header there */
 export const clientLockKeyHeader = async (

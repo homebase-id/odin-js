@@ -412,7 +412,10 @@ test('a new file is sealed for each recipient named, under its own IV', async ()
   expect(descriptor.encryptedKeyHeader.type).toBe(13);
   const { recipientKeyHeaders, ...sentOptions } = instructions.transitOptions;
   expect(sentOptions).toEqual(transitOptions);
-  expect(Object.keys(recipientKeyHeaders)).toEqual(['sam.dotyou.cloud', 'merry.dotyou.cloud']);
+  expect(Object.keys(recipientKeyHeaders).sort()).toEqual([
+    'merry.dotyou.cloud',
+    'sam.dotyou.cloud',
+  ]);
   for (const [name, { privateKeyPkcs8 }] of [
     ['sam.dotyou.cloud', sam],
     ['merry.dotyou.cloud', merry],
@@ -500,4 +503,34 @@ test('a file that is not encrypted has no key to seal', async () => {
     { sealToRecipients: { 'sam.dotyou.cloud': (await createExportedEccPair()).publicKeyJwk } }
   );
   expect((await lastUpload()).instructions.transitOptions).toEqual(transitOptions);
+});
+
+test("a recipient whose key can't be used is left out, and the others still get the file", async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  await uploadFile(
+    dotYouClient,
+    {
+      storageOptions: { drive: zkDrive },
+      transitOptions: sendTo('sam.dotyou.cloud', 'pippin.dotyou.cloud'),
+    },
+    metadata(),
+    payloads(),
+    thumbnails(),
+    true,
+    undefined,
+    {
+      sealToRecipients: {
+        'sam.dotyou.cloud': (await createExportedEccPair()).publicKeyJwk,
+        'pippin.dotyou.cloud': '',
+      },
+    }
+  );
+
+  const { transitOptions } = (await lastUpload()).instructions;
+  expect(transitOptions.recipients).toEqual(['sam.dotyou.cloud', 'pippin.dotyou.cloud']);
+  expect(Object.keys(transitOptions.recipientKeyHeaders)).toEqual(['sam.dotyou.cloud']);
+  expect(warn).toHaveBeenCalledWith(
+    expect.stringContaining('pippin.dotyou.cloud'),
+    expect.anything()
+  );
 });
