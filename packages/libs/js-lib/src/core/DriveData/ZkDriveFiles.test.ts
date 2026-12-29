@@ -283,6 +283,36 @@ test("a drive's own file that doesn't open with its key still fails the read: th
   ).rejects.toThrow();
 });
 
+test("somebody else's file with unreadable content stays in the page without it; an own one fails the read", async () => {
+  const { header } = await serveUploadedFile();
+  const queryWithUnreadable = (senderOdinId: string) => {
+    const unreadable = structuredClone(header);
+    unreadable.fileId = 'unreadable';
+    unreadable.fileMetadata = {
+      ...unreadable.fileMetadata,
+      senderOdinId,
+      appData: { ...header.fileMetadata.appData, content: 'bm90IGNpcGhlcnRleHQ=' },
+    };
+    const post = vi.fn(async () => ({
+      data: { searchResults: [unreadable, structuredClone(header)] },
+    }));
+    vi.spyOn(dotYouClient, 'createAxiosClient').mockReturnValue({ post } as unknown as ReturnType<
+      DotYouClient['createAxiosClient']
+    >);
+    return queryBatch(dotYouClient, { targetDrive: zkDrive }, undefined, { decrypt: true });
+  };
+
+  const page = await queryWithUnreadable('sam.dotyou.cloud');
+  expect(
+    page.searchResults.map((file) => [file.fileId, file.fileMetadata.appData.content])
+  ).toEqual([
+    ['unreadable', undefined],
+    [fileId, '{"note":"secret"}'],
+  ]);
+
+  await expect(queryWithUnreadable('frodo.dotyou.cloud')).rejects.toThrow(/Decryption failed/);
+});
+
 test('a payload read given the header the caller holds fetches no header', async () => {
   const { get, header } = await serveUploadedFile();
   const headerReads = () =>
