@@ -57,10 +57,14 @@ export enum TransferStatus {
   RecipientIdentityReturnedBadRequest = 'recipientidentityreturnedbadrequest',
   RecipientIdentityReturnedVersionTagMismatch = 'recipientidentityreturnedversiontagmismatch',
   RecipientIdentityReturnedInvalidKeyHeader = 'recipientidentityreturnedinvalidkeyheader',
+  RecipientIdentityReturnedSealedToUnknownKey = 'recipientidentityreturnedsealedtounknownkey',
+  RecipientKeysUnavailable = 'recipientkeysunavailable',
+  RecipientIdentityReturnedFileDeleted = 'recipientidentityreturnedfiledeleted',
   UnknownServerError = 'unknownservererror',
   SendingServerTooManyAttempts = 'sendingservertoomanyattempts',
 }
 
+// RecipientIdentityReturnedFileDeleted is left out: they got it and deleted it, so there is nothing to send again.
 // RecipientIdentityOutOfStorage is left out on purpose: the server keeps the item in the outbox and
 // delivers it once the recipient has room, so that recipient is waiting, not failed
 export const FailedTransferStatuses = [
@@ -71,6 +75,8 @@ export const FailedTransferStatuses = [
   TransferStatus.RecipientIdentityReturnedBadRequest,
   TransferStatus.RecipientIdentityReturnedVersionTagMismatch,
   TransferStatus.RecipientIdentityReturnedInvalidKeyHeader,
+  TransferStatus.RecipientIdentityReturnedSealedToUnknownKey,
+  TransferStatus.RecipientKeysUnavailable,
   TransferStatus.UnknownServerError,
   TransferStatus.SendingServerTooManyAttempts,
 ];

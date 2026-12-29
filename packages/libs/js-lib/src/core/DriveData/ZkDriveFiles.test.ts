@@ -5,11 +5,13 @@ import {
   base64ToUint8Array,
   byteArrayToString,
   getRandom16ByteArray,
+  jsonStringify64,
   stringToUint8Array,
   uint8ArrayToBase64,
 } from '../../helpers/DataUtil';
 import { createExportedEccPair, zkLock } from '../../auth/providers/ZeroKnowledgeKeys';
 import { patchFile, uploadFile } from './Upload/DriveFileUploader';
+import { sendStoredFile } from './File/DriveFileManager';
 import { pureUpdateV2, pureUploadV2 } from './Upload/UploadHelpers';
 import {
   PriorityOptions,
@@ -269,12 +271,17 @@ test('a query page keeps a deposit this device can not open, without content, an
   ]);
 });
 
-/** A page of these files, as the server gives them, read decrypted */
-const queryOf = (...searchResults: unknown[]) => {
-  const post = vi.fn(async () => ({ data: { searchResults } }));
+const servePost = (data: unknown) => {
+  const post = vi.fn(async () => ({ data }));
   vi.spyOn(dotYouClient, 'createAxiosClient').mockReturnValue({ post } as unknown as ReturnType<
     DotYouClient['createAxiosClient']
   >);
+  return post;
+};
+
+/** A page of these files, as the server gives them, read decrypted */
+const queryOf = (...searchResults: unknown[]) => {
+  servePost({ searchResults });
   return queryBatch(dotYouClient, { targetDrive: zkDrive }, undefined, { decrypt: true });
 };
 
@@ -559,4 +566,60 @@ test("a recipient whose key can't be used is left out, and the others still get 
     expect.stringContaining('pippin.dotyou.cloud'),
     expect.anything()
   );
+});
+
+test('a stored file is sent again under its own key and IV, sealed for each recipient named', async () => {
+  const { header } = await serveUploadedFile();
+  const post = servePost({ recipientStatus: { 'sam.dotyou.cloud': 'enqueued' } });
+  const sam = await createExportedEccPair();
+  const appNotificationOptions = { appId: 'app', typeId: 'type', tagId: 'tag', silent: false };
+
+  const result = await sendStoredFile(
+    dotYouClient,
+    zkDrive,
+    header as never,
+    ['sam.dotyou.cloud'],
+    {
+      sealToRecipients: {
+        'Sam.dotyou.cloud': sam.publicKeyJwk,
+        'merry.dotyou.cloud': (await createExportedEccPair()).publicKeyJwk,
+      },
+      appNotificationOptions,
+    }
+  );
+
+  expect(result.recipientStatus).toEqual({ 'sam.dotyou.cloud': 'enqueued' });
+  const [url, body] = post.mock.calls[0] as unknown as [string, Record<string, unknown>];
+  expect(url).toBe(`/drives/${zkDrive.alias}/files/${fileId}/send`);
+  const { recipientKeyHeaders, ...rest } = JSON.parse(jsonStringify64(body));
+  expect(rest).toEqual({
+    recipients: ['sam.dotyou.cloud'],
+    useAppNotification: true,
+    appNotificationOptions,
+  });
+  // The server refuses a key for somebody it isn't sent to
+  expect(Object.keys(recipientKeyHeaders)).toEqual(['sam.dotyou.cloud']);
+  const sealed = recipientKeyHeaders['sam.dotyou.cloud'];
+  expect(sealed.type).toBe(12);
+  const opened = await openClientLockedKeyHeader(sealed, {
+    writeOnlyPrivateKey: sam.privateKeyPkcs8,
+  });
+  expect(opened).toEqual(await fileKeyOf(header.sharedSecretEncryptedKeyHeader as never));
+});
+
+test('a stored file is sent without keys when none are given: the server locks its key if it can', async () => {
+  const post = servePost({ recipientStatus: {} });
+
+  await sendStoredFile(
+    dotYouClient,
+    otherDrive,
+    { fileId, fileMetadata: { isEncrypted: true } } as never,
+    ['sam.dotyou.cloud']
+  );
+
+  const [, body] = post.mock.calls[0] as unknown as [string, Record<string, unknown>];
+  expect(JSON.parse(jsonStringify64(body))).toEqual({
+    recipients: ['sam.dotyou.cloud'],
+    useAppNotification: false,
+  });
 });
