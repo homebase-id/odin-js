@@ -57,6 +57,8 @@ export enum TransferStatus {
   RecipientIdentityReturnedBadRequest = 'recipientidentityreturnedbadrequest',
   RecipientIdentityReturnedVersionTagMismatch = 'recipientidentityreturnedversiontagmismatch',
   RecipientIdentityReturnedInvalidKeyHeader = 'recipientidentityreturnedinvalidkeyheader',
+  RecipientIdentityReturnedSealedToUnknownKey = 'recipientidentityreturnedsealedtounknownkey',
+  RecipientKeysUnavailable = 'recipientkeysunavailable',
   UnknownServerError = 'unknownservererror',
   SendingServerTooManyAttempts = 'sendingservertoomanyattempts',
 }
@@ -71,6 +73,8 @@ export const FailedTransferStatuses = [
   TransferStatus.RecipientIdentityReturnedBadRequest,
   TransferStatus.RecipientIdentityReturnedVersionTagMismatch,
   TransferStatus.RecipientIdentityReturnedInvalidKeyHeader,
+  TransferStatus.RecipientIdentityReturnedSealedToUnknownKey,
+  TransferStatus.RecipientKeysUnavailable,
   TransferStatus.UnknownServerError,
   TransferStatus.SendingServerTooManyAttempts,
 ];

@@ -5,11 +5,12 @@ import {
   base64ToUint8Array,
   byteArrayToString,
   getRandom16ByteArray,
+  jsonStringify64,
   stringToUint8Array,
   uint8ArrayToBase64,
 } from '../../helpers/DataUtil';
 import { createExportedEccPair, zkLock } from '../../auth/providers/ZeroKnowledgeKeys';
-import { patchFile, uploadFile } from './Upload/DriveFileUploader';
+import { patchFile, sendStoredFile, uploadFile } from './Upload/DriveFileUploader';
 import { pureUpdateV2, pureUploadV2 } from './Upload/UploadHelpers';
 import {
   PriorityOptions,
@@ -559,4 +560,63 @@ test("a recipient whose key can't be used is left out, and the others still get 
     expect.stringContaining('pippin.dotyou.cloud'),
     expect.anything()
   );
+});
+
+test('a stored file is sent again under its own key and IV, sealed for each recipient named', async () => {
+  const { header } = await serveUploadedFile();
+  const post = vi.fn(async () => ({
+    data: { recipientStatus: { 'sam.dotyou.cloud': 'enqueued' } },
+  }));
+  vi.spyOn(dotYouClient, 'createAxiosClient').mockReturnValue({ post } as unknown as ReturnType<
+    DotYouClient['createAxiosClient']
+  >);
+  const sam = await createExportedEccPair();
+  const appNotificationOptions = { appId: 'app', typeId: 'type', tagId: 'tag', silent: false };
+
+  const result = await sendStoredFile(
+    dotYouClient,
+    zkDrive,
+    header as never,
+    ['sam.dotyou.cloud'],
+    {
+      sealToRecipients: { 'sam.dotyou.cloud': sam.publicKeyJwk },
+      appNotificationOptions,
+    }
+  );
+
+  expect(result.recipientStatus).toEqual({ 'sam.dotyou.cloud': 'enqueued' });
+  const [url, body] = post.mock.calls[0] as unknown as [string, Record<string, unknown>];
+  expect(url).toBe(`/drives/${zkDrive.alias}/files/${fileId}/send`);
+  const { recipientKeyHeaders, ...rest } = JSON.parse(jsonStringify64(body));
+  expect(rest).toEqual({
+    recipients: ['sam.dotyou.cloud'],
+    useAppNotification: true,
+    appNotificationOptions,
+  });
+  const sealed = recipientKeyHeaders['sam.dotyou.cloud'];
+  expect(sealed.type).toBe(12);
+  const opened = await openClientLockedKeyHeader(sealed, {
+    writeOnlyPrivateKey: sam.privateKeyPkcs8,
+  });
+  expect(opened).toEqual(await fileKeyOf(header.sharedSecretEncryptedKeyHeader as never));
+});
+
+test('a stored file is sent without keys when none are given: the server locks its key if it can', async () => {
+  const post = vi.fn(async () => ({ data: { recipientStatus: {} } }));
+  vi.spyOn(dotYouClient, 'createAxiosClient').mockReturnValue({ post } as unknown as ReturnType<
+    DotYouClient['createAxiosClient']
+  >);
+
+  await sendStoredFile(
+    dotYouClient,
+    otherDrive,
+    { fileId, fileMetadata: { isEncrypted: true } } as never,
+    ['sam.dotyou.cloud']
+  );
+
+  const [, body] = post.mock.calls[0] as unknown as [string, Record<string, unknown>];
+  expect(JSON.parse(jsonStringify64(body))).toEqual({
+    recipients: ['sam.dotyou.cloud'],
+    useAppNotification: false,
+  });
 });
