@@ -245,8 +245,7 @@ test('a new file still goes to the V2 create route', async () => {
 
 test('an overwrite that switches encryption on refuses keys to seal for recipients, which V1 cannot send', async () => {
   vi.mocked(getFileHeader).mockResolvedValue(await existingFile(false));
-
-  await expect(
+  const overwrite = (sealToRecipients: Record<string, string>) =>
     uploadFile(
       dotYouClient,
       instructions,
@@ -255,8 +254,12 @@ test('an overwrite that switches encryption on refuses keys to seal for recipien
       undefined,
       true,
       undefined,
-      { sealToRecipients: { 'sam.dotyou.cloud': '{}' } }
-    )
-  ).rejects.toThrow(/cannot be sealed for recipients/);
+      { sealToRecipients }
+    );
+
+  await expect(overwrite({ 'sam.dotyou.cloud': '{}' })).rejects.toThrow(/cannot be sealed/);
   expect(pureUpload).not.toHaveBeenCalled();
+
+  await overwrite({});
+  expect(pureUpload).toHaveBeenCalledOnce();
 });

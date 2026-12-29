@@ -272,7 +272,7 @@ const overwriteFile = async (
   if (!existing) throw new Error(`The file to overwrite was not found: ${fileId}`);
 
   if (existing.fileMetadata.isEncrypted !== encrypt) {
-    if (encrypt && options?.sealToRecipients)
+    if (encrypt && Object.keys(options?.sealToRecipients ?? {}).length)
       throw new Error(
         'An overwrite that encrypts a file cannot be sealed for recipients: V1 takes no keys of theirs'
       );
