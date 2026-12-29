@@ -451,7 +451,7 @@ export interface ClientLockOptions {
 }
 
 /** Sealed to a drive's write-only public key (12/'sealed'), under the file's own IV: only the drive's owner opens it */
-const sealKeyHeader = async (
+const sealToDriveKey = async (
   keyHeader: KeyHeader,
   publicKeyJwk: string
 ): Promise<EncryptedKeyHeader> => ({
@@ -465,14 +465,16 @@ const sealKeyHeader = async (
 
 /** The key header sealed for each recipient, by their name in lower case, as the server takes them */
 export const sealKeyHeaderForRecipients = async (
-  keyHeader: KeyHeader,
-  publicKeyJwks: Record<string, string>
-): Promise<Record<string, EncryptedKeyHeader>> =>
+  keyHeader: KeyHeader | undefined,
+  publicKeyJwks: Record<string, string> | undefined
+): Promise<Record<string, EncryptedKeyHeader> | undefined> =>
+  keyHeader &&
+  publicKeyJwks &&
   Object.fromEntries(
     await Promise.all(
       Object.entries(publicKeyJwks).map(async ([odinId, publicKeyJwk]) => [
         odinId.toLowerCase(),
-        await sealKeyHeader(keyHeader, publicKeyJwk),
+        await sealToDriveKey(keyHeader, publicKeyJwk),
       ])
     )
   );
@@ -488,7 +490,7 @@ export const clientLockKeyHeader = async (
 
   const keys = targetDrive && (await getZkDriveKey(targetDrive));
   if (keys?.driveKey) return lockZkDriveKeyHeader(keyHeader, keys.driveKey);
-  if (options?.sealTo) return sealKeyHeader(keyHeader, options.sealTo);
+  if (options?.sealTo) return sealToDriveKey(keyHeader, options.sealTo);
   if (keys === null)
     throw new Error(
       'This device holds no key for the zero-knowledge drive: sign in again with zkAppKey'

@@ -147,10 +147,7 @@ export const uploadFile = async (
     ...strippedInstructions,
     transitOptions: instructions.transitOptions && {
       ...instructions.transitOptions,
-      recipientKeyHeaders:
-        keyHeader && options?.sealToRecipients
-          ? await sealKeyHeaderForRecipients(keyHeader, options.sealToRecipients)
-          : undefined,
+      recipientKeyHeaders: await sealKeyHeaderForRecipients(keyHeader, options?.sealToRecipients),
     },
     manifest,
     transferIv: instructions.transferIv || getRandom16ByteArray(),
@@ -261,13 +258,7 @@ const overwriteFile = async (
   thumbnails: ThumbnailFile[] | undefined,
   encrypt: boolean,
   onVersionConflict: (() => Promise<void | UploadResult> | void) | undefined,
-  options:
-    | ({
-        axiosConfig?: AxiosRequestConfig;
-        aesKey?: Uint8Array | undefined;
-        sealTo?: string;
-      } & SealToRecipientsOptions)
-    | undefined
+  options: Parameters<typeof uploadFile>[7]
 ): Promise<UploadResult | void> => {
   // Payloads encrypted with a caller's key could not be read under the file's own key, which PATCH requires
   if (options?.aesKey)
@@ -398,10 +389,10 @@ export const patchFile = async (
   );
   const instructionsWithManifest = {
     ...strippedInstructions,
-    recipientKeyHeaders:
-      decryptedKeyHeader && options?.sealToRecipients
-        ? await sealKeyHeaderForRecipients(decryptedKeyHeader, options.sealToRecipients)
-        : undefined,
+    recipientKeyHeaders: await sealKeyHeaderForRecipients(
+      decryptedKeyHeader,
+      options?.sealToRecipients
+    ),
     manifest,
     transferIv: instructions.transferIv || getRandom16ByteArray(),
   };
