@@ -450,6 +450,39 @@ export interface ClientLockOptions {
   throughShare?: boolean;
 }
 
+const sealToDriveKey = async (
+  keyHeader: KeyHeader,
+  publicKeyJwk: string
+): Promise<EncryptedKeyHeader> => ({
+  iv: keyHeader.iv,
+  encryptedAesKey: base64ToUint8Array(
+    await zkSeal(mergeByteArrays([keyHeader.iv, keyHeader.aesKey]), publicKeyJwk)
+  ),
+  encryptionVersion: 1,
+  type: 12,
+});
+
+/** A key comes from its recipient's own server: one that can't be used leaves out that recipient, not the whole send */
+export const sealKeyHeaderForRecipients = async (
+  keyHeader: KeyHeader | undefined,
+  publicKeyJwks: Record<string, string> | undefined
+): Promise<Record<string, EncryptedKeyHeader> | undefined> => {
+  if (!keyHeader || !publicKeyJwks) return undefined;
+
+  const sealed: Record<string, EncryptedKeyHeader> = {};
+  await Promise.all(
+    Object.entries(publicKeyJwks).map(async ([odinId, publicKeyJwk]) => {
+      try {
+        // The server knows a recipient by their name in lower case
+        sealed[odinId.toLowerCase()] = await sealToDriveKey(keyHeader, publicKeyJwk);
+      } catch (error) {
+        console.warn(`[odin-js:sealKeyHeaderForRecipients] ${odinId} has no usable key`, error);
+      }
+    })
+  );
+  return sealed;
+};
+
 /** Throws on a zero-knowledge drive this device can't open: the server would refuse an `aes` key header there */
 export const clientLockKeyHeader = async (
   keyHeader: KeyHeader,
@@ -461,15 +494,7 @@ export const clientLockKeyHeader = async (
 
   const keys = targetDrive && (await getZkDriveKey(targetDrive));
   if (keys?.driveKey) return lockZkDriveKeyHeader(keyHeader, keys.driveKey);
-  if (options?.sealTo)
-    return {
-      iv: keyHeader.iv,
-      encryptedAesKey: base64ToUint8Array(
-        await zkSeal(mergeByteArrays([keyHeader.iv, keyHeader.aesKey]), options.sealTo)
-      ),
-      encryptionVersion: 1,
-      type: 12,
-    };
+  if (options?.sealTo) return sealToDriveKey(keyHeader, options.sealTo);
   if (keys === null)
     throw new Error(
       'This device holds no key for the zero-knowledge drive: sign in again with zkAppKey'

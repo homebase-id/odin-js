@@ -17,12 +17,14 @@ import {
   UploadResult,
   UpdateResult,
   UpdateInstructionSet,
+  SealToRecipientsOptions,
 } from './DriveUploadTypes';
 import {
   ClientLockOptions,
   clientLockKeyHeader,
   decryptKeyHeader,
   encryptWithKeyheader,
+  sealKeyHeaderForRecipients,
 } from '../SecurityHelpers';
 import { NewFileShare, lockNewFileShares } from '../Shares/ShareProvider';
 import {
@@ -84,7 +86,7 @@ export const uploadFile = async (
     sealTo?: string;
     /** Shares the new file with these circles as it is stored (a Private Share drive) */
     shareWith?: NewFileShare[];
-  }
+  } & SealToRecipientsOptions
 ): Promise<UploadResult | void> => {
   const drive = instructions.storageOptions?.drive;
   if (!drive) throw new Error('storageOptions.drive is required');
@@ -143,6 +145,10 @@ export const uploadFile = async (
   const manifest = buildManifest(payloads, thumbnails, encrypt);
   const instructionsWithManifest = {
     ...strippedInstructions,
+    transitOptions: instructions.transitOptions && {
+      ...instructions.transitOptions,
+      recipientKeyHeaders: await sealKeyHeaderForRecipients(keyHeader, options?.sealToRecipients),
+    },
     manifest,
     transferIv: instructions.transferIv || getRandom16ByteArray(),
   };
@@ -252,9 +258,7 @@ const overwriteFile = async (
   thumbnails: ThumbnailFile[] | undefined,
   encrypt: boolean,
   onVersionConflict: (() => Promise<void | UploadResult> | void) | undefined,
-  options:
-    | { axiosConfig?: AxiosRequestConfig; aesKey?: Uint8Array | undefined; sealTo?: string }
-    | undefined
+  options: Parameters<typeof uploadFile>[7]
 ): Promise<UploadResult | void> => {
   // Payloads encrypted with a caller's key could not be read under the file's own key, which PATCH requires
   if (options?.aesKey)
@@ -268,6 +272,10 @@ const overwriteFile = async (
   if (!existing) throw new Error(`The file to overwrite was not found: ${fileId}`);
 
   if (existing.fileMetadata.isEncrypted !== encrypt) {
+    if (encrypt && Object.keys(options?.sealToRecipients ?? {}).length)
+      throw new Error(
+        'An overwrite that encrypts a file cannot be sealed for recipients: V1 takes no keys of theirs'
+      );
     // PATCH can't switch encryption, and deleting then re-creating loses the file if the upload fails
     return await overwriteFileOnV1(
       dotYouClient,
@@ -330,7 +338,8 @@ export const patchFile = async (
   onVersionConflict?: () => Promise<void | UpdateResult> | void,
   options?: {
     axiosConfig?: AxiosRequestConfig;
-  } & ClientLockOptions
+  } & ClientLockOptions &
+    SealToRecipientsOptions
 ): Promise<UpdateResult | void> => {
   // A peer update has no local file: V2 names it by global transit id on its one recipient
   const localFile = instructions.locale === 'local' ? instructions.file : undefined;
@@ -384,6 +393,10 @@ export const patchFile = async (
   );
   const instructionsWithManifest = {
     ...strippedInstructions,
+    recipientKeyHeaders: await sealKeyHeaderForRecipients(
+      decryptedKeyHeader,
+      options?.sealToRecipients
+    ),
     manifest,
     transferIv: instructions.transferIv || getRandom16ByteArray(),
   };
