@@ -242,3 +242,24 @@ test('a new file still goes to the V2 create route', async () => {
   expect(getFileHeader).not.toHaveBeenCalled();
   expect(pureUploadV2).toHaveBeenCalledOnce();
 });
+
+test('an overwrite that switches encryption on refuses keys to seal for recipients, which V1 cannot send', async () => {
+  vi.mocked(getFileHeader).mockResolvedValue(await existingFile(false));
+  const overwrite = (sealToRecipients: Record<string, string>) =>
+    uploadFile(
+      dotYouClient,
+      instructions,
+      metadata('my-tag'),
+      undefined,
+      undefined,
+      true,
+      undefined,
+      { sealToRecipients }
+    );
+
+  await expect(overwrite({ 'sam.dotyou.cloud': '{}' })).rejects.toThrow(/cannot be sealed/);
+  expect(pureUpload).not.toHaveBeenCalled();
+
+  await overwrite({});
+  expect(pureUpload).toHaveBeenCalledOnce();
+});

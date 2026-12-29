@@ -132,6 +132,11 @@ export interface UploadFileMetadata {
   versionTag?: string;
 }
 
+export interface SealToRecipientsOptions {
+  /** Each recipient's drive's public key (`getDrivePublicKey`): a private drive's file isn't sent to one missing here */
+  sealToRecipients?: Record<string, string>;
+}
+
 export interface UploadManifest {
   PayloadDescriptors?: UploadPayloadDescriptor[];
 }
