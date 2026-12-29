@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { markdownToRichText, spilledCaptionRichText } from './markdownToRichText';
+import { captionRichText, markdownToRichText, spilledCaptionRichText } from './markdownToRichText';
 import { getRichTextFromString } from './richTextHelper';
 import { RichTextRenderer } from '../richText/renderer/RichTextRenderer';
 
@@ -208,5 +208,23 @@ describe('spilled captions', () => {
   test('a Markdown tree is kept', () => {
     const tree = [p({ text: 'kept' })];
     expect(spilledCaptionRichText(caption, tree)).toBe(tree);
+  });
+});
+
+describe('caption rich text', () => {
+  const caption = '**bold** and [site](https://example.com)';
+
+  test('a caption without a tree, as the app sends it, is parsed', () => {
+    expect(captionRichText(caption, undefined, false)).toEqual(markdownToRichText(caption));
+    expect(captionRichText(caption, undefined, true)).toEqual(markdownToRichText(caption));
+  });
+
+  test('a plain caption without a tree stays plain', () => {
+    expect(captionRichText('Just a caption', undefined, false)).toBeUndefined();
+  });
+
+  test('a stored tree is kept', () => {
+    const tree = getRichTextFromString('see https://example.com');
+    expect(captionRichText(caption, tree, false)).toBe(tree);
   });
 });
