@@ -5,11 +5,18 @@ import { getAxiosClientV2 } from './DriveFileHelper';
 import { EncryptedKeyHeader, HomebaseFile, SystemFileType } from './DriveFileTypes';
 import { TargetDrive } from './DriveFileTypes';
 import {
+  decryptKeyHeader,
   getZkDriveKey,
   isDeposit,
   lockZkDriveKeyHeader,
   openClientLockedKeyHeader,
+  sealKeyHeaderForRecipients,
 } from '../SecurityHelpers';
+import {
+  PushNotificationOptions,
+  SealToRecipientsOptions,
+  UploadResult,
+} from '../Upload/DriveUploadTypes';
 
 /// Delete methods:
 export const deleteFile = async (
@@ -160,4 +167,37 @@ export const transformKeyHeaders = async (
     results.push(...response.data.results);
   }
   return results;
+};
+
+/** Again to somebody whose server refused it (say, sealed to a key their drive no longer has), or to somebody new */
+export const sendStoredFile = async (
+  dotYouClient: DotYouClient,
+  targetDrive: TargetDrive,
+  file: Pick<HomebaseFile, 'fileId' | 'fileMetadata' | 'sharedSecretEncryptedKeyHeader'>,
+  recipients: string[],
+  options?: {
+    appNotificationOptions?: PushNotificationOptions;
+    systemFileType?: SystemFileType;
+    axiosConfig?: AxiosRequestConfig;
+  } & SealToRecipientsOptions
+): Promise<Pick<UploadResult, 'recipientStatus'>> => {
+  const { appNotificationOptions, systemFileType, axiosConfig, sealToRecipients } = options ?? {};
+  const keyHeader =
+    file.fileMetadata.isEncrypted && sealToRecipients
+      ? await decryptKeyHeader(dotYouClient, file.sharedSecretEncryptedKeyHeader, targetDrive)
+      : undefined;
+
+  const request = {
+    recipients,
+    recipientKeyHeaders: await sealKeyHeaderForRecipients(keyHeader, sealToRecipients),
+    useAppNotification: !!appNotificationOptions,
+    appNotificationOptions,
+  };
+  return getAxiosClientV2(dotYouClient, systemFileType)
+    .post<Pick<UploadResult, 'recipientStatus'>>(
+      `/drives/${targetDrive.alias}/files/${file.fileId}/send`,
+      request,
+      axiosConfig
+    )
+    .then((response) => response.data);
 };

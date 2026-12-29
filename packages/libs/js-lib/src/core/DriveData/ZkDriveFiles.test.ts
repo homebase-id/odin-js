@@ -10,7 +10,8 @@ import {
   uint8ArrayToBase64,
 } from '../../helpers/DataUtil';
 import { createExportedEccPair, zkLock } from '../../auth/providers/ZeroKnowledgeKeys';
-import { patchFile, sendStoredFile, uploadFile } from './Upload/DriveFileUploader';
+import { patchFile, uploadFile } from './Upload/DriveFileUploader';
+import { sendStoredFile } from './File/DriveFileManager';
 import { pureUpdateV2, pureUploadV2 } from './Upload/UploadHelpers';
 import {
   PriorityOptions,
@@ -270,12 +271,17 @@ test('a query page keeps a deposit this device can not open, without content, an
   ]);
 });
 
-/** A page of these files, as the server gives them, read decrypted */
-const queryOf = (...searchResults: unknown[]) => {
-  const post = vi.fn(async () => ({ data: { searchResults } }));
+const servePost = (data: unknown) => {
+  const post = vi.fn(async () => ({ data }));
   vi.spyOn(dotYouClient, 'createAxiosClient').mockReturnValue({ post } as unknown as ReturnType<
     DotYouClient['createAxiosClient']
   >);
+  return post;
+};
+
+/** A page of these files, as the server gives them, read decrypted */
+const queryOf = (...searchResults: unknown[]) => {
+  servePost({ searchResults });
   return queryBatch(dotYouClient, { targetDrive: zkDrive }, undefined, { decrypt: true });
 };
 
@@ -564,12 +570,7 @@ test("a recipient whose key can't be used is left out, and the others still get 
 
 test('a stored file is sent again under its own key and IV, sealed for each recipient named', async () => {
   const { header } = await serveUploadedFile();
-  const post = vi.fn(async () => ({
-    data: { recipientStatus: { 'sam.dotyou.cloud': 'enqueued' } },
-  }));
-  vi.spyOn(dotYouClient, 'createAxiosClient').mockReturnValue({ post } as unknown as ReturnType<
-    DotYouClient['createAxiosClient']
-  >);
+  const post = servePost({ recipientStatus: { 'sam.dotyou.cloud': 'enqueued' } });
   const sam = await createExportedEccPair();
   const appNotificationOptions = { appId: 'app', typeId: 'type', tagId: 'tag', silent: false };
 
@@ -602,10 +603,7 @@ test('a stored file is sent again under its own key and IV, sealed for each reci
 });
 
 test('a stored file is sent without keys when none are given: the server locks its key if it can', async () => {
-  const post = vi.fn(async () => ({ data: { recipientStatus: {} } }));
-  vi.spyOn(dotYouClient, 'createAxiosClient').mockReturnValue({ post } as unknown as ReturnType<
-    DotYouClient['createAxiosClient']
-  >);
+  const post = servePost({ recipientStatus: {} });
 
   await sendStoredFile(
     dotYouClient,

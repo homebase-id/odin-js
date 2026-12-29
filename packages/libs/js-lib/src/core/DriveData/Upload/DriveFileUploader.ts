@@ -10,7 +10,6 @@ import {
   GlobalTransitIdFileIdentifier,
   HomebaseFile,
   TargetDrive,
-  SystemFileType,
 } from '../File/DriveFileTypes';
 import {
   UploadInstructionSet,
@@ -19,7 +18,6 @@ import {
   UpdateResult,
   UpdateInstructionSet,
   SealToRecipientsOptions,
-  PushNotificationOptions,
 } from './DriveUploadTypes';
 import {
   ClientLockOptions,
@@ -40,7 +38,6 @@ import {
   pureUpdateV2,
   pureUpdateOverPeerV2,
 } from './UploadHelpers';
-import { getAxiosClientV2 } from '../File/DriveFileHelper';
 import { getFileHeader, getPayloadBytes, getThumbBytes } from '../File/DriveFileProvider';
 import {
   base64ToUint8Array,
@@ -444,35 +441,6 @@ export const patchFile = async (
 
   if (!updateResult) return;
   return updateResult;
-};
-
-/** Again to somebody whose server refused it (say, sealed to a key their drive no longer has), or to somebody new */
-export const sendStoredFile = async (
-  dotYouClient: DotYouClient,
-  targetDrive: TargetDrive,
-  file: Pick<HomebaseFile, 'fileId' | 'fileMetadata' | 'sharedSecretEncryptedKeyHeader'>,
-  recipients: string[],
-  options?: {
-    appNotificationOptions?: PushNotificationOptions;
-    systemFileType?: SystemFileType;
-    axiosConfig?: AxiosRequestConfig;
-  } & SealToRecipientsOptions
-): Promise<Pick<UploadResult, 'recipientStatus'>> => {
-  const keyHeader =
-    file.fileMetadata.isEncrypted && options?.sealToRecipients
-      ? await decryptKeyHeader(dotYouClient, file.sharedSecretEncryptedKeyHeader, targetDrive)
-      : undefined;
-
-  const request = {
-    recipients,
-    recipientKeyHeaders: await sealKeyHeaderForRecipients(keyHeader, options?.sealToRecipients),
-    useAppNotification: !!options?.appNotificationOptions,
-    appNotificationOptions: options?.appNotificationOptions,
-  };
-  const response = await getAxiosClientV2(dotYouClient, options?.systemFileType).post<
-    Pick<UploadResult, 'recipientStatus'>
-  >(`/drives/${targetDrive.alias}/files/${file.fileId}/send`, request, options?.axiosConfig);
-  return response.data;
 };
 
 export const reUploadFile = async (
