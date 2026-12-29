@@ -71,15 +71,13 @@ const decryptBatchResults = async <R>(
           const keyheader = dsr.fileMetadata.isEncrypted
             ? await openKeyHeader(dotYouClient, getDriveKeys, dsr)
             : undefined;
-          const fromSomebodyElse =
-            !!dsr.fileMetadata.senderOdinId &&
-            dsr.fileMetadata.senderOdinId !== dotYouClient.getHostIdentity();
           // A file this device can't open, or somebody else's with unreadable content, stays in the page without content
           dsr.fileMetadata.appData.content =
             keyheader === null
               ? (undefined as unknown as string)
               : await decryptJsonContent(dsr.fileMetadata, keyheader).catch((error) => {
-                  if (!fromSomebodyElse) throw error;
+                  const { senderOdinId } = dsr.fileMetadata;
+                  if (!senderOdinId || senderOdinId === dotYouClient.getHostIdentity()) throw error;
                   return undefined as unknown as string;
                 });
 

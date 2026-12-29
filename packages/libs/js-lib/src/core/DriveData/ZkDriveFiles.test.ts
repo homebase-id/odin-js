@@ -264,6 +264,15 @@ test('a query page keeps a deposit this device can not open, without content, an
   ]);
 });
 
+/** A page of these files, as the server gives them, read decrypted */
+const queryOf = (...searchResults: unknown[]) => {
+  const post = vi.fn(async () => ({ data: { searchResults } }));
+  vi.spyOn(dotYouClient, 'createAxiosClient').mockReturnValue({ post } as unknown as ReturnType<
+    DotYouClient['createAxiosClient']
+  >);
+  return queryBatch(dotYouClient, { targetDrive: zkDrive }, undefined, { decrypt: true });
+};
+
 test("a drive's own file that doesn't open with its key still fails the read: that is no deposit to skip", async () => {
   const { header } = await serveUploadedFile();
   header.sharedSecretEncryptedKeyHeader = {
@@ -273,14 +282,7 @@ test("a drive's own file that doesn't open with its key still fails the read: th
     )),
     type: 'zkDrive',
   };
-  const post = vi.fn(async () => ({ data: { searchResults: [header] } }));
-  vi.spyOn(dotYouClient, 'createAxiosClient').mockReturnValue({ post } as unknown as ReturnType<
-    DotYouClient['createAxiosClient']
-  >);
-
-  await expect(
-    queryBatch(dotYouClient, { targetDrive: zkDrive }, undefined, { decrypt: true })
-  ).rejects.toThrow();
+  await expect(queryOf(header)).rejects.toThrow();
 });
 
 test("somebody else's file with unreadable content stays in the page without it; an own one fails the read", async () => {
@@ -293,13 +295,7 @@ test("somebody else's file with unreadable content stays in the page without it;
       senderOdinId,
       appData: { ...header.fileMetadata.appData, content: 'bm90IGNpcGhlcnRleHQ=' },
     };
-    const post = vi.fn(async () => ({
-      data: { searchResults: [unreadable, structuredClone(header)] },
-    }));
-    vi.spyOn(dotYouClient, 'createAxiosClient').mockReturnValue({ post } as unknown as ReturnType<
-      DotYouClient['createAxiosClient']
-    >);
-    return queryBatch(dotYouClient, { targetDrive: zkDrive }, undefined, { decrypt: true });
+    return queryOf(unreadable, structuredClone(header));
   };
 
   const page = await queryWithUnreadable('sam.dotyou.cloud');
