@@ -70,6 +70,12 @@ const enLocale = [
     TransferStatus.RecipientIdentityReturnedInvalidKeyHeader,
     "Recipient refused the file's encryption key",
   ],
+  [
+    TransferStatus.RecipientIdentityReturnedSealedToUnknownKey,
+    'Recipient has a new encryption key',
+  ],
+  [TransferStatus.RecipientKeysUnavailable, "Recipient's encryption key can't be found"],
+  [TransferStatus.RecipientIdentityReturnedFileDeleted, 'Recipient deleted their copy'],
   [TransferStatus.RecipientIdentityOutOfStorage, 'Recipient is out of storage; will retry'],
 ] as const;
 

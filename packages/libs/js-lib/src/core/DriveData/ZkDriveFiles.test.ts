@@ -580,7 +580,10 @@ test('a stored file is sent again under its own key and IV, sealed for each reci
     header as never,
     ['sam.dotyou.cloud'],
     {
-      sealToRecipients: { 'sam.dotyou.cloud': sam.publicKeyJwk },
+      sealToRecipients: {
+        'Sam.dotyou.cloud': sam.publicKeyJwk,
+        'merry.dotyou.cloud': (await createExportedEccPair()).publicKeyJwk,
+      },
       appNotificationOptions,
     }
   );
@@ -594,6 +597,8 @@ test('a stored file is sent again under its own key and IV, sealed for each reci
     useAppNotification: true,
     appNotificationOptions,
   });
+  // The server refuses a key for somebody it isn't sent to
+  expect(Object.keys(recipientKeyHeaders)).toEqual(['sam.dotyou.cloud']);
   const sealed = recipientKeyHeaders['sam.dotyou.cloud'];
   expect(sealed.type).toBe(12);
   const opened = await openClientLockedKeyHeader(sealed, {
