@@ -132,6 +132,14 @@ export interface UploadFileMetadata {
   versionTag?: string;
 }
 
+export interface SealToRecipientsOptions {
+  /**
+   * The write-only public key (`getDrivePublicKey`) of each recipient's drive. A zero-knowledge drive's file reaches
+   * only the recipients named here: its server can't lock the key for the others.
+   */
+  sealToRecipients?: Record<string, string>;
+}
+
 export interface UploadManifest {
   PayloadDescriptors?: UploadPayloadDescriptor[];
 }

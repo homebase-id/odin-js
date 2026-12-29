@@ -17,12 +17,14 @@ import {
   UploadResult,
   UpdateResult,
   UpdateInstructionSet,
+  SealToRecipientsOptions,
 } from './DriveUploadTypes';
 import {
   ClientLockOptions,
   clientLockKeyHeader,
   decryptKeyHeader,
   encryptWithKeyheader,
+  sealKeyHeaderForRecipients,
 } from '../SecurityHelpers';
 import { NewFileShare, lockNewFileShares } from '../Shares/ShareProvider';
 import {
@@ -84,7 +86,7 @@ export const uploadFile = async (
     sealTo?: string;
     /** Shares the new file with these circles as it is stored (a Private Share drive) */
     shareWith?: NewFileShare[];
-  }
+  } & SealToRecipientsOptions
 ): Promise<UploadResult | void> => {
   const drive = instructions.storageOptions?.drive;
   if (!drive) throw new Error('storageOptions.drive is required');
@@ -143,6 +145,13 @@ export const uploadFile = async (
   const manifest = buildManifest(payloads, thumbnails, encrypt);
   const instructionsWithManifest = {
     ...strippedInstructions,
+    transitOptions: instructions.transitOptions && {
+      ...instructions.transitOptions,
+      recipientKeyHeaders:
+        keyHeader && options?.sealToRecipients
+          ? await sealKeyHeaderForRecipients(keyHeader, options.sealToRecipients)
+          : undefined,
+    },
     manifest,
     transferIv: instructions.transferIv || getRandom16ByteArray(),
   };
@@ -253,7 +262,11 @@ const overwriteFile = async (
   encrypt: boolean,
   onVersionConflict: (() => Promise<void | UploadResult> | void) | undefined,
   options:
-    | { axiosConfig?: AxiosRequestConfig; aesKey?: Uint8Array | undefined; sealTo?: string }
+    | ({
+        axiosConfig?: AxiosRequestConfig;
+        aesKey?: Uint8Array | undefined;
+        sealTo?: string;
+      } & SealToRecipientsOptions)
     | undefined
 ): Promise<UploadResult | void> => {
   // Payloads encrypted with a caller's key could not be read under the file's own key, which PATCH requires
@@ -330,7 +343,8 @@ export const patchFile = async (
   onVersionConflict?: () => Promise<void | UpdateResult> | void,
   options?: {
     axiosConfig?: AxiosRequestConfig;
-  } & ClientLockOptions
+  } & ClientLockOptions &
+    SealToRecipientsOptions
 ): Promise<UpdateResult | void> => {
   // A peer update has no local file: V2 names it by global transit id on its one recipient
   const localFile = instructions.locale === 'local' ? instructions.file : undefined;
@@ -384,6 +398,10 @@ export const patchFile = async (
   );
   const instructionsWithManifest = {
     ...strippedInstructions,
+    recipientKeyHeaders:
+      decryptedKeyHeader && options?.sealToRecipients
+        ? await sealKeyHeaderForRecipients(decryptedKeyHeader, options.sealToRecipients)
+        : undefined,
     manifest,
     transferIv: instructions.transferIv || getRandom16ByteArray(),
   };
