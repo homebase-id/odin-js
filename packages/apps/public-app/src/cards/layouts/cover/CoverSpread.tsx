@@ -30,7 +30,8 @@ const SIZES = {
     lone: 'py-3 text-[24px] leading-[1.1]',
     arch: 'h-[262px] rounded-t-[75px] rounded-b-md',
     avatar: 'h-[58px] w-[58px] -start-3.5 -bottom-3.5',
-    more: 'mt-3 grid-cols-2 gap-x-4',
+    // A one-line row's text stays centred in its 44px, and a two-line neighbour starts level with it
+    more: 'mt-3 grid-cols-2 gap-x-4 [&>li>a]:pt-[max(8px,calc((43px-1lh)/2))]',
     beside: 5,
     linesTop: 'mt-3',
     socials: 'flex-col',
@@ -244,7 +245,13 @@ export const CoverSpread = ({ design, data, size }: LayoutProps & { size: keyof 
         ) : null}
       </div>
       <div data-lines="more">
-        <Lines lines={more} design={design} s={s} lone={false} className={`grid ${s.more}`} />
+        <Lines
+          lines={more}
+          design={design}
+          s={s}
+          lone={false}
+          className={`grid [&>li>a]:h-full [&>li>a]:content-start ${s.more}`}
+        />
       </div>
       <div className="mt-8 flex items-end justify-between gap-4">
         {showsPosts(design, page) ? <Inside data={data} s={s} page={page} /> : null}
