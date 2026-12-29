@@ -78,6 +78,7 @@ const decryptBatchResults = async <R>(
               : await decryptJsonContent(dsr.fileMetadata, keyheader).catch((error) => {
                   const { senderOdinId } = dsr.fileMetadata;
                   if (!senderOdinId || senderOdinId === dotYouClient.getHostIdentity()) throw error;
+                  console.warn(`[odin-js] file ${dsr.fileId} of ${senderOdinId} can't be read`);
                   return undefined as unknown as string;
                 });
 
