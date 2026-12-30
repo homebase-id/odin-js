@@ -5,7 +5,7 @@ import ActionButton from '../../components/ui/Buttons/ActionButton';
 import ClaimName from '../../components/ClaimIdentity/ClaimName';
 import ConfirmIdentity from '../../components/ClaimIdentity/ConfirmIdentity';
 import CreateIdentityView from '../../components/CreateIdentityView/CreateIdentityView';
-import { config } from '../../app/config';
+import { signupTitle } from '../../helpers/signupTitle';
 import { t } from '../../helpers/i18n/dictionary';
 import {
   ManagedDomainApex,
@@ -17,7 +17,7 @@ import {
   prefixesFromClaimedDomain,
 } from '../../helpers/common';
 import { readCarriedFragment } from '../../helpers/carriedFragment';
-import { Region, REGION_NAMES } from '../../helpers/region';
+import { Region } from '../../helpers/region';
 import { useRegionChoice } from '../../hooks/region/useRegionChoice';
 
 type ClaimStep = 'ClaimName' | 'Confirm' | 'Provisioning';
@@ -192,9 +192,7 @@ const ClaimIdentity = () => {
                   shown it yet, and naming a cluster beside a name they are still
                   typing answers a question nobody has asked. From 2/2 on, where the
                   picker sits, the title says where this identity is going to live. */}
-              {config.brandName}
-              {step !== 'ClaimName' && region ? ` ${t(REGION_NAMES[region])}` : ''} |{' '}
-              {t('Signup')}
+              {signupTitle(step !== 'ClaimName' ? region : null)}
               {step !== 'Provisioning' ? (
                 <span className="mt-1 block text-3xl text-muted-foreground">
                   {t('Create a new identity')}
