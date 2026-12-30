@@ -22,8 +22,7 @@ const Header = () => {
         <div className="border-y bg-surface-container-high">
           <p className="container mx-auto px-5 py-3">
             <strong>{t('Raven Hosting hosts Homebase identities.')}</strong>{' '}
-            {t('Your home on the Internet.')}{' '}
-            {t('We keep everything running; only you hold the key.')}{' '}
+            {t('Your home on the Internet. We keep everything running; only you hold the key.')}{' '}
             <a
               href="https://homebase.id"
               target="_blank"
