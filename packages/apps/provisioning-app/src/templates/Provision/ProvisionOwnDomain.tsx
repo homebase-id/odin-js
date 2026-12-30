@@ -9,8 +9,8 @@ import { Times } from '@homebase-id/common-app/icons';
 import { OwnDomainProvisionState } from '../../hooks/ownDomain/useOwnDomain';
 import { cleanDomain } from '../../helpers/common';
 import { readCarriedFragment } from '../../helpers/carriedFragment';
-import { Region, REGION_NAMES } from '../../helpers/region';
-import { config } from '../../app/config';
+import { Region } from '../../helpers/region';
+import { signupTitle } from '../../helpers/signupTitle';
 import { useRegionChoice } from '../../hooks/region/useRegionChoice';
 
 const LOCAL_EMAIL_STORAGE_KEY = 'email';
@@ -85,8 +85,7 @@ const ProvisionOwnDomain = () => {
                 records included - belongs to that cluster, so the title carries it.
                 Omitted while there is no region: detection can come up empty, and the
                 picker is then asking rather than telling. */}
-            {config.brandName}
-            {region ? ` ${t(REGION_NAMES[region])}` : ''} | {t('Signup')}
+            {signupTitle(region)}
             <span className="mt-1 block text-3xl text-muted-foreground">{t('Create a new identity')}</span>
           </h1>
           {provisionState === 'EnteringDetails' ? (
