@@ -3,7 +3,6 @@ import { HOME_PATH, isAppReturnUrl } from '../../hooks/auth/useAuth';
 
 const isOwnerHome = (url: string) => url === HOME_PATH || url === `${HOME_PATH}/`;
 
-/** Where the setup page sends the owner once their identity is set up. */
 export const setupDestination = ({
   appReturnUrl,
   returnUrl,
@@ -22,8 +21,7 @@ export const setupDestination = ({
     return target.toString();
   }
 
+  const destination = returnUrl || HOME_PATH;
   // RootRoute sends a new owner here with its own home as the returnUrl
-  if (finishedHere && (!returnUrl || isOwnerHome(returnUrl))) return CHAT_ROOT_PATH;
-
-  return returnUrl || HOME_PATH;
+  return finishedHere && isOwnerHome(destination) ? CHAT_ROOT_PATH : destination;
 };

@@ -18,7 +18,7 @@ const destination = (input: Partial<Parameters<typeof setupDestination>[0]>) =>
 
 describe('setupDestination', () => {
   it('opens Chat when setup finished here and nothing else asked for the owner', () => {
-    expect(destination({ returnUrl: null })).toBe('/apps/chat');
+    expect(destination({})).toBe('/apps/chat');
   });
 
   it("counts the owner console's home as nothing asked", () => {
