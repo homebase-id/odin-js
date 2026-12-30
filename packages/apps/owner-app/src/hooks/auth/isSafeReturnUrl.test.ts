@@ -31,6 +31,7 @@ describe('isSafeReturnUrl', () => {
     'javascript:alert(1)',
     'java\tscript:alert(1)',
     'data:text/html,hi',
+    'blob:https://frodo.example.com/abc',
     'homebase://signed-up',
   ])('refuses %j', (url) => {
     expect(isSafeReturnUrl(url)).toBe(false);

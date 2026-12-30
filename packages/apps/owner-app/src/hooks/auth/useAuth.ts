@@ -125,7 +125,9 @@ export const isSafeReturnUrl = (url: string | null | undefined): url is string =
   if (!url) return false;
   try {
     // Parsed as the browser will: it drops tabs and line breaks, so "/\t/evil" is another site
-    return new URL(url, window.location.origin).origin === window.location.origin;
+    const { protocol, origin } = new URL(url, window.location.origin);
+    // A blob: address has the origin of the page that made it
+    return ['http:', 'https:'].includes(protocol) && origin === window.location.origin;
   } catch {
     return false;
   }
