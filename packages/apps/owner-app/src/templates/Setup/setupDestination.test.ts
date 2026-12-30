@@ -7,6 +7,8 @@ vi.mock('@homebase-id/common-app', () => ({
   OwnerClient: class {},
 }));
 
+vi.stubGlobal('window', { location: { origin: 'https://frodo.example.com' } });
+
 const destination = (input: Partial<Parameters<typeof setupDestination>[0]>) =>
   setupDestination({
     appReturnUrl: null,
@@ -34,6 +36,13 @@ describe('setupDestination', () => {
       '/ownership',
     ])
       expect(destination({ returnUrl })).toBe(returnUrl);
+  });
+
+  it('never follows a returnUrl off this identity', () => {
+    for (const returnUrl of ['https://evil.example.com', '//evil.example.com', 'javascript:alert(1)']) {
+      expect(destination({ returnUrl })).toBe('/apps/chat');
+      expect(destination({ returnUrl, finishedHere: false })).toBe('/owner');
+    }
   });
 
   it('returns to the app that started the sign-up, with the domain, before anything else', () => {

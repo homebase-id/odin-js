@@ -1,5 +1,5 @@
 import { CHAT_ROOT_PATH } from '@homebase-id/common-app';
-import { HOME_PATH, isAppReturnUrl } from '../../hooks/auth/useAuth';
+import { HOME_PATH, isAppReturnUrl, isSafeReturnUrl } from '../../hooks/auth/useAuth';
 
 const isOwnerHome = (url: string) => url === HOME_PATH || url === `${HOME_PATH}/`;
 
@@ -21,7 +21,7 @@ export const setupDestination = ({
     return target.toString();
   }
 
-  const destination = returnUrl || HOME_PATH;
+  const destination = isSafeReturnUrl(returnUrl) ? returnUrl : HOME_PATH;
   // RootRoute sends a new owner here with its own home as the returnUrl
   return finishedHere && isOwnerHome(destination) ? CHAT_ROOT_PATH : destination;
 };
