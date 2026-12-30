@@ -55,7 +55,7 @@ function App() {
         <link rel="manifest" href={`/${config.id}/site.webmanifest`} />
         <meta name="msapplication-TileColor" content="#2b5797" />
         {config.id === 'ravenhosting' ? (
-          <meta name="theme-color" content="#ff0000" />
+          <meta name="theme-color" content="#7A1F3D" />
         ) : (
           <>
             <meta name="theme-color" content="#f2f5f9" media="(prefers-color-scheme: light)" />

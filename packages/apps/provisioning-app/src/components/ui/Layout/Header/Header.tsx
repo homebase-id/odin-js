@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ROOT_PATH } from '../../../../app/App';
 import { config } from '../../../../app/config';
+import { t } from '../../../../helpers/i18n/dictionary';
 
 const Header = () => {
   return (
@@ -17,6 +18,23 @@ const Header = () => {
           </p>
         </Link>
       </div>
+      {config.id === 'ravenhosting' ? (
+        <div className="border-y bg-surface-container-high">
+          <p className="container mx-auto px-5 py-3">
+            <strong>{t('Raven Hosting hosts Homebase identities.')}</strong>{' '}
+            {t('Your home on the Internet.')}{' '}
+            {t('We keep everything running; only you hold the key.')}{' '}
+            <a
+              href="https://homebase.id"
+              target="_blank"
+              rel="noreferrer noopener"
+              className="underline underline-offset-2"
+            >
+              {t('What is Homebase?')}
+            </a>
+          </p>
+        </div>
+      ) : null}
     </header>
   );
 };
