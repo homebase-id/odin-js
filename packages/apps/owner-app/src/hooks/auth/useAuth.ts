@@ -123,11 +123,9 @@ const isDriveUpgradeReturnUrl = (url: string | null | undefined): url is string 
 
 export const isSafeReturnUrl = (url: string | null | undefined): url is string => {
   if (!url) return false;
-  if (url.startsWith('/')) {
-    return url.length < 2 || (url[1] !== '/' && url[1] !== '\\');
-  }
   try {
-    return new URL(url).origin === window.location.origin;
+    // Parsed as the browser will: it drops tabs and line breaks, so "/\t/evil" is another site
+    return new URL(url, window.location.origin).origin === window.location.origin;
   } catch {
     return false;
   }
