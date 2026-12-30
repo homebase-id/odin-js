@@ -1,7 +1,7 @@
 import {useEffect, useState} from 'react';
 import {Helmet} from 'react-helmet-async';
 import {useSearchParams} from 'react-router-dom';
-import {HOME_PATH, isAppReturnUrl, RETURN_URL_PARAM} from '../../hooks/auth/useAuth';
+import {HOME_PATH, isAppReturnUrl, isSafeReturnUrl, RETURN_URL_PARAM} from '../../hooks/auth/useAuth';
 import {APP_RETURN_URL_STORAGE_KEY, useInit} from '../../hooks/configure/useInit';
 import {useIsConfigured} from '../../hooks/configure/useIsConfigured';
 import {DomainHighlighter, ErrorNotification} from '@homebase-id/common-app';
@@ -59,8 +59,7 @@ export const Setup = () => {
 
         const returnUrl = searchParams.get(RETURN_URL_PARAM);
 
-        if (returnUrl) window.location.href = returnUrl;
-        else window.location.href = HOME_PATH;
+        window.location.href = isSafeReturnUrl(returnUrl) ? returnUrl : HOME_PATH;
     };
 
     useEffect(() => {
