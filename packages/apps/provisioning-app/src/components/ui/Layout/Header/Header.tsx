@@ -4,38 +4,27 @@ import { config } from '../../../../app/config';
 import { t } from '../../../../helpers/i18n/dictionary';
 
 const Header = () => {
-  const isRaven = config.id === 'ravenhosting';
-
   return (
-    <header
-      className={`body-font ${
-        isRaven
-          ? 'relative overflow-hidden bg-gradient-to-br from-[#2A0F1F] via-[#7A1F3D] via-60% to-[#D2553A] to-[130%] text-[#FFF1E4]'
-          : ''
-      }`}
-    >
+    <header className={`body-font ${config.headerClassName}`}>
       <div className="container relative z-10 mx-auto flex flex-row flex-wrap items-center px-5 py-3 md:flex-row md:p-5">
         <Link
           className="flex flex-row items-center gap-2"
           to={`${ROOT_PATH}${window.location.search}`}
         >
-          <img
-            src={config.logo}
-            className={`h-10 ${isRaven ? 'rounded-[9px] ring-1 ring-white/30' : ''}`}
-          />
+          <img src={config.logo} className={`h-10 ${config.logoClassName}`} />
           <p className="text-2xl tracking-wide">
             {config.brandName}
             <small className="block text-sm">{config.brandSlogan}</small>
           </p>
         </Link>
       </div>
-      {isRaven ? (
+      {config.id === 'ravenhosting' ? (
         <div className="container relative mx-auto px-5 pb-8 pt-4 md:pb-10">
           {/* Clipped to the icon's cream disc, so the raven sits on the header's own gradient */}
           <img
             src={config.logo}
             alt=""
-            className="pointer-events-none absolute -right-28 -top-28 h-80 max-w-none opacity-20 [clip-path:circle(32.8%)] lg:-top-44 lg:right-0 lg:h-[28rem] lg:opacity-100"
+            className="pointer-events-none absolute -right-28 -top-28 h-80 opacity-20 [clip-path:circle(32.8%)] lg:-top-44 lg:right-0 lg:h-[28rem] lg:opacity-100"
           />
           <div className="relative max-w-xl">
             <p className="text-balance text-3xl font-semibold leading-tight tracking-tight md:text-5xl">

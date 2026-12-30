@@ -20,6 +20,9 @@ const ravenHostingConfig = {
   brandName: 'Raven Hosting',
   brandSlogan: 'Keeping your life private',
   logo: ravenLogo,
+  logoClassName: 'rounded-[9px] ring-1 ring-white/30',
+  headerClassName:
+    'overflow-hidden bg-gradient-to-br from-[#2A0F1F] via-[#7A1F3D] via-60% to-[#D2553A] to-[130%] text-[#FFF1E4]',
   primaryClassName:
     'border border-teal-500 bg-teal-500 text-white transition-colors hover:bg-transparent hover:text-teal-800 dark:hover:text-teal-300',
   secondaryClassName:
@@ -42,6 +45,8 @@ const homebaseHostingConfig = {
   brandName: 'Homebase.id',
   brandSlogan: 'Reclaim the internet',
   logo: homebaseLogo,
+  logoClassName: '',
+  headerClassName: '',
   primaryClassName:
     'border border-primary bg-primary text-primary-contrast transition-colors hover:bg-transparent hover:text-primary',
   secondaryClassName:
