@@ -1,17 +1,12 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { isSafeReturnUrl } from './useAuth';
 
 // common-app's index reads `window` on import.
 vi.mock('@homebase-id/common-app', () => ({ OwnerClient: class {} }));
 
-describe('isSafeReturnUrl', () => {
-  beforeAll(() => {
-    vi.stubGlobal('window', { location: { origin: 'https://frodo.example.com' } });
-  });
-  afterAll(() => {
-    vi.unstubAllGlobals();
-  });
+vi.stubGlobal('window', { location: { origin: 'https://frodo.example.com' } });
 
+describe('isSafeReturnUrl', () => {
   it.each([
     '/',
     '/owner',
@@ -30,7 +25,6 @@ describe('isSafeReturnUrl', () => {
     'https://frodo.example.com.evil.example.com',
     '//evil.example.com',
     '/\\evil.example.com',
-    // A browser drops tabs and line breaks from an address, which leaves //evil.example.com
     '/\t/evil.example.com',
     '/\n/evil.example.com',
     '/\r\\evil.example.com',
