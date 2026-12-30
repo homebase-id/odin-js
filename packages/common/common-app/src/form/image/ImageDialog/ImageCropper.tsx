@@ -70,7 +70,7 @@ const ImageCropper = ({ imageUrl, expectedAspectRatio, onChange, onLoad }: Image
         autoCropArea={1}
         rotatable={false}
         zoomable={false}
-        onLoad={() => onLoad && internalRef.current && onLoad(internalRef.current)}
+        ready={() => onLoad && internalRef.current && onLoad(internalRef.current)}
       />
       {!expectedAspectRatio ? (
         <div className="py-5">
