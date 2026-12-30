@@ -1,7 +1,7 @@
 import {useEffect, useState} from 'react';
 import {Helmet} from 'react-helmet-async';
 import {useSearchParams} from 'react-router-dom';
-import {HOME_PATH, isAppReturnUrl, isSafeReturnUrl, RETURN_URL_PARAM} from '../../hooks/auth/useAuth';
+import {RETURN_URL_PARAM} from '../../hooks/auth/useAuth';
 import {APP_RETURN_URL_STORAGE_KEY, useInit} from '../../hooks/configure/useInit';
 import {useIsConfigured} from '../../hooks/configure/useIsConfigured';
 import {DomainHighlighter, ErrorNotification} from '@homebase-id/common-app';
@@ -10,6 +10,7 @@ import SetupWizard from '../../components/Setup/SetupWizard';
 import {MinimalLayout} from '../../components/ui/Layout/Layout';
 import LoadingPage from '../../components/Setup/Pages/LoadingPage';
 import {Eula} from './Eula';
+import {setupDestination} from './setupDestination';
 
 export interface onChangeParams {
     target: {
@@ -50,16 +51,13 @@ export const Setup = () => {
         // some later, unrelated setup out of the browser.
         const appReturnUrl = localStorage.getItem(APP_RETURN_URL_STORAGE_KEY);
         localStorage.removeItem(APP_RETURN_URL_STORAGE_KEY);
-        if (isAppReturnUrl(appReturnUrl)) {
-            const target = new URL(appReturnUrl);
-            target.searchParams.set('domain', window.location.hostname);
-            window.location.href = target.toString();
-            return;
-        }
 
-        const returnUrl = searchParams.get(RETURN_URL_PARAM);
-
-        window.location.href = isSafeReturnUrl(returnUrl) ? returnUrl : HOME_PATH;
+        window.location.href = setupDestination({
+            appReturnUrl,
+            returnUrl: searchParams.get(RETURN_URL_PARAM),
+            finishedHere: initWithDataStatus === 'success',
+            hostname: window.location.hostname,
+        });
     };
 
     useEffect(() => {

@@ -1,8 +1,7 @@
 import { t } from '@homebase-id/common-app';
 import { FileSyncAppCard, HomebaseAppCard } from '../GetApps/AppCards';
 
-// Always shown: people land on the dashboard after signing up, and this is where they find the
-// apps; nothing else in the console links the downloads.
+// Always shown: nothing else in the console links the downloads.
 export const GetAppsPrompt = () => (
   <div className="mt-10 max-w-2xl">
     <div className="mb-4">
