@@ -93,14 +93,7 @@ function App() {
                     <Route index={true} element={<DomainRedirect />} />
                     <Route path="managed-domain" element={<ClaimIdentity />} />
                     <Route path="own-domain" element={<ProvisionOwnDomain />} />
-                    <Route
-                      path="*"
-                      element={
-                        <Layout>
-                          <NotFound />
-                        </Layout>
-                      }
-                    />
+                    <Route path="*" element={<NotFound />} />
                   </Route>
                 </Route>
               </Routes>
