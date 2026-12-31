@@ -29,14 +29,18 @@ import { useFollowLink } from '../components/ConnectionActions/FollowLink/Follow
 import { BetterLink, useAllLinks } from '../components/ui/Layout/Links/Links';
 import { ExperienceBlock } from '../templates/Home/Common/About/About';
 import { useIsChannelShown } from '../templates/Home/Common/ChannelTeaser/ChannelTeaser';
-import Connections from '../templates/Home/Common/Connections/Connections';
+import Connections, {
+  useHasConnections,
+  useHasFollowing,
+} from '../templates/Home/Common/Connections/Connections';
 import { MainVerticalPosts } from '../templates/Home/Common/Posts/VerticalPosts';
 import type { Leaf } from './Content';
-import { RichText } from './RichText';
+import { ProfileText } from './RichText';
 import { LinesContext, useRank, useSite } from './SiteContext';
 import { SitePicture } from './SitePicture';
 import { usePhotoSource } from './sitePictures';
-import type { ListBlock, Size, Space } from './siteFormat';
+import { profileNodes } from './richTextNodes';
+import { type ListBlock, readLink, type Size, type Space } from './siteFormat';
 import {
   buttonLook,
   COLUMNS,
@@ -142,8 +146,8 @@ export const Bio = ({ block }: Leaf<'bio'>) => {
         </p>
       ) : null}
       {full ? (
-        <RichText
-          body={full}
+        <ProfileText
+          text={full}
           rank={rank}
           className="text-muted-foreground text-pretty leading-relaxed"
         />
@@ -154,14 +158,11 @@ export const Bio = ({ block }: Leaf<'bio'>) => {
 
 type List = { block: ListBlock };
 
-// A list with its title, which is only there when the list is
-const Titled = ({ block, action, children }: List & { action?: ReactNode; children: ReactNode }) =>
-  block.title ? (
+// A list with its title, which is only there when the list has something
+const Titled = ({ block, has = true, children }: List & { has?: boolean; children: ReactNode }) =>
+  block.title && has ? (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-        <h2 className={`${HEADING_CLASS} ${HEADING_SIZES.large}`}>{block.title}</h2>
-        {action}
-      </div>
+      <h2 className={`${HEADING_CLASS} ${HEADING_SIZES.large}`}>{block.title}</h2>
       {children}
     </div>
   ) : (
@@ -172,6 +173,10 @@ const useItemTag = (block: ListBlock) => `h${useRank(block)}` as const;
 
 const gridOf = ({ columns, space }: ListBlock, otherwise: Space = 'small') =>
   `grid ${columns ? COLUMNS[columns] : ''} ${GAPS[space ?? otherwise]}`;
+
+// An address as people type it, without its https too; undefined when there is nothing to open at it
+const webAddress = (link: string | undefined) =>
+  link && readLink(/^https?:/i.test(link.trim()) ? link : `https://${link.trim()}`, []);
 
 export const ExperienceList = ({ block }: List) => {
   const { data } = useBiography();
@@ -185,7 +190,8 @@ export const ExperienceList = ({ block }: List) => {
           {items.map((item) => (
             <li key={item.id} className="flex flex-col gap-1 py-5">
               <Tag className={`${HEADING_CLASS} text-xl leading-snug`}>{item.title}</Tag>
-              <RichText body={item.body} rank={3} className="text-muted-foreground" />
+              <ProfileText text={item.body} rank={3} className="text-muted-foreground" />
+              <ExperienceLink link={webAddress(item.link)} />
             </li>
           ))}
         </ul>
@@ -194,7 +200,9 @@ export const ExperienceList = ({ block }: List) => {
           {items.map(({ id, title, body, link, imageFileId, imageFileKey, lastModified }) => (
             <ExperienceBlock
               key={id}
-              {...{ title, body, link, imageFileId, imageFileKey, lastModified }}
+              {...{ title, imageFileId, imageFileKey, lastModified }}
+              body={typeof body === 'string' ? body : profileNodes(body)}
+              link={webAddress(link)}
               titleAs={Tag}
               className="rounded-2xl! border-outline-variant py-6! border text-start"
             />
@@ -204,6 +212,19 @@ export const ExperienceList = ({ block }: List) => {
     </Titled>
   );
 };
+
+const ExperienceLink = ({ link }: { link?: string }) =>
+  link ? (
+    <a
+      href={link}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={`text-primary group flex w-fit items-center gap-2 py-2 font-medium ${FOCUS}`}
+    >
+      {t('Link')}
+      <Arrow aria-hidden className={`${ARROW} text-primary!`} />
+    </a>
+  ) : null;
 
 export const SocialList = ({ block }: List) => {
   const { data } = useSocials();
@@ -292,12 +313,48 @@ const useSiteChannels = (include?: string[]) => {
 const channelHref = (channel: Channel) =>
   `${HOME_ROOT_PATH}posts/${channel.fileMetadata.appData.content.slug ?? '#'}`;
 
+// Asks with a hook, so that how many are asked can differ from page to page
+const Ask = ({ use, children }: { use: () => boolean; children: (yes: boolean) => ReactNode }) =>
+  children(use());
+
+// The channels for which `use` says yes
+const ChannelsThat = ({
+  use,
+  channels: [channel, ...rest],
+  found = [],
+  children,
+}: {
+  use: (channel: Channel) => boolean;
+  channels: Channel[];
+  found?: Channel[];
+  children: (found: Channel[]) => ReactNode;
+}): ReactNode =>
+  channel ? (
+    <Ask key={channel.fileId} use={() => use(channel)}>
+      {(yes) => (
+        <ChannelsThat use={use} channels={rest} found={yes ? [...found, channel] : found}>
+          {children}
+        </ChannelsThat>
+      )}
+    </Ask>
+  ) : (
+    children(found)
+  );
+
 export const ChannelList = ({ block }: List) => {
-  const channels = useSiteChannels(block.include)?.slice(0, block.limit);
-  const Tag = useItemTag(block);
+  const all = useSiteChannels(block.include)?.slice(0, block.limit);
   // Every channel as a list is to choose from, next to posts; with one channel there is no choice
   const isChoice = block.look === 'list' && !block.include && !block.limit;
-  if (!channels?.length || (isChoice && channels.length === 1)) return null;
+  if (!all?.length || (isChoice && all.length === 1)) return null;
+  return (
+    <ChannelsThat use={useIsChannelShown} channels={all}>
+      {(channels) => (channels.length ? <Channels block={block} channels={channels} /> : null)}
+    </ChannelsThat>
+  );
+};
+
+const Channels = ({ block, channels }: List & { channels: Channel[] }) => {
+  const Tag = useItemTag(block);
   return (
     <Titled block={block}>
       {block.look === 'list' ? (
@@ -326,7 +383,6 @@ export const ChannelList = ({ block }: List) => {
 type ItemTag = 'h1' | 'h2' | 'h3' | 'h4';
 
 const ChannelItem = ({ channel, Tag }: { channel: Channel; Tag: ItemTag }) => {
-  if (!useIsChannelShown(channel)) return null;
   const { name, description } = channel.fileMetadata.appData.content;
   return (
     <li className="shrink-0">
@@ -351,7 +407,6 @@ const ARROW =
 
 const ChannelButton = ({ channel, outlined }: { channel: Channel; outlined?: boolean }) => {
   const { site } = useSite();
-  if (!useIsChannelShown(channel)) return null;
   return (
     <li className="max-w-full">
       <Link to={channelHref(channel)} {...buttonLook(site.style, outlined)}>
@@ -365,7 +420,6 @@ const CARD =
   'group flex h-full flex-col overflow-hidden rounded-2xl border border-outline-variant bg-background text-start text-foreground transition-shadow duration-200 hover:shadow-md motion-reduce:transition-none';
 
 const ChannelCard = ({ channel, Tag }: { channel: Channel; Tag: ItemTag }) => {
-  if (!useIsChannelShown(channel)) return null;
   const { name, description } = channel.fileMetadata.appData.content;
   return (
     <li>
@@ -381,16 +435,28 @@ const ChannelCard = ({ channel, Tag }: { channel: Channel; Tag: ItemTag }) => {
   );
 };
 
-export const ConnectionList = ({ block }: List) => (
-  <Titled block={block}>
-    <Connections
-      className="text-start"
-      include={block.include as ('connections' | 'following')[] | undefined}
-      gridClassName={gridOf(block)}
-      limit={block.limit}
-    />
-  </Titled>
-);
+const no = () => false;
+export const ConnectionList = ({ block }: List) => {
+  const include = block.include as ('connections' | 'following')[] | undefined;
+  return (
+    <Ask use={include?.includes('connections') ? useHasConnections : no}>
+      {(connections) => (
+        <Ask use={include?.includes('following') ? useHasFollowing : no}>
+          {(following) => (
+            <Titled block={block} has={connections || following}>
+              <Connections
+                className="text-start"
+                include={include}
+                gridClassName={gridOf(block)}
+                limit={block.limit}
+              />
+            </Titled>
+          )}
+        </Ask>
+      )}
+    </Ask>
+  );
+};
 
 type Post = HomebaseFile<PostContent>;
 
@@ -423,24 +489,25 @@ const usePosts = (block: ListBlock) => {
 };
 
 export const PostList = ({ block }: List) => {
-  if (block.look === 'cards') return <PostCards block={block} />;
-  return (
-    <Titled block={block}>
-      {block.look === 'list' ? <PostStream block={block} /> : <PostRows block={block} />}
-    </Titled>
-  );
+  const View = block.look === 'cards' ? PostCards : block.look === 'rows' ? PostRows : PostStream;
+  return <View block={block} />;
 };
 
 const PostStream = ({ block }: List) => {
   const { channels, channelId, isKnown, shows } = useWanted(block);
+  const has = usePosts(block).length > 0;
   if (!isKnown) return channels ? <NoPosts /> : null;
   return (
-    <MainVerticalPosts
-      className="max-w-3xl text-start"
-      channelId={channelId}
-      shows={(post) => typeof post.fileMetadata.appData.content.caption === 'string' && shows(post)}
-      limit={block.limit}
-    />
+    <Titled block={block} has={has}>
+      <MainVerticalPosts
+        className="max-w-3xl text-start"
+        channelId={channelId}
+        shows={(post) =>
+          typeof post.fileMetadata.appData.content.caption === 'string' && shows(post)
+        }
+        limit={block.limit}
+      />
+    </Titled>
   );
 };
 
@@ -501,21 +568,36 @@ const PostCard = ({ post, Tag }: { post: CardPost; Tag: ItemTag }) => (
   </Link>
 );
 
+const useChannelPosts = (channel: Channel, shows: (post: Post) => boolean) => {
+  const { data, isFetched } = usePostsInfinite({
+    channelId: channel.fileMetadata.appData.uniqueId,
+  });
+  const posts = flattenInfinteData<Post>(data, BLOG_POST_INFIITE_PAGE_SIZE).filter(shows);
+  return { posts, isFetched };
+};
+
 const PostRows = ({ block }: List) => {
   const { channels, shows } = useWanted(block);
+  const useHasPosts = (channel: Channel) => useChannelPosts(channel, shows).posts.length > 0;
   if (!channels?.length) return null;
   return (
-    <div className="flex flex-col gap-12">
-      {channels.map((channel, index) => (
-        <PostRow
-          key={channel.fileId}
-          channel={channel}
-          block={block}
-          shows={shows}
-          fallback={index === 0 ? <NoPosts /> : null}
-        />
-      ))}
-    </div>
+    <ChannelsThat use={useHasPosts} channels={channels}>
+      {(found) => (
+        <Titled block={block} has={found.length > 0}>
+          <div className="flex flex-col gap-12">
+            {channels.map((channel, index) => (
+              <PostRow
+                key={channel.fileId}
+                channel={channel}
+                block={block}
+                shows={shows}
+                fallback={index === 0 ? <NoPosts /> : null}
+              />
+            ))}
+          </div>
+        </Titled>
+      )}
+    </ChannelsThat>
   );
 };
 
@@ -525,16 +607,12 @@ const PostRow = ({
   shows,
   fallback,
 }: List & { channel: Channel; shows: (post: Post) => boolean; fallback: ReactNode }) => {
-  const { data, isFetched } = usePostsInfinite({
-    channelId: channel.fileMetadata.appData.uniqueId,
-  });
+  const { posts: all, isFetched } = useChannelPosts(channel, shows);
+  const posts = all.slice(0, block.limit);
   const href = usePostHref();
   const rank = useRank(block);
   const Title = `h${rank}` as const;
   const Tag = `h${rank + 1}` as ItemTag;
-  const posts = flattenInfinteData<Post>(data, BLOG_POST_INFIITE_PAGE_SIZE)
-    .filter(shows)
-    .slice(0, block.limit);
   if (!posts.length) return isFetched ? fallback : null;
   return (
     <section>

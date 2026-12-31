@@ -1,23 +1,19 @@
 import { createElement } from 'react';
 import { markdownToRichText, RichTextRenderer } from '@homebase-id/common-app';
 import { PageLink } from './PageLink';
+import type { Rank } from './outline';
+import { profileNodes, writtenNodes } from './richTextNodes';
 import { PAGE_LINK, readLink } from './siteFormat';
 import { useSite } from './SiteContext';
 import { HEADING_CLASS } from './siteLook';
-import type { Rank } from './outline';
 
-type RichTextBody = string | Record<string, unknown>[];
+type Look = { rank: Rank; className?: string };
 
-/** Rich text of the site: its headings follow the page's, and a link to a page of the site stays in it */
-export const RichText = ({
-  body,
-  rank,
-  className,
-}: {
-  body: RichTextBody;
-  rank: Rank;
-  className?: string;
-}) => {
+const useAddresses = () => useSite().site.pages.map((page) => page.address);
+
+// Headings follow the page's, and a link to a page of the site stays in it
+const Nodes = ({ body, rank, className }: Look & { body: string | Record<string, unknown>[] }) => {
+  const addresses = useAddresses();
   return (
     <RichTextRenderer
       body={body}
@@ -32,25 +28,33 @@ export const RichText = ({
             { className: `${HEADING_CLASS} mb-2 mt-6 text-xl first:mt-0` },
             children
           );
-        const url = String(attributes?.url);
-        return type === 'a' && PAGE_LINK.test(url) ? (
-          <PageLink link={url}>{children}</PageLink>
+        const link = type === 'a' ? readLink(attributes?.url, addresses) : undefined;
+        return link && PAGE_LINK.test(link) ? (
+          <PageLink link={link}>{children}</PageLink>
         ) : undefined;
       }}
     />
   );
 };
 
-export const Markdown = ({
-  markdown,
-  ...props
-}: {
-  markdown: string;
-  rank: Rank;
-  className?: string;
-}) => {
-  const { site } = useSite();
-  const addresses = site.pages.map((page) => page.address);
-  const body = markdownToRichText(markdown, (url) => !!readLink(url, addresses));
-  return <RichText body={(body as RichTextBody | undefined) ?? markdown} {...props} />;
+/** Formatted text from the owner's profile */
+export const ProfileText = ({ text, ...look }: Look & { text: unknown }) => {
+  const body = typeof text === 'string' ? text : profileNodes(text);
+  return body.length ? <Nodes body={body} {...look} /> : null;
+};
+
+/** Text written for the page */
+export const Markdown = ({ markdown, ...look }: Look & { markdown: string }) => {
+  const addresses = useAddresses();
+  return <Nodes body={nodesOf(markdown, addresses) ?? markdown} {...look} />;
+};
+
+const nodesOf = (markdown: string, addresses: string[]) => {
+  try {
+    const nodes = markdownToRichText(markdown, (url) => !!readLink(url, addresses));
+    return nodes && writtenNodes(nodes, addresses);
+  } catch {
+    // The parser runs out of stack on thousands of nested quotes; the text is then shown as it is written
+    return undefined;
+  }
 };

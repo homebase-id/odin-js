@@ -1,12 +1,12 @@
 import type { FC } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { t } from '@homebase-id/common-app';
+import { t, type ThemeCoverSettings, useSiteData } from '@homebase-id/common-app';
 import { Cake, Check, type IconProps, Persons, Question, Sun } from '@homebase-id/common-app/icons';
 import { LINK_ICONS } from '../cards/parts/linkMark';
 import NavPills from '../components/ui/Submenu/NavPills';
 import type { LeafBlock, Level, Size } from './siteFormat';
 import { PageLink } from './PageLink';
-import { Markdown, RichText } from './RichText';
+import { Markdown, ProfileText } from './RichText';
 import { useRank, useSite } from './SiteContext';
 import { SitePicture } from './SitePicture';
 import { useHasPicture } from './sitePictures';
@@ -28,10 +28,11 @@ export const HeadingView = ({ block }: Leaf<'heading'>) => {
 export const TextView = ({ block }: Leaf<'text'>) => {
   const rank = useRank(block);
   const className = `text-pretty ${TEXT_SIZES[block.size]} ${block.quiet ? 'text-muted-foreground' : ''}`;
+  const settings = useSiteData().data?.home?.templateSettings as ThemeCoverSettings | undefined;
   return block.markdown ? (
     <Markdown markdown={block.markdown} rank={rank} className={className} />
   ) : (
-    <RichText body={block.richText ?? ''} rank={rank} className={className} />
+    <ProfileText text={settings?.leadText} rank={rank} className={className} />
   );
 };
 

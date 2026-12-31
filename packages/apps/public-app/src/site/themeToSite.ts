@@ -68,8 +68,8 @@ const cover = (settings: Json): Json => ({
       blocks: [
         { kind: 'name', level: 'title' },
         ...(settings.tagLine ? [{ kind: 'heading', level: 'small', text: settings.tagLine }] : []),
-        // Stored as rich text, not Markdown
-        ...(settings.leadText ? [{ kind: 'text', richText: settings.leadText }] : []),
+        // Stored as formatted text, not Markdown, so it stays where it is
+        ...(settings.leadText ? [{ kind: 'text', from: 'about' }] : []),
         { kind: 'follow' },
         { kind: 'channels', look: 'cards', columns: 1 },
         { kind: 'links', look: 'buttons', outlined: true, include: ['own'] },

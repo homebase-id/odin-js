@@ -100,7 +100,9 @@ describe('themeToSite', () => {
       'links',
     ]);
     expect(JSON.stringify(site)).toContain('My headline');
-    expect(JSON.stringify(site)).toContain(JSON.stringify({ richText: leadText }).slice(1, -1));
+    // The text itself stays in the profile
+    expect(JSON.stringify(site)).toContain('"from":"about"');
+    expect(JSON.stringify(site)).not.toContain('Hello');
     expect(kinds(readSite(themeToSite({ themeId: '111' })).pages[0].blocks)).not.toContain('text');
   });
 

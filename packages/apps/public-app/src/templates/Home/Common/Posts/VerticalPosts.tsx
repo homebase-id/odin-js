@@ -67,7 +67,7 @@ const ChannelSidebar = ({ className }: { className: string }) => {
 
             navigate(targetHref);
           }}
-          className="border-outline-variant border py-4"
+          className="border border-outline-variant py-4"
         >
           <option value="all">{t('All channels')}</option>
           {channels?.map((channel) => (
@@ -121,8 +121,12 @@ export const MainVerticalPosts = ({
     blogPosts,
     BLOG_POST_INFIITE_PAGE_SIZE
   );
-  const flattenedPosts = (shows ? allPosts.filter(shows) : allPosts).slice(0, limit);
-  const hasMorePosts = hasNextPage && !(limit && flattenedPosts.length >= limit);
+  const shownPosts = shows ? allPosts.filter(shows) : allPosts;
+  const flattenedPosts = shownPosts.slice(0, limit);
+  // The limit left posts out, so neither more nor the end of them is to be told
+  const isCut =
+    !!limit && (shownPosts.length > limit || (shownPosts.length === limit && hasNextPage));
+  const hasMorePosts = hasNextPage && !isCut;
 
   const parentRef = useRef<HTMLDivElement>(null);
   const parentOffsetRef = useRef(0);
@@ -132,7 +136,7 @@ export const MainVerticalPosts = ({
   }, []);
 
   const virtualizer = useWindowVirtualizer({
-    count: flattenedPosts?.length + 1, // Add 1 so we have an index for the 'loaderRow'
+    count: flattenedPosts?.length + (isCut ? 0 : 1), // Add 1 so we have an index for the 'loaderRow'
     estimateSize: () => 300, // Rough size of a postTeasercard
     scrollMargin: parentOffsetRef.current,
     overscan: 5, // Amount of items to load before and after (improved performance especially with images)

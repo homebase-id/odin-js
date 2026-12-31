@@ -157,6 +157,13 @@ describe('defaults', () => {
     ]);
   });
 
+  it('have a limit of what is loaded', () => {
+    expect(read({ kind: 'posts', limit: 30 }, { kind: 'posts', limit: 31 })).toEqual([
+      { kind: 'posts', look: 'list', limit: 30 },
+      { kind: 'posts', look: 'list' },
+    ]);
+  });
+
   it('keeps every share of a row, and no other', () => {
     const shares = ['narrow', 'wide', 'fit', 'half'].map((share) => ({ kind: 'line', share }));
     expect(read(...shares)).toEqual([...shares.slice(0, 3), { kind: 'line' }]);
@@ -194,6 +201,23 @@ describe('links', () => {
     expect(readLink(link, ['home', 'services'])).toBeUndefined();
     expect(read({ kind: 'button', label: 'Go', link })).toEqual([]);
   });
+});
+
+it('reads links where the browser has no URL.canParse', () => {
+  const { canParse } = URL;
+  // @ts-expect-error it is always there in the types
+  delete URL.canParse;
+  try {
+    expect(readLink('https://example.com', [])).toBe('https://example.com');
+    expect(readLink('https://[', [])).toBeUndefined();
+  } finally {
+    URL.canParse = canParse;
+  }
+});
+
+it('takes formatted text only from the profile, so its links can not come in with a page', () => {
+  const richText = [{ type: 'a', url: '/owner/settings', children: [{ text: 'Sign in' }] }];
+  expect(read({ kind: 'text', richText }, { kind: 'text', markdown: richText })).toEqual([]);
 });
 
 describe('pictures', () => {

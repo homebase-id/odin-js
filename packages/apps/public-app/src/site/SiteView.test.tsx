@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { SiteView } from './SiteView';
-import { ICON_NAMES, readSite } from './siteFormat';
+import { NAMES, readSite } from './siteFormat';
 
 // As a list gets them: file headers, no payload loaded
 let posts: unknown[] = [];
@@ -19,26 +19,31 @@ const post = (content: object) => ({
   fileMetadata: { created: 1767000000000, updated: 1, appData: { content }, payloads: [] },
 });
 
-beforeAll(() => {
-  vi.stubGlobal('window', { location: { origin: 'https://frodo.dotyou.cloud' } });
+vi.hoisted(() => {
+  vi.stubGlobal('window', {
+    btoa,
+    location: {
+      origin: 'https://frodo.dotyou.cloud',
+      hostname: 'frodo.dotyou.cloud',
+      pathname: '/',
+      search: '',
+    },
+  });
+  vi.stubGlobal('localStorage', { getItem: () => null });
 });
+let leadText: unknown;
+let biography: unknown;
+let connected: string[] = [];
 
-vi.mock('@homebase-id/common-app', async () => ({
-  t: (text: string) => text,
-  HOME_ROOT_PATH: '/',
-  BLOG_POST_INFIITE_PAGE_SIZE: 30,
+// Registers itself with the browser when it is imported
+vi.mock('emoji-picker-element', () => ({ Picker: class {}, Database: class {} }));
+vi.mock('@homebase-id/common-app', async (original) => ({
+  ...(await original<object>()),
   flattenInfinteData: () => posts,
-  // By path as a string: an import would pull common-app's sources into this project
-  ...(await vi.importActual<object>(
-    '../../../../common/common-app/src/helpers/markdownToRichText'
-  )),
-  ...(await vi.importActual<object>(
-    '../../../../common/common-app/src/richText/renderer/RichTextRenderer'
-  )),
   Image: ({ className }: { className?: string }) => <i data-owned-picture className={className} />,
   OwnerName: () => <>Frodo</>,
-  useSiteData: () => ({ data: { owner: {}, home: {} } }),
-  useBiography: () => ({ data: undefined }),
+  useSiteData: () => ({ data: { owner: {}, home: { templateSettings: { leadText } } } }),
+  useBiography: () => ({ data: biography }),
   useSocials: () => ({ data: [] }),
   useLinks: () => ({ data: [] }),
   useChannels: () => ({ data: channels }),
@@ -46,21 +51,23 @@ vi.mock('@homebase-id/common-app', async () => ({
     queries(query);
     return { data: posts.length ? { pages: [{ results: posts }] } : undefined, isFetched: true };
   },
+  useActiveConnections: () => ({
+    fetch: {
+      data: { pages: [{ results: connected.map((odinId) => ({ odinId })) }] },
+      isFetched: true,
+    },
+  }),
+  useFollowingInfinite: () => ({ fetch: { data: { pages: [{ results: [] }] }, isFetched: true } }),
+  IdentityTeaser: ({ odinId }: { odinId: string }) => <b>{odinId}</b>,
   SubtleMessage: ({ children }: { children: ReactNode }) => <p>{children}</p>,
   useDotYouClientContext: () => ({ isOwner: () => false, isAuthenticated: () => false }),
 }));
-vi.mock('../../../../common/common-app/src/media/Image', () => ({ Image: () => null }));
-vi.mock('../../../../common/common-app/src/ui/Buttons/ActionLink', () => ({
-  ActionLink: () => null,
-}));
-vi.mock('../../../../common/common-app/src/socialFeed', () => ({ AuthorName: () => null }));
 vi.mock('../templates/Home/Common/Posts/VerticalPosts', () => ({
   MainVerticalPosts: (props: object) => {
     stream(props);
     return null;
   },
 }));
-vi.mock('../templates/Home/Common/Connections/Connections', () => ({ default: () => null }));
 vi.mock('../components/ConnectionActions/FollowLink/FollowLink', () => ({
   useFollowLink: () => ({ href: 'https://example.com/follow' }),
 }));
@@ -124,6 +131,105 @@ describe('written text', () => {
     ]);
     expect(html.match(/<h1/g)).toHaveLength(1);
     expect(html).toMatch(/<h2[^>]*>.*In the text/);
+  });
+});
+
+describe('the owner’s own text', () => {
+  const paragraph = (...children: unknown[]) => [{ type: 'paragraph', children }];
+  const link = (url: string) => ({ type: 'a', url, children: [{ text: url }] });
+
+  it('opens a real address of the host, and a page of the site in the site', () => {
+    const body = paragraph(link('/linked'), link('/services'), link('/posts/main'));
+    biography = { bioData: { body }, experience: [{ id: '1', title: 'Baker', body }] };
+    leadText = body;
+    for (const block of [
+      { kind: 'bio' },
+      { kind: 'text', from: 'about' },
+      { kind: 'experience', look: 'list' },
+    ])
+      expect([...draw([block]).matchAll(/href="([^"]*)"/g)].map((m) => m[1])).toEqual([
+        '/linked',
+        '/at/services',
+        '/posts/main',
+      ]);
+    biography = leadText = undefined;
+  });
+
+  it('shows the link of an experience in both looks, and leaves out one that is no address', () => {
+    const experience = (link: unknown) => ({
+      experience: [{ id: '1', title: 'Baker', body: 'Bread', link }],
+    });
+    for (const look of ['list', 'cards']) {
+      biography = experience('https://example.com/mill');
+      expect(draw([{ kind: 'experience', look }])).toContain('href="https://example.com/mill"');
+      biography = experience('example.com/mill');
+      expect(draw([{ kind: 'experience', look }])).toContain('href="https://example.com/mill"');
+      for (const bad of ['not an address', 'javascript:alert(1)', 'https://', '']) {
+        biography = experience(bad);
+        const html = draw([{ kind: 'experience', look }]);
+        expect(html).toContain('Bread');
+        expect(html).not.toContain('href=');
+      }
+    }
+    biography = undefined;
+  });
+});
+
+describe('nothing in a page makes it fail to draw', () => {
+  const throws = { toString: null, valueOf: null };
+  const nodes = [
+    null,
+    7,
+    'words',
+    [],
+    { text: throws },
+    { type: throws, children: 'no list' },
+    { type: 'a', url: throws, children: [{ text: 'link' }] },
+    { type: 'a', url: ['/services'] },
+    { type: 'a' },
+    { type: 'link', linkText: throws, linkTarget: throws },
+    { type: 'mention', value: throws },
+    { type: 'mention', value: { toString: 'x' } },
+    { type: 'local_image', fileKey: throws },
+    { type: 'h1', children: [{ type: 'h1', children: [null, { text: 'deep' }] }] },
+    { type: 'constructor', children: [{ text: 'odd' }] },
+  ];
+  const deep = (depth: number): unknown =>
+    depth ? [{ type: 'blockquote', children: deep(depth - 1) }] : [{ text: 'end' }];
+
+  it.each([
+    ['malformed nodes', nodes],
+    ['nodes in nodes', deep(3000)],
+    ['an object', { a: 1 }],
+  ])('not %s in the owner’s text', (_, body) => {
+    leadText = body;
+    biography = { bioData: { body }, experience: [{ id: '1', title: 'Baker', body }] };
+    expect(() =>
+      draw([
+        { kind: 'text', from: 'about' },
+        { kind: 'bio' },
+        { kind: 'experience' },
+        { kind: 'experience', look: 'list' },
+      ])
+    ).not.toThrow();
+    biography = leadText = undefined;
+  });
+
+  it.each([
+    ...nodes,
+    { kind: 'text', markdown: throws },
+    { kind: 'text', richText: nodes },
+    { kind: 'text', from: 'elsewhere' },
+    { kind: 'text', markdown: '>'.repeat(20000) + ' far in' },
+    { kind: 'text', markdown: '[a](http://[) **b** <http://%> @. @@ @a..b' },
+    { kind: 'heading', text: throws, level: throws },
+    { kind: throws },
+    { kind: 'button', label: 'Go', link: 'https://[' },
+    { kind: 'posts', include: throws, look: throws, limit: throws },
+    { kind: 'box', blocks: throws, background: { picture: throws } },
+  ])('not the block %#', (block) => {
+    expect(() => draw([block, { kind: 'heading', text: 'Still here' }])).not.toThrow();
+    expect(draw([block, { kind: 'heading', text: 'Still here' }])).toContain('Still here');
   });
 });
 
@@ -198,8 +304,8 @@ describe('a page', () => {
   });
 
   it('has a picture for every icon the format names', () => {
-    const html = draw(ICON_NAMES.map((name) => ({ kind: 'icon', name })));
-    expect(html.match(/<svg/g)).toHaveLength(ICON_NAMES.length);
+    const html = draw(NAMES['icon.name'].map((name) => ({ kind: 'icon', name })));
+    expect(html.match(/<svg/g)).toHaveLength(NAMES['icon.name'].length);
   });
 
   it('gives a box only the room it needs when its share is fit', () => {
@@ -216,6 +322,44 @@ describe('a page', () => {
     expect(row('fit')).toContain('md:w-auto md:max-w-[60%]');
     expect(row()).toContain('md:w-auto md:flex-1');
     expect(row()).not.toContain('max-w-[60%]');
+  });
+
+  it('places the blocks of every container in its height', () => {
+    for (const kind of ['box', 'row', 'grid'])
+      for (const [place, look] of [
+        ['top', 'justify-start'],
+        [undefined, 'justify-center'],
+        ['bottom', 'justify-end'],
+      ])
+        expect(
+          draw([{ kind, height: 'large', place, blocks: [{ kind: 'line' }] }]).match(
+            /class="[^"]*min-h-\[min\(calc[^"]*"/
+          )?.[0]
+        ).toContain(look);
+  });
+
+  it('turns a row round, also one of small blocks, and still lines it up at the start', () => {
+    const row = (...kinds: string[]) =>
+      draw([{ kind: 'row', reverse: true, blocks: kinds.map((kind) => ({ kind })) }]);
+    expect(row('line', 'follow')).toContain('md:flex-row-reverse md:justify-end');
+    expect(row('name', 'follow')).toMatch(/flex flex-row-reverse [^"]*justify-end/);
+  });
+
+  it('draws the title of a list only when the list has something', () => {
+    const lists = [
+      { kind: 'connections' },
+      { kind: 'channels' },
+      { kind: 'posts', look: 'list' },
+      { kind: 'posts', look: 'rows' },
+      { kind: 'posts', look: 'cards' },
+    ].map((block, index) => ({ ...block, title: `Title ${index}` }));
+    expect(draw(lists)).not.toContain('Title');
+    connected = ['sam.dotyou.cloud'];
+    posts = [post({ caption: 'A post' })];
+    const html = draw(lists);
+    lists.forEach(({ title }) => expect(html).toContain(title));
+    connected = [];
+    posts = [];
   });
 
   it('draws a block wherever it is put, as often as it is there', () => {

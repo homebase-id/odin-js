@@ -107,6 +107,7 @@ const SIDE_BY_SIDE = {
     rest: 'lg:w-auto lg:flex-1',
   },
 };
+const OPPOSITE = { start: 'end', center: 'center', end: 'start' } as const;
 const SELF = { start: 'me-auto', center: 'mx-auto', end: 'ms-auto' };
 
 export const Container = ({
@@ -125,7 +126,7 @@ export const Container = ({
 
   // A shadow falls from something
   const color: Background | undefined =
-    background ?? (block.shadow ? { color: 'surface' } : undefined);
+    background ?? (block.shadow && block.shadow !== 'none' ? { color: 'surface' } : undefined);
   const ground = color && groundOf(color, blocks.length > 0, hasPicture);
   const framed = !!color || block.border;
   const padding =
@@ -151,9 +152,14 @@ export const Container = ({
     ? { phone: align ?? own.phone, at, wide: align ? 'start' : own.wide, fixed: align }
     : own;
 
+  // Lines up as `own` says, also when the order is turned round
+  const wrapLines = block.reverse
+    ? { ...own, phone: OPPOSITE[own.phone], wide: OPPOSITE[own.wide] }
+    : own;
   const layout = (() => {
     if (kind === 'grid') return `grid ${COLUMNS[block.columns ?? 3]} ${GAPS[space]}`;
-    if (wraps) return `flex flex-row flex-wrap items-center ${GAPS[space]} ${lines(JUSTIFY, own)}`;
+    if (wraps)
+      return `flex ${block.reverse ? 'flex-row-reverse' : 'flex-row'} flex-wrap items-center ${GAPS[space]} ${lines(JUSTIFY, wrapLines)}`;
     if (side)
       return `flex flex-col ${GAPS[space]} ${block.reverse ? side.reverse : side.row} ${
         align ? `${BOX_ALIGN[''][align]} ${side.text}` : 'items-stretch'
@@ -174,6 +180,13 @@ export const Container = ({
   const centred = place === 'page' || atEdge || width === 'page';
   const widthClass = width && `w-full ${WIDTHS[width]} ${centred ? 'mx-auto' : SELF[outer.wide]}`;
 
+  // In a box the blocks have the height to themselves; the others are placed in it as a whole
+  const isPlaced = !!height && kind !== 'box';
+  const placeClass = height && kind === 'box' ? PLACES[block.place ?? 'middle'] : '';
+  const drawn = blocks.map((child, index) => (
+    <BlockView key={index} block={child} className={childClass(child)} />
+  ));
+
   const body = (
     <div
       style={{
@@ -183,14 +196,14 @@ export const Container = ({
       }}
       className={[
         'min-w-0',
-        layout,
+        isPlaced ? `flex flex-col ${PLACES[block.place ?? 'middle']}` : layout,
         padding,
         widthClass,
         ground || block.corners || block.overlap ? 'relative isolate' : '',
         block.corners || ground?.picture ? 'overflow-clip' : '',
         block.border ? 'border-outline-variant border' : '',
-        height ? `${HEIGHTS[height]} ${kind === 'box' ? PLACES[block.place ?? 'middle'] : ''}` : '',
-        height && kind === 'grid' ? 'content-center' : '',
+        height ? HEIGHTS[height] : '',
+        placeClass,
         block.overlap ? `z-10 ${OVERLAPS[block.overlap]}` : '',
         className,
       ].join(' ')}
@@ -215,9 +228,7 @@ export const Container = ({
       {color?.pattern ? <PatternArt pattern={color.pattern} className="opacity-[0.07]" /> : null}
       <LinesContext.Provider value={inner}>
         <EdgeContext.Provider value={bare}>
-          {blocks.map((child, index) => (
-            <BlockView key={index} block={child} className={childClass(child)} />
-          ))}
+          {isPlaced ? <div className={`w-full ${layout}`}>{drawn}</div> : drawn}
         </EdgeContext.Provider>
       </LinesContext.Provider>
     </div>

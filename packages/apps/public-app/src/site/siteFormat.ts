@@ -1,102 +1,95 @@
 import {
   BACKGROUNDS,
+  BUTTON_CORNERS,
+  BUTTON_FILLS,
   BUTTON_SHADOWS,
+  FONT_STACKS,
   GRADIENT_DIRECTIONS,
   PHOTO_DIMS,
-  type BackgroundId,
   type CardButtons,
   type FontId,
 } from '../cards/CardDesign';
 import { font, isRecord, oneOf, readButtonLook } from '../cards/overrides';
 import { WALLPAPERS } from '../cards/wallpapers';
 
-/*
- * A site as JSON: pages of general blocks. readSite takes any JSON and returns a site that can be drawn: it never
- * throws, an unknown block is dropped and an unknown value falls back to its default.
- *
- *   { version 1, style, top [block], home address, pages [{ address, title, blocks [block] }] }
- *
- *   style  { colors "site", font, headingFont (default font) FONT_STACKS keys, buttons { fill, corners, shadow } }
- *   top    drawn above every page; home is the first page unless it names one
- *   address  a-z, 0-9 and "-"; a repeated one is dropped
- *
- * Every block is { kind, ...settings } and takes
- *   share  "narrow"|"wide"|"fit"  in a row: a third of it, two thirds, or as wide as what is in it; without one, what
- *          the others leave
- *
- * Containers { box | row | grid, blocks }, at most MAX_DEPTH deep (details counts too), all take
- *   background  { color a COLORS role }
- *             | { gradient a COLORS role, direction GRADIENT_DIRECTIONS (default down) }
- *             | { picture, dim PHOTO_DIMS (default medium when the container holds blocks) }
- *               each with an optional pattern, a card BACKGROUNDS id
- *   width    "text"|"page"|"full"   default page on a page, all there is inside a container
- *   height   "small"|"medium"|"large"|"screen"   at least this high; screen fills what the page leaves
- *   place    "top"|"middle"|"bottom"   where the blocks sit in that height (default middle)
- *   space    SPACES   the gap between blocks, and the room round them, which depends on where the container is:
- *              directly on a page, the room above and below it (none for a full width one is none at its sides either);
- *              inside another container, padding, when it has a background, border or shadow; else only the gap.
- *              Default medium; directly in top the room above and below is then small
- *   align    "start"|"center"|"end"; a box in a row takes the row's while they are below each other
- *   corners  a button's, without pill;  border bool;  shadow BUTTON_SHADOWS
- *   overlap  "small"|"half"   moves up over the block above
- *   row      reverse bool: the first block is last beside each other, and still first below each other
- *   grid     columns 1..6 (default 3)
- *
- * Content
- *   heading  { text, level "title"|"section"|"small" (default section), size SIZES }
- *   text     { markdown, size "small"|"medium"|"large", quiet bool }  Markdown without HTML, or
- *            { richText } today's stored About text, drawn as it is until it is converted
- *   picture  { picture, description, shape "original"|"square"|"wide"|"tall", corners }
- *   button   { label, link, outlined bool }
- *   icon     { name ICON_NAMES }
- *   line     {}
- *   details  { title, blocks }
- *   menu     { look "pills"|"text" }   the site's pages
- *
- * Profile, always up to date
- *   name     { level as heading (default title), size }     photo { size "small".."full", shape, overlap }
- *   banner   status   follow   {}                           bio { include "summary"|"full" }
- *   lists take { look, columns, limit, space, include, title }: LISTS says which looks and names each has, and what
- *   columns, limit and include are when they aren't given (no limit is all there are, no columns as many as fit).
- *   title is a section heading that is only there when the list is. include on posts, channels and pictures names
- *   channels by their address, all of them when it isn't given. channels as a list is there to choose from, so with
- *   neither include nor limit it isn't drawn for a single channel.
- *
- * A picture is "banner", "photo" or a WALLPAPERS id. A link is https, http, mailto or "/address" of a page.
- */
+// FORMAT.md describes the format: a site as JSON, every block and setting, and the rules. Change it there too.
+
 export const MAX_DEPTH = 6;
-const ALIGNS = ['start', 'center', 'end'] as const;
-const SPACES = ['none', 'small', 'medium', 'large', 'huge'] as const;
+// As many posts as a list has without asking for more
+export const MAX_LIMIT = 30;
+
 const COLORS = ['page', 'surface', 'soft', 'primary', 'contrast'] as const;
 const LEVELS = ['title', 'section', 'small'] as const;
 const SIZES = ['small', 'medium', 'large', 'huge', 'giant'] as const;
-export const ICON_NAMES = [
-  'book',
-  'cake',
-  'calendar',
-  'camera',
-  'check',
-  'clock',
-  'coffee',
-  'gift',
-  'globe',
-  'heart',
-  'home',
-  'mail',
-  'music',
-  'people',
-  'phone',
-  'place',
-  'question',
-  'shop',
-  'star',
-  'sun',
-] as const;
 const CORNERS = ['square', 'slight', 'rounded'] as const;
-const SHARES = ['narrow', 'wide', 'fit'] as const;
-const PICTURE_SHAPES = ['original', 'square', 'wide', 'tall'] as const;
+const PATTERNS = BACKGROUNDS.filter((id) => id !== 'none');
 
-const BIO_PARTS = ['summary', 'full'];
+/** Every setting that is a name, with the names it can have. A setting of one block or part starts with its name. */
+export const NAMES = {
+  share: ['narrow', 'wide', 'fit'],
+
+  width: ['text', 'page', 'full'],
+  height: ['small', 'medium', 'large', 'screen'],
+  place: ['top', 'middle', 'bottom'],
+  space: ['none', 'small', 'medium', 'large', 'huge'],
+  align: ['start', 'center', 'end'],
+  corners: CORNERS,
+  shadow: BUTTON_SHADOWS,
+  overlap: ['small', 'half'],
+  'background.color': COLORS,
+  'background.gradient': COLORS,
+  'background.direction': GRADIENT_DIRECTIONS,
+  'background.dim': PHOTO_DIMS,
+  'background.pattern': PATTERNS,
+
+  'heading.level': LEVELS,
+  'heading.size': SIZES,
+  'text.from': ['about'],
+  'text.size': ['small', 'medium', 'large'],
+  'picture.shape': ['original', 'square', 'wide', 'tall'],
+  'picture.corners': CORNERS,
+  'icon.name': [
+    'book',
+    'cake',
+    'calendar',
+    'camera',
+    'check',
+    'clock',
+    'coffee',
+    'gift',
+    'globe',
+    'heart',
+    'home',
+    'mail',
+    'music',
+    'people',
+    'phone',
+    'place',
+    'question',
+    'shop',
+    'star',
+    'sun',
+  ],
+  'menu.look': ['pills', 'text'],
+
+  'name.level': LEVELS,
+  'name.size': SIZES,
+  'photo.size': ['small', 'medium', 'large', 'full'],
+  'photo.shape': ['circle', 'square', 'rounded'],
+  'photo.overlap': ['half'],
+  'bio.include': ['summary', 'full'],
+
+  'style.colors': ['site'],
+  'style.font': Object.keys(FONT_STACKS) as FontId[],
+  'style.headingFont': Object.keys(FONT_STACKS) as FontId[],
+  'buttons.fill': BUTTON_FILLS,
+  'buttons.corners': BUTTON_CORNERS,
+  'buttons.shadow': BUTTON_SHADOWS,
+} as const;
+type Name<K extends keyof typeof NAMES> = (typeof NAMES)[K][number];
+
+/** What a picture can be, besides the owner's own banner and photo */
+export const PICTURES = ['banner', 'photo', ...WALLPAPERS.map((wallpaper) => wallpaper.id)];
 
 type ListDefaults = { columns?: number; limit?: number };
 type ListKind =
@@ -108,7 +101,7 @@ type ListKind =
   | 'pictures'
   | 'connections';
 // The first look is the default. `names` are what include can hold, and `include` what it holds when it isn't given
-const LISTS: Record<
+export const LISTS: Record<
   ListKind,
   { looks: Record<string, ListDefaults>; names?: string[]; include?: string[] }
 > = {
@@ -125,36 +118,34 @@ const LISTS: Record<
   },
 };
 
-type OneOf<T extends readonly unknown[]> = T[number];
-export type Align = OneOf<typeof ALIGNS>;
-export type Space = OneOf<typeof SPACES>;
-export type Color = OneOf<typeof COLORS>;
-export type Level = OneOf<typeof LEVELS>;
-export type Size = OneOf<typeof SIZES>;
-export type IconName = OneOf<typeof ICON_NAMES>;
-type Corners = (typeof CORNERS)[number];
-type Dim = OneOf<typeof PHOTO_DIMS>;
+export type Align = Name<'align'>;
+export type Space = Name<'space'>;
+export type Color = Name<'background.color'>;
+export type Level = Name<'heading.level'>;
+export type Size = Name<'heading.size'>;
+export type IconName = Name<'icon.name'>;
+type Corners = Name<'corners'>;
 
-export type Background = { pattern?: BackgroundId } & (
+export type Background = { pattern?: Name<'background.pattern'> } & (
   | { color: Color }
-  | { gradient: Color; direction: OneOf<typeof GRADIENT_DIRECTIONS> }
-  | { picture: string; dim?: Dim }
+  | { gradient: Color; direction: Name<'background.direction'> }
+  | { picture: string; dim?: Name<'background.dim'> }
   | { color?: undefined }
 );
 
-type Common = { share?: OneOf<typeof SHARES> };
+type Common = { share?: Name<'share'> };
 export type ContainerBlock = Common & {
   kind: 'box' | 'row' | 'grid';
   background?: Background;
-  width?: 'text' | 'page' | 'full';
-  height?: 'small' | 'medium' | 'large' | 'screen';
-  place?: 'top' | 'middle' | 'bottom';
+  width?: Name<'width'>;
+  height?: Name<'height'>;
+  place?: Name<'place'>;
   space?: Space;
   align?: Align;
   corners?: Corners;
   border?: boolean;
   shadow?: NonNullable<CardButtons['shadow']>;
-  overlap?: 'small' | 'half';
+  overlap?: Name<'overlap'>;
   reverse?: boolean;
   columns?: number;
   blocks: Block[];
@@ -175,27 +166,27 @@ export type LeafBlock = Common &
     | {
         kind: 'text';
         markdown?: string;
-        richText?: string | Record<string, unknown>[];
-        size: 'small' | 'medium' | 'large';
+        from?: Name<'text.from'>;
+        size: Name<'text.size'>;
         quiet?: boolean;
       }
     | {
         kind: 'picture';
         picture: string;
         description: string;
-        shape: OneOf<typeof PICTURE_SHAPES>;
+        shape: Name<'picture.shape'>;
         corners?: Corners;
       }
     | { kind: 'button'; label: string; link: string; outlined?: boolean }
     | { kind: 'icon'; name: IconName }
     | { kind: 'line' }
-    | { kind: 'menu'; look: 'pills' | 'text' }
+    | { kind: 'menu'; look: Name<'menu.look'> }
     | { kind: 'name'; level: Level; size?: Size }
     | {
         kind: 'photo';
-        size: 'small' | 'medium' | 'large' | 'full';
-        shape: 'circle' | 'square' | 'rounded';
-        overlap?: 'half';
+        size: Name<'photo.size'>;
+        shape: Name<'photo.shape'>;
+        overlap?: Name<'photo.overlap'>;
       }
     | { kind: 'banner' }
     | { kind: 'status' }
@@ -231,17 +222,22 @@ const whole = (value: unknown, max: number) =>
   typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= max
     ? value
     : undefined;
+const named = <K extends keyof typeof NAMES>(setting: K, value: unknown): Name<K> | undefined =>
+  oneOf<Name<K>>(NAMES[setting], value);
 const defined = <T extends object>(value: T): T =>
   Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as T;
 
-const MAX_LIMIT = 60;
 const ADDRESS = /^[a-z0-9][a-z0-9-]{0,39}$/;
 export const PAGE_LINK = /^\/([a-z0-9-]*)$/;
 
-const picture = (value: unknown) =>
-  value === 'banner' || value === 'photo' || WALLPAPERS.some((w) => w.id === value)
-    ? (value as string)
-    : undefined;
+// URL.canParse is missing in browsers that are still around
+const canParse = (url: string) => {
+  try {
+    return !!new URL(url);
+  } catch {
+    return false;
+  }
+};
 
 /** https, http, mailto or a page of the site; anything else (javascript:, data:, //host) is no link */
 export const readLink = (value: unknown, addresses: string[]): string | undefined => {
@@ -250,25 +246,22 @@ export const readLink = (value: unknown, addresses: string[]): string | undefine
   const page = PAGE_LINK.exec(link);
   if (page) return !page[1] || addresses.includes(page[1]) ? link : undefined;
   if (/^mailto:[^\s]+$/i.test(link)) return link;
-  return /^https?:\/\/[^\s/]/i.test(link) && URL.canParse(link) ? link : undefined;
+  return /^https?:\/\/[^\s/]/i.test(link) && canParse(link) ? link : undefined;
 };
 
 const readBackground = (raw: unknown): Background | undefined => {
   if (!isRecord(raw)) return undefined;
-  const pattern = oneOf(
-    BACKGROUNDS.filter((id) => id !== 'none'),
-    raw.pattern
-  );
-  const name = picture(raw.picture);
-  if (name) return defined({ picture: name, dim: oneOf(PHOTO_DIMS, raw.dim), pattern });
-  const gradient = oneOf(COLORS, raw.gradient);
+  const pattern = named('background.pattern', raw.pattern);
+  const picture = oneOf(PICTURES, raw.picture);
+  if (picture) return defined({ picture, dim: named('background.dim', raw.dim), pattern });
+  const gradient = named('background.gradient', raw.gradient);
   if (gradient)
     return defined({
       gradient,
-      direction: oneOf(GRADIENT_DIRECTIONS, raw.direction) ?? 'down',
+      direction: named('background.direction', raw.direction) ?? 'down',
       pattern,
     });
-  const color = oneOf(COLORS, raw.color);
+  const color = named('background.color', raw.color);
   return color || pattern ? defined({ color, pattern } as Background) : undefined;
 };
 
@@ -276,20 +269,19 @@ const readBlocks = (raw: unknown, addresses: string[], depth: number): Block[] =
   list(raw).flatMap((entry) => {
     const block = isRecord(entry) ? readBlock(entry, addresses, depth) : undefined;
     if (!block) return [];
-    return [defined({ ...block, share: oneOf(SHARES, (entry as Raw).share) })];
+    return [defined({ ...block, share: named('share', (entry as Raw).share) })];
   });
 
 // Channels have no known names, so any will do
-const readInclude = (raw: unknown, names?: string[], otherwise?: string[]) => {
+const readInclude = (raw: unknown, names?: readonly string[], otherwise?: readonly string[]) => {
   const include = list(raw).filter(
     (name): name is string => typeof name === 'string' && (names ? names.includes(name) : !!name)
   );
-  return include.length ? include : otherwise;
+  return include.length ? include : otherwise && [...otherwise];
 };
 
 const readBlock = (raw: Raw, addresses: string[], depth: number): Block | undefined => {
   const kind = raw.kind;
-  const corners = oneOf(CORNERS, raw.corners);
   switch (kind) {
     case 'box':
     case 'row':
@@ -298,15 +290,15 @@ const readBlock = (raw: Raw, addresses: string[], depth: number): Block | undefi
       return {
         kind,
         background: readBackground(raw.background),
-        width: oneOf(['text', 'page', 'full'] as const, raw.width),
-        height: oneOf(['small', 'medium', 'large', 'screen'] as const, raw.height),
-        place: oneOf(['top', 'middle', 'bottom'] as const, raw.place),
-        space: oneOf(SPACES, raw.space),
-        align: oneOf(ALIGNS, raw.align),
-        corners,
+        width: named('width', raw.width),
+        height: named('height', raw.height),
+        place: named('place', raw.place),
+        space: named('space', raw.space),
+        align: named('align', raw.align),
+        corners: named('corners', raw.corners),
         border: flag(raw.border),
-        shadow: oneOf(BUTTON_SHADOWS, raw.shadow),
-        overlap: oneOf(['small', 'half'] as const, raw.overlap),
+        shadow: named('shadow', raw.shadow),
+        overlap: named('overlap', raw.overlap),
         reverse: kind === 'row' ? flag(raw.reverse) : undefined,
         columns: kind === 'grid' ? (whole(raw.columns, 6) ?? 3) : undefined,
         blocks: readBlocks(raw.blocks, addresses, depth + 1),
@@ -322,36 +314,31 @@ const readBlock = (raw: Raw, addresses: string[], depth: number): Block | undefi
       return {
         kind,
         text: words,
-        level: oneOf(LEVELS, raw.level) ?? 'section',
-        size: oneOf(SIZES, raw.size),
+        level: named('heading.level', raw.level) ?? 'section',
+        size: named('heading.size', raw.size),
       };
     }
     case 'text': {
       const markdown = text(raw.markdown);
-      const richText = markdown
-        ? undefined
-        : (text(raw.richText) ??
-          (Array.isArray(raw.richText) && raw.richText.length
-            ? (raw.richText as Raw[])
-            : undefined));
-      if (!markdown && !richText) return undefined;
+      const from = markdown ? undefined : named('text.from', raw.from);
+      if (!markdown && !from) return undefined;
       return {
         kind,
         markdown,
-        richText,
-        size: oneOf(['small', 'medium', 'large'] as const, raw.size) ?? 'medium',
+        from,
+        size: named('text.size', raw.size) ?? 'medium',
         quiet: flag(raw.quiet),
       };
     }
     case 'picture': {
-      const name = picture(raw.picture);
-      if (!name) return undefined;
+      const picture = oneOf(PICTURES, raw.picture);
+      if (!picture) return undefined;
       return {
         kind,
-        picture: name,
+        picture,
         description: text(raw.description) ?? '',
-        shape: oneOf(PICTURE_SHAPES, raw.shape) ?? 'original',
-        corners,
+        shape: named('picture.shape', raw.shape) ?? 'original',
+        corners: named('picture.corners', raw.corners),
       };
     }
     case 'button': {
@@ -360,26 +347,29 @@ const readBlock = (raw: Raw, addresses: string[], depth: number): Block | undefi
       return label && link ? { kind, label, link, outlined: flag(raw.outlined) } : undefined;
     }
     case 'icon': {
-      const name = oneOf(ICON_NAMES, raw.name);
+      const name = named('icon.name', raw.name);
       return name && { kind, name };
     }
     case 'menu':
-      return { kind, look: oneOf(['pills', 'text'] as const, raw.look) ?? 'pills' };
+      return { kind, look: named('menu.look', raw.look) ?? 'pills' };
     case 'name':
       return {
         kind,
-        level: oneOf(LEVELS, raw.level) ?? 'title',
-        size: oneOf(SIZES, raw.size),
+        level: named('name.level', raw.level) ?? 'title',
+        size: named('name.size', raw.size),
       };
     case 'photo':
       return {
         kind,
-        size: oneOf(['small', 'medium', 'large', 'full'] as const, raw.size) ?? 'medium',
-        shape: oneOf(['circle', 'square', 'rounded'] as const, raw.shape) ?? 'circle',
-        overlap: oneOf(['half'] as const, raw.overlap),
+        size: named('photo.size', raw.size) ?? 'medium',
+        shape: named('photo.shape', raw.shape) ?? 'circle',
+        overlap: named('photo.overlap', raw.overlap),
       };
     case 'bio':
-      return { kind, include: readInclude(raw.include, BIO_PARTS, BIO_PARTS) ?? BIO_PARTS };
+      return {
+        kind,
+        include: readInclude(raw.include, NAMES['bio.include'], NAMES['bio.include']) ?? [],
+      };
     case 'line':
     case 'banner':
     case 'status':
@@ -395,7 +385,7 @@ const readBlock = (raw: Raw, addresses: string[], depth: number): Block | undefi
         look,
         columns: whole(raw.columns, 6) ?? looks[look].columns,
         limit: whole(raw.limit, MAX_LIMIT) ?? looks[look].limit,
-        space: oneOf(SPACES, raw.space),
+        space: named('space', raw.space),
         include: readInclude(raw.include, names, include),
         title: text(raw.title),
         outlined: flag(raw.outlined),

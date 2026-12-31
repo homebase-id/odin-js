@@ -92,7 +92,7 @@ export const BetterLink = ({
           `relative m-2 flex flex-row hover:shadow-lg focus:outline-none ${
             style === 'secondary'
               ? `hover:bg-background rounded border`
-              : `bg-primary text-primary-contrast hover:bg-primary rounded border-0 transition-colors hover:bg-opacity-80`
+              : `rounded border-0 bg-primary text-primary-contrast transition-colors hover:bg-primary hover:bg-opacity-80`
           } ${className ?? ''}`
         }
         style={look?.style}
@@ -119,7 +119,7 @@ export const BetterLink = ({
         )}
         {isCopied && (
           <div className="absolute inset-0 z-10 flex w-full flex-row items-center justify-center">
-            <span className="bg-background/75 text-foreground rounded-lg px-2 py-1 shadow-lg">
+            <span className="rounded-lg bg-background/75 px-2 py-1 text-foreground shadow-lg">
               {t('Copied')}
             </span>
           </div>
