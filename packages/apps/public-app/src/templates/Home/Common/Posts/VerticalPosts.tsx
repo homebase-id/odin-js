@@ -67,7 +67,7 @@ const ChannelSidebar = ({ className }: { className: string }) => {
 
             navigate(targetHref);
           }}
-          className="border border-outline-variant py-4"
+          className="border-outline-variant border py-4"
         >
           <option value="all">{t('All channels')}</option>
           {channels?.map((channel) => (
@@ -86,7 +86,17 @@ const ChannelSidebar = ({ className }: { className: string }) => {
 
 // Docs for combination of Virtual and infinite:
 // https://tanstack.com/virtual/v3/docs/examples/react/infinite-scroll
-const MainVerticalPosts = ({ className, channelId }: { className: string; channelId?: string }) => {
+export const MainVerticalPosts = ({
+  className,
+  channelId,
+  shows,
+  limit,
+}: {
+  className: string;
+  channelId?: string;
+  shows?: (post: HomebaseFile<PostContent>) => boolean;
+  limit?: number;
+}) => {
   const dotYouClient = useDotYouClientContext();
   const isOwner = dotYouClient.isOwner();
   const isAuthenticated = dotYouClient.isAuthenticated();
@@ -102,15 +112,17 @@ const MainVerticalPosts = ({ className, channelId }: { className: string; channe
 
   const {
     data: blogPosts,
-    hasNextPage: hasMorePosts,
+    hasNextPage,
     fetchNextPage,
     isFetchingNextPage,
     isFetched: isPostsLoaded,
   } = usePostsInfinite({ channelId: channelId });
-  const flattenedPosts = flattenInfinteData<HomebaseFile<PostContent>>(
+  const allPosts = flattenInfinteData<HomebaseFile<PostContent>>(
     blogPosts,
     BLOG_POST_INFIITE_PAGE_SIZE
   );
+  const flattenedPosts = (shows ? allPosts.filter(shows) : allPosts).slice(0, limit);
+  const hasMorePosts = hasNextPage && !(limit && flattenedPosts.length >= limit);
 
   const parentRef = useRef<HTMLDivElement>(null);
   const parentOffsetRef = useRef(0);

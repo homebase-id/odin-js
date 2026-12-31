@@ -211,14 +211,14 @@ const fillVars = (fill: NonNullable<CardButtons['fill']>, design: CardDesign) =>
     : OUTLINE;
 };
 
-const CORNER_RADII: Record<NonNullable<CardButtons['corners']>, string> = {
+export const CORNER_RADII: Record<NonNullable<CardButtons['corners']>, string> = {
   square: '0px',
   slight: '8px',
   rounded: '16px',
   pill: '9999px',
 };
 // hard is a solid offset in a colour that differs from the button's own fill
-const SHADOWS: Record<NonNullable<CardButtons['shadow']>, string> = {
+export const SHADOWS: Record<NonNullable<CardButtons['shadow']>, string> = {
   none: '0 0 #0000',
   soft: '0 1px 2px rgba(0,0,0,0.06), 0 3px 10px rgba(0,0,0,0.10)',
   strong: '0 2px 6px rgba(0,0,0,0.14), 0 12px 28px -6px rgba(0,0,0,0.38)',

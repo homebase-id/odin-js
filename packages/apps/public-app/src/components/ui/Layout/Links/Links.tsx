@@ -1,6 +1,31 @@
-import { FC, ReactNode, useEffect, useState } from 'react';
+import { CSSProperties, FC, ReactNode, useEffect, useState } from 'react';
 import { t, useLinks, useSocials, LinkType } from '@homebase-id/common-app';
 import { Clipboard as ClipboardIcon, Globe, IconProps } from '@homebase-id/common-app/icons';
+
+/** The owner's links and socials in one list, in the owner's order; undefined until both are known */
+// eslint-disable-next-line react-refresh/only-export-components
+export const useAllLinks = ({
+  own,
+  social,
+}: {
+  own?: boolean;
+  social?: boolean;
+}): LinkType[] | undefined => {
+  const { data: links } = useLinks();
+  const { data: socials } = useSocials();
+
+  if (!socials || (!links && !social)) return undefined;
+  return [
+    ...(social ? socials : []),
+    ...((own && links) || []).map((link) => ({
+      icon: Globe,
+      link: link.target,
+      copyText: undefined,
+      priority: link.priority,
+      children: link.text,
+    })),
+  ].sort((a, b) => (a.priority ?? 0) - (b.priority ?? 0));
+};
 
 const Links = ({
   className,
@@ -13,23 +38,10 @@ const Links = ({
   includeSocials?: boolean;
   direction: 'col' | 'row';
 }) => {
-  const { data: links } = useLinks();
-  const { data: socials } = useSocials();
+  const allLinks = useAllLinks({ own: true, social: includeSocials });
 
-  if (!socials || (!links && (!includeSocials || !socials))) {
-    return null;
-  }
+  if (!allLinks) return null;
   const flexDir = direction === 'col' ? 'flex-col' : 'flex-row';
-  const allLinks: LinkType[] = [
-    ...(includeSocials ? socials : []),
-    ...(links || []).map((link) => ({
-      icon: Globe,
-      link: link.target,
-      copyText: undefined,
-      priority: link.priority,
-      children: link.text,
-    })),
-  ].sort((a, b) => (a.priority ?? 0) - (b.priority ?? 0));
 
   return (
     <div className={`-m-2 flex ${flexDir} flex-wrap ${className}`}>
@@ -45,13 +57,14 @@ const Links = ({
   );
 };
 
-const BetterLink = ({
+export const BetterLink = ({
   icon: Icon,
   link,
   copyText,
   children,
   style,
   className,
+  look,
 }: {
   icon: FC<IconProps>;
   link: string;
@@ -59,6 +72,8 @@ const BetterLink = ({
   children: ReactNode;
   style?: 'secondary';
   className?: string;
+  // Replaces the button's own look
+  look?: { className: string; style?: CSSProperties };
 }) => {
   const [isCopied, setIsCopied] = useState(false);
 
@@ -72,11 +87,15 @@ const BetterLink = ({
     <>
       <a
         href={link}
-        className={`relative m-2 flex flex-row hover:shadow-lg focus:outline-none ${
-          style === 'secondary'
-            ? `rounded border hover:bg-background`
-            : `rounded border-0 bg-primary text-primary-contrast transition-colors hover:bg-primary hover:bg-opacity-80`
-        } ${className ?? ''}`}
+        className={
+          look?.className ??
+          `relative m-2 flex flex-row hover:shadow-lg focus:outline-none ${
+            style === 'secondary'
+              ? `hover:bg-background rounded border`
+              : `bg-primary text-primary-contrast hover:bg-primary rounded border-0 transition-colors hover:bg-opacity-80`
+          } ${className ?? ''}`
+        }
+        style={look?.style}
         target="_blank"
         rel={'noopener noreferrer'}
         onClick={(e) => {
@@ -87,7 +106,9 @@ const BetterLink = ({
           }
         }}
       >
-        <Icon className={`my-auto ${style === 'secondary' ? 'mr-2' : 'mr-5'} h-5 w-5`} />
+        <Icon
+          className={`my-auto ${look ? 'shrink-0' : style === 'secondary' ? 'mr-2' : 'mr-5'} h-5 w-5`}
+        />
         {copyText ? (
           <div className="flex w-full flex-row">
             {children}
@@ -98,7 +119,7 @@ const BetterLink = ({
         )}
         {isCopied && (
           <div className="absolute inset-0 z-10 flex w-full flex-row items-center justify-center">
-            <span className="rounded-lg bg-background/75 px-2 py-1 text-foreground shadow-lg">
+            <span className="bg-background/75 text-foreground rounded-lg px-2 py-1 shadow-lg">
               {t('Copied')}
             </span>
           </div>

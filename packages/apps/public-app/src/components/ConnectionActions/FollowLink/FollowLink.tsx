@@ -7,19 +7,12 @@ import { ApiType, DotYouClient, HomebaseFile } from '@homebase-id/js-lib/core';
 import { stringGuidsEqual } from '@homebase-id/js-lib/helpers';
 import { ChannelDefinition } from '@homebase-id/js-lib/public';
 
-const FollowLink = ({
-  className,
-  channel,
-}: {
-  className?: string;
-  channel?: HomebaseFile<ChannelDefinition>;
-}) => {
+// eslint-disable-next-line react-refresh/only-export-components
+export const useFollowLink = (channel?: HomebaseFile<ChannelDefinition>) => {
   const dotYouClient = useDotYouClientContext();
   const loggedInIdentity = dotYouClient.getLoggedInIdentity();
   const isOwner = dotYouClient.isOwner();
   const { data } = useFollowDetail().fetch;
-
-  if (isOwner) return null;
 
   const isFollowing =
     (!channel && data?.notificationType === 'allNotifications') ||
@@ -29,16 +22,32 @@ const FollowLink = ({
       )) ||
     false;
 
+  return {
+    isOwner,
+    isFollowing,
+    href:
+      (dotYouClient.isAuthenticated() && loggedInIdentity
+        ? `${new DotYouClient({ hostIdentity: loggedInIdentity, api: ApiType.Guest }).getRoot()}/owner/follow/following/${window.location.hostname}?return=${encodeURIComponent(window.location.href)}`
+        : `${import.meta.env.VITE_CENTRAL_LOGIN_HOST}/redirect/owner/follow/following/${window.location.hostname}?return=${encodeURIComponent(window.location.href)}`) +
+      (channel ? `?chnl=${channel.fileMetadata.appData.uniqueId}` : ''),
+  };
+};
+
+const FollowLink = ({
+  className,
+  channel,
+}: {
+  className?: string;
+  channel?: HomebaseFile<ChannelDefinition>;
+}) => {
+  const { isOwner, isFollowing, href } = useFollowLink(channel);
+  if (isOwner) return null;
+
   return (
     <>
       <ActionLink
         className={`w-auto ${className ?? ''}`}
-        href={
-          (dotYouClient.isAuthenticated() && loggedInIdentity
-            ? `${new DotYouClient({ hostIdentity: loggedInIdentity, api: ApiType.Guest }).getRoot()}/owner/follow/following/${window.location.hostname}?return=${encodeURIComponent(window.location.href)}`
-            : `${import.meta.env.VITE_CENTRAL_LOGIN_HOST}/redirect/owner/follow/following/${window.location.hostname}?return=${encodeURIComponent(window.location.href)}`) +
-          (channel ? `?chnl=${channel.fileMetadata.appData.uniqueId}` : '')
-        }
+        href={href}
         icon={isFollowing ? Check : Feed}
         type={isFollowing ? 'secondary' : 'primary'}
       >

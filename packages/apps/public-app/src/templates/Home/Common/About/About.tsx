@@ -36,7 +36,7 @@ const About = ({ className }: { className?: string }) => {
   );
 };
 
-const ExperienceBlock = ({
+export const ExperienceBlock = ({
   title,
   body,
   link,
@@ -44,6 +44,7 @@ const ExperienceBlock = ({
   imageFileKey,
   lastModified,
   className,
+  titleAs: Title = 'h1',
 }: {
   title: string;
   body: string | Record<string, unknown>[];
@@ -52,6 +53,7 @@ const ExperienceBlock = ({
   imageFileKey?: string;
   lastModified: number | undefined;
   className?: string;
+  titleAs?: 'h1' | 'h2' | 'h3';
 }) => {
   const domain = link ? new URL(link).hostname : undefined;
 
@@ -74,7 +76,7 @@ const ExperienceBlock = ({
         </div>
       ) : null}
       <div className="flex-grow">
-        <h1 className="title-font mb-3 text-xl font-medium sm:text-2xl">{title}</h1>
+        <Title className="title-font mb-3 text-xl font-medium sm:text-2xl">{title}</Title>
         <RichTextRenderer className="leading-relaxed" body={body} />
         {link ? (
           <div className="flex flex-row-reverse">

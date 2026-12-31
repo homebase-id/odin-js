@@ -9,17 +9,35 @@ import {
 
 import { Pager, IdentityTeaser } from '@homebase-id/common-app';
 
-const Connections = ({ className }: { className?: string }) => {
+type Section = 'connections' | 'following';
+const GRID = 'grid gap-3 sm:grid-cols-2 lg:grid-cols-3';
+
+const Connections = ({
+  className,
+  include = ['connections', 'following'],
+  gridClassName = GRID,
+  limit,
+}: {
+  className?: string;
+  include?: Section[];
+  gridClassName?: string;
+  // Without one, the lists have pages
+  limit?: number;
+}) => {
   return (
     <div className={`${className ?? ''} grid grid-flow-row gap-8`}>
-      <ConnectionSection />
-      <FollowingSection />
+      {include.includes('connections') ? (
+        <ConnectionSection gridClassName={gridClassName} limit={limit} />
+      ) : null}
+      {include.includes('following') ? (
+        <FollowingSection gridClassName={gridClassName} limit={limit} />
+      ) : null}
     </div>
   );
 };
 
 const PAGE_SIZE = 30;
-const ConnectionSection = ({ className }: { className?: string }) => {
+const ConnectionSection = ({ gridClassName, limit }: { gridClassName: string; limit?: number }) => {
   const [activePage, setActivePage] = useState(1);
   const {
     data: connections,
@@ -48,28 +66,32 @@ const ConnectionSection = ({ className }: { className?: string }) => {
     return <SubtleMessage>{t('No connections')}</SubtleMessage>;
 
   return (
-    <div className={className ?? ''}>
+    <div>
       <div className="mb-4 flex flex-row">
         <h2 className="text-xl">{t('Connections')}</h2>
-        <Pager
-          totalPages={hasNextPage ? activePage + 1 : activePage}
-          setPage={setActivePage}
-          currentPage={activePage}
-          className="ml-auto"
-        />
+        {limit ? null : (
+          <Pager
+            totalPages={hasNextPage ? activePage + 1 : activePage}
+            setPage={setActivePage}
+            currentPage={activePage}
+            className="ml-auto"
+          />
+        )}
       </div>
       <div className="py-2">
         {connectionsFetched &&
         connections?.pages?.length &&
         connections?.pages[activePage - 1]?.results?.length ? (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {connections?.pages[activePage - 1].results.map((item, index) => (
-              <IdentityTeaser key={index} odinId={item?.odinId} className="p-2" />
-            ))}
+          <div className={gridClassName}>
+            {connections?.pages[activePage - 1].results
+              .slice(0, limit)
+              .map((item, index) => (
+                <IdentityTeaser key={index} odinId={item?.odinId} className="p-2" />
+              ))}
           </div>
         ) : connectionsLoading ? (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {Array.from(Array(PAGE_SIZE)).map((_val, index) => (
+          <div className={gridClassName}>
+            {Array.from(Array(limit ?? PAGE_SIZE)).map((_val, index) => (
               <LoadingBlock key={index} className="h-24 w-full" />
             ))}
           </div>
@@ -79,7 +101,7 @@ const ConnectionSection = ({ className }: { className?: string }) => {
   );
 };
 
-const FollowingSection = ({ className }: { className?: string }) => {
+const FollowingSection = ({ gridClassName, limit }: { gridClassName: string; limit?: number }) => {
   const {
     data: identitiesIFollow,
     isFetched: identitiesFetched,
@@ -112,27 +134,29 @@ const FollowingSection = ({ className }: { className?: string }) => {
     return null;
 
   return (
-    <div className={className ?? ''}>
+    <div>
       <div className="mb-4 flex flex-row">
         <h2 className="text-xl">{t('Following')}</h2>
-        <Pager
-          currentPage={currentPage}
-          setPage={setCurrentPage}
-          totalPages={hasNextPage ? currentPage + 1 : currentPage}
-          className="ml-auto"
-        />
+        {limit ? null : (
+          <Pager
+            currentPage={currentPage}
+            setPage={setCurrentPage}
+            totalPages={hasNextPage ? currentPage + 1 : currentPage}
+            className="ml-auto"
+          />
+        )}
       </div>
       <div className="py-2">
         {flattenedIdentities?.length ? (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {flattenedIdentities.map((item, index) => {
+          <div className={gridClassName}>
+            {flattenedIdentities.slice(0, limit).map((item, index) => {
               if (!item) return null;
               return <IdentityTeaser key={index} odinId={item} className="p-2" />;
             })}
           </div>
         ) : identitiesLoading ? (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {Array.from(Array(PAGE_SIZE)).map((_val, index) => (
+          <div className={gridClassName}>
+            {Array.from(Array(limit ?? PAGE_SIZE)).map((_val, index) => (
               <LoadingBlock key={index} className="h-24 w-full" />
             ))}
           </div>
