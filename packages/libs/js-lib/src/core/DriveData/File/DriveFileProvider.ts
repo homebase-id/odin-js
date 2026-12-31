@@ -125,6 +125,7 @@ export const getFileHeaderBytes = async (
       return fileHeader;
     })
     .catch((error) => {
+      _internalMetadataPromiseCache.delete(cacheKey);
       if (error.response?.status === 404) return null;
       console.error('[odin-js:getFileHeader]', error);
       throw error;
