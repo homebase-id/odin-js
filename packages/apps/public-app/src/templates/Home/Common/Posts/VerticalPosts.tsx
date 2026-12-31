@@ -91,11 +91,13 @@ export const MainVerticalPosts = ({
   channelId,
   shows,
   limit,
+  isFarDown,
 }: {
   className: string;
   channelId?: string;
   shows?: (post: HomebaseFile<PostContent>) => boolean;
   limit?: number;
+  isFarDown?: boolean;
 }) => {
   const dotYouClient = useDotYouClientContext();
   const isOwner = dotYouClient.isOwner();
@@ -129,25 +131,31 @@ export const MainVerticalPosts = ({
   const hasMorePosts = hasNextPage && !isCut;
 
   const parentRef = useRef<HTMLDivElement>(null);
-  const [parentOffset, setParentOffset] = useState(0);
+  const parentOffsetRef = useRef(0);
+
+  useLayoutEffect(() => {
+    parentOffsetRef.current = parentRef.current?.offsetTop ?? 0;
+  }, []);
+
+  const [documentOffset, setDocumentOffset] = useState<number>();
   const hasList = isPostsLoaded && !!flattenedPosts.length;
 
-  // From the top of the document, and again whenever its height changes: what is above the list may have
+  // Measured again whenever the document's height changes: what is above the list may have
   useLayoutEffect(() => {
     const list = parentRef.current;
-    if (!list) return;
+    if (!list || !isFarDown) return;
     const measure = () =>
-      setParentOffset(Math.round(list.getBoundingClientRect().top + window.scrollY));
+      setDocumentOffset(Math.round(list.getBoundingClientRect().top + window.scrollY));
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(document.body);
     return () => observer.disconnect();
-  }, [hasList]);
+  }, [hasList, isFarDown]);
 
   const virtualizer = useWindowVirtualizer({
     count: flattenedPosts?.length + (isCut ? 0 : 1), // Add 1 so we have an index for the 'loaderRow'
     estimateSize: () => 300, // Rough size of a postTeasercard
-    scrollMargin: parentOffset,
+    scrollMargin: documentOffset ?? parentOffsetRef.current,
     overscan: 5, // Amount of items to load before and after (improved performance especially with images)
     initialOffset: window.scrollY, // Take scroll position from window so we can restore tab positioning
     scrollToFn: (

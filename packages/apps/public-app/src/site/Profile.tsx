@@ -568,6 +568,7 @@ const PostStream = ({ block }: List) => {
   return (
     <Titled block={block}>
       <MainVerticalPosts
+        isFarDown
         className={`max-w-3xl text-start ${self}`}
         channelId={channelId}
         shows={shows}
