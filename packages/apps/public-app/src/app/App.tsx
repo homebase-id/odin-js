@@ -34,6 +34,7 @@ const PostDetail = lazy(() => import('../templates/Posts/Detail/PostDetail'));
 const PostImageDetail = lazy(() => import('../templates/Posts/Detail/PostImageDetail'));
 const LinksPage = lazy(() => import('../templates/LinksPage/LinksPage'));
 const PreviewPage = lazy(() => import('../templates/PreviewPage/PreviewPage'));
+const HomePreview = lazy(() => import('../templates/HomePreview/HomePreview'));
 const YouAuthFinalizer = lazy(() => import('../templates/YouAuthFinalizer/YouAuthFinalizer'));
 const CardEmbed = lazy(() => import('../cards/CardEmbed'));
 const CardApp = lazy(() => import('../cards/CardApp'));
@@ -80,6 +81,7 @@ function App() {
 
             <Route path="linked" element={<LinksPage />} />
 
+            <Route path="home-preview" element={<HomePreview />} />
             <Route path="ping" element={<Ping />} />
             <Route path="*" element={<NotFound />} />
           </Route>
