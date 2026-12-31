@@ -5,7 +5,14 @@ import { useQuery } from '@tanstack/react-query';
 import { NotFound, t, useDotYouClientContext, useSiteData } from '@homebase-id/common-app';
 import { Arrow } from '@homebase-id/common-app/icons';
 import type { HomebaseFile } from '@homebase-id/js-lib/core';
-import { getOwnSite, getOwnSites, type SiteInfo } from '@homebase-id/js-lib/public';
+import {
+  getOwnSite,
+  getOwnSites,
+  getPublicPage,
+  publicPageOf,
+  type SiteInfo,
+} from '@homebase-id/js-lib/public';
+import { FreePageView } from '../../freePage/FreePageView';
 import { useDocumentTitle } from '../../hooks/title/useDocumentTitle';
 import { readActiveSite, readSite } from '../../site/siteFormat';
 import { SiteView } from '../../site/SiteView';
@@ -29,16 +36,32 @@ const useOwnSites = () => {
     enabled: client.isOwner(),
   });
 };
+// A free page comes with all its pictures: not again whenever the window is looked at, and not kept for long
+const MINUTE = 60 * 1000;
 const useOwnSite = (fileId: string | undefined) => {
   const client = useDotYouClientContext();
   return useQuery({
     queryKey: ['own-site', fileId],
     queryFn: () => getOwnSite(client, fileId as string),
     enabled: !!fileId,
+    refetchOnWindowFocus: false,
+    gcTime: MINUTE,
   });
 };
 
 const TODAY = 'today';
+const usePublicPage = (fileId: string | undefined) => {
+  const client = useDotYouClientContext();
+  return useQuery({
+    queryKey: ['public-page', fileId],
+    queryFn: () => getPublicPage(client, fileId as string),
+    enabled: !!fileId,
+    // A public copy never changes: another one gets another id
+    staleTime: Infinity,
+    gcTime: MINUTE,
+  });
+};
+
 // Either `site`, a template, or `own`, a file of the owner's
 type Shown = { site: string } | { own: string };
 const hrefOf = (shown: Shown, page?: string) =>
@@ -57,23 +80,34 @@ const HomePreview = () => {
 
   const wanted = params.get('site') ?? TODAY;
   const template = templates?.find(({ id }) => id === wanted);
+  const publicId = own || template ? undefined : publicPageOf(settings?.site);
+  const { data: publicPage, isFetched: isPublicFetched } = usePublicPage(publicId);
+
+  const ownContent = ownSite?.fileMetadata.appData.content;
+  const ownPage = ownContent?.kind ? ownContent : undefined;
+  const page = own ? ownPage : publicPage;
   const site = useMemo(() => {
-    if (own) {
-      const json = ownSite?.fileMetadata.appData.content.site;
-      return json ? readSite(json) : undefined;
-    }
+    if (own) return ownContent && !ownContent.kind ? readSite(ownContent.site) : undefined;
     if (template) return readSite(template.site);
     return readActiveSite(settings?.site) ?? readSite(themeToSite(settings, t));
-  }, [own, ownSite, template, settings]);
+  }, [own, ownContent, template, settings]);
 
   if (!settings || !(own ? isOwnFetched : isFetched || wanted === TODAY)) return null;
+  if (publicId && !isPublicFetched) return null;
   const shown: Shown = own ? { own } : { site: template?.id ?? TODAY };
   return (
-    <div className="flex grow flex-col">
+    <div
+      className={
+        // A free page has no bar of the site over it
+        page ? 'bg-page-background fixed inset-0 z-50 flex flex-col' : 'flex grow flex-col'
+      }
+    >
       <Helmet>
         <meta name="robots" content="noindex" />
       </Helmet>
-      {site ? (
+      {page ? (
+        <FreePageView page={page} />
+      ) : site ? (
         <SiteView
           key={hrefOf(shown)}
           site={site}

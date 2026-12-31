@@ -14,7 +14,10 @@ export class HomePageConfig {
     type: ProfileConfig.ProfileDriveType,
   };
 
+  /** The owner's own sites: private */
   static readonly SiteFileType = 7310;
+  /** The copy of a free page that visitors read while it is the active site: public */
+  static readonly PublicPageFileType = 7311;
 }
 
 export class HomePageAttributes {

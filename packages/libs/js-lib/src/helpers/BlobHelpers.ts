@@ -29,7 +29,7 @@ export const getSecuredBlob = async (
   const returnBlob = new OdinBlob(blobParts, options);
 
   await new Promise<void>((resolve) => {
-    if (!('written' in returnBlob)) resolve();
+    if (!('written' in returnBlob)) return resolve();
 
     const interval = setInterval(async () => {
       if ('written' in returnBlob && returnBlob.written) {

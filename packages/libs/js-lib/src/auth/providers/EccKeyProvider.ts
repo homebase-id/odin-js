@@ -28,12 +28,12 @@ export const getEccSharedSecret = async (
   // More info on this issue: https://github.com/w3c/webcrypto/issues/314
   // https://stackoverflow.com/questions/67938461/web-cryptography-implement-hkdf-for-the-output-of-ecdh
 
-  const derivedBits = await window.crypto.subtle.deriveBits(
+  const derivedBits = await crypto.subtle.deriveBits(
     { name: 'ECDH', public: remotePublicKey },
     privateKey,
     384
   );
-  const hkdfSharedSecret = await window.crypto.subtle.importKey(
+  const hkdfSharedSecret = await crypto.subtle.importKey(
     'raw',
     derivedBits,
     { name: 'HKDF' },
@@ -42,7 +42,7 @@ export const getEccSharedSecret = async (
   );
 
   // Derive the AES Shared Secret key from the hkdfKey
-  const derivedKey = await window.crypto.subtle.deriveKey(
+  const derivedKey = await crypto.subtle.deriveKey(
     {
       name: 'HKDF',
       hash: 'SHA-256',
@@ -58,7 +58,7 @@ export const getEccSharedSecret = async (
     ['encrypt', 'decrypt']
   );
 
-  return await window.crypto.subtle.exportKey('raw', derivedKey);
+  return await crypto.subtle.exportKey('raw', derivedKey);
 };
 
 export const importRemotePublicEccKey = async (publicKey: string) => {
