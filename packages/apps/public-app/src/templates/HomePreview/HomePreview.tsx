@@ -14,10 +14,10 @@ import invitation from '../../site/examples/invitation.json?raw';
 
 type Settings = Record<string, unknown> | undefined;
 const layout = (themeId: HomePageTheme) => (settings: Settings) =>
-  themeToSite({ ...settings, themeId });
+  themeToSite({ ...settings, themeId }, t);
 
 const SITES: { key: string; name: string; json: (settings: Settings) => unknown }[] = [
-  { key: 'today', name: 'Your page today', json: themeToSite },
+  { key: 'today', name: 'Your page today', json: (settings) => themeToSite(settings, t) },
   { key: 'vertical', name: 'Vertical posts', json: layout(HomePageTheme.VerticalPosts) },
   { key: 'horizontal', name: 'Horizontal posts', json: layout(HomePageTheme.HorizontalPosts) },
   { key: 'cover', name: 'Cover page', json: layout(HomePageTheme.CoverPage) },

@@ -1,13 +1,12 @@
 import { createElement } from 'react';
 import { markdownToRichText, RichTextRenderer } from '@homebase-id/common-app';
 import { PageLink } from './PageLink';
-import type { Rank } from './outline';
 import { profileNodes, writtenNodes } from './richTextNodes';
 import { PAGE_LINK, readLink } from './siteFormat';
 import { useSite } from './SiteContext';
 import { HEADING_CLASS } from './siteLook';
 
-type Look = { rank: Rank; className?: string };
+type Look = { rank: number; className?: string };
 
 const useAddresses = () => useSite().site.pages.map((page) => page.address);
 
@@ -51,10 +50,11 @@ export const Markdown = ({ markdown, ...look }: Look & { markdown: string }) => 
 
 const nodesOf = (markdown: string, addresses: string[]) => {
   try {
-    const nodes = markdownToRichText(markdown, (url) => !!readLink(url, addresses));
+    // Which links stay is for writtenNodes, which keeps the words of the others
+    const nodes = markdownToRichText(markdown, () => true);
     return nodes && writtenNodes(nodes, addresses);
   } catch {
-    // The parser runs out of stack on thousands of nested quotes; the text is then shown as it is written
+    // Thousands of nested quotes are too deep for the parser; the text is then shown as it is written
     return undefined;
   }
 };

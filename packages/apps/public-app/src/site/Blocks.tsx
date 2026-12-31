@@ -1,5 +1,5 @@
 import { createContext, useContext, type FC } from 'react';
-import type { Background, Block, ContainerBlock, DetailsBlock } from './siteFormat';
+import type { Background, Block, ContainerBlock, DetailsBlock, Space } from './siteFormat';
 import { isContainer } from './siteFormat';
 import { PatternArt } from '../cards/parts/Background';
 import { Chevron } from '@homebase-id/common-app/icons';
@@ -113,10 +113,12 @@ const SELF = { start: 'me-auto', center: 'mx-auto', end: 'ms-auto' };
 export const Container = ({
   block,
   place,
+  room = 'medium',
   className = '',
 }: {
   block: ContainerBlock;
   place: 'edge' | 'page' | 'inside';
+  room?: Space;
   className?: string;
 }) => {
   const hasPicture = useHasPicture();
@@ -131,9 +133,9 @@ export const Container = ({
   const framed = !!color || block.border;
   const padding =
     place === 'edge'
-      ? space === 'none'
+      ? room === 'none'
         ? ''
-        : `px-5 ${BANDS[space]}`
+        : `px-5 ${BANDS[room]}`
       : framed
         ? PADDING[space]
         : '';

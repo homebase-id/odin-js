@@ -92,7 +92,7 @@ describe('blocks', () => {
       { kind: 'heading', level: 'section', text: 'Hi' },
       { kind: 'photo', size: 'medium', shape: 'circle' },
       { kind: 'posts', look: 'list' },
-      { kind: 'links', look: 'buttons', include: ['own'] },
+      { kind: 'links', look: 'buttons', include: ['own'], space: 'small' },
     ]);
   });
 
@@ -139,21 +139,39 @@ describe('defaults', () => {
         { kind: 'bio', include: ['full', 'secret'] }
       )
     ).toEqual([
-      { kind: 'posts', look: 'cards', columns: 3, limit: 6 },
+      { kind: 'posts', look: 'cards', columns: 3, limit: 6, space: 'medium' },
       { kind: 'posts', look: 'rows' },
-      { kind: 'pictures', look: 'rows', limit: 12 },
-      { kind: 'pictures', look: 'cards', columns: 2, limit: 4 },
-      { kind: 'channels', look: 'cards', columns: 3 },
-      { kind: 'experience', look: 'cards', columns: 1 },
-      { kind: 'links', look: 'buttons', include: ['social'] },
+      { kind: 'pictures', look: 'rows', limit: 12, space: 'small' },
+      { kind: 'pictures', look: 'cards', columns: 2, limit: 4, space: 'small' },
+      { kind: 'channels', look: 'cards', columns: 3, space: 'small' },
+      { kind: 'experience', look: 'cards', columns: 1, space: 'small' },
+      { kind: 'links', look: 'buttons', include: ['social'], space: 'small' },
       {
         kind: 'connections',
         look: 'cards',
         columns: 3,
+        space: 'small',
         include: ['connections', 'following'],
       },
       { kind: 'bio', include: ['summary', 'full'] },
       { kind: 'bio', include: ['full'] },
+    ]);
+  });
+
+  it('have no columns or space where the look has none', () => {
+    const given = { columns: 2, space: 'huge' };
+    expect(
+      read(
+        { kind: 'links', look: 'list', ...given },
+        { kind: 'links', look: 'buttons', ...given },
+        { kind: 'posts', look: 'rows', ...given },
+        { kind: 'channels', look: 'buttons', ...given }
+      )
+    ).toEqual([
+      { kind: 'links', look: 'list', include: ['own'] },
+      { kind: 'links', look: 'buttons', include: ['own'], ...given },
+      { kind: 'posts', look: 'rows' },
+      { kind: 'channels', look: 'buttons', space: 'huge' },
     ]);
   });
 

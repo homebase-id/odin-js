@@ -38,9 +38,8 @@ import type { Leaf } from './Content';
 import { ProfileText } from './RichText';
 import { LinesContext, useRank, useSite } from './SiteContext';
 import { SitePicture } from './SitePicture';
-import { usePhotoSource } from './sitePictures';
-import { profileNodes } from './richTextNodes';
-import { type ListBlock, readLink, type Size, type Space } from './siteFormat';
+import { useBannerSource, usePhotoSource } from './sitePictures';
+import { type ListBlock, readLink, type Size } from './siteFormat';
 import {
   buttonLook,
   COLUMNS,
@@ -108,11 +107,12 @@ export const Photo = ({ block }: Leaf<'photo'>) => {
   );
 };
 
-export const Banner = () => (
-  <div className="bg-secondary relative min-h-40 w-full">
-    <SitePicture name="banner" alt="" fit="cover" className="max-h-[35rem] w-full" />
-  </div>
-);
+export const Banner = () =>
+  useBannerSource() ? (
+    <div className="bg-secondary relative min-h-40 w-full">
+      <SitePicture name="banner" alt="" fit="cover" className="max-h-[35rem] w-full" />
+    </div>
+  ) : null;
 
 export const Status = () => {
   const status = useSiteData().data?.owner?.status;
@@ -158,9 +158,9 @@ export const Bio = ({ block }: Leaf<'bio'>) => {
 
 type List = { block: ListBlock };
 
-// A list with its title, which is only there when the list has something
-const Titled = ({ block, has = true, children }: List & { has?: boolean; children: ReactNode }) =>
-  block.title && has ? (
+// For a list that has something to show
+const Titled = ({ block, children }: List & { children: ReactNode }) =>
+  block.title ? (
     <div className="flex flex-col gap-6">
       <h2 className={`${HEADING_CLASS} ${HEADING_SIZES.large}`}>{block.title}</h2>
       {children}
@@ -171,8 +171,9 @@ const Titled = ({ block, has = true, children }: List & { has?: boolean; childre
 
 const useItemTag = (block: ListBlock) => `h${useRank(block)}` as const;
 
-const gridOf = ({ columns, space }: ListBlock, otherwise: Space = 'small') =>
-  `grid ${columns ? COLUMNS[columns] : ''} ${GAPS[space ?? otherwise]}`;
+const gapOf = ({ space }: ListBlock) => (space ? GAPS[space] : '');
+const gridOf = (block: ListBlock) =>
+  `grid ${block.columns ? COLUMNS[block.columns] : ''} ${gapOf(block)}`;
 
 // An address as people type it, without its https too; undefined when there is nothing to open at it
 const webAddress = (link: string | undefined) =>
@@ -181,6 +182,7 @@ const webAddress = (link: string | undefined) =>
 export const ExperienceList = ({ block }: List) => {
   const { data } = useBiography();
   const Tag = useItemTag(block);
+  const rank = useRank(block) + 1;
   const items = data?.experience?.slice(0, block.limit);
   if (!items?.length) return null;
   return (
@@ -190,7 +192,7 @@ export const ExperienceList = ({ block }: List) => {
           {items.map((item) => (
             <li key={item.id} className="flex flex-col gap-1 py-5">
               <Tag className={`${HEADING_CLASS} text-xl leading-snug`}>{item.title}</Tag>
-              <ProfileText text={item.body} rank={3} className="text-muted-foreground" />
+              <ProfileText text={item.body} rank={rank} className="text-muted-foreground" />
               <ExperienceLink link={webAddress(item.link)} />
             </li>
           ))}
@@ -201,11 +203,12 @@ export const ExperienceList = ({ block }: List) => {
             <ExperienceBlock
               key={id}
               {...{ title, imageFileId, imageFileKey, lastModified }}
-              body={typeof body === 'string' ? body : profileNodes(body)}
               link={webAddress(link)}
               titleAs={Tag}
               className="rounded-2xl! border-outline-variant py-6! border text-start"
-            />
+            >
+              <ProfileText text={body} rank={rank} className="leading-relaxed" />
+            </ExperienceBlock>
           ))}
         </div>
       )}
@@ -235,7 +238,7 @@ export const SocialList = ({ block }: List) => {
   if (!socials?.length) return null;
   return (
     <Titled block={block}>
-      <ul className={`flex flex-wrap ${block.look === 'icons' ? '-mx-2.5' : GAPS.small}`}>
+      <ul className={`flex flex-wrap ${block.look === 'icons' ? '-mx-2.5' : gapOf(block)}`}>
         {socials.map((social) => (
           <li key={social.link} className="max-w-full">
             <a
@@ -283,7 +286,7 @@ export const LinkList = ({ block }: List) => {
             ? `max-w-2xl ${gridOf(block)}`
             : block.look === 'list'
               ? 'flex max-w-2xl flex-col'
-              : `flex flex-wrap ${justify} ${GAPS[block.space ?? 'small']}`
+              : `flex flex-wrap ${justify} ${gapOf(block)}`
         }
       >
         {links.map((link, index) => (
@@ -313,42 +316,54 @@ const useSiteChannels = (include?: string[]) => {
 const channelHref = (channel: Channel) =>
   `${HOME_ROOT_PATH}posts/${channel.fileMetadata.appData.content.slug ?? '#'}`;
 
+type Answer = boolean | undefined;
 // Asks with a hook, so that how many are asked can differ from page to page
-const Ask = ({ use, children }: { use: () => boolean; children: (yes: boolean) => ReactNode }) =>
+const Ask = ({ use, children }: { use: () => Answer; children: (answer: Answer) => ReactNode }) =>
   children(use());
 
-// The channels for which `use` says yes
+// The channels for which `use` says yes, and whether every answer is in
 const ChannelsThat = ({
   use,
   channels: [channel, ...rest],
   found = [],
+  isKnown = true,
   children,
 }: {
-  use: (channel: Channel) => boolean;
+  use: (channel: Channel) => Answer;
   channels: Channel[];
   found?: Channel[];
-  children: (found: Channel[]) => ReactNode;
+  isKnown?: boolean;
+  children: (found: Channel[], isKnown: boolean) => ReactNode;
 }): ReactNode =>
   channel ? (
     <Ask key={channel.fileId} use={() => use(channel)}>
-      {(yes) => (
-        <ChannelsThat use={use} channels={rest} found={yes ? [...found, channel] : found}>
+      {(answer) => (
+        <ChannelsThat
+          use={use}
+          channels={rest}
+          found={answer ? [...found, channel] : found}
+          isKnown={isKnown && answer !== undefined}
+        >
           {children}
         </ChannelsThat>
       )}
     </Ask>
   ) : (
-    children(found)
+    children(found, isKnown)
   );
 
 export const ChannelList = ({ block }: List) => {
-  const all = useSiteChannels(block.include)?.slice(0, block.limit);
+  const all = useSiteChannels(block.include);
   // Every channel as a list is to choose from, next to posts; with one channel there is no choice
   const isChoice = block.look === 'list' && !block.include && !block.limit;
-  if (!all?.length || (isChoice && all.length === 1)) return null;
+  if (!all) return null;
   return (
     <ChannelsThat use={useIsChannelShown} channels={all}>
-      {(channels) => (channels.length ? <Channels block={block} channels={channels} /> : null)}
+      {(found) =>
+        found.length > (isChoice ? 1 : 0) ? (
+          <Channels block={block} channels={found.slice(0, block.limit)} />
+        ) : null
+      }
     </ChannelsThat>
   );
 };
@@ -364,7 +379,7 @@ const Channels = ({ block, channels }: List & { channels: Channel[] }) => {
           ))}
         </ul>
       ) : block.look === 'buttons' ? (
-        <ul className={`flex flex-wrap ${GAPS[block.space ?? 'small']}`}>
+        <ul className={`flex flex-wrap ${gapOf(block)}`}>
           {channels.map((channel) => (
             <ChannelButton key={channel.fileId} channel={channel} outlined={block.outlined} />
           ))}
@@ -435,57 +450,72 @@ const ChannelCard = ({ channel, Tag }: { channel: Channel; Tag: ItemTag }) => {
   );
 };
 
+type Section = 'connections' | 'following';
 const no = () => false;
 export const ConnectionList = ({ block }: List) => {
-  const include = block.include as ('connections' | 'following')[] | undefined;
+  const include = (block.include ?? []) as Section[];
   return (
-    <Ask use={include?.includes('connections') ? useHasConnections : no}>
+    <Ask use={include.includes('connections') ? useHasConnections : no}>
       {(connections) => (
-        <Ask use={include?.includes('following') ? useHasFollowing : no}>
-          {(following) => (
-            <Titled block={block} has={connections || following}>
-              <Connections
-                className="text-start"
-                include={include}
-                gridClassName={gridOf(block)}
-                limit={block.limit}
-              />
-            </Titled>
-          )}
+        <Ask use={include.includes('following') ? useHasFollowing : no}>
+          {(following) => <ConnectionSections block={block} has={{ connections, following }} />}
         </Ask>
       )}
     </Ask>
   );
 };
 
+const ConnectionSections = ({ block, has }: List & { has: Record<Section, Answer> }) => {
+  // One that isn't known yet draws its own placeholder, but a title waits for something to stand above
+  const shown = (Object.keys(has) as Section[]).filter((section) =>
+    block.title ? has[section] : has[section] !== false
+  );
+  if (!shown.length)
+    return block.title ? null : <SubtleMessage>{t('No connections')}</SubtleMessage>;
+  return (
+    <Titled block={block}>
+      <Connections
+        className="text-start"
+        include={shown}
+        gridClassName={gridOf(block)}
+        limit={block.limit}
+      />
+    </Titled>
+  );
+};
+
 type Post = HomebaseFile<PostContent>;
 
-/**
- * Which posts a list has: the ones of its channels, from the header alone, so without the ones that have nothing to say
- * or show there. A single channel is asked for on its own, known once the channels are.
- */
-const useWanted = ({ include }: ListBlock) => {
+// Which posts a list has, told from their headers alone
+const useWanted = ({ look, include }: ListBlock) => {
   const channels = useSiteChannels(include);
-  const single = include?.length === 1;
   const isOf = (channel: Channel, post: Post) =>
     stringGuidsEqual(
       channel.fileMetadata.appData.uniqueId,
       post.fileMetadata.appData.content.channelId
     );
+  const hasContent = (post: Post) => {
+    const { caption } = post.fileMetadata.appData.content;
+    // A whole post can't be drawn without a caption, not even an empty one
+    return look === 'list' && typeof caption !== 'string'
+      ? false
+      : !!caption?.trim() || !!postImage(post);
+  };
   return {
     channels,
-    channelId: single ? channels?.[0]?.fileMetadata.appData.uniqueId : undefined,
-    isKnown: !single || !!channels?.length,
+    // A single channel has a query of its own, once it is known which that is
+    channelId: include?.length === 1 ? channels?.[0]?.fileMetadata.appData.uniqueId : undefined,
+    isKnown: include?.length !== 1 || !!channels?.length,
     shows: (post: Post) =>
-      (!!post.fileMetadata.appData.content.caption?.trim() || !!postImage(post)) &&
-      (!include || single || !!channels?.some((channel) => isOf(channel, post))),
+      hasContent(post) && (!include || !!channels?.some((channel) => isOf(channel, post))),
   };
 };
 
 const usePosts = (block: ListBlock) => {
   const { channelId, isKnown, shows } = useWanted(block);
   const { data } = usePostsInfinite({ channelId, enabled: isKnown });
-  return flattenInfinteData<Post>(data, BLOG_POST_INFIITE_PAGE_SIZE).filter(shows);
+  // Also a query that isn't enabled has what is cached: every channel's posts, as no channel is known
+  return isKnown ? flattenInfinteData<Post>(data, BLOG_POST_INFIITE_PAGE_SIZE).filter(shows) : [];
 };
 
 export const PostList = ({ block }: List) => {
@@ -495,16 +525,15 @@ export const PostList = ({ block }: List) => {
 
 const PostStream = ({ block }: List) => {
   const { channels, channelId, isKnown, shows } = useWanted(block);
-  const has = usePosts(block).length > 0;
+  const posts = usePosts(block);
+  if (block.title && !posts.length) return null;
   if (!isKnown) return channels ? <NoPosts /> : null;
   return (
-    <Titled block={block} has={has}>
+    <Titled block={block}>
       <MainVerticalPosts
         className="max-w-3xl text-start"
         channelId={channelId}
-        shows={(post) =>
-          typeof post.fileMetadata.appData.content.caption === 'string' && shows(post)
-        }
+        shows={shows}
         limit={block.limit}
       />
     </Titled>
@@ -520,7 +549,7 @@ const PostCards = ({ block }: List) => {
   if (!shown.length) return null;
   return (
     <Titled block={block}>
-      <ul className={gridOf(block, 'medium')}>
+      <ul className={gridOf(block)}>
         {shown.map((post) => (
           <li key={post.fileId}>
             <PostCard post={cardPost(post, href(post))} Tag={Tag} />
@@ -578,25 +607,25 @@ const useChannelPosts = (channel: Channel, shows: (post: Post) => boolean) => {
 
 const PostRows = ({ block }: List) => {
   const { channels, shows } = useWanted(block);
-  const useHasPosts = (channel: Channel) => useChannelPosts(channel, shows).posts.length > 0;
-  if (!channels?.length) return null;
+  const useHasPosts = (channel: Channel) => {
+    const { posts, isFetched } = useChannelPosts(channel, shows);
+    return isFetched ? posts.length > 0 : undefined;
+  };
+  if (!channels) return null;
   return (
     <ChannelsThat use={useHasPosts} channels={channels}>
-      {(found) => (
-        <Titled block={block} has={found.length > 0}>
-          <div className="flex flex-col gap-12">
-            {channels.map((channel, index) => (
-              <PostRow
-                key={channel.fileId}
-                channel={channel}
-                block={block}
-                shows={shows}
-                fallback={index === 0 ? <NoPosts /> : null}
-              />
-            ))}
-          </div>
-        </Titled>
-      )}
+      {(found, isKnown) => {
+        if (!found.length) return isKnown && !block.title ? <NoPosts /> : null;
+        return (
+          <Titled block={block}>
+            <div className="flex flex-col gap-12">
+              {found.map((channel) => (
+                <PostRow key={channel.fileId} channel={channel} block={block} shows={shows} />
+              ))}
+            </div>
+          </Titled>
+        );
+      }}
     </ChannelsThat>
   );
 };
@@ -605,15 +634,12 @@ const PostRow = ({
   channel,
   block,
   shows,
-  fallback,
-}: List & { channel: Channel; shows: (post: Post) => boolean; fallback: ReactNode }) => {
-  const { posts: all, isFetched } = useChannelPosts(channel, shows);
-  const posts = all.slice(0, block.limit);
+}: List & { channel: Channel; shows: (post: Post) => boolean }) => {
+  const posts = useChannelPosts(channel, shows).posts.slice(0, block.limit);
   const href = usePostHref();
   const rank = useRank(block);
   const Title = `h${rank}` as const;
   const Tag = `h${rank + 1}` as ItemTag;
-  if (!posts.length) return isFetched ? fallback : null;
   return (
     <section>
       <div className="mb-4 flex items-baseline justify-between gap-6">
@@ -736,7 +762,7 @@ export const PictureList = ({ block }: List) => {
   // Rows of one height, every picture in its own shape; the last row isn't stretched
   return (
     <Titled block={block}>
-      <ul className={`flex flex-wrap ${GAPS[block.space ?? 'small']}`}>
+      <ul className={`flex flex-wrap ${gapOf(block)}`}>
         {shown.map((post) => {
           const { pixelWidth, pixelHeight } = post.image.previewThumbnail ?? {};
           const ratio = pixelWidth && pixelHeight ? pixelWidth / pixelHeight : 1;

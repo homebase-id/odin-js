@@ -91,7 +91,7 @@ export const BetterLink = ({
           look?.className ??
           `relative m-2 flex flex-row hover:shadow-lg focus:outline-none ${
             style === 'secondary'
-              ? `hover:bg-background rounded border`
+              ? `rounded border hover:bg-background`
               : `rounded border-0 bg-primary text-primary-contrast transition-colors hover:bg-primary hover:bg-opacity-80`
           } ${className ?? ''}`
         }

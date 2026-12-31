@@ -27,13 +27,15 @@ const Parts = ({ blocks, inTop }: { blocks: Block[]; inTop?: boolean }) => {
     const joins = before && !('band' in before && before.band.width === 'full');
     if ('band' in part) {
       const { band } = part;
-      if (band.width === 'full') return <Container key={index} block={band} place="edge" />;
+      const room = band.space ?? (inTop ? 'small' : 'medium');
+      if (band.width === 'full')
+        return <Container key={index} block={band} place="edge" room={room} />;
       const hangs = band.blocks.some((b) => 'overlap' in b && b.overlap) || !!band.overlap;
       return (
         <div
           key={index}
           className={`px-5 ${band.height === 'screen' ? 'flex grow flex-col' : ''} ${
-            BANDS[band.space ?? (inTop ? 'small' : 'medium')]
+            BANDS[room]
           } ${hangs ? 'pt-4! lg:pt-4!' : joins ? 'pt-0! lg:pt-0!' : ''}`}
         >
           <Container block={band} place="page" />

@@ -114,6 +114,37 @@ describe('written text', () => {
     ]);
     const hrefs = [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
     expect(hrefs).toEqual(['/at/services', 'https://example.com']);
+    // Of the others only the words stay
+    const words = html.replace(/<[^>]*>/g, '');
+    expect(words).toContain('gone');
+    expect(words).not.toMatch(/\[|javascript|\/owner|evil/);
+  });
+
+  it('links an identity or address in a sentence without its punctuation', () => {
+    const html = draw([
+      {
+        kind: 'text',
+        markdown:
+          'Ask @sam.example. Or @merry.example, see https://example.com/a, then\n@pippin.example!',
+      },
+    ]);
+    expect([...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1])).toEqual([
+      'https://sam.example',
+      'https://merry.example',
+      'https://example.com/a',
+      'https://pippin.example',
+    ]);
+    const words = html.replace(/<[^>]*>/g, '');
+    expect(words).toContain(
+      'Ask @sam.example. Or @merry.example, see https://example.com/a, then\n@pippin.example!'
+    );
+  });
+
+  it('keeps the words of a text that is nested too deep', () => {
+    const quote = `${'>'.repeat(60)} far **in** there`;
+    expect(draw([{ kind: 'text', markdown: quote }]).replace(/<[^>]*>/g, '')).toMatch(
+      /far\s+in\s+there/
+    );
   });
 
   it('never fetches a picture from outside', () => {
@@ -146,6 +177,7 @@ describe('the owner’s own text', () => {
       { kind: 'bio' },
       { kind: 'text', from: 'about' },
       { kind: 'experience', look: 'list' },
+      { kind: 'experience', look: 'cards' },
     ])
       expect([...draw([block]).matchAll(/href="([^"]*)"/g)].map((m) => m[1])).toEqual([
         '/linked',
@@ -153,6 +185,16 @@ describe('the owner’s own text', () => {
         '/posts/main',
       ]);
     biography = leadText = undefined;
+  });
+
+  it('has its headings below the item they are in, in both looks', () => {
+    const body = [{ type: 'h1', children: [{ text: 'What I did' }] }];
+    biography = { experience: [{ id: '1', title: 'Baker', body }] };
+    for (const look of ['list', 'cards']) {
+      const html = draw([{ kind: 'name' }, { kind: 'experience', look }]);
+      expect(html.match(/<h\d/g)).toEqual(['<h1', '<h2', '<h3']);
+    }
+    biography = undefined;
   });
 
   it('shows the link of an experience in both looks, and leaves out one that is no address', () => {
@@ -322,6 +364,13 @@ describe('a page', () => {
     expect(row('fit')).toContain('md:w-auto md:max-w-[60%]');
     expect(row()).toContain('md:w-auto md:flex-1');
     expect(row()).not.toContain('max-w-[60%]');
+  });
+
+  it('gives a container in top less room than one on the page, also a full wide one', () => {
+    const band = { kind: 'box', width: 'full', blocks: [{ kind: 'line' }] };
+    expect(draw([], { top: [band] })).toContain('px-5 py-5');
+    expect(draw([band])).toContain('px-5 py-10');
+    expect(draw([], { top: [{ ...band, space: 'medium' }] })).toContain('px-5 py-10');
   });
 
   it('places the blocks of every container in its height', () => {

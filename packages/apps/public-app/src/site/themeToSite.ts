@@ -78,8 +78,8 @@ const cover = (settings: Json): Json => ({
   ],
 });
 
-/** Today's theme settings as a site in JSON. Any theme that isn't one of the other three is the cover, as on `/`. */
-export const themeToSite = (settings: unknown): Json => {
+/** Today's theme settings as a site in JSON, the cover for any theme that isn't one of the other three, as on `/` */
+export const themeToSite = (settings: unknown, nameOf = (tab: string) => tab): Json => {
   const theme = (typeof settings === 'object' && settings ? settings : {}) as Json;
   const site = (rest: Json) => ({ version: 1, style: { colors: 'site' }, ...rest });
   const onePage = (top: Json[], blocks: Json[]) =>
@@ -113,7 +113,7 @@ export const themeToSite = (settings: unknown): Json => {
     home: 'posts',
     pages: tabs.map((tab) => ({
       address: tab.toLowerCase(),
-      title: tab,
+      title: nameOf(tab),
       blocks: pageOf[tab.toLowerCase()],
     })),
   });

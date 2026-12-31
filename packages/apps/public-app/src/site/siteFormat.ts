@@ -91,7 +91,7 @@ type Name<K extends keyof typeof NAMES> = (typeof NAMES)[K][number];
 /** What a picture can be, besides the owner's own banner and photo */
 export const PICTURES = ['banner', 'photo', ...WALLPAPERS.map((wallpaper) => wallpaper.id)];
 
-type ListDefaults = { columns?: number; limit?: number };
+type ListDefaults = { columns?: number; limit?: number; space?: Name<'space'> };
 type ListKind =
   | 'experience'
   | 'social'
@@ -100,19 +100,30 @@ type ListKind =
   | 'channels'
   | 'pictures'
   | 'connections';
-// The first look is the default. `names` are what include can hold, and `include` what it holds when it isn't given
+// The first look is the default. A look has columns and space when it says one; columns 0 is as many as fit
 export const LISTS: Record<
   ListKind,
   { looks: Record<string, ListDefaults>; names?: string[]; include?: string[] }
 > = {
-  experience: { looks: { cards: { columns: 1 }, list: {} }, names: [] },
-  social: { looks: { icons: {}, buttons: {} }, names: [] },
-  links: { looks: { buttons: {}, list: {} }, names: ['own', 'social'], include: ['own'] },
-  posts: { looks: { list: {}, rows: {}, cards: { columns: 3, limit: 6 } } },
-  channels: { looks: { cards: { columns: 3 }, list: {}, buttons: {} } },
-  pictures: { looks: { rows: { limit: 12 }, cards: { columns: 4, limit: 12 } } },
+  experience: { looks: { cards: { columns: 1, space: 'small' }, list: {} }, names: [] },
+  social: { looks: { icons: {}, buttons: { space: 'small' } }, names: [] },
+  links: {
+    looks: { buttons: { columns: 0, space: 'small' }, list: {} },
+    names: ['own', 'social'],
+    include: ['own'],
+  },
+  posts: { looks: { list: {}, rows: {}, cards: { columns: 3, limit: 6, space: 'medium' } } },
+  channels: {
+    looks: { cards: { columns: 3, space: 'small' }, list: {}, buttons: { space: 'small' } },
+  },
+  pictures: {
+    looks: {
+      rows: { limit: 12, space: 'small' },
+      cards: { columns: 4, limit: 12, space: 'small' },
+    },
+  },
   connections: {
-    looks: { cards: { columns: 3 } },
+    looks: { cards: { columns: 3, space: 'small' } },
     names: ['connections', 'following'],
     include: ['connections', 'following'],
   },
@@ -380,12 +391,14 @@ const readBlock = (raw: Raw, addresses: string[], depth: number): Block | undefi
       const name = kind as ListKind;
       const { looks, names, include } = LISTS[name];
       const look = oneOf(Object.keys(looks), raw.look) ?? Object.keys(looks)[0];
+      const own = looks[look];
       return {
         kind: name,
         look,
-        columns: whole(raw.columns, 6) ?? looks[look].columns,
-        limit: whole(raw.limit, MAX_LIMIT) ?? looks[look].limit,
-        space: named('space', raw.space),
+        columns:
+          own.columns === undefined ? undefined : whole(raw.columns, 6) || own.columns || undefined,
+        limit: whole(raw.limit, MAX_LIMIT) ?? own.limit,
+        space: own.space && (named('space', raw.space) ?? own.space),
         include: readInclude(raw.include, names, include),
         title: text(raw.title),
         outlined: flag(raw.outlined),

@@ -84,15 +84,25 @@ describe('FORMAT.md says everything the code reads', () => {
     PICTURES.forEach((name) => expect(rowsOf('picture')[0]).toContain(quoted(name)));
   });
 
+  const cells = (row: string) =>
+    row
+      .split('|')
+      .slice(1, -1)
+      .map((cell) => cell.trim());
   it.each(Object.entries(LISTS))('the looks and defaults of %s', (kind, { looks, names }) => {
-    const row = rowsOf(kind).join();
-    for (const [look, { columns, limit }] of Object.entries(looks)) {
-      const about = row.slice(row.indexOf(quoted(look)));
-      expect(row).toContain(quoted(look));
-      if (columns) expect(about).toContain(`\`columns\` ${columns}`);
-      if (limit) expect(about).toContain(`\`limit\` ${limit}`);
-    }
-    names?.forEach((name) => expect(row).toContain(quoted(name)));
+    const rows = rowsOf(kind).map(cells);
+    expect(rows.slice(0, Object.keys(looks).length).map(([, look]) => look)).toEqual(
+      Object.keys(looks).map((look) => `\`"${look}"\``)
+    );
+    Object.values(looks).forEach(({ columns, limit, space }, index) => {
+      const [, , , ownColumns, ownLimit, ownSpace] = rows[index];
+      expect(ownColumns).toBe(
+        columns === undefined ? '' : columns ? `${columns}` : 'as many as fit'
+      );
+      expect(ownLimit).toMatch(limit ? new RegExp(`^${limit}$`) : /^(all|the newest)/);
+      expect(ownSpace).toBe(space ? `\`"${space}"\`` : '');
+    });
+    names?.forEach((name) => expect(rowsOf(kind).at(-1)).toContain(quoted(name)));
   });
 
   it.each(Object.values(BLOCKS))('the block $kind and its settings', (block) => {

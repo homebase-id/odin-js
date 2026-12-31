@@ -13,10 +13,7 @@ import type {
   Space,
 } from './siteFormat';
 
-/*
- * What the format's names look like. Colours are the site's own tokens: a container with a background sets them again
- * for everything in it, so a block never needs to know what it stands on.
- */
+// Colours are the site's tokens, set again by every background, so a block never needs to know what it stands on
 
 // The tokens the blocks and today's components read
 const TOKENS = [
@@ -229,10 +226,7 @@ export const radius = (corners: keyof typeof CORNER_RADII | undefined) =>
 export const shadow = (name: keyof typeof SHADOWS | undefined) =>
   name ? SHADOWS[name] : undefined;
 
-/*
- * Blocks in a box line up by its align. In a row that is a column on a phone, a box takes the row's align there and
- * its own once they stand side by side, so the classes come per breakpoint.
- */
+// Per breakpoint, as a box can line up otherwise once it stands beside others
 type At = '' | 'md' | 'lg';
 export const BOX_ALIGN: Record<At, Record<Align, string>> = {
   '': {

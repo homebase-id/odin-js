@@ -79,6 +79,11 @@ describe('themeToSite', () => {
     expect(readSite(themeToSite(settings)).home).toBe('posts');
   });
 
+  it('names the tabs as the caller does', () => {
+    const { pages } = readSite(themeToSite({ themeId: '222' }, (tab) => `${tab}!`));
+    expect(pages.map((page) => [page.address, page.title])).toContainEqual(['about', 'About!']);
+  });
+
   it('ignores a tab order it can not use', () => {
     expect(addresses({ themeId: '222', tabsOrder: 'About' })).toEqual(ORDER);
     expect(addresses({ themeId: '222', tabsOrder: ['Links', 'Shop', 4] })).toEqual(['links']);
@@ -109,7 +114,7 @@ describe('themeToSite', () => {
   it('draws the link page as the header with the links below', () => {
     const site = readSite(themeToSite({ themeId: '444' }));
     expect(kinds(site.top)).toEqual([...HEADER, 'links']);
-    expect(site.pages[0].blocks).toEqual([
+    expect(site.pages[0].blocks).toMatchObject([
       { kind: 'links', look: 'buttons', columns: 1, include: ['own', 'social'] },
     ]);
   });

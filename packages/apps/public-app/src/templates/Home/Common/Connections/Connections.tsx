@@ -38,12 +38,17 @@ const Connections = ({
 
 const PAGE_SIZE = 30;
 
-// Whether the sections have anyone, from the queries they make themselves
+// Whether the sections have anyone, undefined until that is known, from the queries they make themselves
 // eslint-disable-next-line react-refresh/only-export-components
-export const useHasConnections = () =>
-  !!useActiveConnections({ pageSize: PAGE_SIZE }).fetch.data?.pages[0]?.results.length;
+export const useHasConnections = () => {
+  const { data, isFetched } = useActiveConnections({ pageSize: PAGE_SIZE }).fetch;
+  return isFetched ? !!data?.pages[0]?.results.length : undefined;
+};
 // eslint-disable-next-line react-refresh/only-export-components
-export const useHasFollowing = () => !!useFollowingInfinite().fetch.data?.pages[0]?.results.length;
+export const useHasFollowing = () => {
+  const { data, isFetched } = useFollowingInfinite().fetch;
+  return isFetched ? !!data?.pages[0]?.results.length : undefined;
+};
 
 const ConnectionSection = ({ gridClassName, limit }: { gridClassName: string; limit?: number }) => {
   const [activePage, setActivePage] = useState(1);

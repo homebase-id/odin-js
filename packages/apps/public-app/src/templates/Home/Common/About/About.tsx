@@ -1,5 +1,5 @@
 import { FallbackImg, RichTextRenderer, t, Image, useBiography } from '@homebase-id/common-app';
-import { useState } from 'react';
+import { ReactNode, useState } from 'react';
 import { BuiltInProfiles, GetTargetDriveFromProfileId } from '@homebase-id/js-lib/profile';
 import { Arrow } from '@homebase-id/common-app/icons';
 
@@ -45,15 +45,18 @@ export const ExperienceBlock = ({
   lastModified,
   className,
   titleAs: Title = 'h1',
+  children,
 }: {
   title: string;
-  body: string | Record<string, unknown>[];
+  body?: string | Record<string, unknown>[];
   link?: string;
   imageFileId?: string;
   imageFileKey?: string;
   lastModified: number | undefined;
   className?: string;
   titleAs?: 'h1' | 'h2' | 'h3';
+  // Drawn in place of the body
+  children?: ReactNode;
 }) => {
   const domain = link ? new URL(link).hostname : undefined;
 
@@ -77,7 +80,7 @@ export const ExperienceBlock = ({
       ) : null}
       <div className="flex-grow">
         <Title className="title-font mb-3 text-xl font-medium sm:text-2xl">{title}</Title>
-        <RichTextRenderer className="leading-relaxed" body={body} />
+        {children ?? <RichTextRenderer className="leading-relaxed" body={body} />}
         {link ? (
           <div className="flex flex-row-reverse">
             <a

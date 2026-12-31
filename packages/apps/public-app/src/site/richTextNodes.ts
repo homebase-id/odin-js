@@ -10,17 +10,34 @@ const MAX_NESTING = 20;
 const DOMAIN = /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i;
 
 type Rules = {
-  /** The address when it may be a link, else undefined: then the words stay, without one */
+  /** The address when it may be a link; without one only the words stay */
   link: (url: string) => string | undefined;
-  mention: (identity: string) => Node;
+  mention: (identity: string) => Node[];
 };
 
 const words = (value: unknown) =>
   typeof value === 'string' || typeof value === 'number' ? String(value) : undefined;
 
-// Only what the renderer knows, each value of the type it expects, so that no node can make it fail or load something
+// The words in nodes however deep, so with a list of what is left instead of a call for each
+const wordsIn = (nodes: unknown[]) => {
+  const found: string[] = [];
+  const left = [...nodes].reverse();
+  while (left.length) {
+    const node = left.pop();
+    const own = isRecord(node) ? (node.text ?? node.linkText ?? node.value) : node;
+    found.push(words(own) ?? '');
+    if (isRecord(node) && Array.isArray(node.children)) left.push(...[...node.children].reverse());
+  }
+  return found.join(' ').replace(/\s+/g, ' ').trim();
+};
+
+// Only what the renderer knows, each value of the type it expects, so that no node makes it fail or load something
 const check = (raw: unknown, rules: Rules, depth = 0): Node[] => {
-  if (!Array.isArray(raw) || depth > MAX_NESTING) return [];
+  if (!Array.isArray(raw)) return [];
+  if (depth > MAX_NESTING) {
+    const text = wordsIn(raw);
+    return text ? [{ text }] : [];
+  }
   return raw.flatMap((entry): Node[] => {
     const text = words(isRecord(entry) ? entry.text : entry);
     const plain = text === undefined ? [] : [{ text }];
@@ -33,8 +50,13 @@ const check = (raw: unknown, rules: Rules, depth = 0): Node[] => {
     if (type === 'a') {
       const address = words(entry.url) ?? '';
       const url = rules.link(address);
-      const label = inside.length ? inside : [{ text: address }];
-      return url ? [{ type, url, children: label }] : label;
+      const rest = url && entry.text === entry.url && /[.,;:!?]+$/.exec(address)?.[0];
+      // An address in the middle of a sentence doesn't take its comma along
+      if (rest) {
+        const bare = address.slice(0, -rest.length);
+        return [{ type, url: bare, children: [{ text: bare }] }, { text: rest }];
+      }
+      return url ? [{ type, url, children: inside.length ? inside : [{ text: address }] }] : inside;
     }
     if (type === 'link') {
       const linkText = words(entry.linkText) ?? '';
@@ -42,8 +64,8 @@ const check = (raw: unknown, rules: Rules, depth = 0): Node[] => {
       return linkTarget ? [{ type, linkText, linkTarget }] : [{ text: linkText }];
     }
     if (type === 'mention') {
-      const identity = words(entry.value)?.replace(/^@/, '');
-      return identity ? [rules.mention(identity)] : [];
+      const value = words(entry.value);
+      return value ? rules.mention(value) : [];
     }
     if (children.length) return children;
     const marks = Object.fromEntries(MARKS.filter((m) => entry[m] === true).map((m) => [m, true]));
@@ -51,22 +73,25 @@ const check = (raw: unknown, rules: Rules, depth = 0): Node[] => {
   });
 };
 
-/**
- * Text written in the page's JSON. Its links follow the format's rule, and naming an identity is only a link: the
- * renderer's mention would ask that identity's server for a name, from every visitor's browser.
- */
+// Text of the page: an identity is only a link, as the renderer's mention asks its server for a name from every browser
 export const writtenNodes = (raw: unknown, addresses: string[]) =>
   check(raw, {
     link: (url) => readLink(url, addresses),
-    mention: (identity) =>
-      DOMAIN.test(identity)
-        ? { type: 'a', url: `https://${identity}`, children: [{ text: `@${identity}` }] }
-        : { text: `@${identity}` },
+    mention: (value) => {
+      // The parser takes the line break before a mention for the @
+      const before = value.startsWith('@') ? [{ text: '\n' }] : [];
+      const name = value.replace(/^@/, '');
+      const identity = name.replace(/[^a-z0-9]+$/i, '');
+      if (!DOMAIN.test(identity)) return [...before, { text: `@${name}` }];
+      const link = { type: 'a', url: `https://${identity}`, children: [{ text: `@${identity}` }] };
+      const rest = name.slice(identity.length);
+      return [...before, link, ...(rest ? [{ text: rest }] : [])];
+    },
   });
 
-/** Text from the owner's own profile, as today's pages show it: with any address of this host, and mentions by name */
+// Text of the owner's profile, as today's pages show it: with any address of this host, and mentions by name
 export const profileNodes = (raw: unknown) =>
   check(raw, {
     link: (url) => (/^(https?:|mailto:|\/(?!\/))/i.test(url.trim()) ? url.trim() : undefined),
-    mention: (value) => ({ type: 'mention', value }),
+    mention: (value) => [{ type: 'mention', value: value.replace(/^@/, '') }],
   });
