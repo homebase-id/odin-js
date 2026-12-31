@@ -11,19 +11,24 @@ interface ChannelTeaserProps {
   channel: HomebaseFile<ChannelDefinitionVm>;
 }
 
-const ChannelTeaser: FC<ChannelTeaserProps> = ({ className, channel }) => {
+/** A channel is shown once it has posts; a collaborative one always is */
+// eslint-disable-next-line react-refresh/only-export-components
+export const useIsChannelShown = (channel: HomebaseFile<ChannelDefinitionVm>) => {
   const { data: blogPosts, isFetched: blogPostsFetched } = usePostsInfinite({
     channelId: channel.fileMetadata.appData.uniqueId,
     // We don't pass the pageSize as it would force another call to the API when fetching the actual first page
   });
 
   const flattenedPosts = blogPosts ? blogPosts?.pages?.flatMap((page) => page.results) : [];
-  if (
-    blogPostsFetched &&
-    !flattenedPosts?.length &&
-    !channel.fileMetadata.appData.content.isCollaborative
-  )
-    return null;
+  return (
+    !blogPostsFetched ||
+    !!flattenedPosts?.length ||
+    !!channel.fileMetadata.appData.content.isCollaborative
+  );
+};
+
+const ChannelTeaser: FC<ChannelTeaserProps> = ({ className, channel }) => {
+  if (!useIsChannelShown(channel)) return null;
 
   const targetHref = `${HOME_ROOT_PATH}posts/${channel.fileMetadata.appData.content.slug ?? '#'}`;
 

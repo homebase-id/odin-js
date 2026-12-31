@@ -1,0 +1,21 @@
+/* Over the owner's own picture, whatever is on it: multiplied, so even a white picture ends as dark as the veil and
+   white text reads. In the site's own hue. */
+.site-veil {
+  background: black;
+  opacity: 0.55;
+}
+@supports (color: oklch(from red l c h)) {
+  .site-veil {
+    background: oklch(from rgb(var(--site-primary)) 0.33 min(c, 0.09) h);
+    mix-blend-mode: multiply;
+  }
+  .site-veil[data-dim='light'] {
+    opacity: 0.62;
+  }
+  .site-veil[data-dim='medium'] {
+    opacity: 0.8;
+  }
+  .site-veil[data-dim='strong'] {
+    opacity: 0.94;
+  }
+}

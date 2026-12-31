@@ -26,7 +26,7 @@ import {
   hasBlockContent,
 } from '../../parts/Blocks';
 import { CardImg } from '../../parts/CardImg';
-import { linkMark, linkThumb } from '../../parts/linkMark';
+import { isScriptLink, linkMark, linkThumb } from '../../parts/linkMark';
 import { CardPortrait, portraitImage } from '../../parts/Portrait';
 import { BreakAtDots, CardName } from '../../parts/Type';
 import { CardBanner, CardBio, CardHero, headerImage, nameStep } from '../../parts/Header';
@@ -67,9 +67,7 @@ const shortHost = (host: string) => {
 // A link without a label still goes somewhere; its address becomes the title
 // eslint-disable-next-line react-refresh/only-export-components
 export const isLinkable = (link: CardLink | CardItem): link is CardLink =>
-  !isCardItem(link) &&
-  !!link.target?.trim() &&
-  !/^\s*(javascript|data|vbscript):/i.test(link.target);
+  !isCardItem(link) && !!link.target?.trim() && !isScriptLink(link.target);
 
 const isShown = (entry: CardLink | CardItem) => isCardItem(entry) || isLinkable(entry);
 

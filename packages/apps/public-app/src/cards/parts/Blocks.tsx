@@ -20,7 +20,7 @@ import {
 } from '../useCardData';
 import { POSTS_HREF } from './posts';
 import { CardImg } from './CardImg';
-import { linkGlyph, linkThumb } from './linkMark';
+import { isScriptLink, linkGlyph, linkThumb } from './linkMark';
 
 // "https://www.github.com/homebase-id/" -> "github.com/homebase-id", as the dossier rows print it
 // eslint-disable-next-line react-refresh/only-export-components
@@ -187,10 +187,7 @@ const Item = ({
 // won't run script in the chat-kmp WebView that renders these
 // eslint-disable-next-line react-refresh/only-export-components
 export const isUsableLink = (link: CardLink | CardItem): link is CardLink =>
-  !isCardItem(link) &&
-  !!link.text &&
-  !!link.target &&
-  !/^\s*(javascript|data|vbscript):/i.test(link.target);
+  !isCardItem(link) && !!link.text && !!link.target && !isScriptLink(link.target);
 
 // The card's chosen featured link when it is usable, else the first usable link
 // eslint-disable-next-line react-refresh/only-export-components

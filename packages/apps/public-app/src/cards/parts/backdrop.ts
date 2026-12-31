@@ -88,6 +88,9 @@ export const textPlateVars = (design: CardDesign): Record<string, string> =>
     ? { '--card-text-plate': STATEMENT_PLATE, '--card-text-pad': '6px' }
     : {};
 
+// The gradient directions but glow, which is radial
+export const LINEAR = { down: 'to bottom', diagonal: '135deg', across: 'to right' };
+
 export const DIM = { light: 0.25, medium: 0.45, strong: 0.65 };
 
 export type Dim = keyof typeof DIM;

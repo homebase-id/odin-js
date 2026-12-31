@@ -155,9 +155,9 @@ const SOURCES = ['photo', 'header'] as const;
 const SHADOWS = ['soft', 'hard'] as const;
 const MAX_PORTRAITS = 2;
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
-const oneOf = <T extends string>(list: readonly T[], value: unknown): T | undefined =>
+export const oneOf = <T extends string>(list: readonly T[], value: unknown): T | undefined =>
   typeof value === 'string' && (list as readonly string[]).includes(value)
     ? (value as T)
     : undefined;
@@ -170,13 +170,19 @@ const patternStrength = (value: unknown) => {
 };
 const colour = (value: unknown) =>
   typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value) ? value : undefined;
-const font = (value: unknown): FontId | undefined =>
+export const font = (value: unknown): FontId | undefined =>
   typeof value === 'string' && Object.hasOwn(FONT_STACKS, value) ? (value as FontId) : undefined;
 const inRange = (value: unknown, min: number, max: number) =>
   typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max
     ? value
     : undefined;
 const flag = (value: unknown) => (typeof value === 'boolean' ? value : undefined);
+
+export const readButtonLook = (raw: Record<string, unknown>) => ({
+  fill: oneOf(BUTTON_FILLS, raw.fill),
+  corners: oneOf(BUTTON_CORNERS, raw.corners),
+  shadow: oneOf(BUTTON_SHADOWS, raw.shadow),
+});
 
 const defined = <T extends object>(value: T): Partial<T> =>
   Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as Partial<T>;
@@ -285,9 +291,7 @@ export const applyOverrides = (preset: CardDesign, overrides: unknown): CardDesi
   if (isRecord(overrides.buttons)) {
     const b = overrides.buttons;
     const buttons = defined({
-      fill: oneOf(BUTTON_FILLS, b.fill),
-      corners: oneOf(BUTTON_CORNERS, b.corners),
-      shadow: oneOf(BUTTON_SHADOWS, b.shadow),
+      ...readButtonLook(b),
       colour: colour(b.colour),
       textColour: colour(b.textColour),
     });

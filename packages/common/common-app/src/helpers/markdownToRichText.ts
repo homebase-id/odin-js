@@ -18,7 +18,8 @@ const md = new Marked({
   },
 });
 
-const isSafeUrl = (url: string) => /^(https?:|mailto:)/i.test(url.trim());
+type IsLink = (url: string) => boolean;
+const isSafeUrl: IsLink = (url) => /^(https?:|mailto:)/i.test(url.trim());
 
 const literal = (raw: string, inline = false): Tokens.Paragraph => {
   const text = raw.replace(/\n+$/, '');
@@ -58,15 +59,20 @@ const leaves = (text: string, marks: Marks, inLink: boolean): Node[] =>
     part.type ? part : { ...part, ...marks }
   );
 
-const inline = (tokens: Token[] = [], marks: Marks = {}, inLink = false): Node[] =>
+const inline = (
+  tokens: Token[] = [],
+  isLink: IsLink,
+  marks: Marks = {},
+  inLink = false
+): Node[] =>
   tokens.flatMap((token): Node[] => {
     switch (token.type) {
       case 'strong':
-        return inline(token.tokens, { ...marks, bold: true }, inLink);
+        return inline(token.tokens, isLink, { ...marks, bold: true }, inLink);
       case 'em':
-        return inline(token.tokens, { ...marks, italic: true }, inLink);
+        return inline(token.tokens, isLink, { ...marks, italic: true }, inLink);
       case 'del':
-        return inline(token.tokens, { ...marks, strikethrough: true }, inLink);
+        return inline(token.tokens, isLink, { ...marks, strikethrough: true }, inLink);
       case 'codespan':
         return [{ text: token.text, code: true, ...marks }];
       case 'br':
@@ -75,28 +81,28 @@ const inline = (tokens: Token[] = [], marks: Marks = {}, inLink = false): Node[]
         return [{ text: token.text, ...marks }];
       case 'text':
         return token.tokens
-          ? inline(token.tokens, marks, inLink)
+          ? inline(token.tokens, isLink, marks, inLink)
           : leaves(token.text, marks, inLink);
       case 'link':
-        return isSafeUrl(token.href)
-          ? [{ type: 'a', url: token.href, children: inline(token.tokens, marks, true) }]
+        return isLink(token.href)
+          ? [{ type: 'a', url: token.href, children: inline(token.tokens, isLink, marks, true) }]
           : leaves(token.raw, marks, inLink);
       default:
         return leaves(token.raw, marks, inLink);
     }
   });
 
-const blocks = (tokens: Token[]): Node[] =>
+const blocks = (tokens: Token[], isLink: IsLink): Node[] =>
   tokens.flatMap((token): Node[] => {
     switch (token.type) {
       case 'space':
         return [];
       case 'paragraph':
-        return [{ type: 'p', children: inline(token.tokens) }];
+        return [{ type: 'p', children: inline(token.tokens, isLink) }];
       case 'text':
-        return inline(token.tokens);
+        return inline(token.tokens, isLink);
       case 'heading':
-        return [{ type: `h${Math.min(token.depth, 3)}`, children: inline(token.tokens) }];
+        return [{ type: `h${Math.min(token.depth, 3)}`, children: inline(token.tokens, isLink) }];
       case 'list':
         return [
           {
@@ -109,12 +115,12 @@ const blocks = (tokens: Token[]): Node[] =>
                   raw: box,
                   text: box,
                 });
-              return { type: 'li', children: blocks(item.tokens.map(toSupported)) };
+              return { type: 'li', children: blocks(item.tokens.map(toSupported), isLink) };
             }),
           },
         ];
       case 'blockquote':
-        return [{ type: 'blockquote', children: blocks((token.tokens ?? []).map(toSupported)) }];
+        return [{ type: 'blockquote', children: blocks((token.tokens ?? []).map(toSupported), isLink) }];
       case 'code':
         return [
           {
@@ -131,11 +137,15 @@ const blocks = (tokens: Token[]): Node[] =>
     }
   });
 
-export const markdownToRichText = (caption: string): RichText | undefined => {
+/** isLink says which addresses become links, the rest stay text; by default http(s) and mailto */
+export const markdownToRichText = (
+  caption: string,
+  isLink: IsLink = isSafeUrl
+): RichText | undefined => {
   const tokens = md.lexer(caption).map(toSupported);
   if (tokens.every(isPlain)) return getRichTextFromString(caption);
 
-  return blocks(tokens) as RichText;
+  return blocks(tokens, isLink) as RichText;
 };
 
 // Before Markdown, captions with a link or mention got the flat tree of getRichTextFromString

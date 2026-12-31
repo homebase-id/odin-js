@@ -1,8 +1,16 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { isStatement, type Backdrop, type BackgroundId, type CardDesign } from '../CardDesign';
 import type { CardData } from '../useCardData';
 import { CardImg } from './CardImg';
-import { DIM, fadesBehindHeader, opacityOf, patternColour, VEIL, type Dim } from './backdrop';
+import {
+  DIM,
+  type Dim,
+  fadesBehindHeader,
+  LINEAR,
+  opacityOf,
+  patternColour,
+  VEIL,
+} from './backdrop';
 import type { Rgb } from '../colour';
 import { wallpaperUrl } from '../wallpapers';
 import './drift.css';
@@ -295,7 +303,6 @@ const SHAPES: Partial<Record<BackgroundId, ReactNode>> = {
 const LAYER = 'pointer-events-none absolute inset-0 -z-10 overflow-hidden';
 // Medium and bold fade out behind the header, so the name and bio read over them
 const HEADER_FADE = 'linear-gradient(to bottom, transparent 300px, #000 440px)';
-const LINEAR = { down: 'to bottom', diagonal: '135deg', across: 'to right' };
 
 // Where a mesh's glows sit: each direction is its own composition
 const GLOWS = {
@@ -376,6 +383,27 @@ const BackdropLayer = ({ backdrop, data }: { backdrop: Backdrop; data?: CardData
   );
 };
 
+/** A pattern's marks in the current text colour, behind everything in the nearest `relative isolate` */
+export const PatternArt = ({
+  pattern,
+  className,
+  style,
+}: {
+  pattern: BackgroundId;
+  className?: string;
+  style?: CSSProperties;
+}) => (
+  <svg
+    aria-hidden
+    viewBox={`0 0 ${W} ${H}`}
+    preserveAspectRatio="xMidYMid slice"
+    className={`pointer-events-none absolute inset-0 -z-10 h-full w-full ${className ?? ''}`}
+    style={style}
+  >
+    {SHAPES[pattern]}
+  </svg>
+);
+
 export const CardBackground = ({ design, data }: { design: CardDesign; data?: CardData }) => {
   if (design.backdrop) return <BackdropLayer backdrop={design.backdrop} data={data} />;
   const shapes = design.background ? SHAPES[design.background] : undefined;
@@ -389,18 +417,14 @@ export const CardBackground = ({ design, data }: { design: CardDesign; data?: Ca
       ? `rgb(${patternColour(design).map(Math.round).join(',')})`
       : undefined;
   return (
-    <svg
-      aria-hidden
-      viewBox={`0 0 ${W} ${H}`}
-      preserveAspectRatio="xMidYMid slice"
-      className="pointer-events-none absolute inset-0 -z-10 h-full w-full text-[color:var(--card-accent)]"
+    <PatternArt
+      pattern={design.background as BackgroundId}
+      className="text-[color:var(--card-accent)]"
       style={{
         opacity,
         color,
         ...(fade && { maskImage: HEADER_FADE, WebkitMaskImage: HEADER_FADE }),
       }}
-    >
-      {shapes}
-    </svg>
+    />
   );
 };

@@ -170,6 +170,19 @@ describe('markdown', () => {
   });
 });
 
+test('a caller says which addresses become links', () => {
+  const isLink = (url: string) => url === '/services';
+  expect(markdownToRichText('**x** [ours](/services) [gone](/gone)', isLink)).toEqual([
+    p(
+      { text: 'x', bold: true },
+      { text: ' ' },
+      { type: 'a', url: '/services', children: [{ text: 'ours' }] },
+      { text: ' ' },
+      { text: '[gone](/gone)' }
+    ),
+  ]);
+});
+
 describe('unsafe input stays inert', () => {
   const render = (caption: string) =>
     renderToStaticMarkup(

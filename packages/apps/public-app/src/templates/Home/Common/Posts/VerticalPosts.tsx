@@ -86,7 +86,19 @@ const ChannelSidebar = ({ className }: { className: string }) => {
 
 // Docs for combination of Virtual and infinite:
 // https://tanstack.com/virtual/v3/docs/examples/react/infinite-scroll
-const MainVerticalPosts = ({ className, channelId }: { className: string; channelId?: string }) => {
+export const MainVerticalPosts = ({
+  className,
+  channelId,
+  shows,
+  limit,
+  isFarDown,
+}: {
+  className: string;
+  channelId?: string;
+  shows?: (post: HomebaseFile<PostContent>) => boolean;
+  limit?: number;
+  isFarDown?: boolean;
+}) => {
   const dotYouClient = useDotYouClientContext();
   const isOwner = dotYouClient.isOwner();
   const isAuthenticated = dotYouClient.isAuthenticated();
@@ -102,15 +114,21 @@ const MainVerticalPosts = ({ className, channelId }: { className: string; channe
 
   const {
     data: blogPosts,
-    hasNextPage: hasMorePosts,
+    hasNextPage,
     fetchNextPage,
     isFetchingNextPage,
     isFetched: isPostsLoaded,
   } = usePostsInfinite({ channelId: channelId });
-  const flattenedPosts = flattenInfinteData<HomebaseFile<PostContent>>(
+  const allPosts = flattenInfinteData<HomebaseFile<PostContent>>(
     blogPosts,
     BLOG_POST_INFIITE_PAGE_SIZE
   );
+  const shownPosts = shows ? allPosts.filter(shows) : allPosts;
+  const flattenedPosts = shownPosts.slice(0, limit);
+  // The limit left posts out, so neither more nor the end of them is to be told
+  const isCut =
+    !!limit && (shownPosts.length > limit || (shownPosts.length === limit && hasNextPage));
+  const hasMorePosts = hasNextPage && !isCut;
 
   const parentRef = useRef<HTMLDivElement>(null);
   const parentOffsetRef = useRef(0);
@@ -119,10 +137,25 @@ const MainVerticalPosts = ({ className, channelId }: { className: string; channe
     parentOffsetRef.current = parentRef.current?.offsetTop ?? 0;
   }, []);
 
+  const [documentOffset, setDocumentOffset] = useState<number>();
+  const hasList = isPostsLoaded && !!flattenedPosts.length;
+
+  // Measured again whenever the document's height changes: what is above the list may have
+  useLayoutEffect(() => {
+    const list = parentRef.current;
+    if (!list || !isFarDown) return;
+    const measure = () =>
+      setDocumentOffset(Math.round(list.getBoundingClientRect().top + window.scrollY));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(document.body);
+    return () => observer.disconnect();
+  }, [hasList, isFarDown]);
+
   const virtualizer = useWindowVirtualizer({
-    count: flattenedPosts?.length + 1, // Add 1 so we have an index for the 'loaderRow'
+    count: flattenedPosts?.length + (isCut ? 0 : 1), // Add 1 so we have an index for the 'loaderRow'
     estimateSize: () => 300, // Rough size of a postTeasercard
-    scrollMargin: parentOffsetRef.current,
+    scrollMargin: documentOffset ?? parentOffsetRef.current,
     overscan: 5, // Amount of items to load before and after (improved performance especially with images)
     initialOffset: window.scrollY, // Take scroll position from window so we can restore tab positioning
     scrollToFn: (
