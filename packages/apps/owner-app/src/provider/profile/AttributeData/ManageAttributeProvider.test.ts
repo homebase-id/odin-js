@@ -86,4 +86,12 @@ describe.each([
     expect(payloads).toEqual([]);
     expect(deleted).toEqual([{ key: 'dflt_key' }]);
   });
+
+  it('takes the payload away when it was saved large just before, from the same page', async () => {
+    const before = existing(LARGE, isEncrypted, [{ key: 'headr_key' }]);
+    const saved = (await saveProfileAttribute(client, before)) as HomebaseFile<Attribute>;
+    saved.fileMetadata.appData.content.data = { text: SMALL };
+    await saveProfileAttribute(client, saved);
+    expect(vi.mocked(patchFile).mock.calls[1][6]).toEqual([{ key: 'dflt_key' }]);
+  });
 });

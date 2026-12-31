@@ -134,11 +134,8 @@ export const saveProfileAttribute = async (
         ? toSaveAttribute.sharedSecretEncryptedKeyHeader
         : undefined;
 
-    const toDeletePayloads =
-      shouldEmbedContent &&
-      toSaveAttribute.fileMetadata?.payloads?.some((pyld) => pyld.key === DEFAULT_PAYLOAD_KEY)
-        ? [{ key: DEFAULT_PAYLOAD_KEY }]
-        : [];
+    // Always: this copy's payload list may be older than the last save, and the server skips a payload it doesn't have
+    const toDeletePayloads = shouldEmbedContent ? [{ key: DEFAULT_PAYLOAD_KEY }] : [];
 
     const patchInstructions: UpdateLocalInstructionSet = {
       transferIv: getRandom16ByteArray(),
