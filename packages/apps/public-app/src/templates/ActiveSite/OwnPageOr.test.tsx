@@ -6,11 +6,18 @@ import { OwnPageOr } from './OwnPageOr';
 
 let answer: object = {};
 let isSignedIn = false;
-let token: { data?: boolean; isStale: boolean } = { isStale: true };
+let token: { data?: boolean; isStale: boolean; isError?: boolean } = { isStale: true };
+let effects: (() => void)[] = [];
+const replace = vi.fn();
 vi.hoisted(() => {
   vi.stubGlobal('window', { btoa, location: { hostname: 'frodo.dotyou.cloud', pathname: '/' } });
   vi.stubGlobal('localStorage', { getItem: () => null });
 });
+// Nothing runs effects without a browser
+vi.mock('react', async (original) => ({
+  ...(await original<object>()),
+  useEffect: (effect: () => void) => effects.push(effect),
+}));
 vi.mock('emoji-picker-element', () => ({ Picker: class {}, Database: class {} }));
 vi.mock('@homebase-id/common-app', async (original) => ({
   ...(await original<object>()),
@@ -122,20 +129,31 @@ it('asks again when the server has no page, and the settings that name one are f
 });
 
 it('signs a visitor in at /, and then goes to the free page', async () => {
+  const signIn = async () => {
+    effects = [];
+    replace.mockClear();
+    vi.stubGlobal('window', { location: { replace } });
+    const html = await at('/?youauth-logon=sam.example');
+    effects.forEach((effect) => effect());
+    return [html, replace.mock.calls.length];
+  };
   for (const dataUpdatedAt of [0, Infinity]) {
     answer = { ...FREE, dataUpdatedAt };
     isSignedIn = false;
-    expect(await at('/?youauth-logon=sam.example')).toBe('<p>today’s home</p>');
+    expect(await signIn()).toEqual(['<p>today’s home</p>', 0]);
+
     isSignedIn = true;
-    // Not with a session that is over, or may be
+    // Nothing yet: the server has to say that the session isn't over
     for (token of [
       { isStale: true },
       { data: true, isStale: true },
       { data: false, isStale: false },
     ])
-      expect(await at('/?youauth-logon=sam.example')).toBe('<p>today’s home</p>');
+      expect(await signIn()).toEqual(['', 0]);
     token = { data: true, isStale: false };
-    expect(await at('/?youauth-logon=sam.example')).toBe('');
+    expect(await signIn()).toEqual(['', 1]);
+    token = { isStale: true, isError: true };
+    expect(await signIn()).toEqual(['<p>today’s home</p>', 0]);
   }
   isSignedIn = false;
 });

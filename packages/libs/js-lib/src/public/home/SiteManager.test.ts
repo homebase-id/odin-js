@@ -312,6 +312,7 @@ describe('a free page', () => {
   let log: string[];
   let count: number;
   let data: Record<string, unknown> | undefined;
+  let version: number;
   const publicCopies = () =>
     Object.keys(drive).filter((id) => drive[id].fileMetadata.appData.fileType === 7311);
   const add = (fileId: string, metadata: object, payloads: PayloadFile[] = []) => {
@@ -334,6 +335,7 @@ describe('a free page', () => {
     log = [];
     count = 0;
     data = settings;
+    version = 1;
     vi.mocked(uploadFile).mockImplementation(async (_, instructions, metadata, payloads) => {
       const overwritten = instructions.storageOptions?.overwriteFileId;
       const fileId = overwritten ?? `file-${++count}`;
@@ -364,9 +366,12 @@ describe('a free page', () => {
     });
     vi.mocked(getProfileAttributes).mockImplementation(async () => {
       const appData = { content: { id: 'theme', data } };
-      return (data ? [{ fileId: 'theme', fileMetadata: { payloads: [], appData } }] : []) as never;
+      const fileMetadata = { payloads: [], appData, versionTag: `${version}` };
+      return (data ? [{ fileId: 'theme', fileMetadata }] : []) as never;
     });
-    vi.mocked(patchFile).mockImplementation(async (_, __, ___, metadata) => {
+    vi.mocked(patchFile).mockImplementation(async (...[, , , metadata, , , , onConflict]) => {
+      if (metadata.versionTag !== `${version}`) return onConflict?.();
+      version++;
       log.push('settings');
       data = JSON.parse(metadata.appData.content as string).data;
     });
@@ -505,6 +510,72 @@ describe('a free page', () => {
     expect(data?.siteId).toBe(next);
     expect(publicCopies()).toHaveLength(copies);
     if (copies) expect(data?.site).toEqual({ kind: 'page', fileId: publicCopies()[0] });
+  });
+
+  describe('and an answer that was lost', () => {
+    const works = <T extends (...args: never[]) => unknown>(step: T) =>
+      vi.mocked(step).getMockImplementation() as T;
+    // The save arrives when all is done: `land` is what the server does with it then
+    const saveLate = () => {
+      const saved = works(patchFile);
+      let land = async () => {};
+      vi.mocked(patchFile).mockImplementationOnce(async (...args) => {
+        // A save that is too late has nobody to start again for it
+        land = async () => void (await saved(...(args.slice(0, 7) as Parameters<typeof saved>)));
+        throw new Error('timeout');
+      });
+      return () => land();
+    };
+
+    it.each([
+      ['a page', true],
+      ['Classic', false],
+    ])('changes nothing when the save for %s arrives in the end', async (_, isPage) => {
+      const before = await activate();
+      const [copy] = publicCopies();
+      const next = isPage ? await save('Another') : undefined;
+      const land = saveLate();
+      await expect(next ? activateSite(client, next) : activateClassic(client)).rejects.toThrow(
+        /may have changed.*still be public.*timeout/
+      );
+      await land();
+      expect(data).toMatchObject({ siteId: before, site: { fileId: copy } });
+      expect(publicCopies()).toEqual([copy]);
+    });
+
+    it('deletes nothing while the save can still arrive', async () => {
+      await activate();
+      const next = await save('Another');
+      const saved = works(patchFile);
+      vi.mocked(patchFile).mockRejectedValue(new Error('timeout'));
+      await expect(activateSite(client, next)).rejects.toThrow('still be public');
+      expect(publicCopies()).toHaveLength(2);
+      vi.mocked(patchFile).mockImplementation(saved);
+    });
+
+    it('says that a copy can still arrive, unless it was refused', async () => {
+      const siteId = await save();
+      vi.mocked(uploadFile).mockRejectedValueOnce(new Error('timeout'));
+      await expect(activateSite(client, siteId)).rejects.toThrow(/copy.*still be public.*timeout/);
+      const refused = Object.assign(new Error('no'), { response: { status: 403 } });
+      for (const step of [uploadFile, patchFile]) {
+        vi.mocked(step).mockRejectedValueOnce(refused);
+        await expect(activateSite(client, siteId)).rejects.toBe(refused);
+      }
+      expect(publicCopies()).toEqual([]);
+    });
+  });
+
+  it('goes on when the homepage can’t be read for a moment', async () => {
+    await activate();
+    const saved = vi.mocked(patchFile).getMockImplementation();
+    vi.mocked(patchFile).mockImplementationOnce(async (...args) => {
+      await saved?.(...args);
+      vi.mocked(queryBatch).mockRejectedValueOnce(new Error('offline'));
+      vi.mocked(getProfileAttributes).mockRejectedValueOnce(new Error('offline'));
+    });
+    await activateClassic(client);
+    expect(publicCopies()).toEqual([]);
   });
 
   it('keeps the copy when it can’t tell whether the settings were saved', async () => {
@@ -651,7 +722,10 @@ describe('a free page', () => {
       publicCopies().forEach((fileId) => delete drive[fileId]);
       return saved?.(...args);
     });
+    // Turns that are lost to something else are no tries
+    vi.mocked(queryBatch).mockRejectedValueOnce(new Error('offline'));
     await expect(activateSite(client, siteId)).rejects.toThrow('at the same moment');
+    expect(log.filter((step) => step === 'upload 7311')).toHaveLength(1 + 3);
     expect(data).toEqual(settings);
     expect(publicCopies()).toEqual([]);
   });

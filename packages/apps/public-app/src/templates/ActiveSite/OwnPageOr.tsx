@@ -3,7 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { HOME_ROOT_PATH, useDotYouClientContext, useSiteData } from '@homebase-id/common-app';
 import { publicPageOf } from '@homebase-id/js-lib/public';
 import { useVerifyToken } from '../../hooks/auth/useVerifyToken';
-import { AUTO_LOGON_PARAM } from '../../components/Auth/LoginBox/LoginBox';
+import { AUTO_LOGON_PARAM } from '../../hooks/auth/useAuth';
 
 const ActiveSite = lazy(() => import('./ActiveSite'));
 
@@ -33,13 +33,14 @@ const ServerPageOr = () => {
   const { key, search } = useLocation();
   const client = useDotYouClientContext();
   // The browser can have a secret left from a session that is over
-  const { data: isValid, isStale } = useVerifyToken(client.isOwner());
-  const isSignedIn = client.isAuthenticated() && !!isValid && !isStale;
+  const { data: isValid, isStale, isError } = useVerifyToken(client.isOwner());
   const [isAsked, setIsAsked] = useState(false);
 
   // To sign a visitor in the server sends the app, also when it has the page
   const isToSignIn = new URLSearchParams(search).has(AUTO_LOGON_PARAM);
-  const isElsewhere = key !== LOADED_AT || (isToSignIn && isSignedIn);
+  // Until the server has said whether it is over there is nothing to show; then this visitor goes on, or is signed out
+  const isSession = isToSignIn && client.isAuthenticated() && !isError;
+  const isElsewhere = key !== LOADED_AT || (isSession && !!isValid && !isStale);
   // It sent the app without a reason, so it has no page: settings from before that are old
   const isOld = !isElsewhere && !isToSignIn && !isAsked && dataUpdatedAt < LOADED_TIME;
 
@@ -48,5 +49,5 @@ const ServerPageOr = () => {
     else if (isOld) refetch().finally(() => setIsAsked(true));
   }, [isElsewhere, isOld, refetch]);
 
-  return isElsewhere || isOld ? null : <Outlet />;
+  return isElsewhere || isOld || isSession ? null : <Outlet />;
 };

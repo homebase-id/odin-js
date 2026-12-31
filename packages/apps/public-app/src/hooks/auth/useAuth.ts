@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { invalidateVerifyToken, useVerifyToken } from './useVerifyToken';
 import { getEccPublicKey, logoutOwnerAndAllApps, logoutPublic } from '@homebase-id/common-app';
 import { HOME_SHARED_SECRET, STORAGE_IDENTITY_KEY, useDotYouClient } from '@homebase-id/common-app';
@@ -21,17 +22,22 @@ import {
 } from '@homebase-id/js-lib/helpers';
 import { useQueryClient } from '@tanstack/react-query';
 
+export const AUTO_LOGON_PARAM = 'youauth-logon';
+
 export const useValidateAuthorization = () => {
   const { hasSharedSecret, isOwner } = useDotYouClient();
 
   const { data: hasValidToken, isFetchedAfterMount } = useVerifyToken(isOwner);
   const { logout } = useAuth();
+  const { pathname, search, hash } = useLocation();
 
   useEffect(() => {
     if (isFetchedAfterMount && hasValidToken !== undefined) {
       if ((!hasValidToken && hasSharedSecret) || (!hasSharedSecret && (isOwner || hasValidToken))) {
         console.error('kicking identity');
-        logout();
+        // On a link that signs a visitor in, a session that is over makes room for a new one
+        const isToSignIn = !hasValidToken && new URLSearchParams(search).has(AUTO_LOGON_PARAM);
+        logout(isToSignIn ? `${window.location.origin}${pathname}${search}${hash}` : undefined);
       } else {
         // We've confirmed the user is logged in, and has a valid token
         if (window.location.pathname === '/' && !document.referrer && isOwner) {
@@ -48,10 +54,10 @@ export const useValidateAuthorization = () => {
 export const useAuth = () => {
   const { isOwner } = useDotYouClient();
 
-  const logout = async (): Promise<void> => {
+  const logout = async (returnUrl?: string): Promise<void> => {
     try {
       if (isOwner) await logoutOwnerAndAllApps();
-      else await logoutPublic();
+      else await logoutPublic(returnUrl);
     } catch (e) {
       console.error('Really bad auth state', e);
     }

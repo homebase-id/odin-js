@@ -1,4 +1,4 @@
-import { useYouAuthAuthorization } from '../../../hooks/auth/useAuth';
+import { AUTO_LOGON_PARAM, useYouAuthAuthorization } from '../../../hooks/auth/useAuth';
 import { YouAuthLoginBox } from '@homebase-id/common-app';
 import { stringifyToQueryParams } from '@homebase-id/js-lib/helpers';
 import { YOUAUTH_AUTHORIZE_PATH } from '@homebase-id/js-lib/auth';
@@ -7,8 +7,6 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Loader } from '@homebase-id/common-app/icons';
-
-export const AUTO_LOGON_PARAM = 'youauth-logon';
 
 const useParams = (returnUrl: string) => {
   const { getAuthorizationParameters } = useYouAuthAuthorization();

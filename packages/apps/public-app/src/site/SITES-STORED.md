@@ -90,26 +90,34 @@ The same steps for a free page, a site of blocks and none ("Classic"):
    content in the header.
 3. Save the settings with `site` and `siteId`, or without them for none. This one save switches: the server then makes
    the page and sends it at `/`.
-4. Tidy up, as below, **also when step 2 or 3 failed**. It returns the settings as they are now.
-5. When step 2 or 3 failed, look at those settings. If they say what step 3 should have saved, only the answer was lost,
+4. When step 3 failed and the server didn't refuse it (an answer from 400 to 499), the save can still arrive, and name a
+   copy that step 5 deletes. So read the settings and save them once more **as they are**, with the version tag they have
+   now: the server refuses a save that comes with an older one. When this save fails too, stop, and delete nothing.
+5. Tidy up, as below, **also when step 2 or 3 failed**. It returns the settings as they are now.
+6. When step 2 or 3 failed, look at those settings. If they say what step 3 should have saved, only the answer was lost,
    and all is well. If not, report the error.
+
+When it stops in step 4 or 5, or step 2 or 3 failed without the server refusing it, tell the owner that the homepage may
+have changed, that a page it had before or a copy of the new one may still be open to anyone, and to try again. An upload
+that arrives later is such a copy: the next time anything is activated deletes it.
 
 ### Tidying up
 
-Again and again, until there is nothing to do:
+Again and again, until there is nothing to do, and at most ten times:
 
 1. List all files of type `7311`, and **then** read the settings. In that order, a copy that is named meanwhile is never
-   taken for a former one.
+   taken for a former one. When they can't be read, start again.
 2. Delete every one of those files but the one the settings name. For good (hard delete), not only as deleted. When one
    can't be deleted, someone else may just have done it: list them again.
 3. When the settings name a copy that isn't in the list, someone else who activated a site at the same moment has deleted
-   it. Do steps 1 to 3 above again for the site in `siteId`, and go on whatever comes of it. After three times, save the
-   settings without `site` and `siteId`, and tell the owner to try again: so the homepage always works. Change the
-   settings only if they still name the copy that is gone.
+   it. Do steps 1 to 3 above again for the site in `siteId`, and go on whatever comes of it.
+4. When the copy is missing for the fourth time, so after three tries to make it again, or when there is no `siteId`, save
+   the settings without `site` and `siteId` instead (step 3 above), and tell the owner to try again: so the
+   homepage always works. This is the only time it is cleared.
 
-Never delete a copy outside of this: until the settings name another one, visitors need it. When the list or the settings
-can't be read, or it isn't done after six times, stop, and tell the owner that a former page may still be open to anyone,
-and to try again.
+In 3 and 4, change the settings only if they still name the copy that is gone.
+
+Never delete a copy outside of this: until the settings name another one, visitors need it.
 
 ### Afterwards
 

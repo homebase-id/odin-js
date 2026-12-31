@@ -340,18 +340,52 @@ const toActive = async (dotYouClient: DotYouClient, site: OwnSite): Promise<unkn
     ? { kind: PAGE, fileId: await uploadPublicCopy(dotYouClient, site) }
     : site.site;
 
-const TURNS = 6;
+/** The server said no, so nothing comes of it any more; without an answer it can still happen */
+const isRefused = (error: unknown): boolean => {
+  const status = (error as { response?: { status?: number } } | undefined)?.response?.status;
+  return !!status && status < 500;
+};
+
+/**
+ * Changes the settings, or returns why that failed. A save whose answer was lost can still arrive, and name a copy that is
+ * deleted by then. So the settings are saved once more as they are: the server refuses a save made for a version before
+ * that. Throws when that fails too, and nothing may be deleted.
+ */
+const trySave = async (
+  dotYouClient: DotYouClient,
+  change: (data: HomepageSettings) => HomepageSettings
+): Promise<unknown> => {
+  try {
+    await changeTheme(dotYouClient, change);
+  } catch (error) {
+    if (!isRefused(error))
+      await changeTheme(dotYouClient, (data) => data).catch(() => {
+        throw error;
+      });
+    return error;
+  }
+};
+
+const readHomepage = async (dotYouClient: DotYouClient) => {
+  // In this order: a copy that the settings name after they were read isn't among these
+  const copies = await getPublicCopies(dotYouClient);
+  return { copies, settings: await getHomepageSettings(dotYouClient) };
+};
+
+const MAX_REMADE = 3;
+const MAX_TURNS = 10;
 /**
  * Makes the public copies agree with the settings, and returns those: every copy goes but the one they name, and that
  * one has to be there. Two sites that are activated at the same moment can delete each other's copy: then it is made
- * again, and when that doesn't help the homepage goes back to the one without a site.
+ * again, and after `MAX_REMADE` tries the homepage goes back to the one without a site.
  */
 const tidy = async (dotYouClient: DotYouClient): Promise<HomepageSettings | undefined> => {
-  let error = new Error('The homepage keeps changing');
-  for (let turn = 1; turn <= TURNS; turn++) {
-    // In this order: a copy that the settings name after they were read isn't among these
-    const copies = await getPublicCopies(dotYouClient);
-    const settings = await getHomepageSettings(dotYouClient);
+  let error: unknown = new Error('The homepage keeps changing');
+  let remade = 0;
+  for (let turn = 1; turn <= MAX_TURNS; turn++) {
+    const now = await readHomepage(dotYouClient).catch((e) => void (error = e));
+    if (!now) continue;
+    const { copies, settings } = now;
     const activeId = publicPageOf(settings?.site);
     const former = copies.filter((fileId) => fileId !== activeId);
     // Someone else can have deleted one just before: the next turn sees
@@ -364,21 +398,28 @@ const tidy = async (dotYouClient: DotYouClient): Promise<HomepageSettings | unde
     if (!isMissing && !former.length) return settings;
     if (!isMissing) continue;
 
-    const replace = (site?: unknown, siteId?: string) =>
-      changeTheme(dotYouClient, (data) =>
-        publicPageOf(data.site) === activeId ? withActive(data, site, siteId) : data
-      );
     const siteId = settings?.siteId;
-    if (siteId && turn <= TURNS / 2)
-      await readSite(dotYouClient, siteId)
-        .then((site) => toActive(dotYouClient, site))
-        .then((site) => replace(site, siteId))
-        // The next turn sees what came of it
-        .catch(() => undefined);
-    else await replace();
+    const isLast = !siteId || remade++ === MAX_REMADE;
+    const site = isLast
+      ? undefined
+      : await readSite(dotYouClient, siteId)
+          .then((own) => toActive(dotYouClient, own))
+          .catch(() => undefined);
+    // Whatever comes of it, the next turn sees; a save that arrives late is too late by then, or is what it finds
+    if (site || isLast)
+      await changeTheme(dotYouClient, (data) =>
+        publicPageOf(data.site) === activeId
+          ? withActive(data, site, site ? siteId : undefined)
+          : data
+      ).catch(() => undefined);
   }
   throw error;
 };
+
+const unsure = (error: unknown) =>
+  new Error(
+    `The homepage may have changed, and a page it had before, or a copy of the new one, may still be public. Try again: that removes it. (${(error as Error).message})`
+  );
 
 const activate = async (dotYouClient: DotYouClient, siteId?: string): Promise<void> => {
   const own = siteId ? await readSite(dotYouClient, siteId) : undefined;
@@ -386,23 +427,23 @@ const activate = async (dotYouClient: DotYouClient, siteId?: string): Promise<vo
     throw new Error('There are no homepage settings to change');
 
   let site: unknown;
-  let error: Error | undefined;
+  let error: unknown;
+  let settings: HomepageSettings | undefined;
   try {
-    site = own && (await toActive(dotYouClient, own));
-    await changeTheme(dotYouClient, (data) => withActive(data, site, siteId));
+    try {
+      site = own && (await toActive(dotYouClient, own));
+    } catch (e) {
+      error = e;
+    }
+    error ??= await trySave(dotYouClient, (data) => withActive(data, site, siteId));
+    settings = await tidy(dotYouClient);
   } catch (e) {
-    error = e as Error;
+    throw unsure(error ?? e);
   }
-  const settings = await tidy(dotYouClient).catch((e) => {
-    const reason = (error ?? e).message;
-    throw new Error(
-      `The homepage may have changed, and the page it had before may still be public. Try again. (${reason})`
-    );
-  });
   // Only the answer can have been lost: the settings tell
   const isSaved =
     settings?.siteId === siteId && jsonStringify64(settings?.site) === jsonStringify64(site);
-  if (error && !isSaved) throw error;
+  if (error && !isSaved) throw isRefused(error) ? error : unsure(error);
   if (siteId && !settings?.siteId)
     throw new Error(
       'The homepage was changed twice at the same moment, and is the one without a site of your own now. Try again.'
