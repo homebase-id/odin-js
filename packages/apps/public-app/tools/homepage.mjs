@@ -1,49 +1,37 @@
 #!/usr/bin/env node
+import { createInterface } from 'node:readline/promises';
+import { Writable } from 'node:stream';
 import { parseArgs } from 'node:util';
 import { ApiType, BaseDotYouClient } from '@homebase-id/js-lib/core';
-import {
-  aesGcmEncryptWithEccSharedSecret,
-  createEccPair,
-  exportEccPublicKey,
-  getEccSharedSecret,
-  importRemotePublicEccKey,
-  pbkdf2HmacSha256,
-} from '@homebase-id/js-lib/auth';
-import {
-  base64ToUint8Array,
-  getRandom16ByteArray,
-  stringToUint8Array,
-  uint8ArrayToBase64,
-} from '@homebase-id/js-lib/helpers';
-import { getProfileAttributes } from '@homebase-id/js-lib/profile';
+import { prepareAuthPassword } from '@homebase-id/js-lib/auth';
+import { base64ToUint8Array } from '@homebase-id/js-lib/helpers';
 import {
   activateClassic,
   activateSite,
+  getHomepageSettings,
   getOwnSites,
-  HomePageAttributes,
-  HomePageConfig,
   problemsOfPage,
+  publicPageOf,
   saveOwnSite,
 } from '@homebase-id/js-lib/public';
 import { notesOn, readPageFolder } from './pageFolder.mjs';
 
 const USAGE = `Puts a page you made on your Homebase homepage. See packages/apps/public-app/README.md.
 
-  node homepage.mjs <identity> save <folder> --name <name> [--replace <id>] [--activate]
+  node homepage.mjs <identity> save <folder> --name <name> [--replace <id>]
   node homepage.mjs <identity> list
   node homepage.mjs <identity> activate <id>
   node homepage.mjs <identity> classic
 
 save      saves the folder's index.html, with its css and pictures, as a private site, and prints
           the address to test it at. --replace puts it in the place of a site you saved before.
-          --activate also makes it the homepage.
 list      your sites, with the active one marked
 activate  makes a saved site the homepage
 classic   goes back to the homepage without a site of your own; your sites stay
 
 The owner's password is asked for, or read from HOMEBASE_PASSWORD.`;
 
-const say = (line = '') => process.stdout.write(`${line}\n`);
+const say = (line) => process.stdout.write(`${line}\n`);
 // js-lib logs whole requests when one fails, with the session in them
 for (const method of ['debug', 'error', 'info', 'log', 'warn']) console[method] = () => undefined;
 
@@ -52,55 +40,25 @@ const askPassword = async () => {
   const { stdin, stderr } = process;
   if (!stdin.isTTY) throw new Error('Set HOMEBASE_PASSWORD: there is no one here to ask');
   stderr.write("The owner's password: ");
-  stdin.setRawMode(true);
-  stdin.setEncoding('utf8');
-  let password = '';
+  const silent = new Writable({ write: (_chunk, _encoding, done) => done() });
+  const line = createInterface({ input: stdin, output: silent, terminal: true });
   try {
-    for await (const typed of stdin.iterator({ destroyOnReturn: false }))
-      for (const key of typed) {
-        if (key === '\r' || key === '\n') return password;
-        if (key === '\u0003') throw new Error('Stopped');
-        password = key === '\u007f' || key === '\b' ? password.slice(0, -1) : password + key;
-      }
-    return password;
+    return await new Promise((resolve, reject) => {
+      line.once('close', () => reject(new Error('Without a password')));
+      line.question('').then(resolve, reject);
+    });
   } finally {
-    stdin.setRawMode(false);
-    stdin.pause();
+    line.close();
     stderr.write('\n');
   }
 };
 
-const hash = async (password, salt64) =>
-  uint8ArrayToBase64(await pbkdf2HmacSha256(password, base64ToUint8Array(salt64)));
-
-/** Signs in as the owner console does (its AuthenticationHelper.ts): the password itself is never sent */
 const signIn = async (hostIdentity, password) => {
   const options = { api: ApiType.Owner, hostIdentity };
   const http = new BaseDotYouClient(options).createAxiosClient({ overrideEncryption: true });
   const { data: nonce } = await http.get('/auth/owner/nonce');
-  const [hpwd64, kek64] = await Promise.all([
-    hash(password, nonce.saltPassword64),
-    hash(password, nonce.saltKek64),
-  ]);
-  const hostKey = await importRemotePublicEccKey(
-    uint8ArrayToBase64(stringToUint8Array(nonce.publicJwk))
-  );
-  const ownKey = await createEccPair();
-  const secret = await getEccSharedSecret(ownKey.privateKey, hostKey, nonce.nonce64);
-  const proof = { hpwd64, kek64, secret: uint8ArrayToBase64(getRandom16ByteArray()) };
-  const encrypted = await aesGcmEncryptWithEccSharedSecret(
-    new Uint8Array(secret),
-    base64ToUint8Array(nonce.nonce64),
-    stringToUint8Array(JSON.stringify(proof))
-  );
   const response = await http
-    .post('/auth/owner', {
-      nonce64: nonce.nonce64,
-      nonceHashedPassword64: await hash(hpwd64, nonce.nonce64),
-      crc: nonce.crc,
-      gcmEncrypted64: uint8ArrayToBase64(encrypted),
-      publicKeyJwk: await exportEccPublicKey(ownKey.publicKey),
-    })
+    .post('/auth/owner', await prepareAuthPassword(password, nonce))
     .catch((error) => {
       throw [401, 403].includes(error.response?.status)
         ? new Error('The password is wrong')
@@ -116,25 +74,33 @@ const signIn = async (hostIdentity, password) => {
 const signOut = (client) =>
   client.createAxiosClient({ overrideEncryption: true }).get('/auth/owner/logout');
 
-const getSettings = async (client) => {
-  const drive = HomePageConfig.DefaultDriveId;
-  const [theme] = await getProfileAttributes(client, drive, undefined, [HomePageAttributes.Theme]);
-  return theme?.fileMetadata.appData.content?.data ?? {};
+const isOff = (settings) => !settings?.themeId || `${settings.themeId}` === '0';
+
+/** Whether a visitor gets the page: only the server's own answer has its rule in it */
+const isPageShown = async (root) => {
+  const answer = await fetch(`${root}/`, { headers: { accept: 'text/html' } }).catch(
+    () => undefined
+  );
+  return /sandbox.*default-src 'none'/.test(answer?.headers.get('content-security-policy') ?? '');
 };
-const isOff = ({ themeId }) => !themeId || `${themeId}` === '0';
 
 const activate = async (client, id) => {
   await activateSite(client, id);
+  const settings = await getHomepageSettings(client);
   const root = client.getRoot();
-  say(
-    isOff(await getSettings(client))
-      ? 'It is active, but the homepage is switched off: visitors see it when you turn that on again'
-      : `It is the homepage now: ${root}/`
-  );
+  if (isOff(settings))
+    say('It is active, but the homepage is off: visitors see it when you turn that on again');
+  else if (!publicPageOf(settings.site) || (await isPageShown(root)))
+    say(`It is the homepage now: ${root}/`);
+  else {
+    say(`It is active, but ${root}/ does not show it. Visitors see the homepage without a site of`);
+    say('your own. The server may not know free pages yet, or could not publish this one.');
+    process.exitCode = 1;
+  }
 };
 
 const COMMANDS = {
-  save: async (client, page, { name, replace, activate: isToActivate }) => {
+  save: async (client, page, { name, replace }) => {
     const { fileId } = await saveOwnSite(
       client,
       { name, kind: 'page', ...page },
@@ -142,15 +108,14 @@ const COMMANDS = {
     );
     say(`Saved "${name}" with ${page.files.length} files. Its id is ${fileId}`);
     say(`Test it, signed in as the owner: ${client.getRoot()}/home-preview?own=${fileId}`);
-    if (isToActivate) await activate(client, fileId);
   },
   list: async (client) => {
-    const [sites, settings] = await Promise.all([getOwnSites(client), getSettings(client)]);
+    const [sites, settings] = await Promise.all([getOwnSites(client), getHomepageSettings(client)]);
     if (!sites.length) say('No sites');
     for (const { fileId, fileMetadata } of sites) {
       const { name, kind } = fileMetadata.appData.content;
       const saved = new Date(fileMetadata.updated).toISOString().slice(0, 16).replace('T', ' ');
-      const mark = settings.site && settings.siteId === fileId ? '  (active)' : '';
+      const mark = settings?.site && settings.siteId === fileId ? '  (active)' : '';
       say(`${fileId}  ${saved}  ${kind === 'page' ? 'page  ' : 'blocks'}  ${name}${mark}`);
     }
     if (isOff(settings)) say('The homepage is switched off');
@@ -168,7 +133,6 @@ const readArguments = () => {
     options: {
       name: { type: 'string' },
       replace: { type: 'string' },
-      activate: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -179,9 +143,7 @@ const readArguments = () => {
     Object.hasOwn(COMMANDS, command ?? '') &&
     !!argument === needsArgument &&
     !more.length &&
-    (command === 'save'
-      ? !!values.name?.trim()
-      : !values.name && !values.replace && !values.activate);
+    (command === 'save' ? !!values.name?.trim() : !values.name && !values.replace);
   return { ...values, identity, command, argument, isRight };
 };
 

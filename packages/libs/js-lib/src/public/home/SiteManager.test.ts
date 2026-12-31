@@ -21,6 +21,7 @@ import {
   getPublicPage,
   type OwnSite,
   type PageSite,
+  publicPageOf,
   saveOwnSite,
 } from './SiteManager';
 
@@ -484,4 +485,10 @@ describe('a free page', () => {
     expect(publicCopies()).toContain('newer');
     expect(publicCopies()).toHaveLength(2);
   });
+});
+
+it('tells a free page from any other site in the settings', () => {
+  expect(publicPageOf({ kind: 'page', fileId: 'x' })).toBe('x');
+  for (const site of [undefined, null, 'page', small, { kind: 'page' }, { fileId: 'x' }])
+    expect(publicPageOf(site)).toBeUndefined();
 });

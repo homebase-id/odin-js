@@ -29,7 +29,7 @@ It correctly bundles React in production mode and optimizes the build for the be
 also lists the sites an identity has, and changes which one is the homepage. What a page can and can't have is in
 [FREE-PAGE.md](src/site/FREE-PAGE.md).
 
-Build js-lib once, from the repo root: `npm run build -w ./packages/libs/js-lib`. It needs Node 20 or newer. Then:
+Build js-lib once, from the repo root: `npm run build -w ./packages/libs/js-lib`. It needs Node 22 or newer. Then:
 
 ```bash
 node packages/apps/public-app/tools/homepage.mjs frodo.dotyou.cloud save ./my-page --name "My page"
@@ -41,8 +41,9 @@ Saved "My page" with 3 files. Its id is 06ca2c1a-7046-1700-f0fb-b16e86f516ba
 Test it, signed in as the owner: https://frodo.dotyou.cloud/home-preview?own=06ca2c1a-7046-1700-f0fb-b16e86f516ba
 ```
 
-Only the owner can see it there. The same command with `activate <id>` makes it the homepage, `list` shows all sites, and
-`classic` goes back to the homepage without one. To save it again after a change, add `--replace <id>`: visitors still
+Only the owner can see it there. Look at it first, on a phone too. Then `activate <id>` in the place of `save …` makes it
+the homepage, and says whether visitors really get it. `list` shows all sites, and `classic` goes back to the homepage
+without one. To save it again after a change, add `--replace <id>`: visitors still
 see the former version until it is activated again.
 
 Without someone to ask for the password, set it in `HOMEBASE_PASSWORD`. It is not an argument, so that it doesn't end up

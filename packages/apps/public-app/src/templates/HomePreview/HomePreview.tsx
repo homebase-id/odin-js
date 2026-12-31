@@ -6,14 +6,13 @@ import { NotFound, t, useDotYouClientContext, useSiteData } from '@homebase-id/c
 import { Arrow } from '@homebase-id/common-app/icons';
 import type { HomebaseFile } from '@homebase-id/js-lib/core';
 import {
-  type FreePage,
   getOwnSite,
   getOwnSites,
   getPublicPage,
+  publicPageOf,
   type SiteInfo,
 } from '@homebase-id/js-lib/public';
 import { FreePageView } from '../../freePage/FreePageView';
-import { publicPageOf } from '../../freePage/publicPageOf';
 import { useDocumentTitle } from '../../hooks/title/useDocumentTitle';
 import { readActiveSite, readSite } from '../../site/siteFormat';
 import { SiteView } from '../../site/SiteView';
@@ -37,12 +36,16 @@ const useOwnSites = () => {
     enabled: client.isOwner(),
   });
 };
+// A free page comes with all its pictures: not again whenever the window is looked at, and not kept for long
+const MINUTE = 60 * 1000;
 const useOwnSite = (fileId: string | undefined) => {
   const client = useDotYouClientContext();
   return useQuery({
     queryKey: ['own-site', fileId],
     queryFn: () => getOwnSite(client, fileId as string),
     enabled: !!fileId,
+    refetchOnWindowFocus: false,
+    gcTime: MINUTE,
   });
 };
 
@@ -53,6 +56,9 @@ const usePublicPage = (fileId: string | undefined) => {
     queryKey: ['public-page', fileId],
     queryFn: () => getPublicPage(client, fileId as string),
     enabled: !!fileId,
+    // A public copy never changes: another one gets another id
+    staleTime: Infinity,
+    gcTime: MINUTE,
   });
 };
 
@@ -79,7 +85,7 @@ const HomePreview = () => {
 
   const ownContent = ownSite?.fileMetadata.appData.content;
   const ownPage = ownContent?.kind ? ownContent : undefined;
-  const page: FreePage | null | undefined = own ? ownPage : publicPage;
+  const page = own ? ownPage : publicPage;
   const site = useMemo(() => {
     if (own) return ownContent && !ownContent.kind ? readSite(ownContent.site) : undefined;
     if (template) return readSite(template.site);

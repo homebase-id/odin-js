@@ -80,13 +80,13 @@ const readPage = async (
   dotYouClient: DotYouClient,
   file: HomebaseFile<unknown>
 ): Promise<FreePage | null> => {
-  const read = async (key: string, lastModified: number) =>
-    getPayloadBytes(dotYouClient, DRIVE, file.fileId, key, { header: file, lastModified });
   const payloads = await Promise.all(
-    (file.fileMetadata.payloads ?? []).map(async (payload) => ({
-      ...payload,
-      bytes: (await read(payload.key, payload.lastModified))?.bytes,
-    }))
+    (file.fileMetadata.payloads ?? []).map(async (payload) => {
+      const { key, lastModified } = payload;
+      const options = { header: file, lastModified };
+      const read = await getPayloadBytes(dotYouClient, DRIVE, file.fileId, key, options);
+      return { ...payload, bytes: read?.bytes };
+    })
   );
   const document = payloads.find(({ key }) => key === DOCUMENT_KEY)?.bytes;
   if (!document || payloads.some(({ bytes }) => !bytes)) return null;
@@ -198,8 +198,6 @@ export const saveOwnSite = async (
   return { fileId: result.file.fileId, versionTag: result.newVersionTag };
 };
 
-type ThemeData = Record<string, unknown>;
-
 const getTheme = async (dotYouClient: DotYouClient) => {
   const [theme] = await getProfileAttributes(
     dotYouClient,
@@ -210,10 +208,29 @@ const getTheme = async (dotYouClient: DotYouClient) => {
   return theme;
 };
 
+/** What the Theme attribute says of the homepage; `site` is the active one, which visitors get, and `siteId` its file */
+export type HomepageSettings = {
+  themeId?: string;
+  site?: unknown;
+  siteId?: string;
+  [field: string]: unknown;
+};
+/** The homepage's settings as they are now; undefined when there are none, or they can't be read */
+export const getHomepageSettings = async (
+  dotYouClient: DotYouClient
+): Promise<HomepageSettings | undefined> =>
+  (await getTheme(dotYouClient))?.fileMetadata.appData.content?.data;
+
+/** The public file of the active site, when that is a free page: the server sends it at `/` itself */
+export const publicPageOf = (site: unknown): string | undefined => {
+  const { kind, fileId } = (site ?? {}) as { kind?: unknown; fileId?: unknown };
+  return kind === PAGE && typeof fileId === 'string' ? fileId : undefined;
+};
+
 /** Changes the homepage's settings and nothing else of them: their pictures, access and header stay as they are */
 const changeTheme = async (
   dotYouClient: DotYouClient,
-  change: (data: ThemeData) => ThemeData
+  change: (data: HomepageSettings) => HomepageSettings
 ): Promise<void> => {
   const theme = await getTheme(dotYouClient);
   const attribute: Attribute | undefined = theme?.fileMetadata.appData.content;
@@ -296,10 +313,11 @@ const deleteFormerCopies = async (dotYouClient: DotYouClient, activeId?: string)
     );
 };
 
-const activatePage = async (dotYouClient: DotYouClient, siteId: string, page: FreePage) => {
-  await checkPage(page);
-  const fileId = await uploadPublicCopy(dotYouClient, page);
-  const site = { kind: PAGE, fileId };
+/** Makes `site` the active one, or none of the owner's; `copyId` is its public copy when it is a free page */
+const setActive = async (
+  dotYouClient: DotYouClient,
+  { site, siteId, copyId }: { site?: unknown; siteId?: string; copyId?: string }
+) => {
   try {
     await changeTheme(dotYouClient, (data) => ({
       ...data,
@@ -307,17 +325,17 @@ const activatePage = async (dotYouClient: DotYouClient, siteId: string, page: Fr
       [HomePageThemeFields.SiteId]: siteId,
     }));
   } catch (error) {
+    if (!copyId) throw error;
     // The settings may be saved all the same, and then visitors need the copy; when that can't be told, it stays
-    const theme = await getTheme(dotYouClient).catch(() => undefined);
-    const data = theme?.fileMetadata.appData.content?.data;
-    if (!data) throw error;
-    if (data[HomePageThemeFields.Site]?.fileId !== fileId) {
+    const settings = await getHomepageSettings(dotYouClient).catch(() => undefined);
+    if (!settings) throw error;
+    if (publicPageOf(settings.site) !== copyId) {
       // Should this fail too, the next site that is activated deletes it
-      await deletePublicCopy(dotYouClient, fileId).catch(() => undefined);
+      await deletePublicCopy(dotYouClient, copyId).catch(() => undefined);
       throw error;
     }
   }
-  await deleteFormerCopies(dotYouClient, fileId);
+  await deleteFormerCopies(dotYouClient, copyId);
 };
 
 /** Makes a copy of the site the homepage. Changing the site changes nothing there until it is activated again. */
@@ -325,24 +343,17 @@ export const activateSite = async (dotYouClient: DotYouClient, fileId: string): 
   const file = await getOwnSite(dotYouClient, fileId);
   if (!file) throw new Error('The site to activate was not found');
   const { content } = file.fileMetadata.appData;
-  if (content.kind === PAGE) return activatePage(dotYouClient, fileId, content);
-
+  if (content.kind === PAGE) {
+    await checkPage(content);
+    const copyId = await uploadPublicCopy(dotYouClient, content);
+    const site = { kind: PAGE, fileId: copyId };
+    return setActive(dotYouClient, { site, siteId: fileId, copyId });
+  }
   // It would take the homepage down
   if (!hasPages(content.site)) throw new Error('The site to activate has no pages');
-  await changeTheme(dotYouClient, (data) => ({
-    ...data,
-    [HomePageThemeFields.Site]: content.site,
-    [HomePageThemeFields.SiteId]: fileId,
-  }));
-  await deleteFormerCopies(dotYouClient);
+  return setActive(dotYouClient, { site: content.site, siteId: fileId });
 };
 
 /** Back to the homepage of the theme; the sites stay */
-export const activateClassic = async (dotYouClient: DotYouClient): Promise<void> => {
-  await changeTheme(dotYouClient, (data) => ({
-    ...data,
-    [HomePageThemeFields.Site]: undefined,
-    [HomePageThemeFields.SiteId]: undefined,
-  }));
-  await deleteFormerCopies(dotYouClient);
-};
+export const activateClassic = (dotYouClient: DotYouClient): Promise<void> =>
+  setActive(dotYouClient, {});

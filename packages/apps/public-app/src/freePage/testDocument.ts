@@ -1,23 +1,24 @@
 import {
+  cleanDataAddress,
   findPageFile,
   type FreePage,
   type FreePageFile,
+  LEFT_OUT,
   mapCssAddresses,
+  problemOfPageFile,
   readSrcset,
 } from '@homebase-id/js-lib/public';
 
 // Nothing outside the document, whatever the cleaning below misses
 const POLICY =
   "default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'";
-// As the server does: these go with what is in them
-const REMOVED =
-  'script, template, iframe, frame, frameset, object, embed, applet, base, link, meta[http-equiv], textarea, select, datalist, dialog, canvas, video, audio, map, math, foreignObject, animate, animateMotion, animateTransform, set';
-// and of these the content stays
-const UNWRAPPED = 'form, fieldset, legend, label, button, input, output, progress, meter, noscript';
+const setOf = (names: string[]) => new Set(names.map((name) => name.toLowerCase()));
+const WITH_CONTENT = setOf([...LEFT_OUT.withContent, 'link']);
+const TAGS_ONLY = setOf(LEFT_OUT.tagsOnly);
 const LINK = /^(https?:|mailto:|tel:|\/|#|[^:]*$)/i;
 // What takes one address; every other attribute with an address in it is css or a link
 const ADDRESSES =
-  /^(src|poster|background|data|action|formaction|ping|manifest|cite|longdesc|codebase|archive|classid|lowsrc|dynsrc|imagesrcset|srcdoc)$/;
+  /^(src|poster|background|data|action|formaction|ping|manifest|cite|longdesc|codebase|archive|classid|lowsrc|dynsrc|imagesrcset|srcdoc|base)$/;
 
 const toData = (file: FreePageFile) =>
   new Promise<string>((resolve, reject) => {
@@ -27,36 +28,50 @@ const toData = (file: FreePageFile) =>
     reader.readAsDataURL(file.content);
   });
 
-// The css with its letters as letters: an address can hide behind u\\72l(
-const withLetters = (css: string) =>
-  css
-    .replace(/\\([\da-f]{1,6})(\r\n|\s)?/gi, (all, hex) => {
-      const letter = String.fromCodePoint(Math.min(parseInt(hex, 16), 0x10ffff));
-      return /[a-z]/i.test(letter) ? letter : all;
-    })
-    .replace(/\\([g-z])/gi, '$1');
-
 /**
  * A free page as one document that loads nothing: its files are in it as data. For its owner to look at, in a frame
  * without script; what visitors get is made by the server.
  */
-export const makeTestDocument = async ({ document: html, files }: FreePage): Promise<string> => {
+export const makeTestDocument = async ({ document, files }: FreePage): Promise<string> => {
+  // Firefox opens an svg that is named with a part as a document of its own, past the policy: no address here has one,
+  // and no drawing that could load anything is in the document at all
   const inData = await Promise.all(
-    files.map(async (file) => ({ name: file.name, data: await toData(file) }))
+    files.map(async (file) => ({
+      name: file.name,
+      data: (await problemOfPageFile(file)) ? undefined : await toData(file),
+    }))
   );
-  const dataOf = (address: string) =>
-    /^data:(image|font)\//i.test(address.trim())
-      ? address.trim()
+  const own = new Set(inData.map(({ data }) => data));
+  const dataOf = (address: string) => {
+    if (own.has(address)) return address;
+    return /^\s*data:/i.test(address)
+      ? cleanDataAddress(address)
       : findPageFile(inData, address)?.data;
-  // What an import names is never in the document
+  };
+
+  // Broken html can read differently once it is written again: only what stays the same is clean
+  let made = clean(document, dataOf);
+  for (let round = 0; round < 3; round++) {
+    const again = clean(made, dataOf);
+    if (again === made) return made;
+    made = again;
+  }
+  throw new Error('The document is too broken to show');
+};
+
+const clean = (html: string, dataOf: (address: string) => string | undefined): string => {
   const cleanCss = (css: string) =>
-    mapCssAddresses(withLetters(css).replace(/@import[^;]*(;|$)/gi, ''), (address) =>
+    mapCssAddresses(css, (address) =>
       address.trim().startsWith('#') ? address.trim() : (dataOf(address) ?? 'data:,')
     );
 
   const page = new DOMParser().parseFromString(html, 'text/html');
-  page.querySelectorAll(REMOVED).forEach((element) => element.remove());
-  page.querySelectorAll(UNWRAPPED).forEach((element) => element.replaceWith(...element.childNodes));
+  page.querySelectorAll('*').forEach((element) => {
+    const name = element.localName.toLowerCase();
+    if (WITH_CONTENT.has(name) || (name === 'meta' && element.hasAttribute('http-equiv')))
+      element.remove();
+    else if (TAGS_ONLY.has(name)) element.replaceWith(...element.childNodes);
+  });
   page.querySelectorAll('style').forEach((style) => {
     style.textContent = cleanCss(style.textContent ?? '');
   });

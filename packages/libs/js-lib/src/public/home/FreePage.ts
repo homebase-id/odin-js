@@ -1,4 +1,4 @@
-import { stringToUint8Array } from '../../helpers/DataUtil';
+import { base64ToUint8Array, stringToUint8Array } from '../../helpers/DataUtil';
 
 /** A file of a free page, by the name the document calls it, such as `images/cow.jpg` */
 export type FreePageFile = { name: string; content: Blob };
@@ -8,6 +8,33 @@ export type FreePage = { document: string; files: FreePageFile[] };
 // The server's own limits
 export const MAX_DOCUMENT_BYTES = 512 * 1024;
 export const MAX_PAGE_FILES = 24;
+
+/** The files a page can have, by the end of their name */
+export const PAGE_FILE_TYPES: Record<string, string> = {
+  avif: 'image/avif',
+  gif: 'image/gif',
+  jpeg: 'image/jpeg',
+  jpg: 'image/jpeg',
+  png: 'image/png',
+  svg: 'image/svg+xml',
+  webp: 'image/webp',
+  otf: 'font/otf',
+  ttf: 'font/ttf',
+  woff: 'font/woff',
+  woff2: 'font/woff2',
+};
+
+/** What the server leaves out of a document; everything else it doesn't know goes the second way */
+export const LEFT_OUT = {
+  withContent:
+    'script template iframe frame frameset noframes object embed applet noembed xmp plaintext listing textarea select datalist dialog canvas video audio map math base foreignObject animate animateMotion animateTransform set'.split(
+      ' '
+    ),
+  tagsOnly:
+    'form fieldset legend label button input output progress meter noscript center font big marquee'.split(
+      ' '
+    ),
+};
 
 export type HtmlTag = {
   name: string;
@@ -29,12 +56,16 @@ const decode = (value: string) =>
     }
   );
 
+// A tag that never ends takes the rest of the document with it, as in a browser
+const HTML_TAGS =
+  /<!--[\s\S]*?(?:-->|$)|<([a-z][^\s/>]*)((?:"[^"]*(?:"|$)|'[^']*(?:'|$)|[^"'>])*)(>|$)/gi;
+const XML_TAGS =
+  /<!--[\s\S]*?(?:-->|$)|<!\[CDATA\[[\s\S]*?(?:\]\]>|$)|<([^\s/>!?][^\s/>]*)((?:"[^"]*(?:"|$)|'[^']*(?:'|$)|[^"'>])*)(>|$)/g;
+
 /** The opening tags of a document. Enough to find what it uses, not to tell what is safe: that is the server's. */
-export const readTags = (html: string): HtmlTag[] => {
+export const readTags = (html: string, isXml?: boolean): HtmlTag[] => {
   const tags: HtmlTag[] = [];
-  // A tag that never ends takes the rest of the document with it, as in a browser
-  const tag =
-    /<!--[\s\S]*?(?:-->|$)|<([a-z][^\s/>]*)((?:"[^"]*(?:"|$)|'[^']*(?:'|$)|[^"'>])*)(>|$)/gi;
+  const tag = new RegExp(isXml ? XML_TAGS : HTML_TAGS);
   for (let match = tag.exec(html); match; match = tag.exec(html)) {
     if (!match[3]) continue;
     const name = match[1].toLowerCase();
@@ -44,7 +75,7 @@ export const readTags = (html: string): HtmlTag[] => {
       attributes[key.toLowerCase()] ??= decode(double ?? single ?? bare ?? '');
 
     let text = '';
-    if (['style', 'script', 'title', 'textarea'].includes(name)) {
+    if (!isXml && ['style', 'script', 'title', 'textarea'].includes(name)) {
       const close = new RegExp(`</${name}[^>]*>|$`, 'i').exec(html.slice(tag.lastIndex));
       text = html.slice(tag.lastIndex, tag.lastIndex + (close?.index ?? 0));
       tag.lastIndex += text.length + (close?.[0].length ?? 0);
@@ -54,39 +85,52 @@ export const readTags = (html: string): HtmlTag[] => {
   return tags;
 };
 
+// As css itself reads: a string ends with its line, and a url() with a quote or bracket too many is nothing up to its )
 const CSS_TOKENS =
-  /\/\*[\s\S]*?(?:\*\/|$)|url\(\s*(?:"((?:[^"\\]|\\[\s\S])*)"|'((?:[^'\\]|\\[\s\S])*)'|((?:[^\\"'()\s]|\\[\s\S])*))\s*\)|(image-set\()|(\()|(\))|(@import)|(;)|"((?:[^"\\]|\\[\s\S])*)(?:"|$)|'((?:[^'\\]|\\[\s\S])*)(?:'|$)/gi;
+  /\/\*[\s\S]*?(?:\*\/|$)|\burl\(\s*(?:"((?:[^"\\\n]|\\[\s\S])*)"|'((?:[^'\\\n]|\\[\s\S])*)'|((?:[^\\"'()\s]|\\[\s\S])*))\s*\)|\burl\((?!\s*["'])(?:[^)\\]|\\[\s\S])*(?:\)|$)|((?:image-set|\burl|\bsrc|\bimage)\()|(\()|(\))|(@import)|(;)|"((?:[^"\\\n]|\\[\s\S])*)(?:"|$|(?=\n))|'((?:[^'\\\n]|\\[\s\S])*)(?:'|$|(?=\n))/gi;
 const cssText = (value: string) =>
   value.replace(/\\(?:([\da-f]{1,6})\s?|([\s\S]))/gi, (_, hex, char) =>
     hex ? String.fromCodePoint(Math.min(parseInt(hex, 16), 0x10ffff)) : char === '\n' ? '' : char
   );
-const cssString = (value: string) => `"${value.replace(/["\\]/g, '\\$&').replace(/\n/g, '\\a ')}"`;
+// The < too: in a <style> it could end it
+const cssString = (value: string) =>
+  `"${value.replace(/["\\]/g, '\\$&').replace(/\n/g, '\\a ').replace(/</g, '\\3c ')}"`;
+
+// Letters as letters: an address can hide behind u\72l(
+const withLetters = (css: string) =>
+  css.replace(/\\(?:([\da-f]{1,6})\s?|[\s\S])/gi, (all, hex) => {
+    const letter = hex ? String.fromCodePoint(Math.min(parseInt(hex, 16), 0x10ffff)) : all[1];
+    return /^[a-z]$/i.test(letter) ? letter : all;
+  });
 
 /** The css with every address it would load, `@import` too, as `change` returns it */
 export const mapCssAddresses = (css: string, change: (address: string) => string): string => {
   // For every bracket that is open, whether a string in it is an address, as it is in an image-set()
   const open: boolean[] = [];
   let isImport = false;
-  return css.replace(CSS_TOKENS, (all, ...groups: (string | undefined)[]) => {
-    const [double, single, bare, imageSet, bracket, close, atImport, semicolon, text, otherText] =
-      groups;
-    const address = double ?? single ?? bare;
-    if (address !== undefined) return `url(${cssString(change(cssText(address)))})`;
-    if (imageSet || bracket) open.push(!!imageSet);
-    if (close) open.pop();
-    if (atImport) isImport = true;
-    if (semicolon) isImport = false;
-    const string = text ?? otherText;
-    if (string === undefined || !(isImport || open[open.length - 1])) return all;
-    return cssString(change(cssText(string)));
-  });
+  return withLetters(css.replace(/\r\n?|\f/g, '\n')).replace(
+    CSS_TOKENS,
+    (all, ...groups: (string | undefined)[]) => {
+      const [double, single, bare, imageSet, bracket, close, atImport, semicolon, text, otherText] =
+        groups;
+      const address = double ?? single ?? bare;
+      if (address !== undefined) return `url(${cssString(change(cssText(address)))})`;
+      if (imageSet || bracket) open.push(!!imageSet);
+      if (close) open.pop();
+      if (atImport) isImport = true;
+      if (semicolon) isImport = false;
+      const string = text ?? otherText;
+      if (string === undefined || !(isImport || open[open.length - 1])) return all;
+      return cssString(change(cssText(string)));
+    }
+  );
 };
 
 const addressesInCss = (css: string) => {
   const addresses: string[] = [];
-  mapCssAddresses(css, (address) => (addresses.push(address), address));
-  // A picture or font written into the css, or a part of the document itself
-  return addresses.filter((address) => !/^(#|data:(image|font)\/)/i.test(address.trim()));
+  mapCssAddresses(css, (address) => (addresses.push(address.trim()), address));
+  // A part of the document itself loads nothing
+  return addresses.filter((address) => !address.startsWith('#'));
 };
 
 /** The candidates of a srcset. An address goes on to the next space, and may have commas in it. */
@@ -107,33 +151,38 @@ export const readSrcset = (srcset: string): { address: string; size: string }[] 
   return candidates;
 };
 
-/** Everything a browser would load for the document, by the address the document calls it */
+/** Whether it is a `<link>` to a stylesheet */
+export const isStylesheet = ({ name, attributes }: HtmlTag) =>
+  name === 'link' && /(^|\s)stylesheet(\s|$)/i.test(attributes.rel ?? '');
+
+/** Everything a browser would load for the document, by the address the document calls it, but for its stylesheets */
 export const addressesIn = (document: string): string[] => {
   const addresses = readTags(document).flatMap(({ name, attributes, text }) => {
-    const { src, srcset, href, content, property, rel } = attributes;
+    const { src, srcset, href, content, property } = attributes;
     const own = [
       ...(name === 'img' ? [src] : []),
       ...(name === 'img' || name === 'source'
         ? readSrcset(srcset ?? '').map(({ address }) => address)
         : []),
       ...(['image', 'feimage', 'use'].includes(name) ? [href, attributes['xlink:href']] : []),
-      ...(name === 'link' && /(^|\s)stylesheet(\s|$)/i.test(rel ?? '') ? [href] : []),
       ...(name === 'meta' && /^og:image(:(secure_)?url)?$/i.test(property ?? '') ? [content] : []),
     ].filter((address): address is string => !!address && !address.trim().startsWith('#'));
     // An svg names a file in many attributes, such as fill and mask
     const css = Object.entries(attributes).filter(
-      ([key, value]) => key === 'style' || /url\(/i.test(value)
+      ([key, value]) => key === 'style' || /[\\(]/.test(value)
     );
     return [
-      ...own,
+      ...own.map((address) => address.trim()),
       ...(name === 'style' ? addressesInCss(text) : []),
       ...css.flatMap(([, value]) => addressesInCss(value)),
     ];
   });
-  return [...new Set(addresses.map((address) => address.trim()))];
+  return [...new Set(addresses)];
 };
 
-const withoutDot = (name: string) => name.replace(/^\.\//, '');
+/** An address that names its website, or anything else that is no file of the page */
+export const isOutside = (address: string) => /^([a-z][a-z\d+.-]*:|\/\/)/i.test(address.trim());
+
 const unescaped = (name: string) => {
   try {
     return decodeURIComponent(name);
@@ -141,23 +190,111 @@ const unescaped = (name: string) => {
     return name;
   }
 };
-/** The file the document means with an address, as the server finds it */
-export const findPageFile = <T extends { name: string }>(files: T[], address: string) => {
-  const names = [withoutDot(address.trim()), withoutDot(unescaped(address.trim()))];
-  return files.find(({ name }) => name === names[0]) ?? files.find(({ name }) => name === names[1]);
+/** The names a file can have that the document means with an address, as the server reads it: `./a%20b.jpg?v=2` */
+export const fileNamesOf = (address: string): string[] => {
+  const name = address.trim().split(/[?#]/)[0];
+  return [...new Set([name, unescaped(name)].map((each) => each.replace(/^\.\//, '')))];
+};
+export const findPageFile = <T extends { name: string }>(files: T[], address: string) =>
+  fileNamesOf(address)
+    .map((name) => files.find((file) => file.name === name))
+    .find((file) => !!file);
+
+const RASTER = 'data:image/(?:png|jpe?g|gif|webp|avif)[;,]';
+/**
+ * Why a drawing can't be in a page, or undefined. In the page it is a picture, which runs and loads nothing. But anyone
+ * can open the file itself, and Firefox opens one that css names with a part (`url(a.svg#blur)`) as a document of its
+ * own, past the rule the page is sent with. So it may only name parts of itself, and in a file also pictures in it.
+ */
+const problemOfSvg = (svg: string, isFile: boolean): string | undefined => {
+  if (/<!(DOCTYPE|ENTITY)/i.test(svg)) return 'a DOCTYPE in it';
+  if (/<\?(?!xml\s)/i.test(svg) || /<\?xml[^>]*encoding\s*=\s*["'](?!utf-8["'])/i.test(svg))
+    return 'an instruction (<?...?>) or another encoding in it';
+  if (!/>\s*$/.test(svg)) return 'no end: write # as %23 in an address';
+
+  const isOwnPart = (address: string) =>
+    new RegExp(isFile ? `^(#|${RASTER})` : '^#', 'i').test(address.trim());
+  const tags = readTags(svg, true);
+  if (tags[0]?.name.replace(/^.*:/, '') !== 'svg') return 'no <svg> in it';
+  for (const { name, attributes } of tags) {
+    const element = name.replace(/^.*:/, '');
+    if (/^(script|foreignobject|handler|listener|link)$/.test(element)) return `<${name}> in it`;
+    if (element === 'style' && !isFile) return 'a <style> in it';
+    for (const [key, value] of Object.entries(attributes)) {
+      const attribute = key.replace(/^.*:/, '');
+      if (attribute.startsWith('on')) return `${key} in it`;
+      if (['href', 'src'].includes(attribute) ? !isOwnPart(value) : key === 'xml:base')
+        return `an address in it (${value.slice(0, 60)})`;
+      if (/^attributename$/.test(attribute) && /(href|src)$/i.test(value.trim()))
+        return `<${name}> of an address in it`;
+      if (key.startsWith('xmlns') && /xhtml/i.test(value)) return 'html in it';
+    }
+  }
+  // Its css, wherever it is, both as it is written and as it is read
+  const loads = new RegExp(
+    `@import|\\b(image-set|src|image)\\(|url\\((?!\\s*["']?\\s*(#${isFile ? `|${RASTER}` : ''}))`,
+    'i'
+  );
+  return [svg, decode(svg)].some((text) => loads.test(withLetters(text)))
+    ? 'an address in its css'
+    : undefined;
+};
+
+const utf8 = (bytes: Uint8Array) => {
+  try {
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    return text.includes('\0') ? undefined : text;
+  } catch {
+    return undefined;
+  }
+};
+/** Why a file can't be in a page, or undefined */
+export const problemOfPageFile = async ({ content }: FreePageFile): Promise<string | undefined> => {
+  if (!Object.values(PAGE_FILE_TYPES).includes(content.type)) return 'no type a page can have';
+  if (content.type !== PAGE_FILE_TYPES.svg) return undefined;
+  const svg = utf8(new Uint8Array(await content.arrayBuffer()));
+  return svg === undefined ? 'text that isn’t UTF-8' : problemOfSvg(svg, true);
+};
+
+// As a browser does: a % that starts nothing stays, and the rest is decoded all the same
+const percentDecoded = (text: string) => {
+  const bytes = stringToUint8Array(text);
+  const decoded: number[] = [];
+  for (let at = 0; at < bytes.length; at++) {
+    const hex = bytes[at] === 0x25 ? String.fromCharCode(...bytes.slice(at + 1, at + 3)) : '';
+    if (/^[\da-f]{2}$/i.test(hex)) {
+      decoded.push(parseInt(hex, 16));
+      at += 2;
+    } else decoded.push(bytes[at]);
+  }
+  return new Uint8Array(decoded);
+};
+const PICTURE_OR_FONT =
+  /^data:(?:image\/(svg\+xml)|(?:image|font)\/[a-z\d.-]+)(?:;(?:charset=)?utf-?8)*(;base64)?,/i;
+/** Why a picture or font can't be written into the css as this address, or undefined */
+const problemOfData = (address: string): string | undefined => {
+  const data = PICTURE_OR_FONT.exec(address);
+  if (!data) return 'no picture or font in it';
+  if (!data[1]) return undefined;
+  const written = utf8(percentDecoded(address.slice(data[0].length)));
+  try {
+    const svg = data[2] ? utf8(base64ToUint8Array((written ?? '').replace(/\s/g, ''))) : written;
+    return svg === undefined ? 'text that isn’t UTF-8' : problemOfSvg(svg, false);
+  } catch {
+    return 'no base64 in it';
+  }
+};
+/** A picture or font written into the css, as the server keeps it: without a part, and undefined when it could load anything */
+export const cleanDataAddress = (address: string): string | undefined => {
+  const [whole] = address.trim().split('#');
+  return problemOfData(whole) ? undefined : whole;
 };
 
 const size = (bytes: number) => `${Math.ceil(bytes / 1024)} KB`;
 
-// In the page a drawing runs nothing, but anyone can open the file itself
-const hasScript = (svg: string) =>
-  readTags(svg).some(
-    ({ name, attributes }) =>
-      /(^|:)(script|foreignobject)$/.test(name) ||
-      Object.entries(attributes).some(
-        ([key, value]) => key.startsWith('on') || /^\s*(javascript|data:text)/i.test(value)
-      )
-  );
+const isPictureInData = ({ name, attributes }: HtmlTag) =>
+  ['img', 'source', 'image', 'feimage'].includes(name) &&
+  ['src', 'srcset', 'href', 'xlink:href'].some((key) => /^\s*data:/i.test(attributes[key] ?? ''));
 
 /** Why a page can't be saved, in words for whoever made it; empty when it can */
 export const problemsOfPage = async ({ document, files }: FreePage): Promise<string[]> => {
@@ -170,22 +307,28 @@ export const problemsOfPage = async ({ document, files }: FreePage): Promise<str
     problems.push(`The page has ${files.length} files, and the most is ${MAX_PAGE_FILES}`);
 
   const used = new Set<string>();
+  for (const { attributes } of readTags(document).filter(isStylesheet))
+    problems.push(`The document links the stylesheet ${attributes.href}: put its css in a <style>`);
   for (const address of addressesIn(document)) {
     const file = findPageFile(files, address);
     if (file) used.add(file.name);
-    else if (/^data:/i.test(address))
-      problems.push(`A picture is written into the document as data: put it in a file of its own`);
-    else if (/^([a-z][a-z\d+.-]*:|\/\/)/i.test(address))
+    else if (/^data:/i.test(address)) {
+      const problem = problemOfData(address.split('#')[0]);
+      if (problem) problems.push(`${address.slice(0, 60)}... in the document has ${problem}`);
+    } else if (isOutside(address))
       problems.push(`The document loads ${address}: a page can only use files of its own`);
     else problems.push(`The document uses ${address}, which isn't among its files`);
   }
+  if (readTags(document).some(isPictureInData))
+    problems.push('A picture is written into the html as data: put it in a file of its own');
   const names = files.map(({ name }) => name);
   names.forEach((name, index) => {
     if (names.indexOf(name) !== index) problems.push(`Two files have the name ${name}`);
     else if (!used.has(name)) problems.push(`The file ${name} isn't used in the document`);
   });
-  for (const { name, content } of files)
-    if (content.type === 'image/svg+xml' && hasScript(await content.text()))
-      problems.push(`The drawing ${name} has script in it`);
+  for (const file of files) {
+    const problem = await problemOfPageFile(file);
+    if (problem) problems.push(`The file ${file.name} has ${problem}`);
+  }
   return [...new Set(problems)];
 };

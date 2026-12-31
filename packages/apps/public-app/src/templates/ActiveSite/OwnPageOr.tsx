@@ -1,7 +1,7 @@
 import { lazy, type ReactNode, useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { HOME_ROOT_PATH, useSiteData } from '@homebase-id/common-app';
-import { publicPageOf } from '../../freePage/publicPageOf';
+import { publicPageOf } from '@homebase-id/js-lib/public';
 
 const ActiveSite = lazy(() => import('./ActiveSite'));
 

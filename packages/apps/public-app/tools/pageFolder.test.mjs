@@ -23,13 +23,13 @@ afterEach(() => rm(root, { recursive: true }));
 
 it('puts the css into the document, and takes the files the page uses', async () => {
   await write({
-    'index.html': `﻿<head><link rel="stylesheet" href="css/look.css?v=2" media="screen"><link rel=stylesheet href=print.css></head>
-      <img src="./images/cow%201.JPG"><img src="images/cow%201.JPG">`,
+    'index.html': `\uFEFF<head><link rel="stylesheet" href="css/look.css?v=2" media="screen"><link rel=stylesheet href=print.css></head>
+      <img src="./images/cow%201.JPG"><img src="images/cow 1.JPG?v=2">`,
     'css/look.css':
       'a{background:url(../images/sun.svg)} b{background:url("data:image/png;base64,AA")}',
     'print.css': '@font-face{src:url(fonts/hand.woff2)}',
     'images/cow 1.JPG': 'moo',
-    'images/sun.svg': '<svg/>',
+    'images/sun.svg': '<svg></svg>',
     'fonts/hand.woff2': 'font',
     'images/not-used.png': 'x',
     'notes.txt': 'x',
@@ -42,7 +42,7 @@ it('puts the css into the document, and takes the files the page uses', async ()
   expect(page.files.map(({ name, content }) => [name, content.type])).toEqual([
     ['images/sun.svg', 'image/svg+xml'],
     ['fonts/hand.woff2', 'font/woff2'],
-    ['images/cow%201.JPG', 'image/jpeg'],
+    ['images/cow 1.JPG', 'image/jpeg'],
   ]);
   expect(await page.files[2].content.text()).toBe('moo');
   expect(await problemsOfPage(page)).toEqual([]);
@@ -55,8 +55,8 @@ it('leaves what is missing, or of another website, for the check to tell', async
   const page = await readPageFolder(folder);
   expect(page.files).toEqual([]);
   expect(await problemsOfPage(page)).toEqual([
-    "The document uses gone.css, which isn't among its files",
-    'The document loads https://x.example/a.css: a page can only use files of its own',
+    'The document links the stylesheet gone.css: put its css in a <style>',
+    'The document links the stylesheet https://x.example/a.css: put its css in a <style>',
     "The document uses gone.jpg, which isn't among its files",
     "The document uses /abs.jpg, which isn't among its files",
   ]);
@@ -74,7 +74,9 @@ it('never reads outside the folder', async () => {
 it('says what is no page', async () => {
   await expect(readPageFolder(folder)).rejects.toThrow('There is no index.html');
   await write({ 'index.html': '<img src="a.txt">', 'a.txt': 'x' });
-  await expect(readPageFolder(folder)).rejects.toThrow('a.txt is no picture or font');
+  expect(await problemsOfPage(await readPageFolder(folder))).toEqual([
+    'The file a.txt has no type a page can have',
+  ]);
 });
 
 it('names what visitors don’t get', () => {

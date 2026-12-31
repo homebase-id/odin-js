@@ -4,6 +4,8 @@ A free page is the other kind of site: one HTML document with a look of its own,
 [FORMAT.md](FORMAT.md). It is the owner's homepage, at `/`, and all there is on the screen: no Homebase bar above it and
 no footer below. This page is all there is to know to write one.
 
+How it is stored and becomes the homepage is in [SITES-STORED.md](SITES-STORED.md).
+
 Nothing in it can run or follow a visitor. The server cleans the document when it is published and sends it with a rule
 that allows no script and no other website. So write it with that in mind: what isn't allowed here is left out, and the
 rest is shown.
@@ -45,12 +47,24 @@ size of a file, but visitors load them all: keep a photo under 300 KB, and all o
 
 ## What it can't have
 
-- **Script,** in any form: `<script>`, `onclick="…"`, `javascript:` links, or script inside an svg file.
+- **Script,** in any form: `<script>`, `onclick="…"`, or `javascript:` links.
 - **Another website's files:** pictures, fonts, stylesheets, maps, videos or counters. Use a font file of your own, and
   link to a map.
 - **Forms:** no `form`, `input`, `button`, `select` or `textarea`. Use a `mailto:` or `tel:` link.
 - **Frames, video and sound:** no `iframe`, `object`, `embed`, `video`, `audio` or `canvas`.
 - **Pictures as data in the html:** `<img src="data:…">` isn't shown. Put them in files.
+- **Drawings that name anything outside themselves.** An svg file, or one written into the css, has no `<script>`, no
+  `foreignObject`, no DOCTYPE and no address but `#parts` of itself; one in the css has no `<style>` either. Programs
+  such as Illustrator write a DOCTYPE: take that line out.
+- **A part of a drawing in another file:** `url(shapes.svg#blur)` and `<use href="icons.svg#cow">` show nothing. Write
+  the filter, mask or symbol into the document, and name it `#blur`.
+
+These tags are left out with what is in them: `script`, `template`, `iframe`, `frame`, `frameset`, `noframes`, `object`,
+`embed`, `applet`, `noembed`, `xmp`, `plaintext`, `listing`, `textarea`, `select`, `datalist`, `dialog`, `canvas`,
+`video`, `audio`, `map`, `math`, `base`, `foreignObject`, `animate`, `animateMotion`, `animateTransform`, `set`.
+
+Of these only the tag is left out, and what is in it stays: `form`, `fieldset`, `legend`, `label`, `button`, `input`,
+`output`, `progress`, `meter`, `noscript`, `center`, `font`, `big`, `marquee`.
 
 ## Phone first
 

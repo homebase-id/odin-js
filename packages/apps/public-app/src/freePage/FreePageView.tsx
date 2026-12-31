@@ -21,7 +21,9 @@ export const FreePageView = ({ page }: { page: FreePage }) => {
   const [document, setDocument] = useState<string>();
   useEffect(() => {
     let isCurrent = true;
-    makeTestDocument(page).then((made) => isCurrent && setDocument(made));
+    makeTestDocument(page)
+      .catch(() => `<p>${t('This page is too broken to show')}</p>`)
+      .then((made) => isCurrent && setDocument(made));
     return () => {
       isCurrent = false;
     };
