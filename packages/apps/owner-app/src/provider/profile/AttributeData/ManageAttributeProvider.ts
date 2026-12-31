@@ -16,7 +16,6 @@ import {
   PayloadFile,
   ThumbnailFile,
   EmbeddedThumb,
-  getFileHeader,
   patchFile,
   UpdateLocalInstructionSet,
   MAX_HEADER_CONTENT_BYTES,
@@ -39,7 +38,6 @@ import {
   MinimalProfileFields,
   BuiltInAttributes,
   getProfileAttribute,
-  homebaseFileToProfileAttribute,
 } from '@homebase-id/js-lib/profile';
 
 export const saveProfileAttribute = async (
@@ -131,45 +129,13 @@ export const saveProfileAttribute = async (
       throw new Error('We failed to change encryption status of an attribute');
     }
 
-    const existingAttribute = await getAttributeByFileId(
-      dotYouClient,
-      attrContent.profileId,
-      toSaveAttribute.fileId
-    );
-    const existingPayloads = existingAttribute?.fileMetadata?.payloads || [];
-
     const keyHeader =
       wasEncrypted && encrypt && 'sharedSecretEncryptedKeyHeader' in toSaveAttribute
         ? toSaveAttribute.sharedSecretEncryptedKeyHeader
         : undefined;
 
-    const existingDefaultPayload = existingPayloads.find(
-      (payload) => payload.key === DEFAULT_PAYLOAD_KEY
-    );
-
-    if (keyHeader && existingDefaultPayload?.iv) {
-      keyHeader.iv = existingDefaultPayload.iv;
-    } else if (keyHeader && !shouldEmbedContent) {
-      // Fail if we can't find the IV for the existing default payload (and we need it)
-      throw new Error('We failed to find the IV of an attribute to upload with');
-    }
-
-    const toDeletePayloads: { key: string }[] = [];
-    if (!shouldEmbedContent) {
-      payloads.push({
-        key: DEFAULT_PAYLOAD_KEY,
-        payload: new Blob([payloadBytes], { type: 'application/json' }),
-        iv: getRandom16ByteArray(),
-      });
-    } else {
-      if (
-        toSaveAttribute.fileMetadata?.payloads?.some((pyld) => pyld.key === DEFAULT_PAYLOAD_KEY)
-      ) {
-        toDeletePayloads.push({
-          key: DEFAULT_PAYLOAD_KEY,
-        });
-      }
-    }
+    // Always: this copy's payload list may be older than the last save, and the server skips a payload it doesn't have
+    const toDeletePayloads = shouldEmbedContent ? [{ key: DEFAULT_PAYLOAD_KEY }] : [];
 
     const patchInstructions: UpdateLocalInstructionSet = {
       transferIv: getRandom16ByteArray(),
@@ -381,15 +347,4 @@ const processAttribute = async (attribute: Attribute) => {
         previewThumb: undefined,
       } as ProcessedAttribute;
   }
-};
-
-const getAttributeByFileId = async (
-  dotYouClient: DotYouClient,
-  profileId: string,
-  fileId: string
-): Promise<HomebaseFile<Attribute | undefined> | null> => {
-  const targetDrive = GetTargetDriveFromProfileId(profileId);
-  const header = await getFileHeader(dotYouClient, targetDrive, fileId);
-  if (!header) return null;
-  return homebaseFileToProfileAttribute(dotYouClient, header, targetDrive, true);
 };
