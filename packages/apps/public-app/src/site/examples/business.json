@@ -1,0 +1,343 @@
+{
+  "version": 1,
+  "style": {
+    "colors": "site",
+    "font": "montserrat",
+    "buttons": { "fill": "solid", "corners": "pill" }
+  },
+  "top": [{ "kind": "menu", "look": "text" }],
+  "home": "home",
+  "pages": [
+    {
+      "address": "home",
+      "title": "Home",
+      "blocks": [
+        {
+          "kind": "box",
+          "width": "full",
+          "height": "large",
+          "space": "huge",
+          "align": "center",
+          "background": { "picture": "banner", "dim": "medium" },
+          "blocks": [
+            {
+              "kind": "box",
+              "width": "text",
+              "align": "center",
+              "blocks": [
+                { "kind": "heading", "level": "title", "text": "Fresh bread every morning" },
+                {
+                  "kind": "text",
+                  "size": "large",
+                  "markdown": "Baked on stone from seven, and gone by two."
+                },
+                {
+                  "kind": "row",
+                  "space": "small",
+                  "blocks": [
+                    { "kind": "button", "label": "See what we bake", "link": "/services" },
+                    {
+                      "kind": "button",
+                      "label": "Order for Saturday",
+                      "link": "mailto:hello@example.com",
+                      "outlined": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "grid",
+          "columns": 3,
+          "overlap": "half",
+          "blocks": [
+            {
+              "kind": "box",
+              "corners": "rounded",
+              "shadow": "soft",
+              "blocks": [
+                { "kind": "icon", "name": "clock" },
+                {
+                  "kind": "box",
+                  "space": "small",
+                  "blocks": [
+                    { "kind": "heading", "level": "small", "text": "Opening hours" },
+                    {
+                      "kind": "text",
+                      "quiet": true,
+                      "markdown": "Tuesday to Sunday, 7 to 14.\nClosed on Mondays."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "box",
+              "corners": "rounded",
+              "shadow": "soft",
+              "blocks": [
+                { "kind": "icon", "name": "place" },
+                {
+                  "kind": "box",
+                  "space": "small",
+                  "blocks": [
+                    { "kind": "heading", "level": "small", "text": "Find us" },
+                    {
+                      "kind": "text",
+                      "quiet": true,
+                      "markdown": "Mill Lane 4.\nThe green door behind the square."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "box",
+              "corners": "rounded",
+              "shadow": "soft",
+              "blocks": [
+                { "kind": "icon", "name": "mail" },
+                {
+                  "kind": "box",
+                  "space": "small",
+                  "blocks": [
+                    { "kind": "heading", "level": "small", "text": "Order" },
+                    {
+                      "kind": "text",
+                      "quiet": true,
+                      "markdown": "Two days ahead for cakes.\n[Write to us](mailto:hello@example.com) any time."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "space": "large",
+          "align": "center",
+          "blocks": [
+            {
+              "kind": "picture",
+              "picture": "grass",
+              "shape": "square",
+              "corners": "rounded",
+              "description": "Tall green grass, close by"
+            },
+            {
+              "kind": "box",
+              "blocks": [
+                {
+                  "kind": "heading",
+                  "level": "section",
+                  "text": "Four things: flour, water, salt and time"
+                },
+                {
+                  "kind": "text",
+                  "size": "large",
+                  "quiet": true,
+                  "markdown": "Our dough rests for a full day before it meets the oven. It is the slow way round, and you can taste it.\n\n**Come early** for the seeded loaf."
+                },
+                {
+                  "kind": "button",
+                  "label": "What we bake",
+                  "link": "/services",
+                  "outlined": true
+                }
+              ]
+            }
+          ]
+        },
+        { "kind": "posts", "title": "News", "look": "cards", "columns": 3, "limit": 3 },
+        {
+          "kind": "box",
+          "width": "full",
+          "space": "large",
+          "align": "center",
+          "background": { "gradient": "primary", "direction": "diagonal" },
+          "blocks": [
+            {
+              "kind": "box",
+              "width": "text",
+              "align": "center",
+              "blocks": [
+                { "kind": "heading", "level": "section", "text": "See you at the counter" },
+                {
+                  "kind": "text",
+                  "size": "large",
+                  "markdown": "Follow along to hear what comes out of the oven."
+                },
+                { "kind": "follow" }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "address": "services",
+      "title": "Services",
+      "blocks": [
+        {
+          "kind": "box",
+          "width": "full",
+          "space": "large",
+          "background": { "color": "soft", "pattern": "waves" },
+          "blocks": [
+            {
+              "kind": "box",
+              "width": "page",
+              "blocks": [
+                { "kind": "heading", "level": "title", "text": "What we bake" },
+                {
+                  "kind": "box",
+                  "width": "text",
+                  "blocks": [
+                    {
+                      "kind": "text",
+                      "size": "large",
+                      "markdown": "Everything is made in the shop. Prices are the same all week."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "grid",
+          "columns": 2,
+          "space": "medium",
+          "blocks": [
+            {
+              "kind": "box",
+              "corners": "rounded",
+              "border": true,
+              "background": { "color": "surface" },
+              "blocks": [
+                { "kind": "icon", "name": "sun" },
+                { "kind": "heading", "level": "section", "size": "medium", "text": "Sourdough" },
+                {
+                  "kind": "text",
+                  "quiet": true,
+                  "markdown": "Baked on stone, with a dark crust and an open crumb. Keeps for days."
+                },
+                { "kind": "text", "size": "large", "markdown": "**45 kr.**" }
+              ]
+            },
+            {
+              "kind": "box",
+              "corners": "rounded",
+              "border": true,
+              "background": { "color": "surface" },
+              "blocks": [
+                { "kind": "icon", "name": "cake" },
+                {
+                  "kind": "heading",
+                  "level": "section",
+                  "size": "medium",
+                  "text": "Cakes to order"
+                },
+                {
+                  "kind": "text",
+                  "quiet": true,
+                  "markdown": "For eight, twelve or twenty people. Two days' notice, please."
+                },
+                { "kind": "text", "size": "large", "markdown": "**From 250 kr.**" }
+              ]
+            },
+            {
+              "kind": "box",
+              "corners": "rounded",
+              "border": true,
+              "background": { "color": "surface" },
+              "blocks": [
+                { "kind": "icon", "name": "coffee" },
+                { "kind": "heading", "level": "section", "size": "medium", "text": "Breakfast" },
+                {
+                  "kind": "text",
+                  "quiet": true,
+                  "markdown": "Two rolls, butter, jam, cheese and a pot of coffee, at the long table."
+                },
+                { "kind": "text", "size": "large", "markdown": "**85 kr.**" }
+              ]
+            },
+            {
+              "kind": "box",
+              "corners": "rounded",
+              "border": true,
+              "background": { "color": "surface" },
+              "blocks": [
+                { "kind": "icon", "name": "people" },
+                {
+                  "kind": "heading",
+                  "level": "section",
+                  "size": "medium",
+                  "text": "Baking evenings"
+                },
+                {
+                  "kind": "text",
+                  "quiet": true,
+                  "markdown": "Learn to keep a starter alive. Eight places, first Thursday of the month."
+                },
+                { "kind": "text", "size": "large", "markdown": "**350 kr.**" }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "space": "large",
+          "blocks": [
+            {
+              "kind": "box",
+              "share": "narrow",
+              "blocks": [
+                { "kind": "heading", "level": "section", "text": "Good to know" },
+                {
+                  "kind": "text",
+                  "quiet": true,
+                  "markdown": "Is your question not here? [Write to us](mailto:hello@example.com)."
+                }
+              ]
+            },
+            {
+              "kind": "box",
+              "space": "none",
+              "blocks": [
+                {
+                  "kind": "details",
+                  "title": "Do you deliver?",
+                  "blocks": [{ "kind": "text", "markdown": "Within 10 km, on Saturdays." }]
+                },
+                {
+                  "kind": "details",
+                  "title": "What is in the bread?",
+                  "blocks": [
+                    {
+                      "kind": "text",
+                      "markdown": "- Flour, water and salt\n- Rye or wheat starter\n- **No nuts** in the shop, ever"
+                    }
+                  ]
+                },
+                {
+                  "kind": "details",
+                  "title": "Can I come in and see the oven?",
+                  "blocks": [
+                    {
+                      "kind": "text",
+                      "markdown": "Yes. It is quietest after noon, see the [opening hours](/home)."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
