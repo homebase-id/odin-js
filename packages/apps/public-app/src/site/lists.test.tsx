@@ -252,12 +252,47 @@ it('opens the owner’s own link where they meant, also without its https', () =
     'https://example.com/a',
     'https://www.example.com/b',
   ]);
-  expect(own('mailto:a@example.com', 'tel:+4512345678', '/linked')).toEqual([
+  const others = [
     'mailto:a@example.com',
     'tel:+4512345678',
+    'sms:+4512345678',
+    'whatsapp:send?phone=45',
+    'tg:resolve?domain=x',
+    'geo:55.6,12.5',
     '/linked',
-  ]);
+  ];
+  expect(own(...others)).toEqual(others);
+  expect(own('example.com:8443/shop')).toEqual(['https://example.com:8443/shop']);
   expect(
-    own('javascript:alert(1)', 'data:text/html,x', '//evil.example', 'not an address')
+    own(
+      'javascript:alert(1)',
+      ' JavaScript:alert(1)',
+      'java\tscript:alert(1)',
+      'vbscript:x',
+      'data:text/html,x',
+      '//evil.example',
+      '/\\evil.example',
+      'not an address'
+    )
   ).toEqual([]);
+});
+
+it.each(['cards', 'list'])('opens the link of an experience the same way, as %s', (look) => {
+  const client = clientWith({});
+  const experience = (link: string) => {
+    client.setQueryData(['biography', ''], { experience: [{ id: 'e', title: 'Baker', link }] });
+    return /href="([^"]*)"/.exec(draw(client, { kind: 'experience', look }))?.[1];
+  };
+  expect(experience('example.com/a')).toBe('https://example.com/a');
+  expect(experience('whatsapp:send?phone=45')).toBe('whatsapp:send?phone=45');
+  expect(experience('/linked')).toBe('/linked');
+  expect(experience('javascript:alert(1)')).toBeUndefined();
+});
+
+it.each(['center', 'end'])('lines up a title as its list in a grid, at the %s', (align) => {
+  const client = clientWith({ has: true });
+  const blocks = [{ kind: 'links', title: 'My list' }];
+  const html = draw(client, { kind: 'grid', align, blocks });
+  expect(html).toMatch(new RegExp(`<h2 class="[^"]*text-${align}[^"]*">My list`));
+  expect(html).toContain(`justify-${align}`);
 });

@@ -21,5 +21,6 @@ export const useSite = () => {
 
 export const useRank = (block: Block): Rank => useSite().ranks.get(block) ?? 2;
 
+export const AT_START: Lines = { phone: 'start', at: '', wide: 'start' };
 /** How the blocks round this one line up */
-export const LinesContext = createContext<Lines>({ phone: 'start', at: '', wide: 'start' });
+export const LinesContext = createContext(AT_START);

@@ -32,6 +32,7 @@ vi.hoisted(() => {
   vi.stubGlobal('localStorage', { getItem: () => null });
 });
 let leadText: unknown;
+let owner = {};
 let biography: unknown;
 let connected: string[] = [];
 
@@ -42,7 +43,7 @@ vi.mock('@homebase-id/common-app', async (original) => ({
   flattenInfinteData: () => posts,
   Image: ({ className }: { className?: string }) => <i data-owned-picture className={className} />,
   OwnerName: () => <>Frodo</>,
-  useSiteData: () => ({ data: { owner: {}, home: { templateSettings: { leadText } } } }),
+  useSiteData: () => ({ data: { owner, home: { templateSettings: { leadText } } } }),
   useBiography: () => ({ data: biography }),
   useSocials: () => ({ data: [] }),
   useLinks: () => ({ data: [] }),
@@ -376,6 +377,66 @@ describe('a page', () => {
       ]);
     expect(row('fit')).not.toContain('md:flex-1');
     expect(row()).toContain('md:flex-1');
+  });
+
+  // The class of the row's own blocks, in order
+  const inRow = (html: string) => {
+    const row = html.slice(html.search(/<div[^>]*(md|lg):flex-row/));
+    let depth = 0;
+    return [...row.matchAll(/<(\/?)div([^>]*)>/g)].flatMap(([, isEnd, attributes]) => {
+      if (isEnd) depth -= 1;
+      else depth += 1;
+      return !isEnd && depth === 2 ? [attributes] : [];
+    });
+  };
+  const text = { kind: 'text', markdown: 'Words' };
+
+  it.each(['text', 'page'])('gives a box of %s width in a row its part, room and all', (width) => {
+    const blocks = [
+      { kind: 'box', width, share: 'narrow', blocks: [text] },
+      { kind: 'picture', picture: 'sunset' },
+    ];
+    const [box, picture] = inRow(draw([{ kind: 'row', width: 'full', space: 'none', blocks }]));
+    expect(box).toMatch(/--part-lg.*px-5.*lg:w-\(--part-lg\)/);
+    expect(picture).toContain('lg:flex-1');
+  });
+
+  it('lets a row that is too narrow for its blocks go on in a next line', () => {
+    for (const reverse of [false, true]) {
+      const box = { kind: 'box', share: 'narrow', blocks: [text] };
+      const html = draw([{ kind: 'row', reverse, blocks: [box, box, text] }]);
+      expect(html).toContain('lg:flex-wrap');
+      const [first, , last] = inRow(html);
+      expect(first).toContain('--part-lg:max(min(7.5rem, 100%), ');
+      expect(last).toContain('lg:min-w-[min(7.5rem,100%)]');
+    }
+  });
+
+  it('starts at the start in details, whatever is around them', () => {
+    const details = (align: string) => {
+      const box = { kind: 'box', width: 'text', blocks: [text] };
+      const blocks = [{ kind: 'details', title: 'More', blocks: [box] }];
+      const html = draw([{ kind: 'box', align, blocks }]);
+      return html.slice(html.indexOf('</summary>'));
+    };
+    expect(details('center')).toBe(details('start'));
+    expect(details('center')).not.toContain('center');
+  });
+
+  it('gives the room of a photo or picture that is not there to the others', () => {
+    const missing = [
+      { kind: 'photo', size: 'large' },
+      { kind: 'picture', picture: 'banner' },
+      { kind: 'picture', picture: 'photo' },
+    ];
+    const rowOf = (...blocks: object[]) => draw([{ kind: 'row', blocks }]);
+    const here = [{ kind: 'box', share: 'wide', blocks: [text] }, text];
+    expect(rowOf(...missing, ...here)).toBe(rowOf(...here));
+    owner = { profileImageFileId: 'photo', profileImageFileKey: 'key' };
+    const withPhoto = rowOf(...missing, ...here);
+    owner = {};
+    expect(withPhoto).toContain('data-owned-picture');
+    expect(inRow(withPhoto)).toHaveLength(4);
   });
 
   it('sets every colour a post reads on a coloured background', () => {

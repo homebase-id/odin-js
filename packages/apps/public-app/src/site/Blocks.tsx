@@ -3,7 +3,7 @@ import type { Background, Block, ContainerBlock, DetailsBlock, Space } from './s
 import { isContainer } from './siteFormat';
 import { PatternArt } from '../cards/parts/Background';
 import { Chevron } from '@homebase-id/common-app/icons';
-import { LinesContext, useSite } from './SiteContext';
+import { AT_START, LinesContext, useSite } from './SiteContext';
 import { isSized, partWidths, rowParts } from './rowParts';
 import { SitePicture } from './SitePicture';
 import { useHasPicture } from './sitePictures';
@@ -95,21 +95,21 @@ export const BlockView = ({
 // A row stands side by side from this size of screen on, below each other before it
 const SIDE_BY_SIDE = {
   md: {
-    row: 'md:flex-row',
-    reverse: 'md:flex-row-reverse md:justify-end',
+    row: 'md:flex-row md:flex-wrap',
+    reverse: 'md:flex-row-reverse md:justify-end md:flex-wrap',
     text: 'md:text-start',
-    share: 'w-full md:w-(--part-md) md:min-w-30 md:flex-none lg:w-(--part-lg)',
+    share: 'w-full md:w-(--part-md) md:flex-none lg:w-(--part-lg)',
     content: 'md:w-auto md:max-w-(--part-md) md:flex-none lg:max-w-(--part-lg)',
-    rest: 'w-full md:w-auto md:flex-1',
+    rest: 'w-full md:w-auto md:min-w-[min(7.5rem,100%)] md:flex-1',
     fixed: 'max-w-full shrink-0',
   },
   lg: {
-    row: 'lg:flex-row',
-    reverse: 'lg:flex-row-reverse lg:justify-end',
+    row: 'lg:flex-row lg:flex-wrap',
+    reverse: 'lg:flex-row-reverse lg:justify-end lg:flex-wrap',
     text: 'lg:text-start',
-    share: 'w-full lg:w-(--part-lg) lg:min-w-30 lg:flex-none',
+    share: 'w-full lg:w-(--part-lg) lg:flex-none',
     content: 'lg:w-auto lg:max-w-(--part-lg) lg:flex-none',
-    rest: 'w-full lg:w-auto lg:flex-1',
+    rest: 'w-full lg:w-auto lg:min-w-[min(7.5rem,100%)] lg:flex-1',
     fixed: 'max-w-full shrink-0',
   },
 };
@@ -131,7 +131,13 @@ export const Container = ({
   const hasPicture = useHasPicture();
   const outer = useContext(LinesContext);
   const atEdge = useContext(EdgeContext);
-  const { kind, blocks, align, space = 'medium', background, height } = block;
+  const { kind, align, space = 'medium', background, height } = block;
+  // Without the owner's pictures that aren't there, so the others get their room
+  const blocks = block.blocks.filter(
+    (child) =>
+      (child.kind !== 'photo' || hasPicture('photo')) &&
+      (child.kind !== 'picture' || hasPicture(child.picture))
+  );
 
   // A shadow falls from something
   const color: Background | undefined =
@@ -205,10 +211,12 @@ export const Container = ({
     <BlockView key={index} block={child} {...childProps(child, index)} />
   ));
 
+  // Room at the edge of the page goes round it, and then that is what the container around it places
+  const isPadded = atEdge && width && width !== 'full';
   const body = (
     <div
       style={{
-        ...style,
+        ...(isPadded ? {} : style),
         ...ground?.style,
         borderRadius: radius(block.corners),
         boxShadow: shadow(block.shadow),
@@ -224,7 +232,7 @@ export const Container = ({
         height ? HEIGHTS[height] : '',
         placeClass,
         block.overlap ? `z-10 ${OVERLAPS[block.overlap]}` : '',
-        className,
+        isPadded ? '' : className,
       ].join(' ')}
     >
       {ground?.picture ? (
@@ -253,7 +261,13 @@ export const Container = ({
     </div>
   );
 
-  return atEdge && width && width !== 'full' ? <div className="w-full px-5">{body}</div> : body;
+  return isPadded ? (
+    <div style={style} className={`w-full min-w-0 px-5 ${className}`}>
+      {body}
+    </div>
+  ) : (
+    body
+  );
 };
 
 const Details = ({ block }: { block: DetailsBlock }) => {
@@ -272,9 +286,11 @@ const Details = ({ block }: { block: DetailsBlock }) => {
         />
       </summary>
       <div className="flex max-w-2xl flex-col gap-4 pb-6 text-start">
-        {block.blocks.map((child, index) => (
-          <BlockView key={index} block={child} className="w-full" />
-        ))}
+        <LinesContext.Provider value={AT_START}>
+          {block.blocks.map((child, index) => (
+            <BlockView key={index} block={child} className="w-full" />
+          ))}
+        </LinesContext.Provider>
       </div>
     </details>
   );

@@ -174,15 +174,17 @@ const useAlign = () => {
 };
 
 // For a list that has something to show
-const Titled = ({ block, children }: List & { children: ReactNode }) =>
-  block.title ? (
+const Titled = ({ block, children }: List & { children: ReactNode }) => {
+  const { items } = useAlign();
+  return block.title ? (
     <div className="flex flex-col gap-6">
-      <h2 className={`${HEADING_CLASS} ${HEADING_SIZES.large}`}>{block.title}</h2>
+      <h2 className={`${HEADING_CLASS} ${HEADING_SIZES.large} ${items}`}>{block.title}</h2>
       {children}
     </div>
   ) : (
     children
   );
+};
 
 const useItemTag = (block: ListBlock) => `h${useRank(block)}` as const;
 
@@ -190,13 +192,15 @@ const gapOf = ({ space }: ListBlock) => (space ? GAPS[space] : '');
 const gridOf = (block: ListBlock) =>
   `grid ${block.columns ? COLUMNS[block.columns] : ''} ${gapOf(block)}`;
 
-// An address as people type it, without its https too; undefined when there is nothing to open at it
-const webAddress = (link: string | undefined) =>
-  link && readLink(/^https?:/i.test(link.trim()) ? link : `https://${link.trim()}`, []);
-
-// Also what isn't on the web: a mail address, a phone number, or an address of this host
-const ownAddress = (link: string | undefined) =>
-  link && /^(mailto:|tel:|\/(?!\/))/i.test(link.trim()) ? link.trim() : webAddress(link);
+// The owner's address as they typed it, without its https too; undefined when there is nothing to open at it
+const ownAddress = (link: string | undefined) => {
+  const address = link?.trim();
+  if (!address || isScriptLink(address)) return undefined;
+  if (/^https?:/i.test(address)) return readLink(address, []);
+  // Another app's (mailto:, whatsapp:), or a page of this host. With a dot before the colon it is a host and its port.
+  if (/^([a-z][a-z\d+-]*:|\/(?![/\\]))/i.test(address)) return address;
+  return readLink(`https://${address}`, []);
+};
 
 export const ExperienceList = ({ block }: List) => {
   const { data } = useBiography();
@@ -215,23 +219,29 @@ export const ExperienceList = ({ block }: List) => {
             <li key={item.id} className={`flex flex-col gap-1 py-5 ${lined}`}>
               <Tag className={`${HEADING_CLASS} text-xl leading-snug`}>{item.title}</Tag>
               <ProfileText text={item.body} rank={rank} className="text-muted-foreground" />
-              <ExperienceLink link={webAddress(item.link)} />
+              <ExperienceLink link={ownAddress(item.link)} />
             </li>
           ))}
         </ul>
       ) : (
         <div className={`${block.columns === 1 ? `max-w-2xl ${self}` : ''} ${gridOf(block)}`}>
-          {items.map(({ id, title, body, link, imageFileId, imageFileKey, lastModified }) => (
-            <ExperienceBlock
-              key={id}
-              {...{ title, imageFileId, imageFileKey, lastModified }}
-              link={webAddress(link)}
-              titleAs={Tag}
-              className="rounded-2xl! border-outline-variant py-6! border text-start"
-            >
-              <ProfileText text={body} rank={rank} className="leading-relaxed" />
-            </ExperienceBlock>
-          ))}
+          {items.map(({ id, title, body, link, imageFileId, imageFileKey, lastModified }) => {
+            const address = ownAddress(link);
+            // The card names the host of its link, so it only takes one that has a host
+            const isWeb = !!address && /^https?:/.test(address);
+            return (
+              <ExperienceBlock
+                key={id}
+                {...{ title, imageFileId, imageFileKey, lastModified }}
+                link={isWeb ? address : undefined}
+                titleAs={Tag}
+                className="rounded-2xl! border-outline-variant py-6! border text-start"
+              >
+                <ProfileText text={body} rank={rank} className="leading-relaxed" />
+                {isWeb ? null : <ExperienceLink link={address} />}
+              </ExperienceBlock>
+            );
+          })}
         </div>
       )}
     </Titled>

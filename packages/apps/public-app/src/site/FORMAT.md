@@ -56,7 +56,7 @@ The `buttons` object is the look of every button: the `button` block, `follow`, 
 
 | Setting | Value |
 |---|---|
-| `share` | only for a block in a `row` that isn't a small one: `"narrow"` (a third of the row, without its gaps, photos and icons), `"wide"` (two thirds), `"fit"` (as wide as what is in it); default what the others leave, shared equally. A row always fits: when the shares ask for too much, each gets less |
+| `share` | only for a block in a `row` that isn't a small one: `"narrow"` (a third of the row, without its gaps, photos and icons), `"wide"` (two thirds), `"fit"` (as wide as what is in it); default what the others leave, shared equally. A row always fits: when the shares ask for too much, each gets less, and in a narrow container the last blocks go on in a next line |
 
 ## Rules for values
 
@@ -67,7 +67,7 @@ The `buttons` object is the look of every button: the `button` block, `follow`, 
 - **A link** is `https://…`, `http://…`, `mailto:…`, or `/address` of a page of this site; `/` is the home page. Any
   other link is dropped: a `button` with it is left out, and in Markdown only its words stay.
 - **A picture** is a name: `"banner"` (the owner's banner) or `"photo"` (the owner's photo), or one of the wallpapers
-  below. The owner may have no banner or photo: a `picture` block is then left out, and a background becomes a gradient
+  below. The owner may have no banner or photo: a `picture` or `photo` block is then left out, and a background becomes a gradient
   of the main colour.
 
 | Setting | Value |

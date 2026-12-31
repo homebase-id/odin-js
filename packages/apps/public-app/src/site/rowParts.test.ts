@@ -58,9 +58,11 @@ describe('rowParts', () => {
         0.5
       );
     expect(widths(['narrow', 'wide', 'text'], 'large')).toEqual([
-      'calc((100% - 5rem) * 0.5000)',
-      'calc((100% - 7rem) * 0.5000)',
+      'max(min(7.5rem, 100%), (100% - 5rem) * 0.4999)',
+      'max(min(7.5rem, 100%), (100% - 7rem) * 0.4999)',
     ]);
-    expect(widths(['photo', 'text'], 'none')[0]).toBe('calc((100% - 12rem) * 0.5000)');
+    expect(widths(['photo', 'text'], 'none')[0]).toBe(
+      'max(min(7.5rem, 100%), (100% - 12rem) * 0.4999)'
+    );
   });
 });

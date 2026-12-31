@@ -46,9 +46,14 @@ const GAP_REM: Record<Space, [number, number]> = {
   large: [2.5, 3.5],
   huge: [4, 6],
 };
-/** The width of a part as CSS, from md and from lg on: of the row without its gaps, photos and icons */
+// Rounded down, so parts that fill the row together don't go on in a next line
+const rounded = (part: number) => (Math.floor(part * 10000 - 0.5) / 10000).toFixed(4);
+/**
+ * The width of a part as CSS, from md and from lg on: of the row without its gaps, photos and icons, but never too
+ * narrow to read. When a row is too narrow for that, the last blocks go on in a next line.
+ */
 export const partWidths = (blocks: Block[], space: Space, part: number) =>
   GAP_REM[space].map((gap) => {
     const taken = gap * (blocks.length - 1) + blocks.reduce((sum, b) => sum + fixedRem(b), 0);
-    return `calc((100% - ${taken}rem) * ${part.toFixed(4)})`;
+    return `max(min(7.5rem, 100%), (100% - ${taken}rem) * ${rounded(part)})`;
   });
