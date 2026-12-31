@@ -1,0 +1,654 @@
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  BLOG_POST_INFIITE_PAGE_SIZE,
+  type ChannelDefinitionVm,
+  flattenInfinteData,
+  HOME_ROOT_PATH,
+  ImageLightbox,
+  OwnerName,
+  SubtleMessage,
+  t,
+  useBiography,
+  useChannels,
+  useDotYouClientContext,
+  usePostsInfinite,
+  useSiteData,
+  useSocials,
+} from '@homebase-id/common-app';
+import { Arrow, Check, Feed } from '@homebase-id/common-app/icons';
+import type { HomebaseFile } from '@homebase-id/js-lib/core';
+import { stringGuidsEqual } from '@homebase-id/js-lib/helpers';
+import type { PostContent } from '@homebase-id/js-lib/public';
+import { CardImg } from '../cards/parts/CardImg';
+import { cardPost, formatPostDate, postDate, postImage, usePostHref } from '../cards/parts/posts';
+import { socialLabel } from '../cards/parts/Socials';
+import type { CardPost } from '../cards/useCardData';
+import { useFollowLink } from '../components/ConnectionActions/FollowLink/FollowLink';
+import { BetterLink, useAllLinks } from '../components/ui/Layout/Links/Links';
+import { ExperienceBlock } from '../templates/Home/Common/About/About';
+import { useIsChannelShown } from '../templates/Home/Common/ChannelTeaser/ChannelTeaser';
+import Connections from '../templates/Home/Common/Connections/Connections';
+import { MainVerticalPosts } from '../templates/Home/Common/Posts/VerticalPosts';
+import type { Leaf } from './Content';
+import { RichText } from './RichText';
+import { LinesContext, useRank, useSite } from './SiteContext';
+import { SitePicture } from './SitePicture';
+import { usePhotoSource } from './sitePictures';
+import type { ListBlock, Size, Space } from './siteFormat';
+import {
+  buttonLook,
+  COLUMNS,
+  FOCUS,
+  GAPS,
+  HEADING_CLASS,
+  HEADING_SIZES,
+  JUSTIFY,
+  lines,
+} from './siteLook';
+
+const NAME_SIZES: Record<string, Size> = { title: 'large', section: 'large', small: 'small' };
+export const Name = ({ block }: Leaf<'name'>) => {
+  const rank = useRank(block);
+  const Tag = block.level === 'small' ? 'p' : (`h${rank}` as const);
+  return (
+    <Tag className={`${HEADING_CLASS} ${HEADING_SIZES[block.size ?? NAME_SIZES[block.level]]}`}>
+      <OwnerName />
+    </Tag>
+  );
+};
+
+const PHOTO_SIZES = {
+  small: 'h-14 w-14',
+  medium: 'h-28 w-28 sm:h-32 sm:w-32',
+  large: 'h-36 w-36 sm:h-48 sm:w-48',
+};
+const HALF_UP = { small: '-mt-11', medium: '-mt-18 sm:-mt-20', large: '-mt-24 sm:-mt-28' };
+const PHOTO_SHAPES = { circle: 'rounded-full', square: '', rounded: 'rounded-2xl' };
+
+export const Photo = ({ block }: Leaf<'photo'>) => {
+  const source = usePhotoSource();
+  const [isOpen, setIsOpen] = useState(false);
+  if (!source?.fileId || !source.fileKey) return null;
+  const { size, shape, overlap } = block;
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={t('Open photo')}
+        onClick={() => setIsOpen(true)}
+        className={`bg-background relative z-10 block cursor-zoom-in overflow-hidden ${PHOTO_SHAPES[shape]} ${FOCUS} ${
+          size === 'full'
+            ? 'mx-auto w-full max-w-lg lg:max-w-none'
+            : `${PHOTO_SIZES[size]} ${overlap ? `${HALF_UP[size]} border-page-background border-4` : ''}`
+        }`}
+      >
+        <SitePicture
+          name="photo"
+          alt=""
+          fit="cover"
+          className={size === 'full' ? 'aspect-square w-full' : 'h-full w-full'}
+        />
+      </button>
+      {isOpen ? (
+        <ImageLightbox
+          targetDrive={source.targetDrive}
+          fileId={source.fileId}
+          fileKey={source.fileKey}
+          lastModified={source.lastModified}
+          onClose={() => setIsOpen(false)}
+        />
+      ) : null}
+    </>
+  );
+};
+
+export const Banner = () => (
+  <div className="bg-secondary relative min-h-40 w-full">
+    <SitePicture name="banner" alt="" fit="cover" className="max-h-[35rem] w-full" />
+  </div>
+);
+
+export const Status = () => {
+  const status = useSiteData().data?.owner?.status;
+  return status ? <p className="text-muted-foreground text-pretty">{status}</p> : null;
+};
+
+export const Follow = () => {
+  const { isOwner, isFollowing, href } = useFollowLink();
+  const { site } = useSite();
+  if (isOwner) return null;
+  const Icon = isFollowing ? Check : Feed;
+  return (
+    <a href={href} {...buttonLook(site.style, isFollowing, 'justify-center max-sm:w-full')}>
+      {isFollowing ? t('Following') : t('Follow')}
+      <Icon className="h-5 w-5" />
+    </a>
+  );
+};
+
+export const Bio = ({ block }: Leaf<'bio'>) => {
+  const { data } = useBiography();
+  const rank = useRank(block);
+  const shows = (part: string) => !block.include || block.include.includes(part);
+  const summary = shows('summary') && data?.bioSummary?.body;
+  const full = shows('full') && data?.bioData?.body;
+  if (!summary && !full) return null;
+  return (
+    <div className="flex max-w-2xl flex-col gap-5 text-start">
+      {summary ? (
+        <p className="text-pretty text-lg leading-relaxed sm:text-xl sm:leading-relaxed">
+          {summary}
+        </p>
+      ) : null}
+      {full ? (
+        <RichText
+          body={full}
+          rank={rank}
+          className="text-muted-foreground text-pretty leading-relaxed"
+        />
+      ) : null}
+    </div>
+  );
+};
+
+type List = { block: ListBlock };
+
+// A list with its title, which is only there when the list is
+const Titled = ({ block, action, children }: List & { action?: ReactNode; children: ReactNode }) =>
+  block.title ? (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+        <h2 className={`${HEADING_CLASS} ${HEADING_SIZES.large}`}>{block.title}</h2>
+        {action}
+      </div>
+      {children}
+    </div>
+  ) : (
+    children
+  );
+
+const useItemTag = (block: ListBlock) => `h${useRank(block)}` as const;
+
+const gridOf = (block: ListBlock, columns: number, space: Space = 'medium') =>
+  `grid ${COLUMNS[block.columns ?? columns]} ${GAPS[block.space ?? space]}`;
+
+export const ExperienceList = ({ block }: List) => {
+  const { data } = useBiography();
+  const Tag = useItemTag(block);
+  const items = data?.experience?.slice(0, block.limit);
+  if (!items?.length) return null;
+  return (
+    <Titled block={block}>
+      {block.look === 'list' ? (
+        <ul className="divide-outline-variant border-outline-variant flex max-w-2xl flex-col divide-y border-y">
+          {items.map((item) => (
+            <li key={item.id} className="flex flex-col gap-1 py-5">
+              <Tag className={`${HEADING_CLASS} text-xl leading-snug`}>{item.title}</Tag>
+              <RichText body={item.body} rank={3} className="text-muted-foreground" />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div
+          className={`${(block.columns ?? 1) === 1 ? 'max-w-2xl' : ''} ${gridOf(block, 1, 'small')}`}
+        >
+          {items.map(({ id, title, body, link, imageFileId, imageFileKey, lastModified }) => (
+            <ExperienceBlock
+              key={id}
+              {...{ title, body, link, imageFileId, imageFileKey, lastModified }}
+              titleAs={Tag}
+              className="rounded-2xl! border-outline-variant py-6! border text-start"
+            />
+          ))}
+        </div>
+      )}
+    </Titled>
+  );
+};
+
+export const SocialList = ({ block }: List) => {
+  const { data } = useSocials();
+  const { site } = useSite();
+  const socials = data?.filter((social) => !!social.link).slice(0, block.limit);
+  if (!socials?.length) return null;
+  return (
+    <Titled block={block}>
+      <ul className={`flex flex-wrap ${block.look === 'icons' ? '-mx-2.5' : GAPS.small}`}>
+        {socials.map((social) => (
+          <li key={social.link} className="max-w-full">
+            <a
+              href={social.link}
+              target="_blank"
+              rel="noopener noreferrer"
+              {...(block.look === 'icons'
+                ? {
+                    'aria-label': socialLabel(social),
+                    className: `flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground ${FOCUS}`,
+                  }
+                : buttonLook(site.style, block.outlined))}
+            >
+              <social.icon className="h-5 w-5 shrink-0" />
+              {block.look === 'icons' ? null : social.children}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </Titled>
+  );
+};
+
+const SCRIPT_LINK = /^\s*(javascript|data|vbscript):/i;
+export const LinkList = ({ block }: List) => {
+  const { site } = useSite();
+  const include = block.include ?? ['own'];
+  const justify = lines(JUSTIFY, useContext(LinesContext));
+  const all = useAllLinks({ own: include.includes('own'), social: include.includes('social') });
+  const links = all?.filter((link) => !SCRIPT_LINK.test(link.link)).slice(0, block.limit);
+  if (!links?.length) return null;
+  const stacked = !!block.columns;
+  const look =
+    block.look === 'list'
+      ? {
+          className: `relative flex min-h-11 items-center gap-3 border-b border-outline-variant py-4 text-lg transition-colors hover:text-primary ${FOCUS}`,
+        }
+      : buttonLook(site.style, block.outlined, stacked ? 'flex! w-full text-start' : '');
+  return (
+    <Titled block={block}>
+      <ul
+        className={
+          stacked
+            ? `max-w-2xl ${gridOf(block, 1, 'small')}`
+            : block.look === 'list'
+              ? 'flex max-w-2xl flex-col'
+              : `flex flex-wrap ${justify} ${GAPS[block.space ?? 'small']}`
+        }
+      >
+        {links.map((link, index) => (
+          <li key={index} className="min-w-0">
+            <BetterLink icon={link.icon} link={link.link} copyText={link.copyText} look={look}>
+              {link.children}
+            </BetterLink>
+          </li>
+        ))}
+      </ul>
+    </Titled>
+  );
+};
+
+type Channel = HomebaseFile<ChannelDefinitionVm>;
+
+const useSiteChannels = (include?: string[]) => {
+  const client = useDotYouClientContext();
+  const { data } = useChannels({
+    isAuthenticated: client.isAuthenticated(),
+    isOwner: client.isOwner(),
+  });
+  return include
+    ? data?.filter((channel) => include.includes(channel.fileMetadata.appData.content.slug))
+    : data;
+};
+const channelHref = (channel: Channel) =>
+  `${HOME_ROOT_PATH}posts/${channel.fileMetadata.appData.content.slug ?? '#'}`;
+
+export const ChannelList = ({ block }: List) => {
+  const channels = useSiteChannels(block.include)?.slice(0, block.limit);
+  const Tag = useItemTag(block);
+  // A list is to choose from, next to posts; with one channel there is no choice
+  if (!channels?.length || (block.look === 'list' && channels.length === 1)) return null;
+  return (
+    <Titled block={block}>
+      {block.look === 'list' ? (
+        <ul className="lg:divide-outline-variant lg:border-outline-variant lg:bg-background -mx-5 flex gap-2 overflow-x-auto px-5 py-1 lg:mx-0 lg:flex-col lg:gap-0 lg:divide-y lg:rounded-2xl lg:border lg:p-0">
+          {channels.map((channel) => (
+            <ChannelItem key={channel.fileId} channel={channel} Tag={Tag} />
+          ))}
+        </ul>
+      ) : block.look === 'buttons' ? (
+        <ul className={`flex flex-wrap ${GAPS[block.space ?? 'small']}`}>
+          {channels.map((channel) => (
+            <ChannelButton key={channel.fileId} channel={channel} outlined={block.outlined} />
+          ))}
+        </ul>
+      ) : (
+        <ul className={gridOf(block, 3, 'small')}>
+          {channels.map((channel) => (
+            <ChannelCard key={channel.fileId} channel={channel} Tag={Tag} />
+          ))}
+        </ul>
+      )}
+    </Titled>
+  );
+};
+
+type ItemTag = 'h1' | 'h2' | 'h3';
+
+const ChannelItem = ({ channel, Tag }: { channel: Channel; Tag: ItemTag }) => {
+  if (!useIsChannelShown(channel)) return null;
+  const { name, description } = channel.fileMetadata.appData.content;
+  return (
+    <li className="shrink-0">
+      <Link
+        to={channelHref(channel)}
+        className={`border-outline-variant bg-background hover:bg-foreground/5 group flex min-h-11 items-center gap-4 rounded-full border px-5 py-2 transition-colors lg:rounded-none lg:border-0 lg:bg-transparent lg:py-4 ${FOCUS}`}
+      >
+        <span className="min-w-0 grow">
+          <Tag className="font-medium">{name}</Tag>
+          {description ? (
+            <span className="text-muted-foreground hidden text-sm lg:block">{description}</span>
+          ) : null}
+        </span>
+        <Arrow aria-hidden className={`${ARROW} hidden lg:block`} />
+      </Link>
+    </li>
+  );
+};
+
+const ARROW =
+  'h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 group-hover:translate-x-1 motion-reduce:transition-none rtl:rotate-180 rtl:group-hover:-translate-x-1';
+
+const ChannelButton = ({ channel, outlined }: { channel: Channel; outlined?: boolean }) => {
+  const { site } = useSite();
+  if (!useIsChannelShown(channel)) return null;
+  return (
+    <li className="max-w-full">
+      <Link to={channelHref(channel)} {...buttonLook(site.style, outlined)}>
+        {channel.fileMetadata.appData.content.name}
+      </Link>
+    </li>
+  );
+};
+
+const CARD =
+  'group flex h-full flex-col overflow-hidden rounded-2xl border border-outline-variant bg-background text-start text-foreground transition-shadow duration-200 hover:shadow-md motion-reduce:transition-none';
+
+const ChannelCard = ({ channel, Tag }: { channel: Channel; Tag: ItemTag }) => {
+  if (!useIsChannelShown(channel)) return null;
+  const { name, description } = channel.fileMetadata.appData.content;
+  return (
+    <li>
+      <Link to={channelHref(channel)} className={`${CARD} gap-1 p-5 ${FOCUS}`}>
+        <Tag className={`${HEADING_CLASS} text-xl leading-snug`}>{name}</Tag>
+        {description ? <p className="text-muted-foreground">{description}</p> : null}
+        <span className="text-primary mt-auto flex items-center gap-2 pt-3 font-medium">
+          {t('See all')}
+          <Arrow aria-hidden className={`${ARROW} text-primary!`} />
+        </span>
+      </Link>
+    </li>
+  );
+};
+
+export const ConnectionList = ({ block }: List) => (
+  <Titled block={block}>
+    <Connections
+      className="text-start"
+      include={block.include as ('connections' | 'following')[] | undefined}
+      gridClassName={gridOf(block, 3, 'small')}
+      limit={block.limit}
+    />
+  </Titled>
+);
+
+type Post = HomebaseFile<PostContent>;
+
+const inChannels = (channels: Channel[] | undefined) => (post: Post) =>
+  !!channels?.some((channel) =>
+    stringGuidsEqual(
+      channel.fileMetadata.appData.uniqueId,
+      post.fileMetadata.appData.content.channelId
+    )
+  );
+
+// Post lists are drawn from the header alone; one that has nothing to say or show there is left out
+const hasContent = (post: Post) =>
+  !!post.fileMetadata.appData.content.caption?.trim() || !!postImage(post);
+
+const usePosts = (block: ListBlock) => {
+  const { data, isFetched } = usePostsInfinite({});
+  const channels = useSiteChannels(block.include);
+  const all = flattenInfinteData<Post>(data, BLOG_POST_INFIITE_PAGE_SIZE).filter(hasContent);
+  return { posts: block.include ? all.filter(inChannels(channels)) : all, isFetched };
+};
+
+export const PostList = ({ block }: List) => {
+  const channels = useSiteChannels(block.include);
+  if (block.look === 'list')
+    return (
+      <Titled block={block}>
+        <MainVerticalPosts
+          className="max-w-3xl text-start"
+          shows={(post) =>
+            typeof post.fileMetadata.appData.content.caption === 'string' &&
+            hasContent(post) &&
+            (!block.include || inChannels(channels)(post))
+          }
+          limit={block.limit}
+        />
+      </Titled>
+    );
+  if (block.look === 'cards') return <PostCards block={block} />;
+  return (
+    <Titled block={block}>
+      <PostRows channels={channels} block={block} />
+    </Titled>
+  );
+};
+
+const PostCards = ({ block }: List) => {
+  const { posts } = usePosts(block);
+  const href = usePostHref();
+  const Tag = useItemTag(block);
+  const shown = posts.slice(0, block.limit ?? 6);
+  if (!shown.length) return null;
+  return (
+    <Titled block={block}>
+      <ul className={gridOf(block, 3)}>
+        {shown.map((post) => (
+          <li key={post.fileId}>
+            <PostCard post={cardPost(post, href(post))} Tag={Tag} />
+          </li>
+        ))}
+      </ul>
+    </Titled>
+  );
+};
+
+const PostCard = ({ post, Tag }: { post: CardPost; Tag: ItemTag }) => (
+  <Link to={post.href} className={`${CARD} ${FOCUS}`}>
+    {post.image ? (
+      <div className="relative aspect-[4/3] w-full overflow-hidden">
+        <CardImg
+          image={post.image}
+          alt=""
+          className="absolute! inset-0 h-full w-full transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transition-none"
+        />
+      </div>
+    ) : null}
+    <div className="flex grow flex-col gap-2 p-5">
+      {post.title ? (
+        <Tag
+          className={
+            post.image
+              ? `${HEADING_CLASS} line-clamp-3 text-lg leading-snug`
+              : 'line-clamp-6 text-pretty text-xl leading-relaxed'
+          }
+        >
+          {post.title}
+        </Tag>
+      ) : null}
+      {post.excerpt ? (
+        <p className="text-muted-foreground line-clamp-3 text-sm leading-relaxed">{post.excerpt}</p>
+      ) : null}
+      <time
+        dateTime={postDate(post).toISOString()}
+        className="text-muted-foreground mt-auto pt-2 text-sm"
+      >
+        {formatPostDate(postDate(post))}
+      </time>
+    </div>
+  </Link>
+);
+
+const PostRows = ({ channels, block }: List & { channels?: Channel[] }) => {
+  const { posts, isFetched } = usePosts(block);
+  if (isFetched && !posts.length)
+    return <SubtleMessage>{t('Nothing has been posted yet')}</SubtleMessage>;
+  return (
+    <div className="flex flex-col gap-12">
+      {channels?.map((channel) => <PostRow key={channel.fileId} channel={channel} block={block} />)}
+    </div>
+  );
+};
+
+const PostRow = ({ channel, block }: List & { channel: Channel }) => {
+  const { data } = usePostsInfinite({ channelId: channel.fileMetadata.appData.uniqueId });
+  const href = usePostHref();
+  const rank = useRank(block);
+  const Title = `h${rank}` as const;
+  const posts = flattenInfinteData<Post>(data, BLOG_POST_INFIITE_PAGE_SIZE)
+    .filter(hasContent)
+    .slice(0, block.limit);
+  if (!posts.length) return null;
+  return (
+    <section>
+      <div className="mb-4 flex items-baseline justify-between gap-6">
+        <Title className={`${HEADING_CLASS} ${HEADING_SIZES.medium}`}>
+          {channel.fileMetadata.appData.content.name}
+        </Title>
+        <Link
+          to={channelHref(channel)}
+          className={`text-primary group flex shrink-0 items-center gap-2 py-2 font-medium ${FOCUS}`}
+        >
+          {t('See all')}
+          <Arrow aria-hidden className={`${ARROW} text-primary!`} />
+        </Link>
+      </div>
+      <Scroller label={channel.fileMetadata.appData.content.name}>
+        {posts.map((post) => (
+          <li key={post.fileId} className="w-[72%] max-w-72 shrink-0 snap-start sm:w-64">
+            <PostCard post={cardPost(post, href(post))} Tag={rank === 2 ? 'h3' : 'h2'} />
+          </li>
+        ))}
+      </Scroller>
+    </section>
+  );
+};
+
+// A row that scrolls sideways; the arrows are for a mouse, a finger or the keyboard scrolls it without
+const Scroller = ({ label, children }: { label: string; children: ReactNode }) => {
+  const list = useRef<HTMLUListElement>(null);
+  const [ends, setEnds] = useState({ start: true, end: true });
+  const measure = () => {
+    const el = list.current;
+    if (!el) return;
+    const at = Math.abs(el.scrollLeft);
+    setEnds({ start: at < 8, end: at + el.clientWidth > el.scrollWidth - 8 });
+  };
+  useEffect(() => {
+    if (!list.current) return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(list.current);
+    return () => observer.disconnect();
+  }, []);
+  const scroll = (pages: number) => {
+    const el = list.current;
+    if (!el) return;
+    const forward = getComputedStyle(el).direction === 'rtl' ? -1 : 1;
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollBy({
+      left: pages * forward * el.clientWidth * 0.8,
+      behavior: calm ? 'auto' : 'smooth',
+    });
+  };
+  const button = (pages: 1 | -1, hidden: boolean) => (
+    <button
+      type="button"
+      onClick={() => scroll(pages)}
+      aria-label={`${pages > 0 ? t('Next') : t('Previous')}: ${label}`}
+      className={`border-outline-variant bg-background hover:bg-secondary absolute top-1/2 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border shadow-md ${FOCUS} ${
+        pages > 0 ? '-end-3' : '-start-3'
+      } ${hidden ? '' : 'sm:flex'}`}
+    >
+      <Arrow
+        aria-hidden
+        className={`h-4 w-4 ${pages > 0 ? 'rtl:rotate-180' : 'rotate-180 rtl:rotate-0'}`}
+      />
+    </button>
+  );
+  return (
+    <div className="relative">
+      <ul
+        ref={list}
+        onScroll={measure}
+        className="-mx-5 flex snap-x scroll-px-5 gap-4 overflow-x-auto px-5 pb-2 [scrollbar-width:none] sm:mx-0 sm:scroll-px-0 sm:px-0"
+      >
+        {children}
+      </ul>
+      {button(-1, ends.start)}
+      {button(1, ends.end)}
+    </div>
+  );
+};
+
+const LINE = 15;
+export const PictureList = ({ block }: List) => {
+  const { posts } = usePosts(block);
+  const href = usePostHref();
+  const shown = posts
+    .flatMap((post) => {
+      const isVideo = post.fileMetadata.appData.content.primaryMediaFile?.type?.startsWith('video');
+      const image = isVideo ? undefined : postImage(post);
+      return image ? [{ ...cardPost(post, href(post)), image }] : [];
+    })
+    .slice(0, block.limit ?? 12);
+  if (!shown.length) return null;
+
+  const link = (post: (typeof shown)[number], className: string) => (
+    <Link
+      to={post.href}
+      aria-label={post.title || t('Untitled')}
+      className={`focus-visible:outline-offset-[-4px]! group relative block overflow-hidden ${FOCUS} ${className}`}
+    >
+      <CardImg
+        image={post.image}
+        alt=""
+        className="absolute! inset-0 h-full w-full transition-transform duration-700 group-hover:scale-[1.03] motion-reduce:transition-none"
+      />
+    </Link>
+  );
+  if (block.look === 'cards')
+    return (
+      <Titled block={block}>
+        <ul className={gridOf(block, 4, 'small')}>
+          {shown.map((post) => (
+            <li key={post.id}>{link(post, 'aspect-square')}</li>
+          ))}
+        </ul>
+      </Titled>
+    );
+  // Rows of one height, every picture in its own shape; the last row isn't stretched
+  return (
+    <Titled block={block}>
+      <ul className={`flex flex-wrap ${GAPS[block.space ?? 'small']}`}>
+        {shown.map((post) => {
+          const { pixelWidth, pixelHeight } = post.image.previewThumbnail ?? {};
+          const ratio = pixelWidth && pixelHeight ? pixelWidth / pixelHeight : 1;
+          return (
+            <li
+              key={post.id}
+              style={{
+                flexGrow: ratio * 10,
+                flexBasis: `min(${ratio * LINE}rem, ${ratio * 34}vw)`,
+                aspectRatio: ratio,
+              }}
+            >
+              {link(post, 'h-full w-full')}
+            </li>
+          );
+        })}
+        <li aria-hidden className="h-0 grow-[1000]" />
+      </ul>
+    </Titled>
+  );
+};
