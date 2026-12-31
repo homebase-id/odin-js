@@ -1,5 +1,7 @@
 # A site as JSON
 
+For a page with a look of its own, in HTML, there is [FREE-PAGE.md](FREE-PAGE.md).
+
 A site is one JSON object: pages made of general blocks, drawn by our own components. This page is all there is to know
 to write one. There is no HTML, CSS, class name, script or web address of a picture anywhere in it.
 
