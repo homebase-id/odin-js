@@ -31,9 +31,9 @@ it('keeps what the api gave when the published settings couldn’t be read', () 
 });
 
 it.each([
-  ['an earlier page load saved', -60_000, 1],
-  ['this page load fetched', 1000, 0],
-])('fetches again what %s: %i ms, %i times', async (_, age, times) => {
+  ['shows what an earlier page load saved and fetches it again', -60_000, 1],
+  ['keeps what this page load fetched', 1000, 0],
+])('%s', (_, age, times) => {
   const queryClient = new QueryClient();
   const queryKey = ['site-data'];
   queryClient.setQueryData(queryKey, 'saved', { updatedAt: Date.now() + age });
