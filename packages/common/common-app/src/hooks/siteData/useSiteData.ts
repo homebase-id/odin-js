@@ -254,17 +254,20 @@ export const useSiteData = () => {
   });
 };
 
-/** Everyone sees the same site, also someone signed in, whose other settings come from the api */
-export const withPublishedSite = (data: SiteData, published: TemplateSettings): SiteData => ({
-  ...data,
-  home: {
-    ...data.home,
-    templateSettings: data.home.templateSettings && {
-      ...data.home.templateSettings,
-      site: published?.site,
-    },
-  },
-});
+/** Someone signed in sees the published site too; the api's only when what is published couldn't be read */
+export const withPublishedSite = (data: SiteData, published: TemplateSettings): SiteData =>
+  published
+    ? {
+        ...data,
+        home: {
+          ...data.home,
+          templateSettings: data.home.templateSettings && {
+            ...data.home.templateSettings,
+            site: published.site,
+          },
+        },
+      }
+    : data;
 
 export const invalidateSiteData = (queryClient: QueryClient) => {
   queryClient.invalidateQueries({ queryKey: ['site-data'] });

@@ -231,6 +231,16 @@ describe('activating', () => {
     expect((await patched(1)).attribute.data).toMatchObject({ themeId: '444', siteId: 'site-1' });
   });
 
+  it.each([undefined, null, 'text', [], {}, { pages: 'none' }, { pages: [] }])(
+    'changes nothing for a file whose site is %j',
+    async (json) => {
+      themes(theme());
+      site(json);
+      await expect(activateSite(client, 'site-1')).rejects.toThrow();
+      expect(patchFile).not.toHaveBeenCalled();
+    }
+  );
+
   it('changes nothing without a site, or settings it can read', async () => {
     vi.mocked(getFileHeader).mockResolvedValue(null);
     await expect(activateSite(client, 'gone')).rejects.toThrow();

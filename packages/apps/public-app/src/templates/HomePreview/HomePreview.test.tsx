@@ -7,6 +7,7 @@ import { expect, it, vi } from 'vitest';
 import HomePreview from './HomePreview';
 
 let isOwner = false;
+let activeSite: unknown;
 vi.hoisted(() => {
   vi.stubGlobal('window', { btoa, location: { hostname: 'frodo.dotyou.cloud', pathname: '/' } });
   vi.stubGlobal('localStorage', { getItem: () => null });
@@ -14,7 +15,9 @@ vi.hoisted(() => {
 vi.mock('emoji-picker-element', () => ({ Picker: class {}, Database: class {} }));
 vi.mock('@homebase-id/common-app', async (original) => ({
   ...(await original<object>()),
-  useSiteData: () => ({ data: { owner: {}, home: { templateSettings: { themeId: '444' } } } }),
+  useSiteData: () => ({
+    data: { owner: {}, home: { templateSettings: { themeId: '444', site: activeSite } } },
+  }),
   useDotYouClientContext: () => ({
     isOwner: () => isOwner,
     isAuthenticated: () => isOwner,
@@ -82,6 +85,17 @@ it('tells anyone else nothing: a file’s address is as good as none', () => {
 it('draws a template', () => {
   isOwner = false;
   expect(preview('site=shop&page=two')).toContain('From the shop');
+});
+
+it('draws the active site as the page of today, and the theme’s own without a page in it', () => {
+  isOwner = false;
+  const classic = preview('');
+  activeSite = siteOf('My homepage');
+  expect(preview('page=two')).toContain('My homepage');
+  expect(preview('site=shop&page=two')).toContain('From the shop');
+  activeSite = { pages: [] };
+  expect(preview('')).toBe(classic);
+  activeSite = undefined;
 });
 
 it('waits for the templates only to draw one', () => {

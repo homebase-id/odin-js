@@ -250,9 +250,11 @@ export const RESERVED = [
   'card',
   'cards',
   'cdn',
+  'config',
   'emoji',
   'ffmpeg-wasm',
   'fonts',
+  'healthz',
   'home-preview',
   'homepage-templates',
   'icons',
@@ -469,4 +471,10 @@ export const readSite = (json: unknown): Site => {
     home: oneOf(addresses, raw.home) ?? addresses[0] ?? EMPTY_PAGE.address,
     pages: pages.length ? pages : [EMPTY_PAGE],
   };
+};
+
+/** For the homepage, which shows something else when a site has no page */
+export const readActiveSite = (json: unknown): Site | undefined => {
+  const site = readSite(json);
+  return site.pages[0] === EMPTY_PAGE ? undefined : site;
 };

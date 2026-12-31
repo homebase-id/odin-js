@@ -32,6 +32,10 @@ export type SiteInfo = {
 /** `site` is the site as JSON, as the website's FORMAT.md describes it */
 export type OwnSite = SiteInfo & { site: unknown };
 
+const hasPages = (site: unknown) => {
+  const pages = (site as { pages?: unknown } | null | undefined)?.pages;
+  return Array.isArray(pages) && pages.length > 0;
+};
 const fitsHeader = (json: string) =>
   uint8ArrayToBase64(stringToUint8Array(json)).length < MAX_HEADER_CONTENT_BYTES;
 const jsonPayload = (json: string): PayloadFile => ({
@@ -170,6 +174,8 @@ export const activateSite = async (dotYouClient: DotYouClient, fileId: string): 
   const file = await getOwnSite(dotYouClient, fileId);
   if (!file) throw new Error('The site to activate was not found');
   const { site } = file.fileMetadata.appData.content;
+  // It would take the homepage down
+  if (!hasPages(site)) throw new Error('The site to activate has no pages');
   await changeTheme(dotYouClient, (data) => ({
     ...data,
     [HomePageThemeFields.Site]: site,

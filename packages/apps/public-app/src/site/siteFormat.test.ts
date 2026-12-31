@@ -286,6 +286,11 @@ describe('addresses that are Homebase’s own', () => {
     expect(site.pages[0].blocks).toEqual([]);
   });
 
+  it.each(['api', 'cdn', 'config', 'healthz', 'pub', 'ssr'])(
+    'have %s, which the server answers before the website',
+    (address) => expect(RESERVED).toContain(address)
+  );
+
   it('are all that the app’s routes and files answer to, but for today’s pages', () => {
     const routes = [...APP.matchAll(/path="\/?([^"/:*]+)/g)].map((match) => match[1]);
     expect(routes).toContain('home-preview');

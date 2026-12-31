@@ -75,7 +75,11 @@ it('links its pages to each other at those addresses', async () => {
 });
 
 it('is today’s homepage without an active site, or with one that is no site', async () => {
-  for (const site of [undefined, null, '', 'text', 0]) {
+  const noPage = {
+    top: SITE.pages[0].blocks,
+    pages: [page('owner', 'Taken'), page('Not One', 'x')],
+  };
+  for (const site of [undefined, null, '', 'text', 0, {}, { pages: [] }, noPage]) {
     answer = settings({ site });
     expect(await at('/')).toBe('<p>today’s home</p>');
     expect(await at('/about')).toBe('<p>today’s about</p>');

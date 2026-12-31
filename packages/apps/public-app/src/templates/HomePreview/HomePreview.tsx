@@ -7,7 +7,7 @@ import { Arrow } from '@homebase-id/common-app/icons';
 import type { HomebaseFile } from '@homebase-id/js-lib/core';
 import { getOwnSite, getOwnSites, type SiteInfo } from '@homebase-id/js-lib/public';
 import { useDocumentTitle } from '../../hooks/title/useDocumentTitle';
-import { readSite } from '../../site/siteFormat';
+import { readActiveSite, readSite } from '../../site/siteFormat';
 import { SiteView } from '../../site/SiteView';
 import { themeToSite } from '../../site/themeToSite';
 
@@ -58,10 +58,12 @@ const HomePreview = () => {
   const wanted = params.get('site') ?? TODAY;
   const template = templates?.find(({ id }) => id === wanted);
   const site = useMemo(() => {
-    const json = own
-      ? ownSite?.fileMetadata.appData.content.site
-      : (template?.site ?? themeToSite(settings, t));
-    return json ? readSite(json) : undefined;
+    if (own) {
+      const json = ownSite?.fileMetadata.appData.content.site;
+      return json ? readSite(json) : undefined;
+    }
+    if (template) return readSite(template.site);
+    return readActiveSite(settings?.site) ?? readSite(themeToSite(settings, t));
   }, [own, ownSite, template, settings]);
 
   if (!settings || !(own ? isOwnFetched : isFetched || wanted === TODAY)) return null;

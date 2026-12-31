@@ -17,9 +17,14 @@ it('gives someone signed in the published site, and the rest as the api has it',
   ).toEqual(signedIn({ site }));
 });
 
-it('gives them none when none is published', () => {
-  for (const none of [undefined, published({ themeId: '222' })])
-    expect(
-      withPublishedSite(signedIn({ site: { pages: [] } }), none).home.templateSettings
-    ).toMatchObject({ themeId: '222', site: undefined });
+it('gives them none when the published settings have none', () => {
+  expect(
+    withPublishedSite(signedIn({ site: { pages: [] } }), published({ themeId: '222' })).home
+      .templateSettings
+  ).toMatchObject({ themeId: '222', site: undefined });
+});
+
+it('keeps what the api gave when the published settings couldn’t be read', () => {
+  const data = signedIn({ site: { pages: [] } });
+  expect(withPublishedSite(data, undefined)).toEqual(data);
 });
