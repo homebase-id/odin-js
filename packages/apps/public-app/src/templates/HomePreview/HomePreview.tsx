@@ -1,67 +1,109 @@
 import { Helmet } from 'react-helmet-async';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMemo } from 'react';
-import { t, useDotYouClientContext, useSiteData } from '@homebase-id/common-app';
+import { useQuery } from '@tanstack/react-query';
+import { NotFound, t, useDotYouClientContext, useSiteData } from '@homebase-id/common-app';
 import { Arrow } from '@homebase-id/common-app/icons';
-import { HomePageTheme } from '@homebase-id/js-lib/public';
+import { getOwnSite, getOwnSites } from '@homebase-id/js-lib/public';
 import { useDocumentTitle } from '../../hooks/title/useDocumentTitle';
 import { readSite } from '../../site/siteFormat';
 import { SiteView } from '../../site/SiteView';
 import { themeToSite } from '../../site/themeToSite';
-import photographer from '../../site/examples/photographer.json?raw';
-import business from '../../site/examples/business.json?raw';
-import invitation from '../../site/examples/invitation.json?raw';
 
-type Settings = Record<string, unknown> | undefined;
-const layout = (themeId: HomePageTheme) => (settings: Settings) =>
-  themeToSite({ ...settings, themeId }, t);
+type Template = { id: string; name: string; picture: string; site: unknown };
+const useTemplates = () =>
+  useQuery({
+    queryKey: ['homepage-templates'],
+    queryFn: async (): Promise<Template[]> =>
+      (await fetch('/homepage-templates/templates.json')).json(),
+    staleTime: Infinity,
+  });
 
-const SITES: { key: string; name: string; json: (settings: Settings) => unknown }[] = [
-  { key: 'today', name: 'Your page today', json: (settings) => themeToSite(settings, t) },
-  { key: 'vertical', name: 'Vertical posts', json: layout(HomePageTheme.VerticalPosts) },
-  { key: 'horizontal', name: 'Horizontal posts', json: layout(HomePageTheme.HorizontalPosts) },
-  { key: 'cover', name: 'Cover page', json: layout(HomePageTheme.CoverPage) },
-  { key: 'links', name: 'Link page', json: layout(HomePageTheme.Links) },
-  { key: 'photographer', name: 'Photographer', json: () => JSON.parse(photographer) },
-  { key: 'business', name: 'Small business', json: () => JSON.parse(business) },
-  { key: 'invitation', name: 'Invitation', json: () => JSON.parse(invitation) },
-];
-const hrefOf = (site: string, page?: string) =>
-  `/home-preview?${new URLSearchParams({ site, ...(page && { page }) })}`;
+// Only the owner's browser asks: for anyone else there is nothing to find, not even an error
+const useOwnSites = () => {
+  const client = useDotYouClientContext();
+  return useQuery({
+    queryKey: ['own-sites'],
+    queryFn: () => getOwnSites(client),
+    enabled: client.isOwner(),
+  });
+};
+const useOwnSite = (fileId: string | undefined) => {
+  const client = useDotYouClientContext();
+  return useQuery({
+    queryKey: ['own-site', fileId],
+    queryFn: () => getOwnSite(client, fileId as string),
+    enabled: client.isOwner() && !!fileId,
+  });
+};
 
-/** The owner's public profile in the new format: today's layouts and some they can't make. Nothing is saved. */
+// Either `site`, a template, or `own`, a file of the owner's
+type Shown = { site: string } | { own: string };
+const hrefOf = (shown: Shown, page?: string) =>
+  `/home-preview?${new URLSearchParams({ ...shown, ...(page && { page }) })}`;
+
+/** The owner's public profile in the templates and, for the owner, in their own sites. Nothing is saved. */
 const HomePreview = () => {
   const [params] = useSearchParams();
-  const settings = useSiteData().data?.home?.templateSettings as Settings;
-  const index = Math.max(
-    SITES.findIndex((site) => site.key === params.get('site')),
-    0
-  );
-  const { key, json } = SITES[index];
-  const site = useMemo(() => readSite(json(settings)), [json, settings]);
+  const isOwner = useDotYouClientContext().isOwner();
+  const own = (isOwner && params.get('own')) || undefined;
+  const settings = useSiteData().data?.home?.templateSettings;
+  const { data: templates, isFetched } = useTemplates();
+  const { data: ownSite, isFetched: isOwnFetched } = useOwnSite(own);
   useDocumentTitle('', t('Preview'));
 
-  if (!settings) return null;
+  const template = templates?.find(({ id }) => id === params.get('site'));
+  const site = useMemo(() => {
+    const json = own
+      ? ownSite?.fileMetadata.appData.content.site
+      : (template?.site ?? themeToSite(settings, t));
+    return json ? readSite(json) : undefined;
+  }, [own, ownSite, template, settings]);
+
+  if (!settings || !(own ? isOwnFetched : isFetched)) return null;
+  const shown: Shown = own ? { own } : { site: template?.id ?? 'today' };
   return (
     <div className="flex grow flex-col">
       <Helmet>
         <meta name="robots" content="noindex" />
       </Helmet>
-      <SiteView
-        key={key}
-        site={site}
-        address={params.get('page') ?? undefined}
-        hrefOf={(address) => hrefOf(key, address)}
-      />
-      <PreviewBar index={index} />
+      {site ? (
+        <SiteView
+          key={hrefOf(shown)}
+          site={site}
+          address={params.get('page') ?? undefined}
+          hrefOf={(address) => hrefOf(shown, address)}
+        />
+      ) : (
+        <NotFound />
+      )}
+      <PreviewBar templates={templates ?? []} current={hrefOf(shown)} />
     </div>
   );
 };
 
-const PreviewBar = ({ index }: { index: number }) => {
+type Choice = { name: string; href: string };
+const PreviewBar = ({ templates, current }: { templates: Template[]; current: string }) => {
   const navigate = useNavigate();
   const isOwner = useDotYouClientContext().isOwner();
-  const go = (to: number) => navigate(hrefOf(SITES[(to + SITES.length) % SITES.length].key));
+  const { data: ownSites } = useOwnSites();
+  const examples: Choice[] = [
+    { name: t('Your page today'), href: hrefOf({ site: 'today' }) },
+    ...templates.map(({ id, name }) => ({ name: t(name), href: hrefOf({ site: id }) })),
+  ];
+  const own: Choice[] = (ownSites ?? []).map(({ fileId, fileMetadata }) => ({
+    name: fileMetadata.appData.content.name,
+    href: hrefOf({ own: fileId }),
+  }));
+  const choices = [...examples, ...own];
+  const index = choices.findIndex(({ href }) => href === current);
+  const go = (to: number) => navigate(choices[(to + choices.length) % choices.length].href);
+  const options = (some: Choice[]) =>
+    some.map(({ name, href }) => (
+      <option key={href} value={href}>
+        {name}
+      </option>
+    ));
   const arrow =
     'flex h-11 w-11 items-center justify-center rounded-full hover:bg-foreground/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary';
   return (
@@ -79,21 +121,25 @@ const PreviewBar = ({ index }: { index: number }) => {
           type="button"
           className={arrow}
           aria-label={t('Previous')}
-          onClick={() => go(index - 1)}
+          onClick={() => go(Math.max(index, 0) - 1)}
         >
           <Arrow aria-hidden className="h-4 w-4 rotate-180 rtl:rotate-0" />
         </button>
         <select
           aria-label={t('Page to preview')}
-          value={index}
-          onChange={(e) => go(Number(e.target.value))}
+          value={index < 0 ? '' : current}
+          onChange={(e) => navigate(e.target.value)}
           className="focus-visible:outline-primary h-11 cursor-pointer appearance-none rounded bg-transparent text-center text-sm font-medium focus-visible:outline focus-visible:outline-2"
         >
-          {SITES.map(({ key, name }, i) => (
-            <option key={key} value={i}>
-              {t(name)}
-            </option>
-          ))}
+          {index < 0 ? <option value="" /> : null}
+          {own.length ? (
+            <>
+              <optgroup label={t('Templates')}>{options(examples)}</optgroup>
+              <optgroup label={t('Your sites')}>{options(own)}</optgroup>
+            </>
+          ) : (
+            options(examples)
+          )}
         </select>
         <button
           type="button"
