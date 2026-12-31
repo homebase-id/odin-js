@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "style": {
+    "colors": "site",
+    "font": "montserrat",
+    "buttons": {
+      "fill": "solid",
+      "corners": "pill",
+      "shadow": "soft"
+    }
+  },
+  "home": "home",
+  "pages": [
+    {
+      "address": "home",
+      "title": "Home",
+      "blocks": [
+        {
+          "kind": "box",
+          "width": "full",
+          "height": "screen",
+          "space": "large",
+          "align": "center",
+          "background": {
+            "gradient": "soft",
+            "direction": "glow"
+          },
+          "blocks": [
+            {
+              "kind": "box",
+              "width": "text",
+              "align": "center",
+              "space": "medium",
+              "blocks": [
+                {
+                  "kind": "photo",
+                  "size": "large",
+                  "shape": "circle"
+                },
+                {
+                  "kind": "box",
+                  "align": "center",
+                  "space": "small",
+                  "blocks": [
+                    {
+                      "kind": "name",
+                      "level": "title",
+                      "size": "huge"
+                    },
+                    {
+                      "kind": "status"
+                    }
+                  ]
+                },
+                {
+                  "kind": "social",
+                  "look": "icons"
+                },
+                {
+                  "kind": "links",
+                  "look": "buttons",
+                  "columns": 1,
+                  "include": [
+                    "own"
+                  ]
+                },
+                {
+                  "kind": "follow"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

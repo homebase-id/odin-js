@@ -1,0 +1,142 @@
+{
+  "version": 1,
+  "style": {
+    "colors": "site",
+    "headingFont": "montserrat",
+    "buttons": {
+      "fill": "solid",
+      "corners": "rounded"
+    }
+  },
+  "top": [
+    {
+      "kind": "box",
+      "width": "full",
+      "height": "small",
+      "background": {
+        "picture": "banner"
+      },
+      "blocks": []
+    },
+    {
+      "kind": "box",
+      "width": "page",
+      "align": "center",
+      "space": "medium",
+      "blocks": [
+        {
+          "kind": "photo",
+          "size": "large",
+          "shape": "circle",
+          "overlap": "half"
+        },
+        {
+          "kind": "box",
+          "align": "center",
+          "space": "small",
+          "blocks": [
+            {
+              "kind": "name",
+              "level": "title",
+              "size": "huge"
+            },
+            {
+              "kind": "status"
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "align": "center",
+          "space": "medium",
+          "blocks": [
+            {
+              "kind": "follow"
+            },
+            {
+              "kind": "social",
+              "look": "icons"
+            }
+          ]
+        },
+        {
+          "kind": "menu",
+          "look": "text"
+        }
+      ]
+    }
+  ],
+  "home": "posts",
+  "pages": [
+    {
+      "address": "posts",
+      "title": "Posts",
+      "blocks": [
+        {
+          "kind": "posts",
+          "look": "rows"
+        }
+      ]
+    },
+    {
+      "address": "about",
+      "title": "About",
+      "blocks": [
+        {
+          "kind": "box",
+          "width": "text",
+          "align": "center",
+          "space": "large",
+          "blocks": [
+            {
+              "kind": "heading",
+              "level": "section",
+              "size": "huge",
+              "text": "About"
+            },
+            {
+              "kind": "bio"
+            },
+            {
+              "kind": "experience",
+              "look": "cards"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "address": "links",
+      "title": "Links",
+      "blocks": [
+        {
+          "kind": "box",
+          "width": "text",
+          "align": "center",
+          "blocks": [
+            {
+              "kind": "links",
+              "look": "buttons",
+              "columns": 1,
+              "include": [
+                "own",
+                "social"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "address": "connections",
+      "title": "Connections",
+      "blocks": [
+        {
+          "kind": "connections",
+          "look": "cards",
+          "columns": 3
+        }
+      ]
+    }
+  ]
+}
