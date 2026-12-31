@@ -92,7 +92,7 @@ describe('blocks', () => {
       { kind: 'heading', level: 'section', text: 'Hi' },
       { kind: 'photo', size: 'medium', shape: 'circle' },
       { kind: 'posts', look: 'list' },
-      { kind: 'links', look: 'buttons' },
+      { kind: 'links', look: 'buttons', include: ['own'] },
     ]);
   });
 
@@ -120,6 +120,46 @@ describe('blocks', () => {
     for (const kind of ['box', 'row', 'grid', 'details'])
       expect(depthOf(read(nest(kind, 40))[0])).toBe(MAX_DEPTH);
     expect(JSON.stringify(read(nest('box', MAX_DEPTH)))).toContain('status');
+  });
+});
+
+describe('defaults', () => {
+  it('are filled in for the lists, by their look', () => {
+    expect(
+      read(
+        { kind: 'posts', look: 'cards' },
+        { kind: 'posts', look: 'rows' },
+        { kind: 'pictures' },
+        { kind: 'pictures', look: 'cards', columns: 2, limit: 4 },
+        { kind: 'channels' },
+        { kind: 'experience' },
+        { kind: 'links', include: ['social'] },
+        { kind: 'connections', include: ['strangers'] },
+        { kind: 'bio' },
+        { kind: 'bio', include: ['full', 'secret'] }
+      )
+    ).toEqual([
+      { kind: 'posts', look: 'cards', columns: 3, limit: 6 },
+      { kind: 'posts', look: 'rows' },
+      { kind: 'pictures', look: 'rows', limit: 12 },
+      { kind: 'pictures', look: 'cards', columns: 2, limit: 4 },
+      { kind: 'channels', look: 'cards', columns: 3 },
+      { kind: 'experience', look: 'cards', columns: 1 },
+      { kind: 'links', look: 'buttons', include: ['social'] },
+      {
+        kind: 'connections',
+        look: 'cards',
+        columns: 3,
+        include: ['connections', 'following'],
+      },
+      { kind: 'bio', include: ['summary', 'full'] },
+      { kind: 'bio', include: ['full'] },
+    ]);
+  });
+
+  it('keeps every share of a row, and no other', () => {
+    const shares = ['narrow', 'wide', 'fit', 'half'].map((share) => ({ kind: 'line', share }));
+    expect(read(...shares)).toEqual([...shares.slice(0, 3), { kind: 'line' }]);
   });
 });
 
@@ -189,7 +229,6 @@ describe('style', () => {
 });
 
 describe('the example pages', () => {
-  const count = (value: unknown): number => JSON.stringify(value).match(/"kind":/g)?.length ?? 0;
   it.each([
     ['photographer', photographer],
     ['business', business],
@@ -197,7 +236,6 @@ describe('the example pages', () => {
   ])('%s is valid as it is written', (_, raw) => {
     const json = JSON.parse(raw);
     const site = readSite(json);
-    expect(count(site)).toBe(count(json));
     // Nothing was corrected: reading is a fixed point, and every setting written is still there
     expect(readSite(site)).toEqual(site);
     expect(site).toMatchObject(json);

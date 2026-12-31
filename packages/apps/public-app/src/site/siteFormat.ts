@@ -1,15 +1,13 @@
 import {
   BACKGROUNDS,
-  BUTTON_CORNERS,
-  BUTTON_FILLS,
   BUTTON_SHADOWS,
-  FONT_STACKS,
   GRADIENT_DIRECTIONS,
   PHOTO_DIMS,
   type BackgroundId,
   type CardButtons,
   type FontId,
 } from '../cards/CardDesign';
+import { font, isRecord, oneOf, readButtonLook } from '../cards/overrides';
 import { WALLPAPERS } from '../cards/wallpapers';
 
 /*
@@ -23,7 +21,8 @@ import { WALLPAPERS } from '../cards/wallpapers';
  *   address  a-z, 0-9 and "-"; a repeated one is dropped
  *
  * Every block is { kind, ...settings } and takes
- *   share  "narrow"|"wide"  in a row: a third or two thirds of it; without one, what the others leave
+ *   share  "narrow"|"wide"|"fit"  in a row: a third of it, two thirds, or as wide as what is in it; without one, what
+ *          the others leave
  *
  * Containers { box | row | grid, blocks }, at most MAX_DEPTH deep (details counts too), all take
  *   background  { color a COLORS role }
@@ -33,7 +32,10 @@ import { WALLPAPERS } from '../cards/wallpapers';
  *   width    "text"|"page"|"full"   default page on a page, all there is inside a container
  *   height   "small"|"medium"|"large"|"screen"   at least this high; screen fills what the page leaves
  *   place    "top"|"middle"|"bottom"   where the blocks sit in that height (default middle)
- *   space    SPACES   the gap between blocks, and the padding round them when there is a frame to pad
+ *   space    SPACES   the gap between blocks, and the room round them, which depends on where the container is:
+ *              directly on a page, the room above and below it (none for a full width one is none at its sides either);
+ *              inside another container, padding, when it has a background, border or shadow; else only the gap.
+ *              Default medium; directly in top the room above and below is then small
  *   align    "start"|"center"|"end"; a box in a row takes the row's while they are below each other
  *   corners  a button's, without pill;  border bool;  shadow BUTTON_SHADOWS
  *   overlap  "small"|"half"   moves up over the block above
@@ -54,17 +56,20 @@ import { WALLPAPERS } from '../cards/wallpapers';
  * Profile, always up to date
  *   name     { level as heading (default title), size }     photo { size "small".."full", shape, overlap }
  *   banner   status   follow   {}                           bio { include "summary"|"full" }
- *   lists take { look, columns, limit, space, include, title }: LISTS says which looks and names each has. title is
- *   a section heading that is only there when the list is. include on posts, channels and pictures names channels.
+ *   lists take { look, columns, limit, space, include, title }: LISTS says which looks and names each has, and what
+ *   columns, limit and include are when they aren't given (no limit is all there are, no columns as many as fit).
+ *   title is a section heading that is only there when the list is. include on posts, channels and pictures names
+ *   channels by their address, all of them when it isn't given. channels as a list is there to choose from, so with
+ *   neither include nor limit it isn't drawn for a single channel.
  *
  * A picture is "banner", "photo" or a WALLPAPERS id. A link is https, http, mailto or "/address" of a page.
  */
 export const MAX_DEPTH = 6;
-export const ALIGNS = ['start', 'center', 'end'] as const;
-export const SPACES = ['none', 'small', 'medium', 'large', 'huge'] as const;
-export const COLORS = ['page', 'surface', 'soft', 'primary', 'contrast'] as const;
-export const LEVELS = ['title', 'section', 'small'] as const;
-export const SIZES = ['small', 'medium', 'large', 'huge', 'giant'] as const;
+const ALIGNS = ['start', 'center', 'end'] as const;
+const SPACES = ['none', 'small', 'medium', 'large', 'huge'] as const;
+const COLORS = ['page', 'surface', 'soft', 'primary', 'contrast'] as const;
+const LEVELS = ['title', 'section', 'small'] as const;
+const SIZES = ['small', 'medium', 'large', 'huge', 'giant'] as const;
 export const ICON_NAMES = [
   'book',
   'cake',
@@ -87,21 +92,38 @@ export const ICON_NAMES = [
   'star',
   'sun',
 ] as const;
-const CORNERS = BUTTON_CORNERS.filter((c) => c !== 'pill') as Exclude<
-  (typeof BUTTON_CORNERS)[number],
-  'pill'
->[];
+const CORNERS = ['square', 'slight', 'rounded'] as const;
+const SHARES = ['narrow', 'wide', 'fit'] as const;
 const PICTURE_SHAPES = ['original', 'square', 'wide', 'tall'] as const;
 
-export const LISTS = {
-  experience: { looks: ['cards', 'list'], include: [] },
-  social: { looks: ['icons', 'buttons'], include: [] },
-  links: { looks: ['buttons', 'list'], include: ['own', 'social'] },
-  posts: { looks: ['list', 'rows', 'cards'], include: 'channels' },
-  channels: { looks: ['cards', 'list', 'buttons'], include: 'channels' },
-  pictures: { looks: ['rows', 'cards'], include: 'channels' },
-  connections: { looks: ['cards'], include: ['connections', 'following'] },
-} as const;
+const BIO_PARTS = ['summary', 'full'];
+
+type ListDefaults = { columns?: number; limit?: number };
+type ListKind =
+  | 'experience'
+  | 'social'
+  | 'links'
+  | 'posts'
+  | 'channels'
+  | 'pictures'
+  | 'connections';
+// The first look is the default. `names` are what include can hold, and `include` what it holds when it isn't given
+const LISTS: Record<
+  ListKind,
+  { looks: Record<string, ListDefaults>; names?: string[]; include?: string[] }
+> = {
+  experience: { looks: { cards: { columns: 1 }, list: {} }, names: [] },
+  social: { looks: { icons: {}, buttons: {} }, names: [] },
+  links: { looks: { buttons: {}, list: {} }, names: ['own', 'social'], include: ['own'] },
+  posts: { looks: { list: {}, rows: {}, cards: { columns: 3, limit: 6 } } },
+  channels: { looks: { cards: { columns: 3 }, list: {}, buttons: {} } },
+  pictures: { looks: { rows: { limit: 12 }, cards: { columns: 4, limit: 12 } } },
+  connections: {
+    looks: { cards: { columns: 3 } },
+    names: ['connections', 'following'],
+    include: ['connections', 'following'],
+  },
+};
 
 type OneOf<T extends readonly unknown[]> = T[number];
 export type Align = OneOf<typeof ALIGNS>;
@@ -110,9 +132,8 @@ export type Color = OneOf<typeof COLORS>;
 export type Level = OneOf<typeof LEVELS>;
 export type Size = OneOf<typeof SIZES>;
 export type IconName = OneOf<typeof ICON_NAMES>;
-export type Corners = (typeof CORNERS)[number];
+type Corners = (typeof CORNERS)[number];
 type Dim = OneOf<typeof PHOTO_DIMS>;
-export type ListKind = keyof typeof LISTS;
 
 export type Background = { pattern?: BackgroundId } & (
   | { color: Color }
@@ -121,7 +142,7 @@ export type Background = { pattern?: BackgroundId } & (
   | { color?: undefined }
 );
 
-type Common = { share?: 'narrow' | 'wide' };
+type Common = { share?: OneOf<typeof SHARES> };
 export type ContainerBlock = Common & {
   kind: 'box' | 'row' | 'grid';
   background?: Background;
@@ -179,11 +200,11 @@ export type LeafBlock = Common &
     | { kind: 'banner' }
     | { kind: 'status' }
     | { kind: 'follow' }
-    | { kind: 'bio'; include?: string[] }
+    | { kind: 'bio'; include: string[] }
   );
 export type DetailsBlock = Common & { kind: 'details'; title: string; blocks: Block[] };
 export type Block = ContainerBlock | ListBlock | LeafBlock | DetailsBlock;
-export type SitePage = { address: string; title: string; blocks: Block[] };
+type SitePage = { address: string; title: string; blocks: Block[] };
 export type SiteStyle = {
   colors: 'site';
   font?: FontId;
@@ -202,11 +223,7 @@ export const isContainer = (block: Block): block is ContainerBlock =>
   block.kind === 'box' || block.kind === 'row' || block.kind === 'grid';
 
 type Raw = Record<string, unknown>;
-const isRecord = (value: unknown): value is Raw =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
-const oneOf = <T extends string>(names: readonly T[], value: unknown): T | undefined =>
-  names.find((name) => name === value);
 const text = (value: unknown) =>
   typeof value === 'string' && value.trim() ? value.trim() : undefined;
 const flag = (value: unknown) => (value === true ? true : undefined);
@@ -214,8 +231,6 @@ const whole = (value: unknown, max: number) =>
   typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= max
     ? value
     : undefined;
-const font = (value: unknown): FontId | undefined =>
-  typeof value === 'string' && Object.hasOwn(FONT_STACKS, value) ? (value as FontId) : undefined;
 const defined = <T extends object>(value: T): T =>
   Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as T;
 
@@ -261,17 +276,15 @@ const readBlocks = (raw: unknown, addresses: string[], depth: number): Block[] =
   list(raw).flatMap((entry) => {
     const block = isRecord(entry) ? readBlock(entry, addresses, depth) : undefined;
     if (!block) return [];
-    return [defined({ ...block, share: oneOf(['narrow', 'wide'] as const, (entry as Raw).share) })];
+    return [defined({ ...block, share: oneOf(SHARES, (entry as Raw).share) })];
   });
 
-const readInclude = (kind: ListKind, raw: unknown) => {
-  const known = LISTS[kind].include;
-  const names = list(raw).filter(
-    (name): name is string =>
-      typeof name === 'string' &&
-      (known === 'channels' ? !!name : (known as readonly string[]).includes(name))
+// Channels have no known names, so any will do
+const readInclude = (raw: unknown, names?: string[], otherwise?: string[]) => {
+  const include = list(raw).filter(
+    (name): name is string => typeof name === 'string' && (names ? names.includes(name) : !!name)
   );
-  return names.length ? names : undefined;
+  return include.length ? include : otherwise;
 };
 
 const readBlock = (raw: Raw, addresses: string[], depth: number): Block | undefined => {
@@ -365,10 +378,8 @@ const readBlock = (raw: Raw, addresses: string[], depth: number): Block | undefi
         shape: oneOf(['circle', 'square', 'rounded'] as const, raw.shape) ?? 'circle',
         overlap: oneOf(['half'] as const, raw.overlap),
       };
-    case 'bio': {
-      const include = list(raw.include).filter((v): v is string => v === 'summary' || v === 'full');
-      return { kind, include: include.length ? include : undefined };
-    }
+    case 'bio':
+      return { kind, include: readInclude(raw.include, BIO_PARTS, BIO_PARTS) ?? BIO_PARTS };
     case 'line':
     case 'banner':
     case 'status':
@@ -377,14 +388,15 @@ const readBlock = (raw: Raw, addresses: string[], depth: number): Block | undefi
     default: {
       if (typeof kind !== 'string' || !Object.hasOwn(LISTS, kind)) return undefined;
       const name = kind as ListKind;
-      const looks: readonly string[] = LISTS[name].looks;
+      const { looks, names, include } = LISTS[name];
+      const look = oneOf(Object.keys(looks), raw.look) ?? Object.keys(looks)[0];
       return {
         kind: name,
-        look: oneOf(looks, raw.look) ?? looks[0],
-        columns: whole(raw.columns, 6),
-        limit: whole(raw.limit, MAX_LIMIT),
+        look,
+        columns: whole(raw.columns, 6) ?? looks[look].columns,
+        limit: whole(raw.limit, MAX_LIMIT) ?? looks[look].limit,
         space: oneOf(SPACES, raw.space),
-        include: readInclude(name, raw.include),
+        include: readInclude(raw.include, names, include),
         title: text(raw.title),
         outlined: flag(raw.outlined),
       };
@@ -394,12 +406,7 @@ const readBlock = (raw: Raw, addresses: string[], depth: number): Block | undefi
 
 const readStyle = (raw: unknown): SiteStyle => {
   if (!isRecord(raw)) return { colors: 'site' };
-  const b = isRecord(raw.buttons) ? raw.buttons : {};
-  const buttons = defined({
-    fill: oneOf(BUTTON_FILLS, b.fill),
-    corners: oneOf(BUTTON_CORNERS, b.corners),
-    shadow: oneOf(BUTTON_SHADOWS, b.shadow),
-  });
+  const buttons = isRecord(raw.buttons) ? defined(readButtonLook(raw.buttons)) : {};
   return defined({
     colors: 'site' as const,
     font: font(raw.font),

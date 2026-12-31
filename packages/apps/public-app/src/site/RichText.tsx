@@ -1,6 +1,6 @@
 import { createElement } from 'react';
-import { Link } from 'react-router-dom';
 import { markdownToRichText, RichTextRenderer } from '@homebase-id/common-app';
+import { PageLink } from './PageLink';
 import { PAGE_LINK, readLink } from './siteFormat';
 import { useSite } from './SiteContext';
 import { HEADING_CLASS } from './siteLook';
@@ -18,7 +18,6 @@ export const RichText = ({
   rank: Rank;
   className?: string;
 }) => {
-  const { hrefOf, site } = useSite();
   return (
     <RichTextRenderer
       body={body}
@@ -33,8 +32,10 @@ export const RichText = ({
             { className: `${HEADING_CLASS} mb-2 mt-6 text-xl first:mt-0` },
             children
           );
-        const page = type === 'a' && PAGE_LINK.exec(String(attributes?.url));
-        return page ? <Link to={hrefOf(page[1] || site.home)}>{children}</Link> : undefined;
+        const url = String(attributes?.url);
+        return type === 'a' && PAGE_LINK.test(url) ? (
+          <PageLink link={url}>{children}</PageLink>
+        ) : undefined;
       }}
     />
   );

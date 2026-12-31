@@ -22,6 +22,7 @@ import { stringGuidsEqual } from '@homebase-id/js-lib/helpers';
 import type { PostContent } from '@homebase-id/js-lib/public';
 import { CardImg } from '../cards/parts/CardImg';
 import { cardPost, formatPostDate, postDate, postImage, usePostHref } from '../cards/parts/posts';
+import { isScriptLink } from '../cards/parts/linkMark';
 import { socialLabel } from '../cards/parts/Socials';
 import type { CardPost } from '../cards/useCardData';
 import { useFollowLink } from '../components/ConnectionActions/FollowLink/FollowLink';
@@ -130,9 +131,8 @@ export const Follow = () => {
 export const Bio = ({ block }: Leaf<'bio'>) => {
   const { data } = useBiography();
   const rank = useRank(block);
-  const shows = (part: string) => !block.include || block.include.includes(part);
-  const summary = shows('summary') && data?.bioSummary?.body;
-  const full = shows('full') && data?.bioData?.body;
+  const summary = block.include.includes('summary') && data?.bioSummary?.body;
+  const full = block.include.includes('full') && data?.bioData?.body;
   if (!summary && !full) return null;
   return (
     <div className="flex max-w-2xl flex-col gap-5 text-start">
@@ -170,8 +170,8 @@ const Titled = ({ block, action, children }: List & { action?: ReactNode; childr
 
 const useItemTag = (block: ListBlock) => `h${useRank(block)}` as const;
 
-const gridOf = (block: ListBlock, columns: number, space: Space = 'medium') =>
-  `grid ${COLUMNS[block.columns ?? columns]} ${GAPS[block.space ?? space]}`;
+const gridOf = ({ columns, space }: ListBlock, otherwise: Space = 'small') =>
+  `grid ${columns ? COLUMNS[columns] : ''} ${GAPS[space ?? otherwise]}`;
 
 export const ExperienceList = ({ block }: List) => {
   const { data } = useBiography();
@@ -190,9 +190,7 @@ export const ExperienceList = ({ block }: List) => {
           ))}
         </ul>
       ) : (
-        <div
-          className={`${(block.columns ?? 1) === 1 ? 'max-w-2xl' : ''} ${gridOf(block, 1, 'small')}`}
-        >
+        <div className={`${block.columns === 1 ? 'max-w-2xl' : ''} ${gridOf(block)}`}>
           {items.map(({ id, title, body, link, imageFileId, imageFileKey, lastModified }) => (
             <ExperienceBlock
               key={id}
@@ -210,7 +208,9 @@ export const ExperienceList = ({ block }: List) => {
 export const SocialList = ({ block }: List) => {
   const { data } = useSocials();
   const { site } = useSite();
-  const socials = data?.filter((social) => !!social.link).slice(0, block.limit);
+  const socials = data
+    ?.filter((social) => !!social.link && !isScriptLink(social.link))
+    .slice(0, block.limit);
   if (!socials?.length) return null;
   return (
     <Titled block={block}>
@@ -238,13 +238,14 @@ export const SocialList = ({ block }: List) => {
   );
 };
 
-const SCRIPT_LINK = /^\s*(javascript|data|vbscript):/i;
 export const LinkList = ({ block }: List) => {
   const { site } = useSite();
-  const include = block.include ?? ['own'];
   const justify = lines(JUSTIFY, useContext(LinesContext));
-  const all = useAllLinks({ own: include.includes('own'), social: include.includes('social') });
-  const links = all?.filter((link) => !SCRIPT_LINK.test(link.link)).slice(0, block.limit);
+  const all = useAllLinks({
+    own: block.include?.includes('own'),
+    social: block.include?.includes('social'),
+  });
+  const links = all?.filter((link) => !isScriptLink(link.link)).slice(0, block.limit);
   if (!links?.length) return null;
   const stacked = !!block.columns;
   const look =
@@ -258,7 +259,7 @@ export const LinkList = ({ block }: List) => {
       <ul
         className={
           stacked
-            ? `max-w-2xl ${gridOf(block, 1, 'small')}`
+            ? `max-w-2xl ${gridOf(block)}`
             : block.look === 'list'
               ? 'flex max-w-2xl flex-col'
               : `flex flex-wrap ${justify} ${GAPS[block.space ?? 'small']}`
@@ -294,8 +295,9 @@ const channelHref = (channel: Channel) =>
 export const ChannelList = ({ block }: List) => {
   const channels = useSiteChannels(block.include)?.slice(0, block.limit);
   const Tag = useItemTag(block);
-  // A list is to choose from, next to posts; with one channel there is no choice
-  if (!channels?.length || (block.look === 'list' && channels.length === 1)) return null;
+  // Every channel as a list is to choose from, next to posts; with one channel there is no choice
+  const isChoice = block.look === 'list' && !block.include && !block.limit;
+  if (!channels?.length || (isChoice && channels.length === 1)) return null;
   return (
     <Titled block={block}>
       {block.look === 'list' ? (
@@ -311,7 +313,7 @@ export const ChannelList = ({ block }: List) => {
           ))}
         </ul>
       ) : (
-        <ul className={gridOf(block, 3, 'small')}>
+        <ul className={gridOf(block)}>
           {channels.map((channel) => (
             <ChannelCard key={channel.fileId} channel={channel} Tag={Tag} />
           ))}
@@ -321,7 +323,7 @@ export const ChannelList = ({ block }: List) => {
   );
 };
 
-type ItemTag = 'h1' | 'h2' | 'h3';
+type ItemTag = 'h1' | 'h2' | 'h3' | 'h4';
 
 const ChannelItem = ({ channel, Tag }: { channel: Channel; Tag: ItemTag }) => {
   if (!useIsChannelShown(channel)) return null;
@@ -384,7 +386,7 @@ export const ConnectionList = ({ block }: List) => (
     <Connections
       className="text-start"
       include={block.include as ('connections' | 'following')[] | undefined}
-      gridClassName={gridOf(block, 3, 'small')}
+      gridClassName={gridOf(block)}
       limit={block.limit}
     />
   </Titled>
@@ -392,58 +394,66 @@ export const ConnectionList = ({ block }: List) => (
 
 type Post = HomebaseFile<PostContent>;
 
-const inChannels = (channels: Channel[] | undefined) => (post: Post) =>
-  !!channels?.some((channel) =>
+/**
+ * Which posts a list has: the ones of its channels, from the header alone, so without the ones that have nothing to say
+ * or show there. A single channel is asked for on its own, known once the channels are.
+ */
+const useWanted = ({ include }: ListBlock) => {
+  const channels = useSiteChannels(include);
+  const single = include?.length === 1;
+  const isOf = (channel: Channel, post: Post) =>
     stringGuidsEqual(
       channel.fileMetadata.appData.uniqueId,
       post.fileMetadata.appData.content.channelId
-    )
-  );
-
-// Post lists are drawn from the header alone; one that has nothing to say or show there is left out
-const hasContent = (post: Post) =>
-  !!post.fileMetadata.appData.content.caption?.trim() || !!postImage(post);
+    );
+  return {
+    channels,
+    channelId: single ? channels?.[0]?.fileMetadata.appData.uniqueId : undefined,
+    isKnown: !single || !!channels?.length,
+    shows: (post: Post) =>
+      (!!post.fileMetadata.appData.content.caption?.trim() || !!postImage(post)) &&
+      (!include || single || !!channels?.some((channel) => isOf(channel, post))),
+  };
+};
 
 const usePosts = (block: ListBlock) => {
-  const { data, isFetched } = usePostsInfinite({});
-  const channels = useSiteChannels(block.include);
-  const all = flattenInfinteData<Post>(data, BLOG_POST_INFIITE_PAGE_SIZE).filter(hasContent);
-  return { posts: block.include ? all.filter(inChannels(channels)) : all, isFetched };
+  const { channelId, isKnown, shows } = useWanted(block);
+  const { data } = usePostsInfinite({ channelId, enabled: isKnown });
+  return flattenInfinteData<Post>(data, BLOG_POST_INFIITE_PAGE_SIZE).filter(shows);
 };
 
 export const PostList = ({ block }: List) => {
-  const channels = useSiteChannels(block.include);
-  if (block.look === 'list')
-    return (
-      <Titled block={block}>
-        <MainVerticalPosts
-          className="max-w-3xl text-start"
-          shows={(post) =>
-            typeof post.fileMetadata.appData.content.caption === 'string' &&
-            hasContent(post) &&
-            (!block.include || inChannels(channels)(post))
-          }
-          limit={block.limit}
-        />
-      </Titled>
-    );
   if (block.look === 'cards') return <PostCards block={block} />;
   return (
     <Titled block={block}>
-      <PostRows channels={channels} block={block} />
+      {block.look === 'list' ? <PostStream block={block} /> : <PostRows block={block} />}
     </Titled>
   );
 };
 
+const PostStream = ({ block }: List) => {
+  const { channels, channelId, isKnown, shows } = useWanted(block);
+  if (!isKnown) return channels ? <NoPosts /> : null;
+  return (
+    <MainVerticalPosts
+      className="max-w-3xl text-start"
+      channelId={channelId}
+      shows={(post) => typeof post.fileMetadata.appData.content.caption === 'string' && shows(post)}
+      limit={block.limit}
+    />
+  );
+};
+
+const NoPosts = () => <SubtleMessage>{t('Nothing has been posted yet')}</SubtleMessage>;
+
 const PostCards = ({ block }: List) => {
-  const { posts } = usePosts(block);
   const href = usePostHref();
   const Tag = useItemTag(block);
-  const shown = posts.slice(0, block.limit ?? 6);
+  const shown = usePosts(block).slice(0, block.limit);
   if (!shown.length) return null;
   return (
     <Titled block={block}>
-      <ul className={gridOf(block, 3)}>
+      <ul className={gridOf(block, 'medium')}>
         {shown.map((post) => (
           <li key={post.fileId}>
             <PostCard post={cardPost(post, href(post))} Tag={Tag} />
@@ -461,6 +471,7 @@ const PostCard = ({ post, Tag }: { post: CardPost; Tag: ItemTag }) => (
         <CardImg
           image={post.image}
           alt=""
+          deferUntilNear
           className="absolute! inset-0 h-full w-full transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transition-none"
         />
       </div>
@@ -490,26 +501,41 @@ const PostCard = ({ post, Tag }: { post: CardPost; Tag: ItemTag }) => (
   </Link>
 );
 
-const PostRows = ({ channels, block }: List & { channels?: Channel[] }) => {
-  const { posts, isFetched } = usePosts(block);
-  if (isFetched && !posts.length)
-    return <SubtleMessage>{t('Nothing has been posted yet')}</SubtleMessage>;
+const PostRows = ({ block }: List) => {
+  const { channels, shows } = useWanted(block);
+  if (!channels?.length) return null;
   return (
     <div className="flex flex-col gap-12">
-      {channels?.map((channel) => <PostRow key={channel.fileId} channel={channel} block={block} />)}
+      {channels.map((channel, index) => (
+        <PostRow
+          key={channel.fileId}
+          channel={channel}
+          block={block}
+          shows={shows}
+          fallback={index === 0 ? <NoPosts /> : null}
+        />
+      ))}
     </div>
   );
 };
 
-const PostRow = ({ channel, block }: List & { channel: Channel }) => {
-  const { data } = usePostsInfinite({ channelId: channel.fileMetadata.appData.uniqueId });
+const PostRow = ({
+  channel,
+  block,
+  shows,
+  fallback,
+}: List & { channel: Channel; shows: (post: Post) => boolean; fallback: ReactNode }) => {
+  const { data, isFetched } = usePostsInfinite({
+    channelId: channel.fileMetadata.appData.uniqueId,
+  });
   const href = usePostHref();
   const rank = useRank(block);
   const Title = `h${rank}` as const;
+  const Tag = `h${rank + 1}` as ItemTag;
   const posts = flattenInfinteData<Post>(data, BLOG_POST_INFIITE_PAGE_SIZE)
-    .filter(hasContent)
+    .filter(shows)
     .slice(0, block.limit);
-  if (!posts.length) return null;
+  if (!posts.length) return isFetched ? fallback : null;
   return (
     <section>
       <div className="mb-4 flex items-baseline justify-between gap-6">
@@ -527,7 +553,7 @@ const PostRow = ({ channel, block }: List & { channel: Channel }) => {
       <Scroller label={channel.fileMetadata.appData.content.name}>
         {posts.map((post) => (
           <li key={post.fileId} className="w-[72%] max-w-72 shrink-0 snap-start sm:w-64">
-            <PostCard post={cardPost(post, href(post))} Tag={rank === 2 ? 'h3' : 'h2'} />
+            <PostCard post={cardPost(post, href(post))} Tag={Tag} />
           </li>
         ))}
       </Scroller>
@@ -543,7 +569,9 @@ const Scroller = ({ label, children }: { label: string; children: ReactNode }) =
     const el = list.current;
     if (!el) return;
     const at = Math.abs(el.scrollLeft);
-    setEnds({ start: at < 8, end: at + el.clientWidth > el.scrollWidth - 8 });
+    const start = at < 8;
+    const end = at + el.clientWidth > el.scrollWidth - 8;
+    setEnds((now) => (now.start === start && now.end === end ? now : { start, end }));
   };
   useEffect(() => {
     if (!list.current) return;
@@ -593,15 +621,14 @@ const Scroller = ({ label, children }: { label: string; children: ReactNode }) =
 
 const LINE = 15;
 export const PictureList = ({ block }: List) => {
-  const { posts } = usePosts(block);
   const href = usePostHref();
-  const shown = posts
+  const shown = usePosts(block)
     .flatMap((post) => {
       const isVideo = post.fileMetadata.appData.content.primaryMediaFile?.type?.startsWith('video');
       const image = isVideo ? undefined : postImage(post);
       return image ? [{ ...cardPost(post, href(post)), image }] : [];
     })
-    .slice(0, block.limit ?? 12);
+    .slice(0, block.limit);
   if (!shown.length) return null;
 
   const link = (post: (typeof shown)[number], className: string) => (
@@ -613,6 +640,7 @@ export const PictureList = ({ block }: List) => {
       <CardImg
         image={post.image}
         alt=""
+        deferUntilNear
         className="absolute! inset-0 h-full w-full transition-transform duration-700 group-hover:scale-[1.03] motion-reduce:transition-none"
       />
     </Link>
@@ -620,7 +648,7 @@ export const PictureList = ({ block }: List) => {
   if (block.look === 'cards')
     return (
       <Titled block={block}>
-        <ul className={gridOf(block, 4, 'small')}>
+        <ul className={gridOf(block)}>
           {shown.map((post) => (
             <li key={post.id}>{link(post, 'aspect-square')}</li>
           ))}

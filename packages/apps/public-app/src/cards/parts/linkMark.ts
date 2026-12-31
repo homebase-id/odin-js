@@ -113,6 +113,8 @@ const BRAND_HOSTS: Record<string, FC<IconProps>> = {
   'pin.it': Pinterest,
 };
 
+export const isScriptLink = (target: string) => /^\s*(javascript|data|vbscript):/i.test(target);
+
 const httpHost = (target: string) => {
   try {
     const { protocol, hostname } = new URL(target);

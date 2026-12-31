@@ -1,31 +1,10 @@
 import type { FC } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { t } from '@homebase-id/common-app';
-import {
-  Book,
-  Cake,
-  Calendar,
-  Camera,
-  Check,
-  Clock,
-  Coffee,
-  Envelope,
-  Gift,
-  Globe,
-  Heart,
-  House,
-  type IconProps,
-  MapPin,
-  Music,
-  Persons,
-  Phone,
-  Question,
-  Shop,
-  Star,
-  Sun,
-} from '@homebase-id/common-app/icons';
+import { Cake, Check, type IconProps, Persons, Question, Sun } from '@homebase-id/common-app/icons';
+import { LINK_ICONS } from '../cards/parts/linkMark';
 import NavPills from '../components/ui/Submenu/NavPills';
-import type { IconName, LeafBlock, Level, Size } from './siteFormat';
+import type { LeafBlock, Level, Size } from './siteFormat';
 import { PageLink } from './PageLink';
 import { Markdown, RichText } from './RichText';
 import { useRank, useSite } from './SiteContext';
@@ -88,26 +67,13 @@ export const ButtonView = ({ block }: Leaf<'button'>) => (
   </PageLink>
 );
 
-const ICONS: Record<IconName, FC<IconProps>> = {
-  book: Book,
+const ICONS: Record<string, FC<IconProps>> = {
+  ...LINK_ICONS,
   cake: Cake,
-  calendar: Calendar,
-  camera: Camera,
   check: Check,
-  clock: Clock,
-  coffee: Coffee,
-  gift: Gift,
-  globe: Globe,
-  heart: Heart,
-  home: House,
-  mail: Envelope,
-  music: Music,
   people: Persons,
-  phone: Phone,
-  place: MapPin,
+  place: LINK_ICONS['map-pin'],
   question: Question,
-  shop: Shop,
-  star: Star,
   sun: Sun,
 };
 export const IconView = ({ block }: Leaf<'icon'>) => {

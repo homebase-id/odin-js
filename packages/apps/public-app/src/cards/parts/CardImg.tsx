@@ -6,10 +6,13 @@ export const CardImg = ({
   image,
   alt,
   className,
+  deferUntilNear,
 }: {
   image: CardPhoto;
   alt: string;
   className?: string;
+  /** Load the image only once it is near the screen; its tiny preview shows until then */
+  deferUntilNear?: boolean;
 }) =>
   'src' in image ? (
     <div
@@ -24,6 +27,7 @@ export const CardImg = ({
       fileKey={image.fileKey}
       alt={alt}
       className={className}
+      deferUntilNear={deferUntilNear}
       fit="cover"
     />
   );

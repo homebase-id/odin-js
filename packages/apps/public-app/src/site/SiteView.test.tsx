@@ -3,10 +3,17 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { SiteView } from './SiteView';
-import { readSite } from './siteFormat';
+import { ICON_NAMES, readSite } from './siteFormat';
 
 // As a list gets them: file headers, no payload loaded
 let posts: unknown[] = [];
+const channel = (name: string) => ({
+  fileId: name,
+  fileMetadata: { appData: { uniqueId: `id-${name}`, content: { name, slug: name } } },
+});
+let channels: unknown[] | undefined = [channel('main')];
+const queries = vi.fn();
+const stream = vi.fn();
 const post = (content: object) => ({
   fileId: JSON.stringify(content),
   fileMetadata: { created: 1767000000000, updated: 1, appData: { content }, payloads: [] },
@@ -34,10 +41,12 @@ vi.mock('@homebase-id/common-app', async () => ({
   useBiography: () => ({ data: undefined }),
   useSocials: () => ({ data: [] }),
   useLinks: () => ({ data: [] }),
-  useChannels: () => ({
-    data: [{ fileId: 'c', fileMetadata: { appData: { content: { name: 'Main', slug: 'main' } } } }],
-  }),
-  usePostsInfinite: () => ({ data: undefined, isFetched: true }),
+  useChannels: () => ({ data: channels }),
+  usePostsInfinite: (query: object) => {
+    queries(query);
+    return { data: posts.length ? { pages: [{ results: posts }] } : undefined, isFetched: true };
+  },
+  SubtleMessage: ({ children }: { children: ReactNode }) => <p>{children}</p>,
   useDotYouClientContext: () => ({ isOwner: () => false, isAuthenticated: () => false }),
 }));
 vi.mock('../../../../common/common-app/src/media/Image', () => ({ Image: () => null }));
@@ -45,7 +54,12 @@ vi.mock('../../../../common/common-app/src/ui/Buttons/ActionLink', () => ({
   ActionLink: () => null,
 }));
 vi.mock('../../../../common/common-app/src/socialFeed', () => ({ AuthorName: () => null }));
-vi.mock('../templates/Home/Common/Posts/VerticalPosts', () => ({ MainVerticalPosts: () => null }));
+vi.mock('../templates/Home/Common/Posts/VerticalPosts', () => ({
+  MainVerticalPosts: (props: object) => {
+    stream(props);
+    return null;
+  },
+}));
 vi.mock('../templates/Home/Common/Connections/Connections', () => ({ default: () => null }));
 vi.mock('../components/ConnectionActions/FollowLink/FollowLink', () => ({
   useFollowLink: () => ({ href: 'https://example.com/follow' }),
@@ -129,6 +143,47 @@ describe('posts', () => {
   });
 });
 
+describe('channels', () => {
+  it('as a list are a choice, so one channel is only drawn when the block asks for it', () => {
+    const list = (extra?: object) => draw([{ kind: 'channels', look: 'list', ...extra }]);
+    posts = [post({})];
+    expect(list()).not.toContain('>main<');
+    expect(list({ include: ['main'] })).toContain('>main<');
+    expect(list({ limit: 1 })).toContain('>main<');
+    channels = [channel('main'), channel('notes')];
+    expect(list()).toMatch(/>main<.*>notes</);
+    channels = [channel('main')];
+    posts = [];
+  });
+});
+
+describe('posts of one channel', () => {
+  const ask = (block: object) => {
+    queries.mockClear();
+    stream.mockClear();
+    draw([{ kind: 'posts', ...block }]);
+  };
+  it('are asked for on their own', () => {
+    channels = [channel('main'), channel('notes')];
+    ask({ look: 'cards', include: ['notes'] });
+    expect(queries.mock.calls).toEqual([[{ channelId: 'id-notes', enabled: true }]]);
+    ask({ look: 'list', include: ['notes'] });
+    expect(stream.mock.calls[0][0]).toMatchObject({ channelId: 'id-notes' });
+    ask({ look: 'cards', include: ['main', 'notes'] });
+    expect(queries.mock.calls).toEqual([[{ channelId: undefined, enabled: true }]]);
+    ask({ look: 'cards' });
+    expect(queries.mock.calls).toEqual([[{ channelId: undefined, enabled: true }]]);
+  });
+  it('wait for the channels, instead of asking for all posts', () => {
+    channels = undefined;
+    ask({ look: 'cards', include: ['notes'] });
+    expect(queries.mock.calls).toEqual([[{ channelId: undefined, enabled: false }]]);
+    ask({ look: 'list', include: ['notes'] });
+    expect(stream).not.toHaveBeenCalled();
+    channels = [channel('main')];
+  });
+});
+
 describe('a page', () => {
   it('draws what an owner without a banner, photo, posts or links has, and nothing empty', () => {
     const html = draw([
@@ -140,6 +195,27 @@ describe('a page', () => {
     ]);
     expect(html).toContain('Frodo');
     expect(html).not.toMatch(/data-owned-picture|News|Pictures<|Links</);
+  });
+
+  it('has a picture for every icon the format names', () => {
+    const html = draw(ICON_NAMES.map((name) => ({ kind: 'icon', name })));
+    expect(html.match(/<svg/g)).toHaveLength(ICON_NAMES.length);
+  });
+
+  it('gives a box only the room it needs when its share is fit', () => {
+    const row = (share?: string) =>
+      draw([
+        {
+          kind: 'row',
+          blocks: [
+            { kind: 'status' },
+            { kind: 'box', align: 'end', share, blocks: [{ kind: 'line' }] },
+          ],
+        },
+      ]);
+    expect(row('fit')).toContain('md:w-auto md:max-w-[60%]');
+    expect(row()).toContain('md:w-auto md:flex-1');
+    expect(row()).not.toContain('max-w-[60%]');
   });
 
   it('draws a block wherever it is put, as often as it is there', () => {

@@ -39,6 +39,7 @@ import {
   radius,
   shadow,
   type Lines,
+  WIDTHS,
 } from './siteLook';
 
 // Every block of the format, drawn by one component
@@ -88,12 +89,24 @@ export const BlockView = ({ block, className }: { block: Block; className?: stri
   );
 };
 
-const WIDTHS = {
-  text: 'max-w-2xl',
-  page: 'max-w-[calc(var(--site-page)-2.5rem)]',
-  full: '',
-};
 const SHARES = { narrow: 'lg:w-1/3 lg:flex-none', wide: 'lg:w-2/3 lg:flex-initial' };
+// A row stands side by side from this size of screen on, below each other before it
+const SIDE_BY_SIDE = {
+  md: {
+    row: 'md:flex-row',
+    reverse: 'md:flex-row-reverse md:justify-end',
+    text: 'md:text-start',
+    fit: 'md:w-auto md:max-w-[60%]',
+    rest: 'md:w-auto md:flex-1',
+  },
+  lg: {
+    row: 'lg:flex-row',
+    reverse: 'lg:flex-row-reverse lg:justify-end',
+    text: 'lg:text-start',
+    fit: 'lg:w-auto lg:max-w-[60%]',
+    rest: 'lg:w-auto lg:flex-1',
+  },
+};
 const SELF = { start: 'me-auto', center: 'mx-auto', end: 'ms-auto' };
 
 export const Container = ({
@@ -126,51 +139,35 @@ export const Container = ({
   const bare = place === 'edge' && !padding;
 
   const wraps = kind === 'row' && blocks.every(isSized);
-  const at = kind === 'row' && !wraps ? (blocks.some(isSized) ? 'md' : 'lg') : '';
+  const at = kind === 'row' && !wraps ? (blocks.some(isSized) ? 'md' : 'lg') : undefined;
+  const side = at && SIDE_BY_SIDE[at];
   const own: Lines = {
     phone: outer.fixed ?? align ?? outer.phone,
     at: outer.at,
     wide: align ?? outer.wide,
   };
   // A row's align is across it, so its boxes side by side line up by their own
-  const inner: Lines =
-    kind === 'row' && !wraps
-      ? { phone: align ?? own.phone, at, wide: align ? 'start' : own.wide, fixed: align }
-      : own;
+  const inner: Lines = at
+    ? { phone: align ?? own.phone, at, wide: align ? 'start' : own.wide, fixed: align }
+    : own;
 
   const layout = (() => {
     if (kind === 'grid') return `grid ${COLUMNS[block.columns ?? 3]} ${GAPS[space]}`;
     if (wraps) return `flex flex-row flex-wrap items-center ${GAPS[space]} ${lines(JUSTIFY, own)}`;
-    if (kind === 'row') {
-      const side = {
-        md: block.reverse ? 'md:flex-row-reverse md:justify-end' : 'md:flex-row',
-        lg: block.reverse ? 'lg:flex-row-reverse lg:justify-end' : 'lg:flex-row',
-        '': '',
-      }[at];
-      const cross = {
-        md: { start: 'md:items-start', center: 'md:items-center', end: 'md:items-end' },
-        lg: { start: 'lg:items-start', center: 'lg:items-center', end: 'lg:items-end' },
-        '': { start: '', center: '', end: '' },
-      }[at];
-      return `flex flex-col ${GAPS[space]} ${side} ${
-        align
-          ? `${BOX_ALIGN[''][align]} ${cross[align]} ${at === 'lg' ? 'lg:text-start' : 'md:text-start'}`
-          : 'items-stretch'
+    if (side)
+      return `flex flex-col ${GAPS[space]} ${block.reverse ? side.reverse : side.row} ${
+        align ? `${BOX_ALIGN[''][align]} ${side.text}` : 'items-stretch'
       }`;
-    }
     return `flex flex-col ${GAPS[space]} ${lines(BOX_ALIGN, own)}`;
   })();
 
   const childClass = (child: Block) => {
     if (kind === 'grid') return '';
-    const share = kind === 'row' && child.share ? SHARES[child.share] : undefined;
     if (wraps) return child.kind === 'follow' || child.kind === 'button' ? 'max-sm:grow' : '';
     if (isSized(child)) return 'max-w-full shrink-0';
-    if (kind !== 'row') return 'w-full';
-    if (share) return `w-full ${share}`;
-    // A box that lines up at the end is there, as wide as what is in it
-    if (child.kind === 'box' && child.align === 'end') return 'w-full md:w-auto md:max-w-[60%]';
-    return at === 'md' ? 'w-full md:w-auto md:flex-1' : 'w-full lg:w-auto lg:flex-1';
+    if (!side) return 'w-full';
+    if (!child.share) return `w-full ${side.rest}`;
+    return `w-full ${child.share === 'fit' ? side.fit : SHARES[child.share]}`;
   };
 
   const width = place === 'page' ? (block.width ?? 'page') : block.width;

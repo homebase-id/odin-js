@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { CORNER_RADII, FONT_STACKS, SHADOWS, type FontId } from '../cards/CardDesign';
-import { DIM, shownDim, VEIL } from '../cards/parts/backdrop';
+import { DIM, LINEAR, shownDim, VEIL, WALLPAPER_TEXT } from '../cards/parts/backdrop';
+import { parseColour } from '../cards/colour';
 import { WALLPAPERS } from '../cards/wallpapers';
 import type {
   Align,
@@ -32,6 +33,7 @@ const TOKENS = [
   'surface-container-low',
   'surface-container-high',
 ];
+const triple = (hex: string) => parseColour(hex).slice(0, 3).join(' ');
 const site = (token: string) => `var(--site-${token})`;
 const vars = (entries: Record<string, string>) =>
   Object.fromEntries(Object.entries(entries).map(([k, v]) => [`--color-${k}`, v]));
@@ -76,20 +78,19 @@ const TOKENS_ON: Record<Color, Record<string, string>> = {
   primary: inkOn(site('primary-contrast'), site('primary')),
   contrast: inkOn(site('background'), site('foreground')),
 };
-const WHITE = '255 255 255';
-const NEAR_BLACK = '20 20 20';
+const WHITE = triple(WALLPAPER_TEXT.dark.ink);
+const NEAR_BLACK = triple(WALLPAPER_TEXT.light.ink);
 
-const DIRECTIONS = { down: 'to bottom', diagonal: '135deg', across: 'to right' };
 // Turns the hue and keeps the lightness, so text reads as well at the end as at the start
 const gradientOf = (color: Color, direction: 'down' | 'diagonal' | 'across' | 'glow') => {
   const from = `rgb(${site(GROUND[color])})`;
   const to = `oklch(from ${from} l calc(c * 1.15 + 0.012) calc(h + 48))`;
   return direction === 'glow'
     ? `radial-gradient(110% 90% at 50% 0%, ${to}, ${from})`
-    : `linear-gradient(${DIRECTIONS[direction]}, ${from}, ${to})`;
+    : `linear-gradient(${LINEAR[direction]}, ${from}, ${to})`;
 };
 
-export type Ground = {
+type Ground = {
   style: CSSProperties;
   picture?: { name: string; veil?: string; dim?: keyof typeof DIM };
 };
@@ -204,6 +205,12 @@ export const HEIGHTS: Record<NonNullable<ContainerBlock['height']>, string> = {
   screen: 'grow',
 };
 export const PLACES = { top: 'justify-start', middle: 'justify-center', bottom: 'justify-end' };
+/** Widths of the page and of text; the page keeps 1.25rem free on each side */
+export const WIDTHS = {
+  text: 'max-w-2xl',
+  page: 'max-w-[calc(var(--site-page)-2.5rem)]',
+  full: '',
+};
 export const OVERLAPS = {
   small: '-mt-8 sm:-mt-12',
   half: '-mt-20 sm:-mt-28',

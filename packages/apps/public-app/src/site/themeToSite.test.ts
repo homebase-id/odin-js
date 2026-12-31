@@ -42,6 +42,12 @@ describe('themeToSite', () => {
     });
   });
 
+  it('makes the header’s last box as wide as what is in it', () => {
+    expect(readSite(themeToSite({ themeId: '222' })).top[1]).toMatchObject({
+      blocks: [{ kind: 'photo' }, { kind: 'box' }, { kind: 'box', align: 'end', share: 'fit' }],
+    });
+  });
+
   it('gives horizontal posts a row per channel and the links in the header', () => {
     const site = readSite(themeToSite({ themeId: '333', tabs: 'true' }));
     expect(kinds(site.top)).toEqual([...HEADER, 'links', 'menu']);

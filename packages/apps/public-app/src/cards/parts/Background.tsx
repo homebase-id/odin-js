@@ -2,7 +2,15 @@ import type { CSSProperties, ReactNode } from 'react';
 import { isStatement, type Backdrop, type BackgroundId, type CardDesign } from '../CardDesign';
 import type { CardData } from '../useCardData';
 import { CardImg } from './CardImg';
-import { DIM, fadesBehindHeader, opacityOf, patternColour, VEIL, type Dim } from './backdrop';
+import {
+  DIM,
+  type Dim,
+  fadesBehindHeader,
+  LINEAR,
+  opacityOf,
+  patternColour,
+  VEIL,
+} from './backdrop';
 import type { Rgb } from '../colour';
 import { wallpaperUrl } from '../wallpapers';
 import './drift.css';
@@ -295,7 +303,6 @@ const SHAPES: Partial<Record<BackgroundId, ReactNode>> = {
 const LAYER = 'pointer-events-none absolute inset-0 -z-10 overflow-hidden';
 // Medium and bold fade out behind the header, so the name and bio read over them
 const HEADER_FADE = 'linear-gradient(to bottom, transparent 300px, #000 440px)';
-const LINEAR = { down: 'to bottom', diagonal: '135deg', across: 'to right' };
 
 // Where a mesh's glows sit: each direction is its own composition
 const GLOWS = {

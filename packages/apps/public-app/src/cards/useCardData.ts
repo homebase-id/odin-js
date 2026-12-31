@@ -3,7 +3,6 @@ import {
   flattenInfinteData,
   LinkType,
   ThemeCoverSettings,
-  ThemeLinksSettings,
   useBiography,
   useLinks,
   usePostsInfinite,
@@ -15,10 +14,11 @@ import {
   GetTargetDriveFromProfileId,
   SocialFields,
 } from '@homebase-id/js-lib/profile';
-import { HomePageConfig, PostContent } from '@homebase-id/js-lib/public';
+import { PostContent } from '@homebase-id/js-lib/public';
 import { EmbeddedThumb, HomebaseFile, TargetDrive } from '@homebase-id/js-lib/core';
 import { cardPost, LOADED_POSTS, usePostHref } from './parts/posts';
 import { useProfileCard } from './useProfileCard';
+import { bannerOf, photoOf } from './ownPictures';
 import { applyFields, readImageRef, readOwnPhoto } from './overrides';
 
 export type CardImage = {
@@ -88,10 +88,8 @@ export const useCardData = (): CardData | undefined => {
 
   if (!siteData) return undefined;
   const { owner, home } = siteData;
-  // tagLine only exists on the Cover theme, headerImageKey on the tabs and Links themes
-  const settings = home?.templateSettings as
-    | (ThemeLinksSettings & Pick<ThemeCoverSettings, 'tagLine'>)
-    | undefined;
+  // tagLine only exists on the Cover theme
+  const settings = home?.templateSettings as Pick<ThemeCoverSettings, 'tagLine'> | undefined;
   const odinId = window.location.hostname;
   const audience: CardAudience = profileCard
     ? { kind: profileCard.kind, label: profileCard.label }
@@ -112,24 +110,8 @@ export const useCardData = (): CardData | undefined => {
     displayName: owner?.displayName,
     headline: settings?.tagLine || owner?.status,
     bio: biography?.bioSummary?.body,
-    photo: owner?.profileImageFileKey
-      ? {
-          fileId: owner.profileImageFileId,
-          fileKey: owner.profileImageFileKey,
-          lastModified: owner.profileImageLastModified,
-          previewThumbnail: owner.profileImagePreviewThumbnail,
-          targetDrive: GetTargetDriveFromProfileId(BuiltInProfiles.StandardProfileId),
-        }
-      : undefined,
-    header: settings?.headerImageKey
-      ? {
-          fileId: settings.imageFileId,
-          fileKey: settings.headerImageKey,
-          lastModified: settings.imageLastModified,
-          previewThumbnail: home?.headerPreviewThumbnail,
-          targetDrive: HomePageConfig.HomepageTargetDrive,
-        }
-      : undefined,
+    photo: photoOf(owner),
+    header: bannerOf(home),
     own: profileImage(ownPhoto),
     links: (links ?? []).map(({ id, text, target, style, icon, thumb }) => ({
       id,

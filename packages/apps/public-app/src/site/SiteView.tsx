@@ -2,12 +2,12 @@ import { useMemo } from 'react';
 import '../cards/fonts.css';
 import './site.css';
 import { BlockView, Container } from './Blocks';
-import { isContainer, type Block, type Site } from './siteFormat';
+import { isContainer, type Block, type ContainerBlock, type Site } from './siteFormat';
 import { headingRanks } from './outline';
 import { SiteContext } from './SiteContext';
-import { BANDS, siteVars } from './siteLook';
+import { BANDS, siteVars, WIDTHS } from './siteLook';
 
-type Part = { band: Extract<Block, { kind: 'box' | 'row' | 'grid' }> } | { flow: Block[] };
+type Part = { band: ContainerBlock } | { flow: Block[] };
 
 // Containers are parts of the page of their own; the other blocks between two of them share one
 const parts = (blocks: Block[]) =>
@@ -18,8 +18,6 @@ const parts = (blocks: Block[]) =>
     else all.push({ flow: [block] });
     return all;
   }, []);
-
-const PAGE = 'mx-auto w-full max-w-[calc(var(--site-page)-2.5rem)]';
 
 const Parts = ({ blocks, inTop }: { blocks: Block[]; inTop?: boolean }) => {
   const all = parts(blocks);
@@ -47,7 +45,7 @@ const Parts = ({ blocks, inTop }: { blocks: Block[]; inTop?: boolean }) => {
         key={index}
         className={`px-5 ${inTop ? 'py-2' : BANDS.medium} ${joins && !inTop ? 'pt-0! lg:pt-0!' : ''}`}
       >
-        <div className={`${PAGE} flex flex-col gap-10`}>
+        <div className={`mx-auto w-full ${WIDTHS.page} flex flex-col gap-10`}>
           {part.flow.map((block, i) => (
             <BlockView key={i} block={block} className="w-full" />
           ))}

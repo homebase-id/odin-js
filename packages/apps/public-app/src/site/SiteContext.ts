@@ -3,7 +3,7 @@ import type { Rank } from './outline';
 import type { Block, Site } from './siteFormat';
 import type { Lines } from './siteLook';
 
-export type SiteContextValue = {
+type SiteContextValue = {
   site: Site;
   address: string;
   /** Where a page of the site is; the site itself doesn't know its address */

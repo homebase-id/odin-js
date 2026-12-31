@@ -38,6 +38,7 @@ const header = (withLinks: boolean): Json[] => [
       {
         kind: 'box',
         align: 'end',
+        share: 'fit',
         space: 'small',
         blocks: [
           { kind: 'social', look: 'icons' },
