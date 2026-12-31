@@ -87,6 +87,8 @@ const isPageShown = async (root) => {
 const activate = async (client, id) => {
   await activateSite(client, id);
   const settings = await getHomepageSettings(client);
+  if (settings?.siteId !== id)
+    throw new Error('Another site was activated at the same moment, and is the active one now');
   const root = client.getRoot();
   if (isOff(settings))
     say('It is active, but the homepage is off: visitors see it when you turn that on again');
@@ -161,7 +163,7 @@ const run = async () => {
     what = await readPageFolder(argument);
     const problems = await problemsOfPage(what);
     if (problems.length) throw new Error(problems.map((problem) => `- ${problem}`).join('\n'));
-    for (const note of notesOn(what.document)) say(`Note: ${note}`);
+    for (const note of notesOn(what)) say(`Note: ${note}`);
   }
   const client = await signIn(identity, await askPassword());
   try {

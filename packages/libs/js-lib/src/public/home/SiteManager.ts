@@ -21,7 +21,7 @@ import {
   tryJsonParse,
   uint8ArrayToBase64,
 } from '../../helpers/DataUtil';
-import { Attribute, getProfileAttributes } from '../../profile/profile';
+import { Attribute, AttributeConfig, getProfileAttributes } from '../../profile/profile';
 import { type FreePage, type FreePageFile, problemsOfPage } from './FreePage';
 import { HomePageAttributes, HomePageConfig, HomePageThemeFields } from './HomeTypes';
 
@@ -176,6 +176,15 @@ export const saveOwnSite = async (
   options?: { fileId?: string; versionTag?: string; previewThumbnail?: EmbeddedThumb }
 ): Promise<{ fileId: string; versionTag: string }> => {
   const { content, payloads } = await toStored(site);
+  if (options?.fileId) {
+    const file = await getFileHeader<SiteInfo>(dotYouClient, DRIVE, options.fileId);
+    if (file?.fileMetadata.appData.fileType !== HomePageConfig.SiteFileType)
+      throw new Error('The site to replace was not found');
+    if (file.fileMetadata.appData.content.kind !== site.kind)
+      throw new Error(
+        'A page can only take the place of a page, and a site of blocks of one of blocks'
+      );
+  }
   const result = await uploadFile(
     dotYouClient,
     { storageOptions: { drive: DRIVE, overwriteFileId: options?.fileId } },
@@ -198,14 +207,26 @@ export const saveOwnSite = async (
   return { fileId: result.file.fileId, versionTag: result.newVersionTag };
 };
 
-const getTheme = async (dotYouClient: DotYouClient) => {
-  const [theme] = await getProfileAttributes(
+/** The Theme attribute, or undefined when there is none; throws when there is one that can't be read */
+const getTheme = async (
+  dotYouClient: DotYouClient
+): Promise<HomebaseFile<Attribute> | undefined> => {
+  const type = HomePageAttributes.Theme;
+  const drive = HomePageConfig.DefaultDriveId;
+  const [theme] = await getProfileAttributes(dotYouClient, drive, undefined, [type]);
+  if (theme?.fileMetadata.appData.content?.id) return theme;
+
+  const { searchResults } = await queryBatch(
     dotYouClient,
-    HomePageConfig.DefaultDriveId,
-    undefined,
-    [HomePageAttributes.Theme]
+    {
+      targetDrive: DRIVE,
+      fileType: [AttributeConfig.AttributeFileType],
+      tagsMatchAtLeastOne: [type],
+    },
+    { maxRecords: 1, includeMetadataHeader: false }
   );
-  return theme;
+  if (theme || searchResults.length) throw new Error('The homepage settings can’t be read');
+  return undefined;
 };
 
 /** What the Theme attribute says of the homepage; `site` is the active one, which visitors get, and `siteId` its file */
@@ -215,7 +236,7 @@ export type HomepageSettings = {
   siteId?: string;
   [field: string]: unknown;
 };
-/** The homepage's settings as they are now; undefined when there are none, or they can't be read */
+/** The homepage's settings as they are now, or undefined when there are none; throws when they can't be read */
 export const getHomepageSettings = async (
   dotYouClient: DotYouClient
 ): Promise<HomepageSettings | undefined> =>
@@ -233,10 +254,8 @@ const changeTheme = async (
   change: (data: HomepageSettings) => HomepageSettings
 ): Promise<void> => {
   const theme = await getTheme(dotYouClient);
-  const attribute: Attribute | undefined = theme?.fileMetadata.appData.content;
-  // Also when they can't be read: saving would lose them
-  if (!attribute?.id) throw new Error('There are no homepage settings to change');
-
+  if (!theme) throw new Error('There are no homepage settings to change');
+  const attribute = theme.fileMetadata.appData.content;
   const json = jsonStringify64({ ...attribute, data: change(attribute.data ?? {}) });
   const isSmall = fitsHeader(json);
   const { versionTag, isEncrypted, appData } = theme.fileMetadata;
@@ -290,22 +309,31 @@ const uploadPublicCopy = async (dotYouClient: DotYouClient, page: FreePage): Pro
   return result.file.fileId;
 };
 
-const deletePublicCopy = (dotYouClient: DotYouClient, fileId: string) =>
-  deleteFile(dotYouClient, DRIVE, fileId, undefined, undefined, undefined, true);
-
-/** Deletes every public copy but the active one, also what an earlier try left. A newer one is of a try that is going on. */
-const deleteFormerCopies = async (dotYouClient: DotYouClient, activeId?: string) => {
-  const { searchResults: copies } = await queryBatch(
+const getPublicCopies = async (dotYouClient: DotYouClient) => {
+  const { searchResults } = await queryBatch(
     dotYouClient,
     { targetDrive: DRIVE, fileType: [HomePageConfig.PublicPageFileType] },
     { maxRecords: 1000, includeMetadataHeader: true }
   );
-  const active = copies.find(({ fileId }) => fileId === activeId)?.fileMetadata.created ?? Infinity;
-  const former = copies.filter(
-    ({ fileId, fileMetadata }) => fileId !== activeId && fileMetadata.created <= active
-  );
+  return searchResults.map(({ fileId, fileMetadata: { created } }) => ({ fileId, created }));
+};
+const getActiveCopyId = async (dotYouClient: DotYouClient) =>
+  publicPageOf((await getHomepageSettings(dotYouClient))?.site);
+
+/** Deletes the public copies that `isFormer` says yes to, and never the one the settings name now */
+const deleteCopies = async (
+  dotYouClient: DotYouClient,
+  isFormer: (copy: { fileId: string; created: number }, active?: { created: number }) => boolean
+) => {
+  const copies = await getPublicCopies(dotYouClient);
+  const activeId = await getActiveCopyId(dotYouClient);
+  const active = copies.find(({ fileId }) => fileId === activeId);
   const results = await Promise.allSettled(
-    former.map(({ fileId }) => deletePublicCopy(dotYouClient, fileId))
+    copies
+      .filter((copy) => copy.fileId !== activeId && isFormer(copy, active))
+      .map(({ fileId }) =>
+        deleteFile(dotYouClient, DRIVE, fileId, undefined, undefined, undefined, true)
+      )
   );
   if (results.some(({ status }) => status === 'rejected'))
     throw new Error(
@@ -313,47 +341,78 @@ const deleteFormerCopies = async (dotYouClient: DotYouClient, activeId?: string)
     );
 };
 
-/** Makes `site` the active one, or none of the owner's; `copyId` is its public copy when it is a free page */
-const setActive = async (
-  dotYouClient: DotYouClient,
-  { site, siteId, copyId }: { site?: unknown; siteId?: string; copyId?: string }
-) => {
+const saveActive = (dotYouClient: DotYouClient, site?: unknown, siteId?: string) =>
+  changeTheme(dotYouClient, (data) => ({
+    ...data,
+    [HomePageThemeFields.Site]: site,
+    [HomePageThemeFields.SiteId]: siteId,
+  }));
+
+/** Uploads the public copy of a page and makes it the active one; what is left when that fails is deleted again */
+const publishPage = async (dotYouClient: DotYouClient, siteId: string, page: FreePage) => {
+  const before = (await getPublicCopies(dotYouClient)).map(({ fileId }) => fileId);
+  let copyId: string | undefined;
   try {
-    await changeTheme(dotYouClient, (data) => ({
-      ...data,
-      [HomePageThemeFields.Site]: site,
-      [HomePageThemeFields.SiteId]: siteId,
-    }));
+    copyId = await uploadPublicCopy(dotYouClient, page);
+    await saveActive(dotYouClient, { kind: PAGE, fileId: copyId }, siteId);
   } catch (error) {
-    if (!copyId) throw error;
-    // The settings may be saved all the same, and then visitors need the copy; when that can't be told, it stays
-    const settings = await getHomepageSettings(dotYouClient).catch(() => undefined);
-    if (!settings) throw error;
-    if (publicPageOf(settings.site) !== copyId) {
-      // Should this fail too, the next site that is activated deletes it
-      await deletePublicCopy(dotYouClient, copyId).catch(() => undefined);
-      throw error;
-    }
+    // The copy may be there, and the settings may name it, though the answer never came. When that can't be told, it
+    // stays: visitors may need it, and the next site that is activated deletes it.
+    const isSaved = await deleteCopies(dotYouClient, ({ fileId }) => !before.includes(fileId))
+      .then(async () => !!copyId && (await getActiveCopyId(dotYouClient)) === copyId)
+      .catch(() => false);
+    if (!isSaved) throw error;
   }
-  await deleteFormerCopies(dotYouClient, copyId);
 };
 
-/** Makes a copy of the site the homepage. Changing the site changes nothing there until it is activated again. */
-export const activateSite = async (dotYouClient: DotYouClient, fileId: string): Promise<void> => {
-  const file = await getOwnSite(dotYouClient, fileId);
+const ATTEMPTS = 3;
+/** Two sites that are activated at the same moment can delete each other's copy: then the one that is active gets it again */
+const finish = async (dotYouClient: DotYouClient, attempt: number): Promise<void> => {
+  // A newer copy is of someone who is activating it right now
+  await deleteCopies(dotYouClient, ({ created }, active) => !active || created <= active.created);
+  const settings = await getHomepageSettings(dotYouClient);
+  const activeId = publicPageOf(settings?.site);
+  if (!activeId) return;
+  const copies = await getPublicCopies(dotYouClient);
+  if (copies.some(({ fileId }) => fileId === activeId)) return;
+  if (settings?.siteId && attempt < ATTEMPTS) {
+    const error = await activate(dotYouClient, settings.siteId, attempt + 1).catch((e) => e);
+    if (!error) return;
+  }
+  await saveActive(dotYouClient);
+  await deleteCopies(dotYouClient, () => true);
+  throw new Error(
+    'Another site was activated at the same moment. The homepage is the one without a site of your own: try again.'
+  );
+};
+
+const activate = async (
+  dotYouClient: DotYouClient,
+  siteId: string,
+  attempt: number
+): Promise<void> => {
+  const file = await getOwnSite(dotYouClient, siteId);
   if (!file) throw new Error('The site to activate was not found');
+  if (!(await getHomepageSettings(dotYouClient)))
+    throw new Error('There are no homepage settings to change');
   const { content } = file.fileMetadata.appData;
   if (content.kind === PAGE) {
     await checkPage(content);
-    const copyId = await uploadPublicCopy(dotYouClient, content);
-    const site = { kind: PAGE, fileId: copyId };
-    return setActive(dotYouClient, { site, siteId: fileId, copyId });
+    await publishPage(dotYouClient, siteId, content);
+  } else {
+    // It would take the homepage down
+    if (!hasPages(content.site)) throw new Error('The site to activate has no pages');
+    await saveActive(dotYouClient, content.site, siteId);
   }
-  // It would take the homepage down
-  if (!hasPages(content.site)) throw new Error('The site to activate has no pages');
-  return setActive(dotYouClient, { site: content.site, siteId: fileId });
+  await finish(dotYouClient, attempt);
 };
 
+/** Makes a copy of the site the homepage. Changing the site changes nothing there until it is activated again. */
+export const activateSite = (dotYouClient: DotYouClient, fileId: string): Promise<void> =>
+  activate(dotYouClient, fileId, 1);
+
 /** Back to the homepage of the theme; the sites stay */
-export const activateClassic = (dotYouClient: DotYouClient): Promise<void> =>
-  setActive(dotYouClient, {});
+export const activateClassic = async (dotYouClient: DotYouClient): Promise<void> => {
+  await saveActive(dotYouClient);
+  await finish(dotYouClient, 1);
+};

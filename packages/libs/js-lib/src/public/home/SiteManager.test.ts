@@ -117,11 +117,35 @@ describe('a site of the owner', () => {
     });
   });
 
+  const storedAs = (fileType: number, kind?: string) =>
+    vi.mocked(getFileHeader).mockResolvedValue({
+      fileMetadata: { appData: { fileType, content: { name: 'A', kind } } },
+    } as never);
+
   it('is replaced in place, unless it changed since', async () => {
+    storedAs(7310);
     await saveOwnSite(client, { name: 'A', site: small }, { fileId: 'site-1', versionTag: 'v1' });
     const [, instructions, metadata] = vi.mocked(uploadFile).mock.calls[0];
     expect(instructions.storageOptions?.overwriteFileId).toBe('site-1');
     expect(metadata.versionTag).toBe('v1');
+  });
+
+  it('takes the place of nothing but a site of its own kind', async () => {
+    const blocks: OwnSite = { name: 'A', site: small };
+    const page: OwnSite = { name: 'A', kind: 'page', document: '<p>', files: [] };
+    const replace = (site: OwnSite) => saveOwnSite(client, site, { fileId: 'x' });
+    vi.mocked(getFileHeader).mockResolvedValue(null);
+    await expect(replace(blocks)).rejects.toThrow('not found');
+    for (const [fileType, kind] of [[77], [7311], [7311, 'page']] as const) {
+      storedAs(fileType, kind);
+      await expect(replace(blocks)).rejects.toThrow('not found');
+      await expect(replace(page)).rejects.toThrow('not found');
+    }
+    storedAs(7310, 'page');
+    await expect(replace(blocks)).rejects.toThrow('can only take the place');
+    storedAs(7310);
+    await expect(replace(page)).rejects.toThrow('can only take the place');
+    expect(uploadFile).not.toHaveBeenCalled();
   });
 
   it('is listed from the headers alone', async () => {
@@ -182,8 +206,8 @@ describe('activating', () => {
       },
     },
   });
-  const themes = (...all: object[]) =>
-    all.forEach((one) => vi.mocked(getProfileAttributes).mockResolvedValueOnce([one] as never));
+  const themeIs = (one: object) =>
+    vi.mocked(getProfileAttributes).mockResolvedValue([one] as never);
   const site = (json: unknown) =>
     vi.mocked(getFileHeader).mockResolvedValue({
       fileId: 'site-1',
@@ -199,7 +223,7 @@ describe('activating', () => {
   };
 
   it('copies the site into the settings, and keeps everything else', async () => {
-    themes(theme());
+    themeIs(theme());
     site(small);
     await activateSite(client, 'site-1');
     const { attribute, metadata, instructions, payloads, deleted } = await patched();
@@ -219,7 +243,7 @@ describe('activating', () => {
   });
 
   it('puts large settings in the payload, once, and takes it away when they are small again', async () => {
-    themes(theme(), theme({ site: large, siteId: 'site-1' }, ['dflt_key']));
+    themeIs(theme());
     site(large);
     await activateSite(client, 'site-1');
     const { metadata, payloads, attribute } = await patched();
@@ -227,6 +251,7 @@ describe('activating', () => {
     expect(payloads?.map(({ key }) => key)).toEqual(['dflt_key']);
     expect(attribute.data).toEqual({ ...data, site: large, siteId: 'site-1' });
 
+    themeIs(theme({ site: large, siteId: 'site-1' }, ['dflt_key']));
     await activateClassic(client);
     const classic = await patched(1);
     expect(classic.attribute.data).toEqual(data);
@@ -235,9 +260,12 @@ describe('activating', () => {
   });
 
   it('starts again from the settings as they are now when someone changed them meanwhile', async () => {
-    themes(theme(), theme({ themeId: '444' }));
+    themeIs(theme());
     site(small);
-    vi.mocked(patchFile).mockImplementationOnce(async (...args) => args[7]?.() as never);
+    vi.mocked(patchFile).mockImplementationOnce(async (...args) => {
+      themeIs(theme({ themeId: '444' }));
+      return args[7]?.() as never;
+    });
     await activateSite(client, 'site-1');
     expect((await patched(1)).attribute.data).toMatchObject({ themeId: '444', siteId: 'site-1' });
   });
@@ -245,7 +273,7 @@ describe('activating', () => {
   it.each([undefined, null, 'text', [], {}, { pages: 'none' }, { pages: [] }])(
     'changes nothing for a file whose site is %j',
     async (json) => {
-      themes(theme());
+      themeIs(theme());
       site(json);
       await expect(activateSite(client, 'site-1')).rejects.toThrow();
       expect(patchFile).not.toHaveBeenCalled();
@@ -276,15 +304,11 @@ describe('a free page', () => {
   type Metadata = { appData: { fileType?: number; content?: string }; [field: string]: unknown };
   let drive: Record<string, { fileMetadata: Metadata; payloads: Record<string, Blob> }>;
   let log: string[];
-  let data: Record<string, unknown>;
+  let count: number;
+  let data: Record<string, unknown> | undefined;
   const publicCopies = () =>
     Object.keys(drive).filter((id) => drive[id].fileMetadata.appData.fileType === 7311);
-  const add = (
-    fileId: string,
-    metadata: object,
-    payloads: PayloadFile[] = [],
-    created = log.length
-  ) => {
+  const add = (fileId: string, metadata: object, payloads: PayloadFile[] = [], created = count) => {
     drive[fileId] = {
       payloads: Object.fromEntries(payloads.map((p) => [p.key, p.payload])),
       fileMetadata: {
@@ -303,10 +327,11 @@ describe('a free page', () => {
   beforeEach(() => {
     drive = {};
     log = [];
+    count = 0;
     data = settings;
     vi.mocked(uploadFile).mockImplementation(async (_, instructions, metadata, payloads) => {
       const overwritten = instructions.storageOptions?.overwriteFileId;
-      const fileId = overwritten ?? `file-${Object.keys(drive).length + 1}`;
+      const fileId = overwritten ?? `file-${++count}`;
       log.push(`upload ${metadata.appData.fileType}`);
       add(fileId, metadata, payloads);
       return { file: { fileId }, newVersionTag: 'v1' } as never;
@@ -322,24 +347,20 @@ describe('a free page', () => {
       const payload = drive[fileId]?.payloads[key];
       return payload && ({ bytes: new Uint8Array(await payload.arrayBuffer()) } as never);
     });
-    vi.mocked(queryBatch).mockImplementation(
-      async () =>
-        ({ searchResults: publicCopies().map((fileId) => ({ fileId, ...drive[fileId] })) }) as never
-    );
+    vi.mocked(queryBatch).mockImplementation(async (_, params) => {
+      const copies = publicCopies().map((fileId) => ({ fileId, ...drive[fileId] }));
+      const isTheme = !(params as { fileType: number[] }).fileType.includes(7311);
+      return { searchResults: isTheme ? (data ? [{}] : []) : copies } as never;
+    });
     vi.mocked(deleteFile).mockImplementation(async (_, __, fileId) => {
       log.push(`delete ${fileId}`);
       delete drive[fileId];
       return true;
     });
-    vi.mocked(getProfileAttributes).mockImplementation(
-      async () =>
-        [
-          {
-            fileId: 'theme',
-            fileMetadata: { payloads: [], appData: { content: { id: 'theme', data } } },
-          },
-        ] as never
-    );
+    vi.mocked(getProfileAttributes).mockImplementation(async () => {
+      const appData = { content: { id: 'theme', data } };
+      return (data ? [{ fileId: 'theme', fileMetadata: { payloads: [], appData } }] : []) as never;
+    });
     vi.mocked(patchFile).mockImplementation(async (_, __, ___, metadata) => {
       log.push('settings');
       data = JSON.parse(metadata.appData.content as string).data;
@@ -431,7 +452,7 @@ describe('a free page', () => {
     expect(log.indexOf('settings')).toBeLessThan(
       log.findIndex((step) => step.startsWith('delete'))
     );
-    expect((data.site as { kind?: string } | undefined)?.kind).toBeUndefined();
+    expect((data?.site as { kind?: string } | undefined)?.kind).toBeUndefined();
   });
 
   it('changes nothing when the copy can’t be uploaded', async () => {
@@ -449,7 +470,7 @@ describe('a free page', () => {
     vi.mocked(patchFile).mockRejectedValueOnce(new Error('refused'));
     await expect(activateSite(client, siteId)).rejects.toThrow('refused');
     expect(publicCopies()).toEqual([copy]);
-    expect(data.siteId).toBe(before);
+    expect(data?.siteId).toBe(before);
   });
 
   it('keeps the copy when the settings were saved though the answer never came', async () => {
@@ -484,6 +505,73 @@ describe('a free page', () => {
     await activate('Another');
     expect(publicCopies()).toContain('newer');
     expect(publicCopies()).toHaveLength(2);
+  });
+
+  it('changes nothing, and leaves nothing public, without settings to name it', async () => {
+    const siteId = await save();
+    data = undefined;
+    await expect(activateSite(client, siteId)).rejects.toThrow('no homepage settings');
+    expect(log).toEqual(['upload 7310']);
+  });
+
+  it('keeps the copy when the settings are there and can’t be read', async () => {
+    const siteId = await save();
+    const read = vi.mocked(getProfileAttributes).getMockImplementation();
+    vi.mocked(patchFile).mockImplementationOnce(async () => {
+      vi.mocked(getProfileAttributes).mockResolvedValue([]);
+      throw new Error('timeout');
+    });
+    await expect(activateSite(client, siteId)).rejects.toThrow('timeout');
+    expect(publicCopies()).toHaveLength(1);
+    vi.mocked(getProfileAttributes).mockImplementation(read as never);
+  });
+
+  it('takes a copy away that arrived though the answer never came, and no other', async () => {
+    await activate();
+    const active = publicCopies();
+    const siteId = await save('Another');
+    vi.mocked(uploadFile).mockImplementationOnce(async (_, __, metadata, payloads) => {
+      add('lost', metadata, payloads, 1e6);
+      throw new Error('timeout');
+    });
+    await expect(activateSite(client, siteId)).rejects.toThrow('timeout');
+    expect(publicCopies()).toEqual(active);
+  });
+
+  it('is there after someone else activated at the same moment, and deleted its copy', async () => {
+    const [mine, theirs] = [await save('Mine'), await save('Theirs')];
+    const saved = vi.mocked(patchFile).getMockImplementation();
+    vi.mocked(patchFile).mockImplementationOnce(async (...args) => {
+      await activateSite(client, theirs);
+      expect(publicCopies()).toHaveLength(1);
+      return saved?.(...args);
+    });
+    await activateSite(client, mine);
+    expect(data).toMatchObject({ siteId: mine, site: { fileId: publicCopies()[0] } });
+    expect(publicCopies()).toHaveLength(1);
+  });
+
+  it('never loses the copy that someone else activated meanwhile', async () => {
+    const siteId = await save();
+    vi.mocked(patchFile).mockImplementationOnce(async () => {
+      add('theirs', { appData: { fileType: 7311 } }, [], 0);
+      data = { ...settings, site: { kind: 'page', fileId: 'theirs' }, siteId: 'x' };
+    });
+    await activateSite(client, siteId);
+    expect(publicCopies()).toContain('theirs');
+    expect(data).toMatchObject({ siteId: 'x' });
+  });
+
+  it('goes back to the homepage without a site when its copy keeps going away', async () => {
+    const siteId = await save();
+    const saved = vi.mocked(patchFile).getMockImplementation();
+    vi.mocked(patchFile).mockImplementation(async (...args) => {
+      publicCopies().forEach((fileId) => delete drive[fileId]);
+      return saved?.(...args);
+    });
+    await expect(activateSite(client, siteId)).rejects.toThrow('at the same moment');
+    expect(data).toEqual(settings);
+    expect(publicCopies()).toEqual([]);
   });
 });
 

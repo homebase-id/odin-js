@@ -1,11 +1,13 @@
-import { readFile, realpath } from 'node:fs/promises';
+import { readFile, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 import {
   addressesIn,
   fileNamesOf,
+  findPageFile,
   isOutside,
   isStylesheet,
   LEFT_OUT,
+  linksIn,
   mapCssAddresses,
   PAGE_FILE_TYPES,
   readTags,
@@ -17,7 +19,7 @@ const isLocal = (address) => !isOutside(address) && !/^[/#]/.test(address);
 const readFrom = async (folder, address) => {
   for (const name of fileNamesOf(address)) {
     const file = await realpath(path.resolve(folder, name)).catch(() => undefined);
-    if (!file) continue;
+    if (!file || !(await stat(file)).isFile()) continue;
     if (!file.startsWith(folder + path.sep)) throw new Error(`${address} is outside the folder`);
     return { name, file, bytes: await readFile(file) };
   }
@@ -50,12 +52,19 @@ export const readPageFolder = async (where) => {
 
   const document = await withStyles(folder, text(index));
   const files = [];
-  for (const address of addressesIn(document).filter(isLocal)) {
-    const found = await readFrom(folder, address);
+  const addresses = addressesIn(document).filter(isLocal);
+  // A link can go to anything: only one to a picture of the folder needs it on the page
+  const links = linksIn(document).filter((link) => isLocal(link) && !addresses.includes(link));
+  for (const address of [...addresses, ...links]) {
+    const isLink = links.includes(address);
+    const found = await readFrom(folder, address).catch((error) => {
+      if (!isLink) throw error;
+    });
     // What isn't there is told with every other problem of the page
     if (!found) continue;
     const { name, file, bytes } = found;
     const type = PAGE_FILE_TYPES[path.extname(file).slice(1).toLowerCase()];
+    if (isLink && !type) continue;
     if (!files.some((known) => known.name === name))
       files.push({ name, content: new Blob([bytes], { type }) });
   }
@@ -69,13 +78,16 @@ const leftOut = new Set(
 );
 
 /** What is in the document that visitors don't get, for whoever made it. The server decides; this names the usual. */
-export const notesOn = (document) => {
+export const notesOn = ({ document, files }) => {
   const notes = readTags(document).flatMap(({ name, attributes }) => [
     ...(leftOut.has(name) ? [`<${name}> is left out when the page is published`] : []),
     ...Object.keys(attributes)
       .filter((key) => /^on[a-z]/.test(key))
       .map((key) => `${key}="..." is left out when the page is published`),
-    ...(name === 'a' && attributes.href && isLocal(attributes.href)
+    ...(name === 'a' &&
+    attributes.href &&
+    isLocal(attributes.href) &&
+    !findPageFile(files, attributes.href)
       ? [`The link to ${attributes.href} leads nowhere: a page is one document`]
       : []),
   ]);

@@ -4,6 +4,7 @@ import {
   addressesIn,
   cleanDataAddress,
   findPageFile,
+  linksIn,
   mapCssAddresses,
   MAX_DOCUMENT_BYTES,
   problemOfPageFile,
@@ -121,6 +122,19 @@ it('finds a file as the server does', () => {
 });
 
 describe('problemsOfPage', () => {
+  it('takes a file that only a link goes to', async () => {
+    const html =
+      '<a href="./images/big.jpg?x"><img src="small.jpg"></a><svg><a xlink:href="c.jpg"/></svg>';
+    expect(await problemsOfPage(page(html, 'images/big.jpg', 'small.jpg', 'c.jpg'))).toEqual([]);
+    // A link to anything else is one to follow
+    expect(await problemsOfPage(page('<a href="images/gone.jpg">x</a>'))).toEqual([]);
+    expect(linksIn(`${html}<a href=" #x "><a name=y>`)).toEqual([
+      './images/big.jpg?x',
+      'c.jpg',
+      '#x',
+    ]);
+  });
+
   it('has none for a page with just the files it uses', async () => {
     const html = '<h1>Hi</h1><img src="images/a.jpg"><style>a{background:url(./b.png)}</style>';
     expect(await problemsOfPage(page(html, 'images/a.jpg', 'b.png'))).toEqual([]);
@@ -158,6 +172,11 @@ describe('problemsOfPage', () => {
       'has a drawing in css that loads',
       page('<style>a{mask:url("data:image/svg+xml,<svg><image href=\'//x\'/></svg>#m")}</style>'),
       'in the document has an address in it (//x)',
+    ],
+    [
+      'has an empty address',
+      page('<style>a{background:url()}</style>'),
+      'The document has an empty address',
     ],
     ['imports css', page('<style>@import "a.css";</style>'), 'The document uses a.css'],
     [
@@ -214,7 +233,11 @@ describe('a drawing', () => {
     drawing(String.raw`<style>a{fill:u\72l(//evil)}</style>`),
     drawing('<style>a{background:image-set("//evil" 1x)}</style>'),
     drawing('<style>a{fill:&#117;rl(//evil)}</style>'),
-    drawing('<style>a{fill:url(&#35;//evil)}</style>'),
+    drawing('<rect fill="&#0000000000117;rl(//evil#x)"/>'),
+    drawing('<rect fill="&#x00000000000075;rl(//evil#x)"/>'),
+    drawing('<image href="&#0000000000047;/evil"/>'),
+    drawing('<text>&evil;</text>'),
+    drawing('<text>&#9999999999;</text>'),
     drawing('<title><style>@import url(//evil)</style></title>'),
     drawing('<rect style="mask:url(//evil)"/>'),
     drawing(String.raw`<rect style="mask:u\72l(//evil)"/>`),
@@ -266,7 +289,8 @@ describe('a drawing', () => {
   it.each([
     `<path d="M2 6C90 2" fill="none" stroke="#5d412b" vector-effect="non-scaling-stroke"/>`,
     `<linearGradient id="g"/><rect id="r" fill="url(#g)" style="opacity:.5"/><use xlink:href="#r"/>`,
-    `<text>on the road, 5 &gt; 4</text><!-- <script> -->`,
+    `<text>on the road, 5 &gt; 4 &amp; back &#38; &#x0026; &quot;</text><!-- <script> -->`,
+    `<linearGradient id="a"/><rect style="fill:url(&quot;#a&quot;)"/><rect fill="url(&#39;#a&#39;)"/>`,
   ])('is taken when it names parts of itself only: %s', async (inside) => {
     const svg = `<?xml version="1.0" encoding="UTF-8"?>\n${drawing(inside)}`;
     expect(await asFile(svg)).toBeUndefined();

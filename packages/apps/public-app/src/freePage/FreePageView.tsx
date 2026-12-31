@@ -34,6 +34,7 @@ export const FreePageView = ({ page }: { page: FreePage }) => {
     <>
       {/* Only the page in the frame scrolls */}
       <style>{'html { overflow: hidden }'}</style>
+      {/* White, as a browser shows a page that says no colour, also when the site is dark */}
       <iframe
         title={t('Preview')}
         sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"

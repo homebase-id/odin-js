@@ -5,6 +5,7 @@ import { expect, it, vi } from 'vitest';
 import { OwnPageOr } from './OwnPageOr';
 
 let answer: object = {};
+let isSignedIn = false;
 vi.hoisted(() => {
   vi.stubGlobal('window', { btoa, location: { hostname: 'frodo.dotyou.cloud', pathname: '/' } });
   vi.stubGlobal('localStorage', { getItem: () => null });
@@ -13,6 +14,7 @@ vi.mock('emoji-picker-element', () => ({ Picker: class {}, Database: class {} })
 vi.mock('@homebase-id/common-app', async (original) => ({
   ...(await original<object>()),
   useSiteData: () => answer,
+  useDotYouClientContext: () => ({ isAuthenticated: () => isSignedIn }),
 }));
 
 const page = (address: string, text: string, more: object[] = []) => ({
@@ -34,9 +36,10 @@ const settings = (more: object) => ({
   isFetched: true,
 });
 
-const at = async (address: string, key = 'default') => {
+const at = async (path: string, key = 'default') => {
+  const [address, search] = path.split(/(?=\?)/);
   const { prelude } = await prerenderToNodeStream(
-    <MemoryRouter initialEntries={[{ pathname: address, key }]}>
+    <MemoryRouter initialEntries={[{ pathname: address, search, key }]}>
       <Suspense>
         <Routes>
           <Route element={<OwnPageOr />}>
@@ -95,8 +98,9 @@ it('waits to say that a page isn’t there until it knows', async () => {
   expect(await at('/services')).toBe('<p>not found</p>');
 });
 
+const FREE = settings({ site: { kind: 'page', fileId: 'x' }, siteId: 'y' });
 it('leaves a free page to the server, and shows today’s pages everywhere else', async () => {
-  answer = settings({ site: { kind: 'page', fileId: 'x' }, siteId: 'y' });
+  answer = { ...FREE, dataUpdatedAt: Infinity };
   // By a link in the app: nothing, until the server's page is there
   expect(await at('/', 'k1')).toBe('');
   // Loaded there, so the server had no page to send
@@ -106,4 +110,22 @@ it('leaves a free page to the server, and shows today’s pages everywhere else'
     expect(await at('/posts/mountains', key)).toBe('<p>a channel</p>');
     expect(await at('/services', key)).toBe('<p>not found</p>');
   }
+});
+
+it('asks again when the server has no page, and the settings that name one are from before', async () => {
+  answer = { ...FREE, dataUpdatedAt: 0 };
+  expect(await at('/')).toBe('');
+  // Everywhere else they are as good as ever
+  expect(await at('/about')).toBe('<p>today’s about</p>');
+});
+
+it('signs a visitor in at /, and then goes to the free page', async () => {
+  for (const dataUpdatedAt of [0, Infinity]) {
+    answer = { ...FREE, dataUpdatedAt };
+    isSignedIn = false;
+    expect(await at('/?youauth-logon=sam.example')).toBe('<p>today’s home</p>');
+    isSignedIn = true;
+    expect(await at('/?youauth-logon=sam.example')).toBe('');
+  }
+  isSignedIn = false;
 });

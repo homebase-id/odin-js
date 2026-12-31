@@ -47,14 +47,11 @@ export type HtmlTag = {
 
 const ENTITIES: Record<string, string> = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>' };
 const decode = (value: string) =>
-  value.replace(
-    /&(?:#(\d{1,7})|#x([\da-f]{1,6})|(amp|quot|apos|lt|gt));/gi,
-    (all, ten, hex, name) => {
-      if (name) return ENTITIES[name.toLowerCase()];
-      const code = ten ? Number(ten) : parseInt(hex, 16);
-      return code <= 0x10ffff ? String.fromCodePoint(code) : all;
-    }
-  );
+  value.replace(/&(?:#(\d+)|#x([\da-f]+)|(amp|quot|apos|lt|gt));/gi, (all, ten, hex, name) => {
+    if (name) return ENTITIES[name.toLowerCase()];
+    const code = ten ? Number(ten) : parseInt(hex, 16);
+    return code <= 0x10ffff ? String.fromCodePoint(code) : all;
+  });
 
 // A tag that never ends takes the rest of the document with it, as in a browser
 const HTML_TAGS =
@@ -180,6 +177,14 @@ export const addressesIn = (document: string): string[] => {
   return [...new Set(addresses)];
 };
 
+/** Where the links of the document go, and those in its drawings */
+export const linksIn = (document: string): string[] => {
+  const links = readTags(document)
+    .filter(({ name }) => name === 'a')
+    .map(({ attributes }) => (attributes.href ?? attributes['xlink:href'] ?? '').trim());
+  return [...new Set(links)].filter((link) => !!link);
+};
+
 /** An address that names its website, or anything else that is no file of the page */
 export const isOutside = (address: string) => /^([a-z][a-z\d+.-]*:|\/\/)/i.test(address.trim());
 
@@ -211,6 +216,9 @@ const problemOfSvg = (svg: string, isFile: boolean): string | undefined => {
   if (/<\?(?!xml\s)/i.test(svg) || /<\?xml[^>]*encoding\s*=\s*["'](?!utf-8["'])/i.test(svg))
     return 'an instruction (<?...?>) or another encoding in it';
   if (!/>\s*$/.test(svg)) return 'no end: write # as %23 in an address';
+  const text = decode(svg);
+  // Every & that is left has to be one that was written as &amp;
+  if (decode(svg.replace(/&(amp|#0*38|#x0*26);/gi, '')).includes('&')) return 'an unknown & in it';
 
   const isOwnPart = (address: string) =>
     new RegExp(isFile ? `^(#|${RASTER})` : '^#', 'i').test(address.trim());
@@ -230,14 +238,12 @@ const problemOfSvg = (svg: string, isFile: boolean): string | undefined => {
       if (key.startsWith('xmlns') && /xhtml/i.test(value)) return 'html in it';
     }
   }
-  // Its css, wherever it is, both as it is written and as it is read
+  // Its css, wherever it is
   const loads = new RegExp(
     `@import|\\b(image-set|src|image)\\(|url\\((?!\\s*["']?\\s*(#${isFile ? `|${RASTER}` : ''}))`,
     'i'
   );
-  return [svg, decode(svg)].some((text) => loads.test(withLetters(text)))
-    ? 'an address in its css'
-    : undefined;
+  return loads.test(withLetters(text)) ? 'an address in its css' : undefined;
 };
 
 const utf8 = (bytes: Uint8Array) => {
@@ -309,9 +315,14 @@ export const problemsOfPage = async ({ document, files }: FreePage): Promise<str
   const used = new Set<string>();
   for (const { attributes } of readTags(document).filter(isStylesheet))
     problems.push(`The document links the stylesheet ${attributes.href}: put its css in a <style>`);
+  for (const link of linksIn(document)) {
+    const file = findPageFile(files, link);
+    if (file) used.add(file.name);
+  }
   for (const address of addressesIn(document)) {
     const file = findPageFile(files, address);
     if (file) used.add(file.name);
+    else if (!address) problems.push('The document has an empty address, such as url()');
     else if (/^data:/i.test(address)) {
       const problem = problemOfData(address.split('#')[0]);
       if (problem) problems.push(`${address.slice(0, 60)}... in the document has ${problem}`);

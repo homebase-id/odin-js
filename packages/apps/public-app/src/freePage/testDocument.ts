@@ -1,8 +1,10 @@
+import { t } from '@homebase-id/common-app';
 import {
   cleanDataAddress,
   findPageFile,
   type FreePage,
   type FreePageFile,
+  isOutside,
   LEFT_OUT,
   mapCssAddresses,
   problemOfPageFile,
@@ -50,16 +52,21 @@ export const makeTestDocument = async ({ document, files }: FreePage): Promise<s
   };
 
   // Broken html can read differently once it is written again: only what stays the same is clean
-  let made = clean(document, dataOf);
+  const isFile = (address: string) => !isOutside(address) && !!findPageFile(files, address);
+  let made = clean(document, dataOf, isFile);
   for (let round = 0; round < 3; round++) {
-    const again = clean(made, dataOf);
+    const again = clean(made, dataOf, isFile);
     if (again === made) return made;
     made = again;
   }
   throw new Error('The document is too broken to show');
 };
 
-const clean = (html: string, dataOf: (address: string) => string | undefined): string => {
+const clean = (
+  html: string,
+  dataOf: (address: string) => string | undefined,
+  isFile: (address: string) => boolean
+): string => {
   const cleanCss = (css: string) =>
     mapCssAddresses(css, (address) =>
       address.trim().startsWith('#') ? address.trim() : (dataOf(address) ?? 'data:,')
@@ -78,6 +85,13 @@ const clean = (html: string, dataOf: (address: string) => string | undefined): s
   page.querySelectorAll('*').forEach((element) => {
     const isLink = element.localName === 'a';
     const isSvg = element.namespaceURI?.endsWith('/svg');
+    const link = element.getAttribute('href') ?? element.getAttribute('xlink:href');
+    // A browser opens no data from a link
+    if (isLink && link && isFile(link)) {
+      element.removeAttribute('href');
+      element.removeAttribute('xlink:href');
+      element.setAttribute('title', t('Opens {0} when the page is published', link));
+    }
     for (const { name, value } of [...element.attributes]) {
       const local = name.toLowerCase().replace(/^.*:/, '');
       let kept: string | undefined = value;

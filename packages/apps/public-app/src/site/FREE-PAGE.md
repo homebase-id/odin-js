@@ -42,6 +42,9 @@ size of a file, but visitors load them all: keep a photo under 300 KB, and all o
   is made with css; turn it off for `prefers-reduced-motion`.
 - **Links** to other websites, `mailto:`, `tel:`, a part of the page (`#prices`), and the owner's other pages, such as
   `/posts`, `/about`, `/links` and `/connections`. Add `target="_blank"` for one that should open in a tab of its own.
+- **Links to its own pictures,** such as a small one that opens the big one: `<a href="images/big.jpg">`. The picture
+  then counts as one of the page's files. In the test view such a link only says what it opens; it works once the page is
+  published.
 - **In the head:** `title`, `viewport`, and `meta` for `description`, `robots`, `theme-color` and `og:…`. The `og:image`
   is one of the page's files.
 

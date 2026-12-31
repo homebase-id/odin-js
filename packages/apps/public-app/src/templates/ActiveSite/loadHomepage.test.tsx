@@ -10,7 +10,11 @@ vi.mock('@homebase-id/common-app', () => ({
   useSiteData: () => ({
     data: { home: { templateSettings: { site: { kind: 'page', fileId: 'x' } } } },
     isFetched: true,
+    dataUpdatedAt: Infinity,
   }),
+  useDotYouClientContext: () => ({ isAuthenticated: () => false }),
+  YouAuthLoginBox: () => null,
+  HOME_SHARED_SECRET: '',
 }));
 
 /** A browser's window, as far as the router looks at it; the history stays when the document is loaded again */

@@ -79,12 +79,39 @@ it('says what is no page', async () => {
   ]);
 });
 
+it('tells an empty address or a folder with the other problems', async () => {
+  await write({
+    'index.html':
+      '<style>a{background:url()} b{background:url(images)}</style><img src="images/"><img src=" ">',
+    'images/a.jpg': 'x',
+  });
+  const page = await readPageFolder(folder);
+  expect(page.files).toEqual([]);
+  expect(await problemsOfPage(page)).toEqual([
+    'The document has an empty address, such as url()',
+    "The document uses images, which isn't among its files",
+    "The document uses images/, which isn't among its files",
+  ]);
+});
+
+it('takes a picture that a link goes to, and leaves every other link', async () => {
+  await writeFile(path.join(root, 'secret.png'), 'secret');
+  await write({
+    'index.html':
+      '<a href="big.jpg">x</a><a href="menu.html">x</a><a href="../secret.png">x</a><a href="gone.jpg">x</a>',
+    'big.jpg': 'x',
+    'menu.html': 'x',
+  });
+  const page = await readPageFolder(folder);
+  expect(page.files.map(({ name }) => name)).toEqual(['big.jpg']);
+  expect(await problemsOfPage(page)).toEqual([]);
+  expect(notesOn(page)).toHaveLength(3);
+});
+
 it('names what visitors don’t get', () => {
-  expect(
-    notesOn(
-      '<script>x</script><p onclick="x()"><form><input></form><a href="en/a.html"><a href="#x"><a href="/posts">'
-    )
-  ).toEqual([
+  const document =
+    '<script>x</script><p onclick="x()"><form><input></form><a href="en/a.html"><a href="#x"><a href="/posts"><a href="big.jpg">';
+  expect(notesOn({ document, files: [{ name: 'big.jpg' }] })).toEqual([
     '<script> is left out when the page is published',
     'onclick="..." is left out when the page is published',
     '<form> is left out when the page is published',
