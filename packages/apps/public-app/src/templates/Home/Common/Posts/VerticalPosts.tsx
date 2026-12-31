@@ -129,16 +129,25 @@ export const MainVerticalPosts = ({
   const hasMorePosts = hasNextPage && !isCut;
 
   const parentRef = useRef<HTMLDivElement>(null);
-  const parentOffsetRef = useRef(0);
+  const [parentOffset, setParentOffset] = useState(0);
+  const hasList = isPostsLoaded && !!flattenedPosts.length;
 
+  // From the top of the document, and again whenever its height changes: what is above the list may have
   useLayoutEffect(() => {
-    parentOffsetRef.current = parentRef.current?.offsetTop ?? 0;
-  }, []);
+    const list = parentRef.current;
+    if (!list) return;
+    const measure = () =>
+      setParentOffset(Math.round(list.getBoundingClientRect().top + window.scrollY));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(document.body);
+    return () => observer.disconnect();
+  }, [hasList]);
 
   const virtualizer = useWindowVirtualizer({
     count: flattenedPosts?.length + (isCut ? 0 : 1), // Add 1 so we have an index for the 'loaderRow'
     estimateSize: () => 300, // Rough size of a postTeasercard
-    scrollMargin: parentOffsetRef.current,
+    scrollMargin: parentOffset,
     overscan: 5, // Amount of items to load before and after (improved performance especially with images)
     initialOffset: window.scrollY, // Take scroll position from window so we can restore tab positioning
     scrollToFn: (

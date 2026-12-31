@@ -31,6 +31,16 @@ const wordsIn = (nodes: unknown[]) => {
   return found.join(' ').replace(/\s+/g, ' ').trim();
 };
 
+// An address in a sentence without what ends the sentence, or what it stands between
+const withoutSentence = (address: string): string => {
+  const last = address.slice(-1);
+  const opens = { ')': '(', ']': '[' }[last];
+  const isPart = opens
+    ? address.split(opens).length >= address.split(last).length
+    : !/[.,;:!?"'>»”’]/.test(last);
+  return isPart ? address : withoutSentence(address.slice(0, -1));
+};
+
 // Only what the renderer knows, each value of the type it expects, so that no node makes it fail or load something
 const check = (raw: unknown, rules: Rules, depth = 0): Node[] => {
   if (!Array.isArray(raw)) return [];
@@ -50,12 +60,12 @@ const check = (raw: unknown, rules: Rules, depth = 0): Node[] => {
     if (type === 'a') {
       const address = words(entry.url) ?? '';
       const url = rules.link(address);
-      const rest = url && entry.text === entry.url && /[.,;:!?]+$/.exec(address)?.[0];
-      // An address in the middle of a sentence doesn't take its comma along
-      if (rest) {
-        const bare = address.slice(0, -rest.length);
-        return [{ type, url: bare, children: [{ text: bare }] }, { text: rest }];
-      }
+      const bare = entry.text === entry.url ? withoutSentence(address) : address;
+      if (url && bare !== address)
+        return [
+          { type, url: bare, children: [{ text: bare }] },
+          { text: address.slice(bare.length) },
+        ];
       return url ? [{ type, url, children: inside.length ? inside : [{ text: address }] }] : inside;
     }
     if (type === 'link') {

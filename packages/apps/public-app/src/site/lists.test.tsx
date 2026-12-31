@@ -210,3 +210,54 @@ it('draws a banner only when the owner has one', () => {
   });
   expect(draw(client, { kind: 'banner' })).toContain('min-h-40');
 });
+
+it.each(EVERY)('lines up as the container it is in, $kind as $look', ({ kind, look }) => {
+  const client = clientWith({
+    channels: ['mountains', 'notes'],
+    posts: [post('mountains', 'High tide'), post('notes', 'Long read')],
+    has: true,
+  });
+  const block = { kind, look, title: 'My list', ...(kind === 'links' && { columns: 1 }) };
+  const inBox = (align: string) => draw(client, { kind: 'box', align, blocks: [block] });
+  const [start, center] = [inBox('start'), inBox('center')].map((html) =>
+    html.slice(html.indexOf('My list'))
+  );
+  // As wide as its container and full of cells, it has nothing to line up
+  if (
+    [
+      'channels cards',
+      'posts cards',
+      'pictures cards',
+      'pictures rows',
+      'connections cards',
+    ].includes(`${kind} ${look}`)
+  )
+    return;
+  const centred = (html: string) => html.match(/ms-auto me-auto|justify-center/g)?.length ?? 0;
+  expect(centred(center)).toBeGreaterThan(centred(start));
+});
+
+it('opens the owner’s own link where they meant, also without its https', () => {
+  const client = clientWith({});
+  const own = (...targets: string[]) => {
+    client.setQueryData(
+      ['links', ''],
+      targets.map((target, id) => ({ id: `${id}`, text: target, target, priority: id }))
+    );
+    const html = draw(client, { kind: 'links' });
+    return [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
+  };
+  expect(own('example.com', 'https://example.com/a', ' www.example.com/b ')).toEqual([
+    'https://example.com',
+    'https://example.com/a',
+    'https://www.example.com/b',
+  ]);
+  expect(own('mailto:a@example.com', 'tel:+4512345678', '/linked')).toEqual([
+    'mailto:a@example.com',
+    'tel:+4512345678',
+    '/linked',
+  ]);
+  expect(
+    own('javascript:alert(1)', 'data:text/html,x', '//evil.example', 'not an address')
+  ).toEqual([]);
+});

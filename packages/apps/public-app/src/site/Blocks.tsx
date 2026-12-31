@@ -1,9 +1,10 @@
-import { createContext, useContext, type FC } from 'react';
+import { createContext, type CSSProperties, useContext, type FC } from 'react';
 import type { Background, Block, ContainerBlock, DetailsBlock, Space } from './siteFormat';
 import { isContainer } from './siteFormat';
 import { PatternArt } from '../cards/parts/Background';
 import { Chevron } from '@homebase-id/common-app/icons';
 import { LinesContext, useSite } from './SiteContext';
+import { isSized, partWidths, rowParts } from './rowParts';
 import { SitePicture } from './SitePicture';
 import { useHasPicture } from './sitePictures';
 import { ButtonView, HeadingView, IconView, MenuView, PictureView, TextView } from './Content';
@@ -37,6 +38,7 @@ import {
   PADDING,
   PLACES,
   radius,
+  SELF,
   shadow,
   type Lines,
   WIDTHS,
@@ -68,58 +70,63 @@ const VIEWS: Record<Exclude<Block['kind'], 'box' | 'row' | 'grid'>, FC<{ block: 
   connections: ConnectionList,
 };
 
-// As wide as what is in them; the other blocks take the room there is
-const isSized = (block: Block) => {
-  if (block.kind === 'photo') return block.size !== 'full';
-  if (block.kind === 'links' || block.kind === 'channels')
-    return block.look === 'buttons' && !block.columns;
-  return ['name', 'status', 'social', 'icon', 'button', 'follow', 'menu'].includes(block.kind);
-};
-
 // Whether the page's edge is still bare, so a part of page width has to keep off it itself
 const EdgeContext = createContext(false);
 
-export const BlockView = ({ block, className }: { block: Block; className?: string }) => {
-  if (isContainer(block)) return <Container block={block} place="inside" className={className} />;
+export const BlockView = ({
+  block,
+  className,
+  style,
+}: {
+  block: Block;
+  className?: string;
+  style?: CSSProperties;
+}) => {
+  if (isContainer(block))
+    return <Container block={block} place="inside" className={className} style={style} />;
   const View = VIEWS[block.kind];
   return (
-    <div className={`${className ?? ''} min-w-0 empty:hidden`}>
+    <div style={style} className={`${className ?? ''} min-w-0 empty:hidden`}>
       <View block={block} />
     </div>
   );
 };
 
-const SHARES = { narrow: 'lg:w-1/3 lg:flex-none', wide: 'lg:w-2/3 lg:flex-initial' };
 // A row stands side by side from this size of screen on, below each other before it
 const SIDE_BY_SIDE = {
   md: {
     row: 'md:flex-row',
     reverse: 'md:flex-row-reverse md:justify-end',
     text: 'md:text-start',
-    fit: 'md:w-auto md:max-w-[60%]',
-    rest: 'md:w-auto md:flex-1',
+    share: 'w-full md:w-(--part-md) md:min-w-30 md:flex-none lg:w-(--part-lg)',
+    content: 'md:w-auto md:max-w-(--part-md) md:flex-none lg:max-w-(--part-lg)',
+    rest: 'w-full md:w-auto md:flex-1',
+    fixed: 'max-w-full shrink-0',
   },
   lg: {
     row: 'lg:flex-row',
     reverse: 'lg:flex-row-reverse lg:justify-end',
     text: 'lg:text-start',
-    fit: 'lg:w-auto lg:max-w-[60%]',
-    rest: 'lg:w-auto lg:flex-1',
+    share: 'w-full lg:w-(--part-lg) lg:min-w-30 lg:flex-none',
+    content: 'lg:w-auto lg:max-w-(--part-lg) lg:flex-none',
+    rest: 'w-full lg:w-auto lg:flex-1',
+    fixed: 'max-w-full shrink-0',
   },
 };
 const OPPOSITE = { start: 'end', center: 'center', end: 'start' } as const;
-const SELF = { start: 'me-auto', center: 'mx-auto', end: 'ms-auto' };
 
 export const Container = ({
   block,
   place,
   room = 'medium',
   className = '',
+  style,
 }: {
   block: ContainerBlock;
   place: 'edge' | 'page' | 'inside';
   room?: Space;
   className?: string;
+  style?: CSSProperties;
 }) => {
   const hasPicture = useHasPicture();
   const outer = useContext(LinesContext);
@@ -142,7 +149,9 @@ export const Container = ({
   const bare = place === 'edge' && !padding;
 
   const wraps = kind === 'row' && blocks.every(isSized);
-  const at = kind === 'row' && !wraps ? (blocks.some(isSized) ? 'md' : 'lg') : undefined;
+  // Small blocks leave room for others sooner, but not for many
+  const isEarly = blocks.length < 4 && blocks.some(isSized);
+  const at = kind === 'row' && !wraps ? (isEarly ? 'md' : 'lg') : undefined;
   const side = at && SIDE_BY_SIDE[at];
   const own: Lines = {
     phone: outer.fixed ?? align ?? outer.phone,
@@ -169,29 +178,37 @@ export const Container = ({
     return `flex flex-col ${GAPS[space]} ${lines(BOX_ALIGN, own)}`;
   })();
 
-  const childClass = (child: Block) => {
-    if (kind === 'grid') return '';
-    if (wraps) return child.kind === 'follow' || child.kind === 'button' ? 'max-sm:grow' : '';
-    if (isSized(child)) return 'max-w-full shrink-0';
-    if (!side) return 'w-full';
-    if (!child.share) return `w-full ${side.rest}`;
-    return `w-full ${child.share === 'fit' ? side.fit : SHARES[child.share]}`;
+  const partsOfRow = side ? rowParts(blocks) : [];
+  const childProps = (child: Block, index: number) => {
+    if (kind === 'grid') return {};
+    if (wraps)
+      return { className: child.kind === 'follow' || child.kind === 'button' ? 'max-sm:grow' : '' };
+    if (!side) return { className: isSized(child) ? 'max-w-full shrink-0' : 'w-full' };
+    const part = partsOfRow[index];
+    if (!('part' in part)) return { className: side[part.as] };
+    const [md, lg] = partWidths(blocks, space, part.part);
+    return {
+      // Below the others a small block is as wide as what is in it, a box as wide as the row
+      className: `${isSized(child) ? 'max-w-full' : 'w-full'} ${side[part.as]}`,
+      style: { '--part-md': md, '--part-lg': lg } as CSSProperties,
+    };
   };
 
   const width = place === 'page' ? (block.width ?? 'page') : block.width;
   const centred = place === 'page' || atEdge || width === 'page';
-  const widthClass = width && `w-full ${WIDTHS[width]} ${centred ? 'mx-auto' : SELF[outer.wide]}`;
+  const widthClass = width && `w-full ${WIDTHS[width]} ${centred ? 'mx-auto' : lines(SELF, outer)}`;
 
   // In a box the blocks have the height to themselves; the others are placed in it as a whole
   const isPlaced = !!height && kind !== 'box';
   const placeClass = height && kind === 'box' ? PLACES[block.place ?? 'middle'] : '';
   const drawn = blocks.map((child, index) => (
-    <BlockView key={index} block={child} className={childClass(child)} />
+    <BlockView key={index} block={child} {...childProps(child, index)} />
   ));
 
   const body = (
     <div
       style={{
+        ...style,
         ...ground?.style,
         borderRadius: radius(block.corners),
         boxShadow: shadow(block.shadow),

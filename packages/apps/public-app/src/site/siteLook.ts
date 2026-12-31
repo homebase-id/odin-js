@@ -27,8 +27,10 @@ const TOKENS = [
   'secondary-contrast',
   'outline',
   'outline-variant',
+  'surface-container-lowest',
   'surface-container-low',
   'surface-container-high',
+  'surface-container-highest',
 ];
 const triple = (hex: string) => parseColour(hex).slice(0, 3).join(' ');
 const site = (token: string) => `var(--site-${token})`;
@@ -50,8 +52,10 @@ const inkOn = (ink: string, ground: string) =>
     'secondary-contrast': ink,
     outline: `${ink} / 0.5`,
     'outline-variant': `${ink} / 0.28`,
+    'surface-container-lowest': ground,
     'surface-container-low': `${ink} / 0.08`,
     'surface-container-high': `${ink} / 0.14`,
+    'surface-container-highest': `${ink} / 0.18`,
   });
 
 const GROUND: Record<Color, string> = {
@@ -172,6 +176,7 @@ export const TEXT_SIZES = {
   large: 'text-lg leading-relaxed sm:text-xl sm:leading-relaxed',
 };
 
+// The same as rowParts' GAP_REM
 export const GAPS: Record<Space, string> = {
   none: 'gap-0',
   small: 'gap-3',
@@ -249,6 +254,18 @@ export const JUSTIFY: Record<At, Record<Align, string>> = {
   '': { start: 'justify-start', center: 'justify-center', end: 'justify-end' },
   md: { start: 'md:justify-start', center: 'md:justify-center', end: 'md:justify-end' },
   lg: { start: 'lg:justify-start', center: 'lg:justify-center', end: 'lg:justify-end' },
+};
+// For what is narrower than its container, as a margin
+export const SELF: Record<At, Record<Align, string>> = {
+  '': { start: 'ms-0 me-auto', center: 'ms-auto me-auto', end: 'ms-auto me-0' },
+  md: { start: 'md:ms-0 md:me-auto', center: 'md:ms-auto md:me-auto', end: 'md:ms-auto md:me-0' },
+  lg: { start: 'lg:ms-0 lg:me-auto', center: 'lg:ms-auto lg:me-auto', end: 'lg:ms-auto lg:me-0' },
+};
+// For a row that scrolls: what is too much for it starts at its start, or it couldn't be reached
+export const JUSTIFY_SAFE: Record<At, Record<Align, string>> = {
+  '': { start: 'justify-start', center: 'justify-center-safe', end: 'justify-end-safe' },
+  md: { start: 'md:justify-start', center: 'md:justify-center-safe', end: 'md:justify-end-safe' },
+  lg: { start: 'lg:justify-start', center: 'lg:justify-center-safe', end: 'lg:justify-end-safe' },
 };
 // fixed: what a row that is a column on a phone wants there, whatever its boxes say
 export type Lines = { phone: Align; at: At; wide: Align; fixed?: Align };

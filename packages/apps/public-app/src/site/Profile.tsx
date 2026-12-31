@@ -41,6 +41,7 @@ import { SitePicture } from './SitePicture';
 import { useBannerSource, usePhotoSource } from './sitePictures';
 import { type ListBlock, readLink, type Size } from './siteFormat';
 import {
+  BOX_ALIGN,
   buttonLook,
   COLUMNS,
   FOCUS,
@@ -48,7 +49,9 @@ import {
   HEADING_CLASS,
   HEADING_SIZES,
   JUSTIFY,
+  JUSTIFY_SAFE,
   lines,
+  SELF,
 } from './siteLook';
 
 const NAME_SIZES: Record<string, Size> = { title: 'large', section: 'large', small: 'small' };
@@ -135,11 +138,12 @@ export const Follow = () => {
 export const Bio = ({ block }: Leaf<'bio'>) => {
   const { data } = useBiography();
   const rank = useRank(block);
+  const { self } = useAlign();
   const summary = block.include.includes('summary') && data?.bioSummary?.body;
   const full = block.include.includes('full') && data?.bioData?.body;
   if (!summary && !full) return null;
   return (
-    <div className="flex max-w-2xl flex-col gap-5 text-start">
+    <div className={`flex max-w-2xl flex-col gap-5 ${self}`}>
       {summary ? (
         <p className="text-pretty text-lg leading-relaxed sm:text-xl sm:leading-relaxed">
           {summary}
@@ -157,6 +161,17 @@ export const Bio = ({ block }: Leaf<'bio'>) => {
 };
 
 type List = { block: ListBlock };
+
+// Classes that line a list up as the container it is in
+const useAlign = () => {
+  const around = useContext(LinesContext);
+  return {
+    self: `w-full ${lines(SELF, around)}`,
+    items: lines(BOX_ALIGN, around),
+    justify: lines(JUSTIFY, around),
+    safe: lines(JUSTIFY_SAFE, around),
+  };
+};
 
 // For a list that has something to show
 const Titled = ({ block, children }: List & { children: ReactNode }) =>
@@ -179,18 +194,25 @@ const gridOf = (block: ListBlock) =>
 const webAddress = (link: string | undefined) =>
   link && readLink(/^https?:/i.test(link.trim()) ? link : `https://${link.trim()}`, []);
 
+// Also what isn't on the web: a mail address, a phone number, or an address of this host
+const ownAddress = (link: string | undefined) =>
+  link && /^(mailto:|tel:|\/(?!\/))/i.test(link.trim()) ? link.trim() : webAddress(link);
+
 export const ExperienceList = ({ block }: List) => {
   const { data } = useBiography();
   const Tag = useItemTag(block);
   const rank = useRank(block) + 1;
+  const { self, items: lined } = useAlign();
   const items = data?.experience?.slice(0, block.limit);
   if (!items?.length) return null;
   return (
     <Titled block={block}>
       {block.look === 'list' ? (
-        <ul className="divide-outline-variant border-outline-variant flex max-w-2xl flex-col divide-y border-y">
+        <ul
+          className={`divide-outline-variant border-outline-variant flex max-w-2xl flex-col divide-y border-y ${self}`}
+        >
           {items.map((item) => (
-            <li key={item.id} className="flex flex-col gap-1 py-5">
+            <li key={item.id} className={`flex flex-col gap-1 py-5 ${lined}`}>
               <Tag className={`${HEADING_CLASS} text-xl leading-snug`}>{item.title}</Tag>
               <ProfileText text={item.body} rank={rank} className="text-muted-foreground" />
               <ExperienceLink link={webAddress(item.link)} />
@@ -198,7 +220,7 @@ export const ExperienceList = ({ block }: List) => {
           ))}
         </ul>
       ) : (
-        <div className={`${block.columns === 1 ? 'max-w-2xl' : ''} ${gridOf(block)}`}>
+        <div className={`${block.columns === 1 ? `max-w-2xl ${self}` : ''} ${gridOf(block)}`}>
           {items.map(({ id, title, body, link, imageFileId, imageFileKey, lastModified }) => (
             <ExperienceBlock
               key={id}
@@ -232,13 +254,16 @@ const ExperienceLink = ({ link }: { link?: string }) =>
 export const SocialList = ({ block }: List) => {
   const { data } = useSocials();
   const { site } = useSite();
+  const { justify } = useAlign();
   const socials = data
     ?.filter((social) => !!social.link && !isScriptLink(social.link))
     .slice(0, block.limit);
   if (!socials?.length) return null;
   return (
     <Titled block={block}>
-      <ul className={`flex flex-wrap ${block.look === 'icons' ? '-mx-2.5' : gapOf(block)}`}>
+      <ul
+        className={`flex flex-wrap ${justify} ${block.look === 'icons' ? '-mx-2.5' : gapOf(block)}`}
+      >
         {socials.map((social) => (
           <li key={social.link} className="max-w-full">
             <a
@@ -264,18 +289,21 @@ export const SocialList = ({ block }: List) => {
 
 export const LinkList = ({ block }: List) => {
   const { site } = useSite();
-  const justify = lines(JUSTIFY, useContext(LinesContext));
+  const { self, justify } = useAlign();
   const all = useAllLinks({
     own: block.include?.includes('own'),
     social: block.include?.includes('social'),
   });
-  const links = all?.filter((link) => !isScriptLink(link.link)).slice(0, block.limit);
+  const links = all
+    ?.map((link) => ({ ...link, link: link.copyText ? '' : ownAddress(link.link) }))
+    .filter((link) => link.copyText || link.link)
+    .slice(0, block.limit);
   if (!links?.length) return null;
   const stacked = !!block.columns;
   const look =
     block.look === 'list'
       ? {
-          className: `relative flex min-h-11 items-center gap-3 border-b border-outline-variant py-4 text-lg transition-colors hover:text-primary ${FOCUS}`,
+          className: `relative flex min-h-11 items-center gap-3 border-b border-outline-variant py-4 text-lg transition-colors hover:text-primary ${justify} ${FOCUS}`,
         }
       : buttonLook(site.style, block.outlined, stacked ? 'flex! w-full text-start' : '');
   return (
@@ -283,15 +311,20 @@ export const LinkList = ({ block }: List) => {
       <ul
         className={
           stacked
-            ? `max-w-2xl ${gridOf(block)}`
+            ? `max-w-2xl ${self} ${gridOf(block)}`
             : block.look === 'list'
-              ? 'flex max-w-2xl flex-col'
+              ? `flex max-w-2xl flex-col ${self}`
               : `flex flex-wrap ${justify} ${gapOf(block)}`
         }
       >
         {links.map((link, index) => (
           <li key={index} className="min-w-0">
-            <BetterLink icon={link.icon} link={link.link} copyText={link.copyText} look={look}>
+            <BetterLink
+              icon={link.icon}
+              link={link.link ?? ''}
+              copyText={link.copyText}
+              look={look}
+            >
               {link.children}
             </BetterLink>
           </li>
@@ -370,16 +403,19 @@ export const ChannelList = ({ block }: List) => {
 
 const Channels = ({ block, channels }: List & { channels: Channel[] }) => {
   const Tag = useItemTag(block);
+  const { justify, safe } = useAlign();
   return (
     <Titled block={block}>
       {block.look === 'list' ? (
-        <ul className="lg:divide-outline-variant lg:border-outline-variant lg:bg-background -mx-5 flex gap-2 overflow-x-auto px-5 py-1 lg:mx-0 lg:flex-col lg:gap-0 lg:divide-y lg:rounded-2xl lg:border lg:p-0">
+        <ul
+          className={`lg:divide-outline-variant lg:border-outline-variant lg:bg-background -mx-5 flex gap-2 overflow-x-auto px-5 py-1 lg:mx-0 lg:flex-col lg:gap-0 lg:divide-y lg:rounded-2xl lg:border lg:p-0 lg:text-start ${safe}`}
+        >
           {channels.map((channel) => (
             <ChannelItem key={channel.fileId} channel={channel} Tag={Tag} />
           ))}
         </ul>
       ) : block.look === 'buttons' ? (
-        <ul className={`flex flex-wrap ${gapOf(block)}`}>
+        <ul className={`flex flex-wrap ${justify} ${gapOf(block)}`}>
           {channels.map((channel) => (
             <ChannelButton key={channel.fileId} channel={channel} outlined={block.outlined} />
           ))}
@@ -526,12 +562,13 @@ export const PostList = ({ block }: List) => {
 const PostStream = ({ block }: List) => {
   const { channels, channelId, isKnown, shows } = useWanted(block);
   const posts = usePosts(block);
+  const { self } = useAlign();
   if (block.title && !posts.length) return null;
   if (!isKnown) return channels ? <NoPosts /> : null;
   return (
     <Titled block={block}>
       <MainVerticalPosts
-        className="max-w-3xl text-start"
+        className={`max-w-3xl text-start ${self}`}
         channelId={channelId}
         shows={shows}
         limit={block.limit}
@@ -668,6 +705,7 @@ const PostRow = ({
 // A row that scrolls sideways; the arrows are for a mouse, a finger or the keyboard scrolls it without
 const Scroller = ({ label, children }: { label: string; children: ReactNode }) => {
   const list = useRef<HTMLUListElement>(null);
+  const { safe } = useAlign();
   const [ends, setEnds] = useState({ start: true, end: true });
   const measure = () => {
     const el = list.current;
@@ -713,7 +751,7 @@ const Scroller = ({ label, children }: { label: string; children: ReactNode }) =
       <ul
         ref={list}
         onScroll={measure}
-        className="-mx-5 flex snap-x scroll-px-5 gap-4 overflow-x-auto px-5 pb-2 [scrollbar-width:none] sm:mx-0 sm:scroll-px-0 sm:px-0"
+        className={`-mx-5 flex snap-x scroll-px-5 gap-4 overflow-x-auto px-5 pb-2 [scrollbar-width:none] sm:mx-0 sm:scroll-px-0 sm:px-0 ${safe}`}
       >
         {children}
       </ul>

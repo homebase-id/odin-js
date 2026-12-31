@@ -56,7 +56,7 @@ The `buttons` object is the look of every button: the `button` block, `follow`, 
 
 | Setting | Value |
 |---|---|
-| `share` | only for a block in a `row` that isn't already as wide as what is in it: `"narrow"` (a third of the row), `"wide"` (two thirds), `"fit"` (as wide as what is in it); default what the others leave, shared equally |
+| `share` | only for a block in a `row` that isn't a small one: `"narrow"` (a third of the row, without its gaps, photos and icons), `"wide"` (two thirds), `"fit"` (as wide as what is in it); default what the others leave, shared equally. A row always fits: when the shares ask for too much, each gets less |
 
 ## Rules for values
 
@@ -84,7 +84,7 @@ container is drawn even when none of its blocks has anything to show.
 | Kind | Draws |
 |---|---|
 | `box` | its blocks below each other |
-| `row` | its blocks beside each other, and below each other on a phone. A row of only small blocks (`name`, `status`, `social`, `icon`, `button`, `follow`, `menu`, a `photo` that isn't `"full"`, and `links` or `channels` as `"buttons"` without `columns`) stays beside each other and wraps |
+| `row` | its blocks beside each other, and below each other on a phone, and on a tablet when there are four or more or no small ones. A small block is as wide as what is in it, and goes on in a next line when the others need the room. A row of only small blocks (`name`, `status`, `social`, `icon`, `button`, `follow`, `menu`, a `photo` that isn't `"full"`, and `links` or `channels` as `"buttons"` without `columns`) stays beside each other and wraps |
 | `grid` | its blocks in equal cells, fewer beside each other on a phone |
 
 All three take these. None has a default unless it says so.
@@ -198,7 +198,7 @@ The site's pages. Not drawn for a site of one page.
 
 ## From the profile, always up to date
 
-These show what the owner has made public, and more to someone signed in who may see it. One with nothing to show is left
+A list lines up as the container it is in. These show what the owner has made public, and more to someone signed in who may see it. One with nothing to show is left
 out, title included. Only `connections`, and `posts` as `"list"` or `"rows"`, then say that there is nothing, unless they
 have a `title`: a page with nothing else on it would be blank.
 

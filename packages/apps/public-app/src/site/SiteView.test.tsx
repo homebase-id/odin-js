@@ -120,6 +120,19 @@ describe('written text', () => {
     expect(words).not.toMatch(/\[|javascript|\/owner|evil/);
   });
 
+  it('takes no closing sign into an address', () => {
+    const markdown =
+      '(https://a.example/x) "https://b.example", see [https://c.example/(1)] and «https://d.example/a_(b)».';
+    const html = draw([{ kind: 'text', markdown }]);
+    expect([...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1])).toEqual([
+      'https://a.example/x',
+      'https://b.example',
+      'https://c.example/(1)',
+      'https://d.example/a_(b)',
+    ]);
+    expect(html.replace(/<[^>]*>/g, '').replace(/&quot;/g, '"')).toContain(markdown);
+  });
+
   it('links an identity or address in a sentence without its punctuation', () => {
     const html = draw([
       {
@@ -361,9 +374,17 @@ describe('a page', () => {
           ],
         },
       ]);
-    expect(row('fit')).toContain('md:w-auto md:max-w-[60%]');
-    expect(row()).toContain('md:w-auto md:flex-1');
-    expect(row()).not.toContain('max-w-[60%]');
+    expect(row('fit')).not.toContain('md:flex-1');
+    expect(row()).toContain('md:flex-1');
+  });
+
+  it('sets every colour a post reads on a coloured background', () => {
+    const tokens = ['-lowest', '-low', '-high', '-highest'];
+    for (const color of ['page', 'soft', 'primary', 'contrast']) {
+      const html = draw([{ kind: 'box', background: { color }, blocks: [{ kind: 'line' }] }]);
+      const box = html.slice(html.indexOf('<main'));
+      tokens.forEach((token) => expect(box).toContain(`--color-surface-container${token}:`));
+    }
   });
 
   it('gives a container in top less room than one on the page, also a full wide one', () => {
