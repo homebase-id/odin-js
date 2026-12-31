@@ -25,6 +25,11 @@ vi.mock('@homebase-id/common-app', async (original) => ({
   }),
 }));
 
+// It is made in the browser, so here it is only which one
+vi.mock('../../freePage/FreePageView', () => ({
+  FreePageView: ({ page }: { page: { document: string } }) => <p>{page.document}</p>,
+}));
+
 const siteOf = (text: string) => ({
   pages: [
     { address: 'home', blocks: [{ kind: 'button', label: 'Next', link: '/two' }] },
@@ -48,7 +53,13 @@ const preview = (query: string, sites?: object[], templates: object[] | null = T
       file('mine', { name: 'Mine', site: siteOf('My own') })
     );
     client.setQueryData(['own-site', 'gone'], null);
+    client.setQueryData(
+      ['own-site', 'free'],
+      file('free', { name: 'Free', kind: 'page', document: 'My draft', files: [] })
+    );
   }
+  client.setQueryData(['public-page', 'public'], { document: 'My free homepage', files: [] });
+  client.setQueryData(['public-page', 'lost'], null);
   return renderToStaticMarkup(
     <HelmetProvider>
       <QueryClientProvider client={client}>
@@ -103,4 +114,22 @@ it('waits for the templates only to draw one', () => {
   for (const query of ['', 'site=today'])
     expect(preview(query, undefined, null)).toContain('>Your page today</option>');
   expect(preview('site=shop', undefined, null)).toBe('');
+});
+
+it('draws a free page: a draft for its owner, the active one for anyone', () => {
+  const draft = 'own=free';
+  isOwner = true;
+  expect(preview(draft, [file('free', { name: 'Free', kind: 'page' })])).toContain(
+    '<p>My draft</p>'
+  );
+  isOwner = false;
+  expect(preview(draft)).not.toContain('My draft');
+
+  const classic = preview('');
+  activeSite = { kind: 'page', fileId: 'public' };
+  expect(preview('')).toContain('<p>My free homepage</p>');
+  expect(preview('site=shop&page=two')).toContain('From the shop');
+  activeSite = { kind: 'page', fileId: 'lost' };
+  expect(preview('')).toBe(classic);
+  activeSite = undefined;
 });

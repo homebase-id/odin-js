@@ -34,9 +34,9 @@ const settings = (more: object) => ({
   isFetched: true,
 });
 
-const at = async (address: string) => {
+const at = async (address: string, key = 'default') => {
   const { prelude } = await prerenderToNodeStream(
-    <MemoryRouter initialEntries={[address]}>
+    <MemoryRouter initialEntries={[{ pathname: address, key }]}>
       <Suspense>
         <Routes>
           <Route element={<OwnPageOr />}>
@@ -93,4 +93,17 @@ it('waits to say that a page isn’t there until it knows', async () => {
   expect(await at('/')).toBe('<p>today’s home</p>');
   answer = { isFetched: true };
   expect(await at('/services')).toBe('<p>not found</p>');
+});
+
+it('leaves a free page to the server, and shows today’s pages everywhere else', async () => {
+  answer = settings({ site: { kind: 'page', fileId: 'x' }, siteId: 'y' });
+  // By a link in the app: nothing, until the server's page is there
+  expect(await at('/', 'k1')).toBe('');
+  // Loaded there, so the server had no page to send
+  expect(await at('/')).toBe('<p>today’s home</p>');
+  for (const key of ['default', 'k1']) {
+    expect(await at('/about', key)).toBe('<p>today’s about</p>');
+    expect(await at('/posts/mountains', key)).toBe('<p>a channel</p>');
+    expect(await at('/services', key)).toBe('<p>not found</p>');
+  }
 });
