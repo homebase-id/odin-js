@@ -28,6 +28,9 @@ interface DefaultTemplateSettings {
   };
   favicon: { fileKey: string } | { emoji: string } | undefined;
   cardDesign?: string;
+  /** The active site, a copy of the one in the file `siteId`; without it the homepage is the theme's own */
+  site?: unknown;
+  siteId?: string;
 }
 
 export interface ThemeCoverSettings extends DefaultTemplateSettings {
@@ -232,7 +235,7 @@ export const useSiteData = () => {
 
     if (!staticData.owner || !staticData.home || isAuthenticated) {
       try {
-        return await getFullData();
+        return withPublishedSite(await getFullData(), staticData.home?.templateSettings);
       } catch (ex) {
         console.error('Fetching sitedata over api failed, fallback to static data', ex);
         return {
@@ -251,6 +254,22 @@ export const useSiteData = () => {
     staleTime: 1000 * 60 * 60, // 1 hour
   });
 };
+
+/** Everyone sees the same site, also someone signed in, whose other settings come from the api */
+export const withPublishedSite = <T extends { home: HomeSiteData }>(
+  data: T,
+  published: TemplateSettings
+): T => ({
+  ...data,
+  home: {
+    ...data.home,
+    templateSettings: data.home.templateSettings && {
+      ...data.home.templateSettings,
+      site: published?.site,
+      siteId: published?.siteId,
+    },
+  },
+});
 
 export const invalidateSiteData = (queryClient: QueryClient) => {
   queryClient.invalidateQueries({ queryKey: ['site-data'] });
