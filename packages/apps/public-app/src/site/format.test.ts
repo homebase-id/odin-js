@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import FORMAT from './FORMAT.md?raw';
-import { type Block, LISTS, MAX_DEPTH, MAX_LIMIT, NAMES, PICTURES, readSite } from './siteFormat';
+import {
+  type Block,
+  LISTS,
+  MAX_DEPTH,
+  MAX_LIMIT,
+  NAMES,
+  PICTURES,
+  readSite,
+  RESERVED,
+} from './siteFormat';
 
 const quoted = (value: string) => `"${value}"`;
 const sections = FORMAT.split(/^#+ /m);
@@ -82,6 +91,12 @@ describe('FORMAT.md says everything the code reads', () => {
 
   it('the pictures', () => {
     PICTURES.forEach((name) => expect(rowsOf('picture')[0]).toContain(quoted(name)));
+  });
+
+  it('the addresses that are Homebase’s own', () => {
+    const about = FORMAT.slice(FORMAT.indexOf('These addresses belong to Homebase'));
+    const named = about.slice(0, about.indexOf('.')).match(/`[^`]+`/g);
+    expect(named).toEqual(RESERVED.map((address) => `\`${address}\``));
   });
 
   const cells = (row: string) =>

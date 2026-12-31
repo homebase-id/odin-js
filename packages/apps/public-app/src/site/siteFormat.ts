@@ -239,6 +239,32 @@ const defined = <T extends object>(value: T): T =>
   Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as T;
 
 const ADDRESS = /^[a-z0-9][a-z0-9-]{0,39}$/;
+/** What answers at these addresses isn't the homepage but the server, an app or a file */
+export const RESERVED = [
+  'action',
+  'api',
+  'apps',
+  'assets',
+  'authorization-code-callback',
+  'capi',
+  'card',
+  'cards',
+  'cdn',
+  'emoji',
+  'ffmpeg-wasm',
+  'fonts',
+  'home-preview',
+  'homepage-templates',
+  'icons',
+  'linked',
+  'owner',
+  'ping',
+  'preview',
+  'pub',
+  'ssr',
+  'swagger',
+  'test-shutdown',
+];
 export const PAGE_LINK = /^\/([a-z0-9-]*)$/;
 
 // URL.canParse is missing in browsers that are still around
@@ -426,7 +452,8 @@ export const readSite = (json: unknown): Site => {
   for (const entry of list(raw.pages)) {
     if (!isRecord(entry) || typeof entry.address !== 'string') continue;
     const { address } = entry;
-    if (!ADDRESS.test(address) || entries.some((page) => page.address === address)) continue;
+    if (!ADDRESS.test(address) || RESERVED.includes(address)) continue;
+    if (entries.some((page) => page.address === address)) continue;
     entries.push({ address, raw: entry });
   }
   const addresses = entries.map((page) => page.address);

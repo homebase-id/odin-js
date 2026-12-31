@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type Block, MAX_DEPTH, readLink, readSite } from './siteFormat';
+import APP from '../app/App.tsx?raw';
+import { type Block, MAX_DEPTH, readLink, readSite, RESERVED } from './siteFormat';
 import business from './examples/business.json?raw';
 import invitation from './examples/invitation.json?raw';
 import photographer from './examples/photographer.json?raw';
@@ -281,5 +282,36 @@ describe('the example pages', () => {
     // Nothing was corrected: reading is a fixed point, and every setting written is still there
     expect(readSite(site)).toEqual(site);
     expect(site).toMatchObject(json);
+  });
+});
+
+describe('addresses that are Homebase’s own', () => {
+  it('are left out, with the links to them', () => {
+    const blocks = [{ kind: 'button', label: 'x', link: '/api' }];
+    const pages = [...RESERVED, 'services', 'about', 'posts', 'links', 'connections'].map(
+      (address) => ({ address, blocks })
+    );
+    const site = readSite({ home: 'owner', pages });
+    expect(site.pages.map(({ address }) => address)).toEqual([
+      'services',
+      'about',
+      'posts',
+      'links',
+      'connections',
+    ]);
+    expect(site.home).toBe('services');
+    expect(site.pages[0].blocks).toEqual([]);
+  });
+
+  it('are all that the app’s routes and files answer to, but for today’s pages', () => {
+    const routes = [...APP.matchAll(/path="\/?([^"/:*]+)/g)].map((match) => match[1]);
+    expect(routes).toContain('home-preview');
+    const files = Object.keys(import.meta.glob('../../public/*/**')).map(
+      (path) => path.split('/')[3]
+    );
+    expect(files).toContain('cards');
+    for (const address of new Set([...routes, ...files]))
+      if (!['about', 'links', 'posts', 'connections'].includes(address))
+        expect(RESERVED).toContain(address);
   });
 });
