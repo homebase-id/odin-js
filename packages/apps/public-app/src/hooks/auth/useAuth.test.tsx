@@ -6,19 +6,21 @@ import { useValidateAuthorization } from './useAuth';
 const logoutPublic = vi.hoisted(() => vi.fn());
 let hasSharedSecret = true;
 let isValid = false;
+let isOwner = false;
 // Nothing runs effects without a browser
 vi.mock('react', async (original) => ({
   ...(await original<object>()),
   useEffect: (effect: () => void) => effect(),
 }));
 vi.mock('@homebase-id/common-app', () => ({
-  useDotYouClient: () => ({ hasSharedSecret, isOwner: false }),
+  useDotYouClient: () => ({ hasSharedSecret, isOwner }),
   logoutPublic,
 }));
 vi.mock('./useVerifyToken', () => ({
   useVerifyToken: () => ({ data: isValid, isFetchedAfterMount: true }),
 }));
-vi.stubGlobal('window', { location: { origin: 'https://frodo.dotyou.cloud', pathname: '/' } });
+const location = { origin: 'https://frodo.dotyou.cloud', pathname: '/', href: '' };
+vi.stubGlobal('window', { location });
 vi.stubGlobal('document', { referrer: '' });
 vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
@@ -46,4 +48,14 @@ it('comes back after a session that is over, only on a link that signs in', () =
   expect(logoutsAt('/?youauth-logon=sam.example')).toEqual([[undefined]]);
   hasSharedSecret = true;
   expect(logoutsAt('/?youauth-logon=sam.example')).toEqual([]);
+});
+
+it.each([
+  ['/', '/owner'],
+  ['/?view=other', '/owner'],
+  ['/?view=site', ''],
+])('sends the owner who opens %s to "%s"', (address, sentTo) => {
+  [hasSharedSecret, isValid, isOwner, location.href] = [true, true, true, ''];
+  logoutsAt(address);
+  expect(location.href).toBe(sentTo);
 });

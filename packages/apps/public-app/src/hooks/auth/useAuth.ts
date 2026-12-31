@@ -23,6 +23,9 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 
 export const AUTO_LOGON_PARAM = 'youauth-logon';
+// The app's "Open website" opens /?view=site: a link from an app has no referrer to tell it by
+export const VIEW_PARAM = 'view';
+export const VIEW_SITE = 'site';
 
 export const useValidateAuthorization = () => {
   const { hasSharedSecret, isOwner } = useDotYouClient();
@@ -40,7 +43,8 @@ export const useValidateAuthorization = () => {
         logout(isToSignIn ? `${window.location.origin}${pathname}${search}${hash}` : undefined);
       } else {
         // We've confirmed the user is logged in, and has a valid token
-        if (window.location.pathname === '/' && !document.referrer && isOwner) {
+        const isToView = new URLSearchParams(search).get(VIEW_PARAM) === VIEW_SITE;
+        if (window.location.pathname === '/' && !document.referrer && isOwner && !isToView) {
           console.debug(
             'Automatically redirected to /owner as you are logged in as owner, and open your homepage'
           );
