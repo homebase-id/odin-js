@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ApiType,
+  deleteFile,
   DotYouClient,
   getFileHeader,
   getPayloadAsJson,
+  getPayloadBytes,
   patchFile,
+  type PayloadFile,
   queryBatch,
   uploadFile,
 } from '../../core/core';
@@ -15,14 +18,18 @@ import {
   activateSite,
   getOwnSite,
   getOwnSites,
+  getPublicPage,
   type OwnSite,
+  type PageSite,
   saveOwnSite,
 } from './SiteManager';
 
 vi.mock('../../core/core', async (original) => ({
   ...(await original<object>()),
+  deleteFile: vi.fn(),
   getFileHeader: vi.fn(),
   getPayloadAsJson: vi.fn(),
+  getPayloadBytes: vi.fn(),
   patchFile: vi.fn(),
   queryBatch: vi.fn(),
   uploadFile: vi.fn(),
@@ -62,6 +69,7 @@ beforeEach(() => {
     file: { fileId: 'site-1' },
     newVersionTag: 'v2',
   } as never);
+  vi.mocked(queryBatch).mockResolvedValue({ searchResults: [] } as never);
 });
 
 describe('a site of the owner', () => {
@@ -124,12 +132,14 @@ describe('a site of the owner', () => {
       searchResults: [
         file('1', JSON.stringify({ name: 'A', template: 'links', site: small })),
         file('2', JSON.stringify({ name: 'B' })),
+        file('3', JSON.stringify({ name: 'C', kind: 'page' })),
       ],
     } as never);
     const sites = await getOwnSites(client);
     expect(sites.map(({ fileMetadata }) => fileMetadata.appData)).toEqual([
       { content: { name: 'A', template: 'links' }, previewThumbnail: picture },
       { content: { name: 'B', template: undefined }, previewThumbnail: picture },
+      { content: { name: 'C', kind: 'page' }, previewThumbnail: picture },
     ]);
     expect(vi.mocked(queryBatch).mock.calls[0][1]).toMatchObject({ fileType: [7310] });
     expect(getPayloadAsJson).not.toHaveBeenCalled();
@@ -249,5 +259,229 @@ describe('activating', () => {
       await expect(activateClassic(client)).rejects.toThrow();
     }
     expect(patchFile).not.toHaveBeenCalled();
+  });
+});
+
+describe('a free page', () => {
+  const files = [
+    { name: 'images/cow.jpg', content: new Blob(['moo'], { type: 'image/jpeg' }) },
+    { name: 'sun.svg', content: new Blob(['<svg/>'], { type: 'image/svg+xml' }) },
+  ];
+  const html = '<h1>Æble</h1><img src="images/cow.jpg"><style>a{background:url(sun.svg)}</style>';
+  const myPage: PageSite = { name: 'My page', kind: 'page', document: html, files };
+  const settings = { themeId: '222', headerImageKey: 'headr_key' };
+
+  // A drive with what is uploaded, changed and deleted, and the order in which it happened
+  type Metadata = { appData: { fileType?: number; content?: string }; [field: string]: unknown };
+  let drive: Record<string, { fileMetadata: Metadata; payloads: Record<string, Blob> }>;
+  let log: string[];
+  let data: Record<string, unknown>;
+  const publicCopies = () =>
+    Object.keys(drive).filter((id) => drive[id].fileMetadata.appData.fileType === 7311);
+  const add = (
+    fileId: string,
+    metadata: object,
+    payloads: PayloadFile[] = [],
+    created = log.length
+  ) => {
+    drive[fileId] = {
+      payloads: Object.fromEntries(payloads.map((p) => [p.key, p.payload])),
+      fileMetadata: {
+        ...metadata,
+        created,
+        payloads: payloads.map((p) => ({
+          key: p.key,
+          descriptorContent: p.descriptorContent,
+          contentType: p.payload.type,
+          lastModified: 1,
+        })),
+      } as unknown as Metadata,
+    };
+  };
+
+  beforeEach(() => {
+    drive = {};
+    log = [];
+    data = settings;
+    vi.mocked(uploadFile).mockImplementation(async (_, instructions, metadata, payloads) => {
+      const overwritten = instructions.storageOptions?.overwriteFileId;
+      const fileId = overwritten ?? `file-${Object.keys(drive).length + 1}`;
+      log.push(`upload ${metadata.appData.fileType}`);
+      add(fileId, metadata, payloads);
+      return { file: { fileId }, newVersionTag: 'v1' } as never;
+    });
+    vi.mocked(getFileHeader).mockImplementation(async (_, __, fileId) => {
+      const metadata = drive[fileId]?.fileMetadata;
+      if (!metadata) return null;
+      const content = metadata.appData.content && JSON.parse(metadata.appData.content);
+      const appData = { ...metadata.appData, content };
+      return { fileId, fileMetadata: { ...metadata, appData } } as never;
+    });
+    vi.mocked(getPayloadBytes).mockImplementation(async (_, __, fileId, key) => {
+      const payload = drive[fileId]?.payloads[key];
+      return payload && ({ bytes: new Uint8Array(await payload.arrayBuffer()) } as never);
+    });
+    vi.mocked(queryBatch).mockImplementation(
+      async () =>
+        ({ searchResults: publicCopies().map((fileId) => ({ fileId, ...drive[fileId] })) }) as never
+    );
+    vi.mocked(deleteFile).mockImplementation(async (_, __, fileId) => {
+      log.push(`delete ${fileId}`);
+      delete drive[fileId];
+      return true;
+    });
+    vi.mocked(getProfileAttributes).mockImplementation(
+      async () =>
+        [
+          {
+            fileId: 'theme',
+            fileMetadata: { payloads: [], appData: { content: { id: 'theme', data } } },
+          },
+        ] as never
+    );
+    vi.mocked(patchFile).mockImplementation(async (_, __, ___, metadata) => {
+      log.push('settings');
+      data = JSON.parse(metadata.appData.content as string).data;
+    });
+  });
+
+  const save = async (name = 'My page') => (await saveOwnSite(client, { ...myPage, name })).fileId;
+  const activate = async (name?: string) => {
+    const siteId = await save(name);
+    await activateSite(client, siteId);
+    return siteId;
+  };
+
+  it('is saved as the server reads it: the document, and each file with its name', async () => {
+    await save();
+    const [, , metadata, payloads, , encrypt] = vi.mocked(uploadFile).mock.calls[0];
+    expect(encrypt).toBe(true);
+    expect(metadata).toMatchObject({
+      isEncrypted: true,
+      accessControlList: { requiredSecurityGroup: 'owner' },
+      appData: { fileType: 7310, content: '{"name":"My page","kind":"page"}' },
+    });
+    expect(
+      payloads?.map(({ key, descriptorContent, payload }) => [key, descriptorContent, payload.type])
+    ).toEqual([
+      ['page_htm', undefined, 'text/html'],
+      ['file_001', 'images/cow.jpg', 'image/jpeg'],
+      ['file_002', 'sun.svg', 'image/svg+xml'],
+    ]);
+    payloads?.forEach(({ key }) => expect(key).toMatch(/^[a-z0-9_]{8,10}$/));
+  });
+
+  it('is read back the same, and not at all when a part is gone', async () => {
+    const fileId = await save();
+    const site = (await getOwnSite(client, fileId))?.fileMetadata.appData.content as PageSite;
+    expect(site).toMatchObject({ name: 'My page', kind: 'page', document: html });
+    expect(site.files.map(({ name, content }) => [name, content.type])).toEqual(
+      files.map(({ name, content }) => [name, content.type])
+    );
+    expect(await site.files[0].content.text()).toBe('moo');
+
+    delete drive[fileId].payloads.file_002;
+    expect(await getOwnSite(client, fileId)).toBeNull();
+    await expect(activateSite(client, fileId)).rejects.toThrow();
+    expect(log).toEqual(['upload 7310']);
+  });
+
+  it('is not sent when something is wrong with it', async () => {
+    await expect(saveOwnSite(client, { ...myPage, files: files.slice(1) })).rejects.toThrow(
+      "The document uses images/cow.jpg, which isn't among its files"
+    );
+    expect(log).toEqual([]);
+  });
+
+  it('gets a public copy, then the settings, and only then loses the former copy', async () => {
+    const first = await activate();
+    const [copy] = publicCopies();
+    expect(drive[copy].fileMetadata).toMatchObject({
+      isEncrypted: false,
+      allowDistribution: false,
+      accessControlList: { requiredSecurityGroup: 'anonymous' },
+    });
+    expect(vi.mocked(uploadFile).mock.calls[1][5]).toBe(false);
+    expect(await getPublicPage(client, copy)).toMatchObject({ document: html });
+    expect(await getPublicPage(client, first)).toBeNull();
+    expect(data).toEqual({ ...settings, site: { kind: 'page', fileId: copy }, siteId: first });
+
+    log = [];
+    const second = await activate('Another');
+    expect(log).toEqual(['upload 7310', 'upload 7311', 'settings', `delete ${copy}`]);
+    expect(data).toMatchObject({ siteId: second, site: { fileId: publicCopies()[0] } });
+    expect(publicCopies()).toHaveLength(1);
+  });
+
+  it.each([
+    ['Classic', () => activateClassic(client)],
+    [
+      'a template',
+      async () => {
+        const { fileId } = await saveOwnSite(client, { name: 'T', site: small });
+        await activateSite(client, fileId);
+      },
+    ],
+  ])('leaves nothing public behind for %s', async (_, change) => {
+    await activate();
+    log = [];
+    await change();
+    expect(publicCopies()).toEqual([]);
+    expect(log.indexOf('settings')).toBeLessThan(
+      log.findIndex((step) => step.startsWith('delete'))
+    );
+    expect((data.site as { kind?: string } | undefined)?.kind).toBeUndefined();
+  });
+
+  it('changes nothing when the copy can’t be uploaded', async () => {
+    const siteId = await save();
+    vi.mocked(uploadFile).mockRejectedValueOnce(new Error('offline'));
+    await expect(activateSite(client, siteId)).rejects.toThrow('offline');
+    expect(data).toBe(settings);
+    expect(patchFile).not.toHaveBeenCalled();
+  });
+
+  it('takes the copy away again when the settings can’t be saved', async () => {
+    const before = await activate();
+    const [copy] = publicCopies();
+    const siteId = await save('Another');
+    vi.mocked(patchFile).mockRejectedValueOnce(new Error('refused'));
+    await expect(activateSite(client, siteId)).rejects.toThrow('refused');
+    expect(publicCopies()).toEqual([copy]);
+    expect(data.siteId).toBe(before);
+  });
+
+  it('keeps the copy when the settings were saved though the answer never came', async () => {
+    const siteId = await save();
+    vi.mocked(patchFile).mockImplementationOnce(async (_, __, ___, metadata) => {
+      data = JSON.parse(metadata.appData.content as string).data;
+      throw new Error('timeout');
+    });
+    await activateSite(client, siteId);
+    expect(data).toMatchObject({ siteId, site: { fileId: publicCopies()[0] } });
+  });
+
+  it('keeps the copy when it can’t tell whether the settings were saved', async () => {
+    const siteId = await save();
+    vi.mocked(patchFile).mockImplementationOnce(async () => {
+      vi.mocked(getProfileAttributes).mockRejectedValueOnce(new Error('offline'));
+      throw new Error('timeout');
+    });
+    await expect(activateSite(client, siteId)).rejects.toThrow('timeout');
+    expect(publicCopies()).toHaveLength(1);
+    // What is left goes with the next site
+    await activateClassic(client);
+    expect(publicCopies()).toEqual([]);
+  });
+
+  it('says so when the former copy can’t be deleted, and leaves one that is being activated', async () => {
+    await activate();
+    vi.mocked(deleteFile).mockRejectedValueOnce(new Error('offline'));
+    await expect(activateClassic(client)).rejects.toThrow('still public');
+
+    add('newer', { appData: { fileType: 7311 } }, [], 1e6);
+    await activate('Another');
+    expect(publicCopies()).toContain('newer');
+    expect(publicCopies()).toHaveLength(2);
   });
 });

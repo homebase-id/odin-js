@@ -1,7 +1,9 @@
 import {
   DEFAULT_PAYLOAD_KEY,
   EmbeddedThumb,
+  deleteFile,
   getFileHeader,
+  getPayloadBytes,
   getPayloadAsJson,
   HomebaseFile,
   MAX_HEADER_CONTENT_BYTES,
@@ -13,12 +15,14 @@ import {
 } from '../../core/core';
 import { DotYouClient } from '../../core/DotYouClient';
 import {
+  byteArrayToString,
   jsonStringify64,
   stringToUint8Array,
   tryJsonParse,
   uint8ArrayToBase64,
 } from '../../helpers/DataUtil';
 import { Attribute, getProfileAttributes } from '../../profile/profile';
+import { type FreePage, type FreePageFile, problemsOfPage } from './FreePage';
 import { HomePageAttributes, HomePageConfig, HomePageThemeFields } from './HomeTypes';
 
 const DRIVE = HomePageConfig.HomepageTargetDrive;
@@ -28,9 +32,18 @@ export type SiteInfo = {
   name: string;
   /** The id of the template it came from */
   template?: string;
+  /** A free page (HTML); without it, a site made of blocks (JSON) */
+  kind?: typeof PAGE;
 };
 /** `site` is the site as JSON, as the website's FORMAT.md describes it */
-export type OwnSite = SiteInfo & { site: unknown };
+export type BlockSite = { name: string; template?: string; kind?: undefined; site: unknown };
+/** The website's FREE-PAGE.md says what a page can have */
+export type PageSite = { name: string; kind: typeof PAGE } & FreePage;
+export type OwnSite = BlockSite | PageSite;
+
+const PAGE = 'page';
+// The server knows the document by its key, and every other payload as a file with its name in descriptorContent
+const DOCUMENT_KEY = 'page_htm';
 
 const hasPages = (site: unknown) => {
   const pages = (site as { pages?: unknown } | null | undefined)?.pages;
@@ -53,6 +66,52 @@ const withContent = <T>(file: HomebaseFile<unknown>, content: T): HomebaseFile<T
   },
 });
 
+const pagePayloads = ({ document, files }: FreePage): PayloadFile[] => [
+  { key: DOCUMENT_KEY, payload: new Blob([stringToUint8Array(document)], { type: 'text/html' }) },
+  ...files.map(({ name, content }, index) => ({
+    key: `file_${String(index + 1).padStart(3, '0')}`,
+    payload: content,
+    descriptorContent: name,
+  })),
+];
+/** The document and files of a page, or null when any of it can't be read */
+const readPage = async (
+  dotYouClient: DotYouClient,
+  file: HomebaseFile<unknown>
+): Promise<FreePage | null> => {
+  const read = async (key: string, lastModified: number) =>
+    getPayloadBytes(dotYouClient, DRIVE, file.fileId, key, { header: file, lastModified });
+  const payloads = await Promise.all(
+    (file.fileMetadata.payloads ?? []).map(async (payload) => ({
+      ...payload,
+      bytes: (await read(payload.key, payload.lastModified))?.bytes,
+    }))
+  );
+  const document = payloads.find(({ key }) => key === DOCUMENT_KEY)?.bytes;
+  if (!document || payloads.some(({ bytes }) => !bytes)) return null;
+  const files = payloads.flatMap(
+    ({ bytes, contentType, descriptorContent: name }): FreePageFile[] =>
+      bytes && name ? [{ name, content: new Blob([bytes], { type: contentType }) }] : []
+  );
+  return { document: byteArrayToString(document), files };
+};
+
+/** The page visitors see while it is the active site */
+export const getPublicPage = async (
+  dotYouClient: DotYouClient,
+  fileId: string
+): Promise<FreePage | null> => {
+  const file = await getFileHeader(dotYouClient, DRIVE, fileId);
+  return file?.fileMetadata.appData.fileType === HomePageConfig.PublicPageFileType
+    ? readPage(dotYouClient, file)
+    : null;
+};
+
+const checkPage = (page: FreePage) => {
+  const problems = problemsOfPage(page);
+  if (problems.length) throw new Error(problems.join('\n'));
+};
+
 /** The owner's sites, the newest first, from their headers alone */
 export const getOwnSites = async (
   dotYouClient: DotYouClient
@@ -64,8 +123,8 @@ export const getOwnSites = async (
     { decrypt: true }
   );
   return searchResults.map((file) => {
-    const { name, template } = tryJsonParse<SiteInfo>(file.fileMetadata.appData.content);
-    return withContent(file, { name, template });
+    const { name, template, kind } = tryJsonParse<SiteInfo>(file.fileMetadata.appData.content);
+    return withContent(file, { name, template, kind });
   });
 };
 
@@ -75,26 +134,47 @@ export const getOwnSite = async (
 ): Promise<HomebaseFile<OwnSite> | null> => {
   const file = await getFileHeader<OwnSite>(dotYouClient, DRIVE, fileId);
   if (file?.fileMetadata.appData.fileType !== HomePageConfig.SiteFileType) return null;
+  const { content } = file.fileMetadata.appData;
+  if (content.kind === PAGE) {
+    const page = await readPage(dotYouClient, file);
+    return page && withContent(file, { name: content.name, kind: PAGE, ...page });
+  }
   if (!hasDefaultPayload(file)) return file;
 
-  const large = await getPayloadAsJson<Pick<OwnSite, 'site'>>(
+  const large = await getPayloadAsJson<Pick<BlockSite, 'site'>>(
     dotYouClient,
     DRIVE,
     fileId,
     DEFAULT_PAYLOAD_KEY,
     { header: file, lastModified: file.fileMetadata.updated }
   );
-  return large && withContent(file, { ...file.fileMetadata.appData.content, site: large.site });
+  return large && withContent(file, { ...content, site: large.site });
+};
+
+const toStored = (own: OwnSite): { content: string; payloads: PayloadFile[] } => {
+  if (own.kind === PAGE) {
+    checkPage(own);
+    return {
+      content: jsonStringify64({ name: own.name, kind: PAGE }),
+      payloads: pagePayloads(own),
+    };
+  }
+  const { name, template, site } = own;
+  const whole = jsonStringify64({ name, template, site });
+  if (fitsHeader(whole)) return { content: whole, payloads: [] };
+  return {
+    content: jsonStringify64({ name, template }),
+    payloads: [jsonPayload(jsonStringify64({ site }))],
+  };
 };
 
 /** Private: only the owner can read it. Replaces the whole of `fileId`, picture included, or adds a site without one. */
 export const saveOwnSite = async (
   dotYouClient: DotYouClient,
-  { name, template, site }: OwnSite,
+  site: OwnSite,
   options?: { fileId?: string; versionTag?: string; previewThumbnail?: EmbeddedThumb }
 ): Promise<{ fileId: string; versionTag: string }> => {
-  const whole = jsonStringify64({ name, template, site });
-  const isSmall = fitsHeader(whole);
+  const { content, payloads } = toStored(site);
   const result = await uploadFile(
     dotYouClient,
     { storageOptions: { drive: DRIVE, overwriteFileId: options?.fileId } },
@@ -105,11 +185,11 @@ export const saveOwnSite = async (
       accessControlList: { requiredSecurityGroup: SecurityGroupType.Owner },
       appData: {
         fileType: HomePageConfig.SiteFileType,
-        content: isSmall ? whole : jsonStringify64({ name, template }),
+        content,
         previewThumbnail: options?.previewThumbnail,
       },
     },
-    isSmall ? [] : [jsonPayload(jsonStringify64({ site }))],
+    payloads,
     undefined,
     true
   );
@@ -119,17 +199,22 @@ export const saveOwnSite = async (
 
 type ThemeData = Record<string, unknown>;
 
-/** Changes the homepage's settings and nothing else of them: their pictures, access and header stay as they are */
-const changeTheme = async (
-  dotYouClient: DotYouClient,
-  change: (data: ThemeData) => ThemeData
-): Promise<void> => {
+const getTheme = async (dotYouClient: DotYouClient) => {
   const [theme] = await getProfileAttributes(
     dotYouClient,
     HomePageConfig.DefaultDriveId,
     undefined,
     [HomePageAttributes.Theme]
   );
+  return theme;
+};
+
+/** Changes the homepage's settings and nothing else of them: their pictures, access and header stay as they are */
+const changeTheme = async (
+  dotYouClient: DotYouClient,
+  change: (data: ThemeData) => ThemeData
+): Promise<void> => {
+  const theme = await getTheme(dotYouClient);
   const attribute: Attribute | undefined = theme?.fileMetadata.appData.content;
   // Also when they can't be read: saving would lose them
   if (!attribute?.id) throw new Error('There are no homepage settings to change');
@@ -169,24 +254,94 @@ const changeTheme = async (
   );
 };
 
+const uploadPublicCopy = async (dotYouClient: DotYouClient, page: FreePage): Promise<string> => {
+  const result = await uploadFile(
+    dotYouClient,
+    { storageOptions: { drive: DRIVE } },
+    {
+      allowDistribution: false,
+      isEncrypted: false,
+      accessControlList: { requiredSecurityGroup: SecurityGroupType.Anonymous },
+      appData: { fileType: HomePageConfig.PublicPageFileType },
+    },
+    pagePayloads(page),
+    undefined,
+    false
+  );
+  if (!result) throw new Error('The page was not published');
+  return result.file.fileId;
+};
+
+const deletePublicCopy = (dotYouClient: DotYouClient, fileId: string) =>
+  deleteFile(dotYouClient, DRIVE, fileId, undefined, undefined, undefined, true);
+
+/** Deletes every public copy but the active one, also what an earlier try left. A newer one is of a try that is going on. */
+const deleteFormerCopies = async (dotYouClient: DotYouClient, activeId?: string) => {
+  const { searchResults: copies } = await queryBatch(
+    dotYouClient,
+    { targetDrive: DRIVE, fileType: [HomePageConfig.PublicPageFileType] },
+    { maxRecords: 1000, includeMetadataHeader: true }
+  );
+  const active = copies.find(({ fileId }) => fileId === activeId)?.fileMetadata.created ?? Infinity;
+  const former = copies.filter(
+    ({ fileId, fileMetadata }) => fileId !== activeId && fileMetadata.created <= active
+  );
+  const results = await Promise.allSettled(
+    former.map(({ fileId }) => deletePublicCopy(dotYouClient, fileId))
+  );
+  if (results.some(({ status }) => status === 'rejected'))
+    throw new Error(
+      'The homepage has changed, but the page it had before is still public. Try again.'
+    );
+};
+
+const activatePage = async (dotYouClient: DotYouClient, siteId: string, page: FreePage) => {
+  checkPage(page);
+  const fileId = await uploadPublicCopy(dotYouClient, page);
+  const site = { kind: PAGE, fileId };
+  try {
+    await changeTheme(dotYouClient, (data) => ({
+      ...data,
+      [HomePageThemeFields.Site]: site,
+      [HomePageThemeFields.SiteId]: siteId,
+    }));
+  } catch (error) {
+    // The settings may be saved all the same, and then visitors need the copy; when that can't be told, it stays
+    const theme = await getTheme(dotYouClient).catch(() => undefined);
+    const data = theme?.fileMetadata.appData.content?.data;
+    if (!data) throw error;
+    if (data[HomePageThemeFields.Site]?.fileId !== fileId) {
+      // Should this fail too, the next site that is activated deletes it
+      await deletePublicCopy(dotYouClient, fileId).catch(() => undefined);
+      throw error;
+    }
+  }
+  await deleteFormerCopies(dotYouClient, fileId);
+};
+
 /** Makes a copy of the site the homepage. Changing the site changes nothing there until it is activated again. */
 export const activateSite = async (dotYouClient: DotYouClient, fileId: string): Promise<void> => {
   const file = await getOwnSite(dotYouClient, fileId);
   if (!file) throw new Error('The site to activate was not found');
-  const { site } = file.fileMetadata.appData.content;
+  const { content } = file.fileMetadata.appData;
+  if (content.kind === PAGE) return activatePage(dotYouClient, fileId, content);
+
   // It would take the homepage down
-  if (!hasPages(site)) throw new Error('The site to activate has no pages');
+  if (!hasPages(content.site)) throw new Error('The site to activate has no pages');
   await changeTheme(dotYouClient, (data) => ({
     ...data,
-    [HomePageThemeFields.Site]: site,
+    [HomePageThemeFields.Site]: content.site,
     [HomePageThemeFields.SiteId]: fileId,
   }));
+  await deleteFormerCopies(dotYouClient);
 };
 
 /** Back to the homepage of the theme; the sites stay */
-export const activateClassic = (dotYouClient: DotYouClient): Promise<void> =>
-  changeTheme(dotYouClient, (data) => ({
+export const activateClassic = async (dotYouClient: DotYouClient): Promise<void> => {
+  await changeTheme(dotYouClient, (data) => ({
     ...data,
     [HomePageThemeFields.Site]: undefined,
     [HomePageThemeFields.SiteId]: undefined,
   }));
+  await deleteFormerCopies(dotYouClient);
+};
