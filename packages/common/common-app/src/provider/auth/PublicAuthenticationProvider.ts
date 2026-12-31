@@ -38,7 +38,7 @@ export const logoutPublicSession = async (): Promise<void> => {
   }
 };
 
-export const logoutPublic = async (): Promise<void> => {
+export const logoutPublic = async (returnUrl = '/'): Promise<void> => {
   logoutPublicSession();
 
   // Auth SS states
@@ -55,5 +55,5 @@ export const logoutPublic = async (): Promise<void> => {
   // IndexedDB
   indexedDB.deleteDatabase(`keyval-store`);
 
-  window.location.href = '/';
+  window.location.href = returnUrl;
 };

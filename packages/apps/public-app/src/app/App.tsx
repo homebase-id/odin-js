@@ -5,6 +5,7 @@ import {
   createBrowserRouter,
   createRoutesFromElements,
   RouterProvider,
+  useMatch,
   useSearchParams,
 } from 'react-router-dom';
 import { Helmet, HelmetProvider } from 'react-helmet-async';
@@ -118,7 +119,8 @@ function App() {
   );
 }
 
-const PublicRoute = ({ children }: { children: ReactNode }) => {
+/** The site's pages, or a placeholder while the owner has the homepage off */
+export const PublicRoute = ({ children }: { children: ReactNode }) => {
   const dotYouClient = useDotYouClientContext();
 
   useValidateAuthorization();
@@ -127,10 +129,13 @@ const PublicRoute = ({ children }: { children: ReactNode }) => {
 
   const [searchParams] = useSearchParams();
   const { data: siteData, isFetched: siteDataFetched } = useSiteData();
+  // The owner can try a site before turning the homepage on
+  const isPreview = !!useMatch('/home-preview') && isOwner && isAuthenticated;
 
   const [isLogin, setIsLogin] = useState(false);
 
   if (
+    !isPreview &&
     siteData &&
     siteDataFetched &&
     (!siteData.home?.templateSettings?.themeId || siteData.home?.templateSettings?.themeId === '0')
