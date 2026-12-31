@@ -1,7 +1,8 @@
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { expect, it, vi } from 'vitest';
 
 vi.stubGlobal('window', { location: { hostname: 'frodo.dotyou.cloud', pathname: '/' } });
-const { withPublishedSite } = await import('./useSiteData');
+const { siteDataStaleTime, withPublishedSite } = await import('./useSiteData');
 
 type Settings = Parameters<typeof withPublishedSite>[1];
 const signedIn = (settings: object) => ({
@@ -27,4 +28,22 @@ it('gives them none when the published settings have none', () => {
 it('keeps what the api gave when the published settings couldn’t be read', () => {
   const data = signedIn({ site: { pages: [] } });
   expect(withPublishedSite(data, undefined)).toEqual(data);
+});
+
+it.each([
+  ['an earlier page load saved', -60_000, 1],
+  ['this page load fetched', 1000, 0],
+])('fetches again what %s: %i ms, %i times', async (_, age, times) => {
+  const queryClient = new QueryClient();
+  const queryKey = ['site-data'];
+  queryClient.setQueryData(queryKey, 'saved', { updatedAt: Date.now() + age });
+  const queryFn = vi.fn(async () => 'current');
+  const observer = new QueryObserver(queryClient, {
+    queryKey,
+    queryFn,
+    staleTime: siteDataStaleTime,
+  });
+  expect(observer.getCurrentResult().data).toBe('saved');
+  observer.subscribe(() => {})();
+  expect(queryFn).toHaveBeenCalledTimes(times);
 });

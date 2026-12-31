@@ -84,6 +84,12 @@ type SiteData = {
   home: HomeSiteData;
 };
 
+const pageLoadedAt = Date.now();
+
+// The browser keeps this data between visits, so what an earlier page load saved is shown but fetched again
+export const siteDataStaleTime = ({ state }: { state: { dataUpdatedAt: number } }) =>
+  state.dataUpdatedAt < pageLoadedAt ? 0 : 1000 * 60 * 60; // 1 hour
+
 export const useSiteData = () => {
   const dotYouClient = useDotYouClientContext();
   const isAuthenticated = dotYouClient.isAuthenticated();
@@ -250,7 +256,7 @@ export const useSiteData = () => {
   return useQuery({
     queryKey: ['site-data'],
     queryFn: fetchData,
-    staleTime: 1000 * 60 * 60, // 1 hour
+    staleTime: siteDataStaleTime,
   });
 };
 
