@@ -88,37 +88,6 @@ export const SetupProfileDefinition = async (dotYouClient: DotYouClient) => {
     await saveProfileSection(dotYouClient, initialWallet.profileId, initialCreditCardSection);
   }
 
-  const defaultShortBioAttribute: NewHomebaseFile<Attribute> = {
-    fileMetadata: {
-      appData: {
-        content: {
-          id: getNewId(),
-          profileId: BuiltInProfiles.StandardProfileId,
-          type: BuiltInAttributes.FullBio,
-          priority: 10000,
-          sectionId: BuiltInProfiles.AboutSectionId,
-          data: {
-            short_bio:
-              'Born in a serene town that instilled values of compassion and integrity, embodies the essence of a true global citizen.',
-          },
-        },
-      },
-    },
-    serverMetadata: {
-      accessControlList: ANONYMOUS_ACL,
-    },
-  };
-
-  const shortBioAttr = await getProfileAttributes(
-    dotYouClient,
-    BuiltInProfiles.StandardProfileId,
-    undefined,
-    [BuiltInAttributes.FullBio],
-    1
-  );
-
-  if (!shortBioAttr?.length) await saveProfileAttribute(dotYouClient, defaultShortBioAttribute);
-
   const defaultStatusAttribute: NewHomebaseFile<Attribute> = {
     fileMetadata: {
       appData: {
