@@ -4,13 +4,14 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { NotFound, t, useDotYouClientContext, useSiteData } from '@homebase-id/common-app';
 import { Arrow } from '@homebase-id/common-app/icons';
-import { getOwnSite, getOwnSites } from '@homebase-id/js-lib/public';
+import type { HomebaseFile } from '@homebase-id/js-lib/core';
+import { getOwnSite, getOwnSites, type SiteInfo } from '@homebase-id/js-lib/public';
 import { useDocumentTitle } from '../../hooks/title/useDocumentTitle';
 import { readSite } from '../../site/siteFormat';
 import { SiteView } from '../../site/SiteView';
 import { themeToSite } from '../../site/themeToSite';
 
-type Template = { id: string; name: string; picture: string; site: unknown };
+type Template = { id: string; name: string; site: unknown };
 const useTemplates = () =>
   useQuery({
     queryKey: ['homepage-templates'],
@@ -33,10 +34,11 @@ const useOwnSite = (fileId: string | undefined) => {
   return useQuery({
     queryKey: ['own-site', fileId],
     queryFn: () => getOwnSite(client, fileId as string),
-    enabled: client.isOwner() && !!fileId,
+    enabled: !!fileId,
   });
 };
 
+const TODAY = 'today';
 // Either `site`, a template, or `own`, a file of the owner's
 type Shown = { site: string } | { own: string };
 const hrefOf = (shown: Shown, page?: string) =>
@@ -49,10 +51,12 @@ const HomePreview = () => {
   const own = (isOwner && params.get('own')) || undefined;
   const settings = useSiteData().data?.home?.templateSettings;
   const { data: templates, isFetched } = useTemplates();
+  const { data: ownSites } = useOwnSites();
   const { data: ownSite, isFetched: isOwnFetched } = useOwnSite(own);
   useDocumentTitle('', t('Preview'));
 
-  const template = templates?.find(({ id }) => id === params.get('site'));
+  const wanted = params.get('site') ?? TODAY;
+  const template = templates?.find(({ id }) => id === wanted);
   const site = useMemo(() => {
     const json = own
       ? ownSite?.fileMetadata.appData.content.site
@@ -60,8 +64,8 @@ const HomePreview = () => {
     return json ? readSite(json) : undefined;
   }, [own, ownSite, template, settings]);
 
-  if (!settings || !(own ? isOwnFetched : isFetched)) return null;
-  const shown: Shown = own ? { own } : { site: template?.id ?? 'today' };
+  if (!settings || !(own ? isOwnFetched : isFetched || wanted === TODAY)) return null;
+  const shown: Shown = own ? { own } : { site: template?.id ?? TODAY };
   return (
     <div className="flex grow flex-col">
       <Helmet>
@@ -77,21 +81,28 @@ const HomePreview = () => {
       ) : (
         <NotFound />
       )}
-      <PreviewBar templates={templates ?? []} current={hrefOf(shown)} />
+      <PreviewBar templates={templates ?? []} ownSites={ownSites ?? []} current={hrefOf(shown)} />
     </div>
   );
 };
 
 type Choice = { name: string; href: string };
-const PreviewBar = ({ templates, current }: { templates: Template[]; current: string }) => {
+const PreviewBar = ({
+  templates,
+  ownSites,
+  current,
+}: {
+  templates: Template[];
+  ownSites: HomebaseFile<SiteInfo>[];
+  current: string;
+}) => {
   const navigate = useNavigate();
   const isOwner = useDotYouClientContext().isOwner();
-  const { data: ownSites } = useOwnSites();
   const examples: Choice[] = [
-    { name: t('Your page today'), href: hrefOf({ site: 'today' }) },
+    { name: t('Your page today'), href: hrefOf({ site: TODAY }) },
     ...templates.map(({ id, name }) => ({ name: t(name), href: hrefOf({ site: id }) })),
   ];
-  const own: Choice[] = (ownSites ?? []).map(({ fileId, fileMetadata }) => ({
+  const own: Choice[] = ownSites.map(({ fileId, fileMetadata }) => ({
     name: fileMetadata.appData.content.name,
     href: hrefOf({ own: fileId }),
   }));

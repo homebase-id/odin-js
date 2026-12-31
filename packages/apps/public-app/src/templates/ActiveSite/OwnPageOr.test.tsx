@@ -58,7 +58,7 @@ const at = async (address: string) => {
 };
 
 it('draws the active site at its addresses, and today’s pages where it has none', async () => {
-  answer = settings({ site: SITE, siteId: 'x' });
+  answer = settings({ site: SITE });
   for (const address of ['/', '/start', '/start/']) expect(await at(address)).toContain('My start');
   expect(await at('/services')).toContain('My services');
   expect(await at('/Services')).toContain('My services');

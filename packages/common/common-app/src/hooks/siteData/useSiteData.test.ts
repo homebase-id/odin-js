@@ -13,16 +13,13 @@ const published = (settings: object) => settings as Settings;
 it('gives someone signed in the published site, and the rest as the api has it', () => {
   const site = { pages: [] };
   expect(
-    withPublishedSite(
-      signedIn({ site: { pages: ['newer'] }, siteId: 'newer' }),
-      published({ themeId: '111', site, siteId: 'public' })
-    )
-  ).toEqual(signedIn({ site, siteId: 'public' }));
+    withPublishedSite(signedIn({ site: { pages: ['newer'] } }), published({ themeId: '111', site }))
+  ).toEqual(signedIn({ site }));
 });
 
 it('gives them none when none is published', () => {
   for (const none of [undefined, published({ themeId: '222' })])
     expect(
-      withPublishedSite(signedIn({ site: { pages: [] }, siteId: 'x' }), none).home.templateSettings
-    ).toMatchObject({ themeId: '222', site: undefined, siteId: undefined });
+      withPublishedSite(signedIn({ site: { pages: [] } }), none).home.templateSettings
+    ).toMatchObject({ themeId: '222', site: undefined });
 });

@@ -10,8 +10,7 @@
     "serve": "vite preview",
     "type": "tsc",
     "lint": "eslint src",
-    "test": "vitest run",
-    "templates": "node scripts/homepage-templates.mjs"
+    "test": "vitest run"
   },
   "dependencies": {
     "@tanstack/query-sync-storage-persister": "5.52.0",

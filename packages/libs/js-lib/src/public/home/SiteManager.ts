@@ -13,7 +13,6 @@ import {
 } from '../../core/core';
 import { DotYouClient } from '../../core/DotYouClient';
 import {
-  getRandom16ByteArray,
   jsonStringify64,
   stringToUint8Array,
   tryJsonParse,
@@ -42,6 +41,14 @@ const jsonPayload = (json: string): PayloadFile => ({
 const hasDefaultPayload = ({ fileMetadata }: HomebaseFile<unknown>) =>
   !!fileMetadata.payloads?.some((payload) => payload.key === DEFAULT_PAYLOAD_KEY);
 
+const withContent = <T>(file: HomebaseFile<unknown>, content: T): HomebaseFile<T> => ({
+  ...file,
+  fileMetadata: {
+    ...file.fileMetadata,
+    appData: { ...file.fileMetadata.appData, content },
+  },
+});
+
 /** The owner's sites, the newest first, from their headers alone */
 export const getOwnSites = async (
   dotYouClient: DotYouClient
@@ -54,8 +61,7 @@ export const getOwnSites = async (
   );
   return searchResults.map((file) => {
     const { name, template } = tryJsonParse<SiteInfo>(file.fileMetadata.appData.content);
-    const appData = { ...file.fileMetadata.appData, content: { name, template } };
-    return { ...file, fileMetadata: { ...file.fileMetadata, appData } };
+    return withContent(file, { name, template });
   });
 };
 
@@ -74,10 +80,7 @@ export const getOwnSite = async (
     DEFAULT_PAYLOAD_KEY,
     { header: file, lastModified: file.fileMetadata.updated }
   );
-  if (!large) return null;
-  const appData = { ...file.fileMetadata.appData };
-  appData.content = { ...appData.content, site: large.site };
-  return { ...file, fileMetadata: { ...file.fileMetadata, appData } };
+  return large && withContent(file, { ...file.fileMetadata.appData.content, site: large.site });
 };
 
 /** Private: only the owner can read it. Replaces the whole of `fileId`, picture included, or adds a site without one. */
@@ -90,10 +93,7 @@ export const saveOwnSite = async (
   const isSmall = fitsHeader(whole);
   const result = await uploadFile(
     dotYouClient,
-    {
-      transferIv: getRandom16ByteArray(),
-      storageOptions: { drive: DRIVE, overwriteFileId: options?.fileId },
-    },
+    { storageOptions: { drive: DRIVE, overwriteFileId: options?.fileId } },
     {
       versionTag: options?.versionTag,
       allowDistribution: false,
@@ -133,7 +133,6 @@ const changeTheme = async (
   const json = jsonStringify64({ ...attribute, data: change(attribute.data ?? {}) });
   const isSmall = fitsHeader(json);
   const { versionTag, isEncrypted, appData } = theme.fileMetadata;
-  const { uniqueId, tags, fileType, dataType, userDate, groupId, archivalStatus } = appData;
   await patchFile(
     dotYouClient,
     isEncrypted ? theme.sharedSecretEncryptedKeyHeader : undefined,
@@ -141,7 +140,6 @@ const changeTheme = async (
       locale: 'local',
       file: { fileId: theme.fileId, targetDrive: DRIVE },
       versionTag,
-      transferIv: getRandom16ByteArray(),
     },
     {
       versionTag,
@@ -149,7 +147,13 @@ const changeTheme = async (
       isEncrypted,
       accessControlList: theme.serverMetadata?.accessControlList,
       appData: {
-        ...{ uniqueId, tags, fileType, dataType, userDate, groupId, archivalStatus },
+        uniqueId: appData.uniqueId,
+        tags: appData.tags,
+        fileType: appData.fileType,
+        dataType: appData.dataType,
+        userDate: appData.userDate,
+        groupId: appData.groupId,
+        archivalStatus: appData.archivalStatus,
         content: isSmall ? json : undefined,
         previewThumbnail: appData.previewThumbnail,
       },
@@ -175,10 +179,8 @@ export const activateSite = async (dotYouClient: DotYouClient, fileId: string): 
 
 /** Back to the homepage of the theme; the sites stay */
 export const activateClassic = (dotYouClient: DotYouClient): Promise<void> =>
-  changeTheme(dotYouClient, (data) =>
-    Object.fromEntries(
-      Object.entries(data).filter(
-        ([field]) => field !== HomePageThemeFields.Site && field !== HomePageThemeFields.SiteId
-      )
-    )
-  );
+  changeTheme(dotYouClient, (data) => ({
+    ...data,
+    [HomePageThemeFields.Site]: undefined,
+    [HomePageThemeFields.SiteId]: undefined,
+  }));

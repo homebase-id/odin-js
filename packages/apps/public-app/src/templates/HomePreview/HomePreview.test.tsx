@@ -33,19 +33,19 @@ const file = (fileId: string, content: object) => ({
   fileMetadata: { appData: { content } },
 });
 
-const preview = (query: string, sites: object[] | undefined) => {
+const TEMPLATES = [{ id: 'shop', name: 'A shop', site: siteOf('From the shop') }];
+
+const preview = (query: string, sites?: object[], templates: object[] | null = TEMPLATES) => {
   const client = new QueryClient();
-  client.setQueryData(
-    ['homepage-templates'],
-    [{ id: 'shop', name: 'A shop', picture: 'shop.webp', site: siteOf('From the shop') }]
-  );
-  if (sites) client.setQueryData(['own-sites'], sites);
-  if (sites)
+  if (templates) client.setQueryData(['homepage-templates'], templates);
+  if (sites) {
+    client.setQueryData(['own-sites'], sites);
     client.setQueryData(
       ['own-site', 'mine'],
       file('mine', { name: 'Mine', site: siteOf('My own') })
     );
-  if (sites) client.setQueryData(['own-site', 'gone'], null);
+    client.setQueryData(['own-site', 'gone'], null);
+  }
   return renderToStaticMarkup(
     <HelmetProvider>
       <QueryClientProvider client={client}>
@@ -73,13 +73,20 @@ it('draws a site of the owner’s for the owner, and lists them beside the templ
 
 it('tells anyone else nothing: a file’s address is as good as none', () => {
   isOwner = false;
-  const plain = preview('', undefined);
+  const plain = preview('');
   expect(plain).toContain('>Your page today</option>');
   for (const query of ['own=mine', 'own=gone', 'own=mine&own=other'])
-    expect(preview(query, undefined)).toBe(plain);
+    expect(preview(query)).toBe(plain);
 });
 
 it('draws a template', () => {
   isOwner = false;
-  expect(preview('site=shop&page=two', undefined)).toContain('From the shop');
+  expect(preview('site=shop&page=two')).toContain('From the shop');
+});
+
+it('waits for the templates only to draw one', () => {
+  isOwner = false;
+  for (const query of ['', 'site=today'])
+    expect(preview(query, undefined, null)).toContain('>Your page today</option>');
+  expect(preview('site=shop', undefined, null)).toBe('');
 });

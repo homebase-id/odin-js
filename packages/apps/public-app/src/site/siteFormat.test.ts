@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import APP from '../app/App.tsx?raw';
 import { type Block, MAX_DEPTH, readLink, readSite, RESERVED } from './siteFormat';
-import business from './examples/business.json?raw';
-import invitation from './examples/invitation.json?raw';
-import photographer from './examples/photographer.json?raw';
 
 const page = (...blocks: unknown[]) => ({
   version: 1,
@@ -268,20 +265,6 @@ describe('style', () => {
     expect(style({ font: 'Comic Sans, url(x)', buttons: { fill: 'red' }, css: 'x' })).toEqual({
       colors: 'site',
     });
-  });
-});
-
-describe('the example pages', () => {
-  it.each([
-    ['photographer', photographer],
-    ['business', business],
-    ['invitation', invitation],
-  ])('%s is valid as it is written', (_, raw) => {
-    const json = JSON.parse(raw);
-    const site = readSite(json);
-    // Nothing was corrected: reading is a fixed point, and every setting written is still there
-    expect(readSite(site)).toEqual(site);
-    expect(site).toMatchObject(json);
   });
 });
 

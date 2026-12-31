@@ -28,9 +28,8 @@ interface DefaultTemplateSettings {
   };
   favicon: { fileKey: string } | { emoji: string } | undefined;
   cardDesign?: string;
-  /** The active site, a copy of the one in the file `siteId`; without it the homepage is the theme's own */
+  /** The active site; without it the homepage is the theme's own */
   site?: unknown;
-  siteId?: string;
 }
 
 export interface ThemeCoverSettings extends DefaultTemplateSettings {
@@ -256,17 +255,13 @@ export const useSiteData = () => {
 };
 
 /** Everyone sees the same site, also someone signed in, whose other settings come from the api */
-export const withPublishedSite = <T extends { home: HomeSiteData }>(
-  data: T,
-  published: TemplateSettings
-): T => ({
+export const withPublishedSite = (data: SiteData, published: TemplateSettings): SiteData => ({
   ...data,
   home: {
     ...data.home,
     templateSettings: data.home.templateSettings && {
       ...data.home.templateSettings,
       site: published?.site,
-      siteId: published?.siteId,
     },
   },
 });

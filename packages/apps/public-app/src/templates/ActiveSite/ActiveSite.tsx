@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useMemo } from 'react';
+import { type ReactNode, useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
 import { HOME_ROOT_PATH } from '@homebase-id/common-app';
 import { useDocumentTitle } from '../../hooks/title/useDocumentTitle';
@@ -12,22 +12,19 @@ const ActiveSite = ({ site: json, children }: { site: unknown; children: ReactNo
     useLocation()
       .pathname.replace(/^\/|\/$/g, '')
       .toLowerCase() || site.home;
-  return site.pages.some((page) => page.address === address) ? (
-    <OwnPage site={site} address={address} />
-  ) : (
-    children
-  );
+  const page = site.pages.find((page) => page.address === address);
+  return page ? <OwnPage site={site} page={page} /> : children;
 };
 
-const OwnPage = ({ site, address }: { site: Site; address: string }) => {
-  const { home, pages } = site;
-  const title = pages.find((page) => page.address === address)?.title;
-  useDocumentTitle('', address === home || !title ? 'Homebase.id' : title);
-  const hrefOf = useCallback(
-    (to: string) => (to === home ? HOME_ROOT_PATH : `${HOME_ROOT_PATH}${to}`),
-    [home]
+const OwnPage = ({ site, page }: { site: Site; page: Site['pages'][number] }) => {
+  useDocumentTitle('', page.address === site.home ? 'Homebase.id' : page.title);
+  return (
+    <SiteView
+      site={site}
+      address={page.address}
+      hrefOf={(address) => `${HOME_ROOT_PATH}${address === site.home ? '' : address}`}
+    />
   );
-  return <SiteView site={site} address={address} hrefOf={hrefOf} />;
 };
 
 export default ActiveSite;
