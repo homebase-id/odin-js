@@ -1,4 +1,4 @@
-import { QueryClient, useQuery } from '@tanstack/react-query';
+import { QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   BuiltInAttributes,
   BuiltInProfiles,
@@ -91,6 +91,7 @@ export const siteDataStaleTime = ({ state }: { state: { dataUpdatedAt: number } 
   state.dataUpdatedAt < pageLoadedAt ? 0 : 1000 * 60 * 60; // 1 hour
 
 export const useSiteData = () => {
+  const queryClient = useQueryClient();
   const dotYouClient = useDotYouClientContext();
   const isAuthenticated = dotYouClient.isAuthenticated();
 
@@ -243,10 +244,7 @@ export const useSiteData = () => {
         return withPublishedSite(await getFullData(), staticData.home?.templateSettings);
       } catch (ex) {
         console.error('Fetching sitedata over api failed, fallback to static data', ex);
-        return {
-          owner: staticData.owner ?? {},
-          home: staticData.home ?? {},
-        } as SiteData;
+        return orSaved(staticData, queryClient.getQueryData<SiteData>(['site-data']));
       }
     }
 
@@ -259,6 +257,12 @@ export const useSiteData = () => {
     staleTime: siteDataStaleTime,
   });
 };
+
+/** What couldn't be read stays as the browser last saved it, rather than showing the site as empty */
+export const orSaved = (read: Partial<SiteData>, saved?: SiteData): SiteData => ({
+  owner: read.owner ?? saved?.owner ?? {},
+  home: read.home ?? saved?.home ?? {},
+});
 
 /** Someone signed in sees the published site too; the api's only when what is published couldn't be read */
 export const withPublishedSite = (data: SiteData, published: TemplateSettings): SiteData =>

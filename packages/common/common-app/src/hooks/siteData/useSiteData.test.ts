@@ -2,7 +2,7 @@ import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { expect, it, vi } from 'vitest';
 
 vi.stubGlobal('window', { location: { hostname: 'frodo.dotyou.cloud', pathname: '/' } });
-const { siteDataStaleTime, withPublishedSite } = await import('./useSiteData');
+const { orSaved, siteDataStaleTime, withPublishedSite } = await import('./useSiteData');
 
 type Settings = Parameters<typeof withPublishedSite>[1];
 const signedIn = (settings: object) => ({
@@ -28,6 +28,16 @@ it('gives them none when the published settings have none', () => {
 it('keeps what the api gave when the published settings couldn’t be read', () => {
   const data = signedIn({ site: { pages: [] } });
   expect(withPublishedSite(data, undefined)).toEqual(data);
+});
+
+it('keeps the saved settings that couldn’t be read again', () => {
+  const saved = signedIn({});
+  expect(orSaved({}, saved)).toEqual(saved);
+  expect(orSaved({ owner: { displayName: 'Sam' } }, saved)).toEqual({
+    ...saved,
+    owner: { displayName: 'Sam' },
+  });
+  expect(orSaved({}, undefined)).toEqual({ owner: {}, home: {} });
 });
 
 it.each([
