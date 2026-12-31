@@ -25,6 +25,7 @@ import Header from '../components/ui/Layout/Header/Header';
 import Footer from '../components/ui/Layout/Footer/Footer';
 
 import { t, useSiteData } from '@homebase-id/common-app';
+import { OwnPageOr } from '../templates/ActiveSite/OwnPageOr';
 import { LoginBox } from '../components/Auth/LoginBox/LoginBox';
 import { useValidateAuthorization } from '../hooks/auth/useAuth';
 
@@ -69,11 +70,13 @@ function App() {
               </PublicRoute>
             }
           >
-            <Route index={true} element={<Home />} />
-            <Route path="about" element={<Home />} />
-            <Route path="links" element={<Home />} />
-            <Route path="posts" element={<Home />} />
-            <Route path="connections" element={<Home />} />
+            <Route element={<OwnPageOr />}>
+              <Route index={true} element={<Home />} />
+              <Route path="about" element={<Home />} />
+              <Route path="links" element={<Home />} />
+              <Route path="posts" element={<Home />} />
+              <Route path="connections" element={<Home />} />
+            </Route>
 
             <Route path="posts/:channelKey" element={<PostOverview />} />
             <Route path="posts/:channelKey/:postKey" element={<PostDetail />} />
@@ -83,7 +86,9 @@ function App() {
 
             <Route path="home-preview" element={<HomePreview />} />
             <Route path="ping" element={<Ping />} />
-            <Route path="*" element={<NotFound />} />
+            <Route element={<OwnPageOr loading={null} />}>
+              <Route path="*" element={<NotFound />} />
+            </Route>
           </Route>
         </Route>
         <Route

@@ -13,6 +13,8 @@ export class HomePageConfig {
     alias: toGuidId('homepage_drive'),
     type: ProfileConfig.ProfileDriveType,
   };
+
+  static readonly SiteFileType = 7310;
 }
 
 export class HomePageAttributes {
@@ -41,4 +43,8 @@ export class HomePageThemeFields {
   // Cover Page
   static readonly TagLineId: string = 'tagLine';
   static readonly LeadTextId: string = 'leadText';
+
+  // The active site: a copy of it, and the file it came from. Without them the homepage is the theme's own.
+  static readonly Site: string = 'site';
+  static readonly SiteId: string = 'siteId';
 }

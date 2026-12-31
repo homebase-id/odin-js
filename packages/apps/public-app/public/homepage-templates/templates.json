@@ -1,0 +1,1512 @@
+[
+  {
+    "id": "posts",
+    "name": "Posts",
+    "picture": "posts.webp",
+    "site": {
+      "version": 1,
+      "style": {
+        "colors": "site",
+        "font": "montserrat",
+        "buttons": {
+          "fill": "solid",
+          "corners": "pill"
+        }
+      },
+      "top": [
+        {
+          "kind": "box",
+          "width": "full",
+          "height": "small",
+          "background": {
+            "picture": "banner"
+          },
+          "blocks": []
+        },
+        {
+          "kind": "row",
+          "width": "page",
+          "align": "center",
+          "blocks": [
+            {
+              "kind": "photo",
+              "size": "large",
+              "shape": "circle",
+              "overlap": "half"
+            },
+            {
+              "kind": "box",
+              "space": "small",
+              "blocks": [
+                {
+                  "kind": "name",
+                  "level": "title",
+                  "size": "huge"
+                },
+                {
+                  "kind": "status"
+                }
+              ]
+            },
+            {
+              "kind": "box",
+              "align": "end",
+              "share": "fit",
+              "space": "small",
+              "blocks": [
+                {
+                  "kind": "social",
+                  "look": "icons"
+                },
+                {
+                  "kind": "follow"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "menu",
+          "look": "text"
+        }
+      ],
+      "home": "posts",
+      "pages": [
+        {
+          "address": "posts",
+          "title": "Posts",
+          "blocks": [
+            {
+              "kind": "row",
+              "space": "large",
+              "reverse": true,
+              "blocks": [
+                {
+                  "kind": "box",
+                  "share": "narrow",
+                  "space": "medium",
+                  "blocks": [
+                    {
+                      "kind": "bio",
+                      "include": [
+                        "summary"
+                      ]
+                    },
+                    {
+                      "kind": "channels",
+                      "look": "list"
+                    }
+                  ]
+                },
+                {
+                  "kind": "posts",
+                  "look": "list",
+                  "share": "wide"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "address": "about",
+          "title": "About",
+          "blocks": [
+            {
+              "kind": "row",
+              "space": "large",
+              "blocks": [
+                {
+                  "kind": "heading",
+                  "level": "section",
+                  "size": "huge",
+                  "text": "About",
+                  "share": "narrow"
+                },
+                {
+                  "kind": "box",
+                  "space": "large",
+                  "blocks": [
+                    {
+                      "kind": "bio"
+                    },
+                    {
+                      "kind": "experience",
+                      "look": "list",
+                      "title": "Experience"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "address": "links",
+          "title": "Links",
+          "blocks": [
+            {
+              "kind": "box",
+              "width": "text",
+              "blocks": [
+                {
+                  "kind": "heading",
+                  "level": "section",
+                  "size": "huge",
+                  "text": "Links"
+                },
+                {
+                  "kind": "links",
+                  "look": "buttons",
+                  "columns": 1,
+                  "include": [
+                    "own",
+                    "social"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "address": "connections",
+          "title": "Connections",
+          "blocks": [
+            {
+              "kind": "connections",
+              "look": "cards",
+              "columns": 3
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "channels",
+    "name": "Channels",
+    "picture": "channels.webp",
+    "site": {
+      "version": 1,
+      "style": {
+        "colors": "site",
+        "headingFont": "montserrat",
+        "buttons": {
+          "fill": "solid",
+          "corners": "rounded"
+        }
+      },
+      "top": [
+        {
+          "kind": "box",
+          "width": "full",
+          "height": "small",
+          "background": {
+            "picture": "banner"
+          },
+          "blocks": []
+        },
+        {
+          "kind": "box",
+          "width": "page",
+          "align": "center",
+          "space": "medium",
+          "blocks": [
+            {
+              "kind": "photo",
+              "size": "large",
+              "shape": "circle",
+              "overlap": "half"
+            },
+            {
+              "kind": "box",
+              "align": "center",
+              "space": "small",
+              "blocks": [
+                {
+                  "kind": "name",
+                  "level": "title",
+                  "size": "huge"
+                },
+                {
+                  "kind": "status"
+                }
+              ]
+            },
+            {
+              "kind": "row",
+              "align": "center",
+              "space": "medium",
+              "blocks": [
+                {
+                  "kind": "follow"
+                },
+                {
+                  "kind": "social",
+                  "look": "icons"
+                }
+              ]
+            },
+            {
+              "kind": "menu",
+              "look": "text"
+            }
+          ]
+        }
+      ],
+      "home": "posts",
+      "pages": [
+        {
+          "address": "posts",
+          "title": "Posts",
+          "blocks": [
+            {
+              "kind": "posts",
+              "look": "rows"
+            }
+          ]
+        },
+        {
+          "address": "about",
+          "title": "About",
+          "blocks": [
+            {
+              "kind": "box",
+              "width": "text",
+              "align": "center",
+              "space": "large",
+              "blocks": [
+                {
+                  "kind": "heading",
+                  "level": "section",
+                  "size": "huge",
+                  "text": "About"
+                },
+                {
+                  "kind": "bio"
+                },
+                {
+                  "kind": "experience",
+                  "look": "cards"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "address": "links",
+          "title": "Links",
+          "blocks": [
+            {
+              "kind": "box",
+              "width": "text",
+              "align": "center",
+              "blocks": [
+                {
+                  "kind": "links",
+                  "look": "buttons",
+                  "columns": 1,
+                  "include": [
+                    "own",
+                    "social"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "address": "connections",
+          "title": "Connections",
+          "blocks": [
+            {
+              "kind": "connections",
+              "look": "cards",
+              "columns": 3
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "profile",
+    "name": "Profile",
+    "picture": "profile.webp",
+    "site": {
+      "version": 1,
+      "style": {
+        "colors": "site",
+        "font": "montserrat",
+        "headingFont": "newsreader",
+        "buttons": {
+          "fill": "solid",
+          "corners": "pill"
+        }
+      },
+      "home": "home",
+      "pages": [
+        {
+          "address": "home",
+          "title": "Home",
+          "blocks": [
+            {
+              "kind": "row",
+              "width": "page",
+              "height": "screen",
+              "space": "large",
+              "align": "center",
+              "blocks": [
+                {
+                  "kind": "photo",
+                  "size": "full",
+                  "shape": "rounded"
+                },
+                {
+                  "kind": "box",
+                  "space": "large",
+                  "blocks": [
+                    {
+                      "kind": "box",
+                      "space": "small",
+                      "blocks": [
+                        {
+                          "kind": "name",
+                          "level": "title",
+                          "size": "huge"
+                        },
+                        {
+                          "kind": "status"
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "bio"
+                    },
+                    {
+                      "kind": "row",
+                      "space": "medium",
+                      "blocks": [
+                        {
+                          "kind": "follow"
+                        },
+                        {
+                          "kind": "social",
+                          "look": "icons"
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "links",
+                      "look": "list"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "posts",
+              "look": "cards",
+              "title": "Latest",
+              "columns": 3,
+              "limit": 3
+            },
+            {
+              "kind": "channels",
+              "look": "cards",
+              "title": "Topics",
+              "columns": 3
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "links",
+    "name": "Links",
+    "picture": "links.webp",
+    "site": {
+      "version": 1,
+      "style": {
+        "colors": "site",
+        "font": "montserrat",
+        "buttons": {
+          "fill": "solid",
+          "corners": "pill",
+          "shadow": "soft"
+        }
+      },
+      "home": "home",
+      "pages": [
+        {
+          "address": "home",
+          "title": "Home",
+          "blocks": [
+            {
+              "kind": "box",
+              "width": "full",
+              "height": "screen",
+              "space": "large",
+              "align": "center",
+              "background": {
+                "gradient": "soft",
+                "direction": "glow"
+              },
+              "blocks": [
+                {
+                  "kind": "box",
+                  "width": "text",
+                  "align": "center",
+                  "space": "medium",
+                  "blocks": [
+                    {
+                      "kind": "photo",
+                      "size": "large",
+                      "shape": "circle"
+                    },
+                    {
+                      "kind": "box",
+                      "align": "center",
+                      "space": "small",
+                      "blocks": [
+                        {
+                          "kind": "name",
+                          "level": "title",
+                          "size": "huge"
+                        },
+                        {
+                          "kind": "status"
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "social",
+                      "look": "icons"
+                    },
+                    {
+                      "kind": "links",
+                      "look": "buttons",
+                      "columns": 1,
+                      "include": [
+                        "own"
+                      ]
+                    },
+                    {
+                      "kind": "follow"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "photographer",
+    "name": "Photographer",
+    "picture": "photographer.webp",
+    "site": {
+      "version": 1,
+      "style": {
+        "colors": "site",
+        "font": "montserrat",
+        "headingFont": "archivo-black",
+        "buttons": {
+          "fill": "outline",
+          "corners": "square"
+        }
+      },
+      "top": [
+        {
+          "kind": "menu",
+          "look": "text"
+        }
+      ],
+      "home": "work",
+      "pages": [
+        {
+          "address": "work",
+          "title": "Work",
+          "blocks": [
+            {
+              "kind": "box",
+              "width": "full",
+              "height": "large",
+              "place": "bottom",
+              "space": "medium",
+              "background": {
+                "picture": "ridge",
+                "dim": "light"
+              },
+              "blocks": [
+                {
+                  "kind": "box",
+                  "width": "page",
+                  "blocks": [
+                    {
+                      "kind": "name",
+                      "level": "title",
+                      "size": "giant"
+                    },
+                    {
+                      "kind": "text",
+                      "size": "large",
+                      "markdown": "Light, weather and long walks."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "box",
+              "width": "full",
+              "space": "large",
+              "background": {
+                "picture": "noir"
+              },
+              "blocks": [
+                {
+                  "kind": "box",
+                  "width": "page",
+                  "space": "large",
+                  "blocks": [
+                    {
+                      "kind": "heading",
+                      "level": "section",
+                      "size": "huge",
+                      "text": "Every place looks different at five in the morning."
+                    },
+                    {
+                      "kind": "button",
+                      "label": "About the work",
+                      "link": "/about"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "row",
+              "width": "page",
+              "space": "large",
+              "blocks": [
+                {
+                  "kind": "box",
+                  "share": "wide",
+                  "space": "small",
+                  "blocks": [
+                    {
+                      "kind": "picture",
+                      "picture": "sunset",
+                      "shape": "square",
+                      "description": "An orange evening sky over the horizon"
+                    },
+                    {
+                      "kind": "text",
+                      "size": "small",
+                      "quiet": true,
+                      "markdown": "**01** The last light"
+                    }
+                  ]
+                },
+                {
+                  "kind": "box",
+                  "share": "narrow",
+                  "space": "large",
+                  "place": "bottom",
+                  "blocks": [
+                    {
+                      "kind": "heading",
+                      "level": "section",
+                      "text": "Selected work"
+                    },
+                    {
+                      "kind": "text",
+                      "quiet": true,
+                      "markdown": "A few favourites from the road. Prints are made in small numbers, on heavy cotton paper."
+                    },
+                    {
+                      "kind": "box",
+                      "space": "small",
+                      "blocks": [
+                        {
+                          "kind": "picture",
+                          "picture": "waves",
+                          "shape": "tall",
+                          "description": "A wave about to break over dark water"
+                        },
+                        {
+                          "kind": "text",
+                          "size": "small",
+                          "quiet": true,
+                          "markdown": "**02** Open water"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "grid",
+              "columns": 3,
+              "width": "full",
+              "space": "none",
+              "blocks": [
+                {
+                  "kind": "picture",
+                  "picture": "fern",
+                  "shape": "square",
+                  "description": "Fern leaves from close by"
+                },
+                {
+                  "kind": "picture",
+                  "picture": "bridge",
+                  "shape": "square",
+                  "description": "Lit frames over a walkway, one inside the other"
+                },
+                {
+                  "kind": "picture",
+                  "picture": "dunes",
+                  "shape": "square",
+                  "description": "The edge of a sand dune"
+                }
+              ]
+            },
+            {
+              "kind": "pictures",
+              "title": "Latest pictures",
+              "look": "rows",
+              "limit": 12
+            },
+            {
+              "kind": "box",
+              "space": "large",
+              "blocks": [
+                {
+                  "kind": "heading",
+                  "level": "section",
+                  "size": "giant",
+                  "text": "Come along."
+                },
+                {
+                  "kind": "row",
+                  "blocks": [
+                    {
+                      "kind": "follow"
+                    },
+                    {
+                      "kind": "social",
+                      "look": "icons"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "address": "about",
+          "title": "About",
+          "blocks": [
+            {
+              "kind": "row",
+              "space": "large",
+              "blocks": [
+                {
+                  "kind": "photo",
+                  "size": "full",
+                  "shape": "square",
+                  "share": "narrow"
+                },
+                {
+                  "kind": "box",
+                  "space": "large",
+                  "blocks": [
+                    {
+                      "kind": "heading",
+                      "level": "title",
+                      "text": "Behind the camera"
+                    },
+                    {
+                      "kind": "bio"
+                    },
+                    {
+                      "kind": "experience",
+                      "look": "list",
+                      "title": "Before this"
+                    },
+                    {
+                      "kind": "links",
+                      "look": "list",
+                      "title": "Elsewhere",
+                      "include": [
+                        "own"
+                      ]
+                    },
+                    {
+                      "kind": "follow"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "box",
+              "width": "full",
+              "height": "medium",
+              "background": {
+                "picture": "aurora"
+              },
+              "blocks": []
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "business",
+    "name": "Small business",
+    "picture": "business.webp",
+    "site": {
+      "version": 1,
+      "style": {
+        "colors": "site",
+        "font": "montserrat",
+        "buttons": {
+          "fill": "solid",
+          "corners": "pill"
+        }
+      },
+      "top": [
+        {
+          "kind": "menu",
+          "look": "text"
+        }
+      ],
+      "home": "home",
+      "pages": [
+        {
+          "address": "home",
+          "title": "Home",
+          "blocks": [
+            {
+              "kind": "box",
+              "width": "full",
+              "height": "large",
+              "space": "huge",
+              "align": "center",
+              "background": {
+                "picture": "banner",
+                "dim": "medium"
+              },
+              "blocks": [
+                {
+                  "kind": "box",
+                  "width": "text",
+                  "align": "center",
+                  "blocks": [
+                    {
+                      "kind": "heading",
+                      "level": "title",
+                      "text": "Fresh bread every morning"
+                    },
+                    {
+                      "kind": "text",
+                      "size": "large",
+                      "markdown": "Baked on stone from seven, and gone by two."
+                    },
+                    {
+                      "kind": "row",
+                      "space": "small",
+                      "blocks": [
+                        {
+                          "kind": "button",
+                          "label": "See what we bake",
+                          "link": "/services"
+                        },
+                        {
+                          "kind": "button",
+                          "label": "Order for Saturday",
+                          "link": "mailto:hello@example.com",
+                          "outlined": true
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "grid",
+              "columns": 3,
+              "overlap": "half",
+              "blocks": [
+                {
+                  "kind": "box",
+                  "corners": "rounded",
+                  "shadow": "soft",
+                  "blocks": [
+                    {
+                      "kind": "icon",
+                      "name": "clock"
+                    },
+                    {
+                      "kind": "box",
+                      "space": "small",
+                      "blocks": [
+                        {
+                          "kind": "heading",
+                          "level": "small",
+                          "text": "Opening hours"
+                        },
+                        {
+                          "kind": "text",
+                          "quiet": true,
+                          "markdown": "Tuesday to Sunday, 7 to 14.\nClosed on Mondays."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "box",
+                  "corners": "rounded",
+                  "shadow": "soft",
+                  "blocks": [
+                    {
+                      "kind": "icon",
+                      "name": "place"
+                    },
+                    {
+                      "kind": "box",
+                      "space": "small",
+                      "blocks": [
+                        {
+                          "kind": "heading",
+                          "level": "small",
+                          "text": "Find us"
+                        },
+                        {
+                          "kind": "text",
+                          "quiet": true,
+                          "markdown": "Mill Lane 4.\nThe green door behind the square."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "box",
+                  "corners": "rounded",
+                  "shadow": "soft",
+                  "blocks": [
+                    {
+                      "kind": "icon",
+                      "name": "mail"
+                    },
+                    {
+                      "kind": "box",
+                      "space": "small",
+                      "blocks": [
+                        {
+                          "kind": "heading",
+                          "level": "small",
+                          "text": "Order"
+                        },
+                        {
+                          "kind": "text",
+                          "quiet": true,
+                          "markdown": "Two days ahead for cakes.\n[Write to us](mailto:hello@example.com) any time."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "row",
+              "space": "large",
+              "align": "center",
+              "blocks": [
+                {
+                  "kind": "picture",
+                  "picture": "grass",
+                  "shape": "square",
+                  "corners": "rounded",
+                  "description": "Tall green grass, close by"
+                },
+                {
+                  "kind": "box",
+                  "blocks": [
+                    {
+                      "kind": "heading",
+                      "level": "section",
+                      "text": "Four things: flour, water, salt and time"
+                    },
+                    {
+                      "kind": "text",
+                      "size": "large",
+                      "quiet": true,
+                      "markdown": "Our dough rests for a full day before it meets the oven. It is the slow way round, and you can taste it.\n\n**Come early** for the seeded loaf."
+                    },
+                    {
+                      "kind": "button",
+                      "label": "What we bake",
+                      "link": "/services",
+                      "outlined": true
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "posts",
+              "title": "News",
+              "look": "cards",
+              "columns": 3,
+              "limit": 3
+            },
+            {
+              "kind": "box",
+              "width": "full",
+              "space": "large",
+              "align": "center",
+              "background": {
+                "gradient": "primary",
+                "direction": "diagonal"
+              },
+              "blocks": [
+                {
+                  "kind": "box",
+                  "width": "text",
+                  "align": "center",
+                  "blocks": [
+                    {
+                      "kind": "heading",
+                      "level": "section",
+                      "text": "See you at the counter"
+                    },
+                    {
+                      "kind": "text",
+                      "size": "large",
+                      "markdown": "Follow along to hear what comes out of the oven."
+                    },
+                    {
+                      "kind": "follow"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "address": "services",
+          "title": "Services",
+          "blocks": [
+            {
+              "kind": "box",
+              "width": "full",
+              "space": "large",
+              "background": {
+                "color": "soft",
+                "pattern": "waves"
+              },
+              "blocks": [
+                {
+                  "kind": "box",
+                  "width": "page",
+                  "blocks": [
+                    {
+                      "kind": "heading",
+                      "level": "title",
+                      "text": "What we bake"
+                    },
+                    {
+                      "kind": "box",
+                      "width": "text",
+                      "blocks": [
+                        {
+                          "kind": "text",
+                          "size": "large",
+                          "markdown": "Everything is made in the shop. Prices are the same all week."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "grid",
+              "columns": 2,
+              "space": "medium",
+              "blocks": [
+                {
+                  "kind": "box",
+                  "corners": "rounded",
+                  "border": true,
+                  "background": {
+                    "color": "surface"
+                  },
+                  "blocks": [
+                    {
+                      "kind": "icon",
+                      "name": "sun"
+                    },
+                    {
+                      "kind": "heading",
+                      "level": "section",
+                      "size": "medium",
+                      "text": "Sourdough"
+                    },
+                    {
+                      "kind": "text",
+                      "quiet": true,
+                      "markdown": "Baked on stone, with a dark crust and an open crumb. Keeps for days."
+                    },
+                    {
+                      "kind": "text",
+                      "size": "large",
+                      "markdown": "**45 kr.**"
+                    }
+                  ]
+                },
+                {
+                  "kind": "box",
+                  "corners": "rounded",
+                  "border": true,
+                  "background": {
+                    "color": "surface"
+                  },
+                  "blocks": [
+                    {
+                      "kind": "icon",
+                      "name": "cake"
+                    },
+                    {
+                      "kind": "heading",
+                      "level": "section",
+                      "size": "medium",
+                      "text": "Cakes to order"
+                    },
+                    {
+                      "kind": "text",
+                      "quiet": true,
+                      "markdown": "For eight, twelve or twenty people. Two days' notice, please."
+                    },
+                    {
+                      "kind": "text",
+                      "size": "large",
+                      "markdown": "**From 250 kr.**"
+                    }
+                  ]
+                },
+                {
+                  "kind": "box",
+                  "corners": "rounded",
+                  "border": true,
+                  "background": {
+                    "color": "surface"
+                  },
+                  "blocks": [
+                    {
+                      "kind": "icon",
+                      "name": "coffee"
+                    },
+                    {
+                      "kind": "heading",
+                      "level": "section",
+                      "size": "medium",
+                      "text": "Breakfast"
+                    },
+                    {
+                      "kind": "text",
+                      "quiet": true,
+                      "markdown": "Two rolls, butter, jam, cheese and a pot of coffee, at the long table."
+                    },
+                    {
+                      "kind": "text",
+                      "size": "large",
+                      "markdown": "**85 kr.**"
+                    }
+                  ]
+                },
+                {
+                  "kind": "box",
+                  "corners": "rounded",
+                  "border": true,
+                  "background": {
+                    "color": "surface"
+                  },
+                  "blocks": [
+                    {
+                      "kind": "icon",
+                      "name": "people"
+                    },
+                    {
+                      "kind": "heading",
+                      "level": "section",
+                      "size": "medium",
+                      "text": "Baking evenings"
+                    },
+                    {
+                      "kind": "text",
+                      "quiet": true,
+                      "markdown": "Learn to keep a starter alive. Eight places, first Thursday of the month."
+                    },
+                    {
+                      "kind": "text",
+                      "size": "large",
+                      "markdown": "**350 kr.**"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "row",
+              "space": "large",
+              "blocks": [
+                {
+                  "kind": "box",
+                  "share": "narrow",
+                  "blocks": [
+                    {
+                      "kind": "heading",
+                      "level": "section",
+                      "text": "Good to know"
+                    },
+                    {
+                      "kind": "text",
+                      "quiet": true,
+                      "markdown": "Is your question not here? [Write to us](mailto:hello@example.com)."
+                    }
+                  ]
+                },
+                {
+                  "kind": "box",
+                  "space": "none",
+                  "blocks": [
+                    {
+                      "kind": "details",
+                      "title": "Do you deliver?",
+                      "blocks": [
+                        {
+                          "kind": "text",
+                          "markdown": "Within 10 km, on Saturdays."
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "details",
+                      "title": "What is in the bread?",
+                      "blocks": [
+                        {
+                          "kind": "text",
+                          "markdown": "- Flour, water and salt\n- Rye or wheat starter\n- **No nuts** in the shop, ever"
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "details",
+                      "title": "Can I come in and see the oven?",
+                      "blocks": [
+                        {
+                          "kind": "text",
+                          "markdown": "Yes. It is quietest after noon, see the [opening hours](/home)."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "invitation",
+    "name": "Invitation",
+    "picture": "invitation.webp",
+    "site": {
+      "version": 1,
+      "style": {
+        "colors": "site",
+        "font": "newsreader",
+        "buttons": {
+          "fill": "solid",
+          "corners": "square"
+        }
+      },
+      "home": "home",
+      "pages": [
+        {
+          "address": "home",
+          "title": "Invitation",
+          "blocks": [
+            {
+              "kind": "box",
+              "width": "full",
+              "height": "large",
+              "space": "large",
+              "align": "center",
+              "background": {
+                "picture": "pastel"
+              },
+              "blocks": [
+                {
+                  "kind": "text",
+                  "size": "large",
+                  "markdown": "*You are warmly invited to*"
+                },
+                {
+                  "kind": "heading",
+                  "level": "title",
+                  "size": "giant",
+                  "text": "Midsummer supper"
+                },
+                {
+                  "kind": "text",
+                  "size": "large",
+                  "markdown": "Saturday the 26th of June\nfrom six, until the light is gone"
+                },
+                {
+                  "kind": "button",
+                  "label": "Say you are coming",
+                  "link": "mailto:hello@example.com"
+                }
+              ]
+            },
+            {
+              "kind": "box",
+              "width": "full",
+              "space": "large",
+              "align": "center",
+              "background": {
+                "color": "surface"
+              },
+              "blocks": [
+                {
+                  "kind": "box",
+                  "width": "text",
+                  "align": "center",
+                  "space": "large",
+                  "blocks": [
+                    {
+                      "kind": "photo",
+                      "size": "medium",
+                      "shape": "circle"
+                    },
+                    {
+                      "kind": "text",
+                      "size": "large",
+                      "markdown": "One long table in the garden, everyone we like around it, and nothing to do the day after."
+                    },
+                    {
+                      "kind": "name",
+                      "level": "small",
+                      "size": "medium"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "box",
+              "width": "full",
+              "space": "large",
+              "align": "center",
+              "background": {
+                "picture": "noir"
+              },
+              "blocks": [
+                {
+                  "kind": "heading",
+                  "level": "section",
+                  "size": "huge",
+                  "text": "The evening"
+                },
+                {
+                  "kind": "box",
+                  "width": "text",
+                  "align": "center",
+                  "space": "medium",
+                  "blocks": [
+                    {
+                      "kind": "box",
+                      "space": "none",
+                      "blocks": [
+                        {
+                          "kind": "heading",
+                          "level": "small",
+                          "size": "large",
+                          "text": "18.00"
+                        },
+                        {
+                          "kind": "text",
+                          "size": "large",
+                          "quiet": true,
+                          "markdown": "Welcome, with something cold"
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "line"
+                    },
+                    {
+                      "kind": "box",
+                      "space": "none",
+                      "blocks": [
+                        {
+                          "kind": "heading",
+                          "level": "small",
+                          "size": "large",
+                          "text": "19.00"
+                        },
+                        {
+                          "kind": "text",
+                          "size": "large",
+                          "quiet": true,
+                          "markdown": "Dinner at the long table"
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "line"
+                    },
+                    {
+                      "kind": "box",
+                      "space": "none",
+                      "blocks": [
+                        {
+                          "kind": "heading",
+                          "level": "small",
+                          "size": "large",
+                          "text": "22.00"
+                        },
+                        {
+                          "kind": "text",
+                          "size": "large",
+                          "quiet": true,
+                          "markdown": "Music, a bonfire and coffee"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "grid",
+              "columns": 3,
+              "space": "large",
+              "align": "center",
+              "blocks": [
+                {
+                  "kind": "box",
+                  "align": "center",
+                  "space": "small",
+                  "blocks": [
+                    {
+                      "kind": "icon",
+                      "name": "place"
+                    },
+                    {
+                      "kind": "heading",
+                      "level": "section",
+                      "size": "medium",
+                      "text": "Where"
+                    },
+                    {
+                      "kind": "text",
+                      "quiet": true,
+                      "size": "large",
+                      "markdown": "The old orchard, Mill Lane 4"
+                    }
+                  ]
+                },
+                {
+                  "kind": "box",
+                  "align": "center",
+                  "space": "small",
+                  "blocks": [
+                    {
+                      "kind": "icon",
+                      "name": "gift"
+                    },
+                    {
+                      "kind": "heading",
+                      "level": "section",
+                      "size": "medium",
+                      "text": "Bring"
+                    },
+                    {
+                      "kind": "text",
+                      "quiet": true,
+                      "size": "large",
+                      "markdown": "A warm jumper and a song you know by heart"
+                    }
+                  ]
+                },
+                {
+                  "kind": "box",
+                  "align": "center",
+                  "space": "small",
+                  "blocks": [
+                    {
+                      "kind": "icon",
+                      "name": "home"
+                    },
+                    {
+                      "kind": "heading",
+                      "level": "section",
+                      "size": "medium",
+                      "text": "Stay"
+                    },
+                    {
+                      "kind": "text",
+                      "quiet": true,
+                      "size": "large",
+                      "markdown": "There is room for tents behind the barn"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "box",
+              "width": "full",
+              "height": "medium",
+              "space": "large",
+              "align": "center",
+              "background": {
+                "picture": "dusk"
+              },
+              "blocks": [
+                {
+                  "kind": "heading",
+                  "level": "section",
+                  "size": "huge",
+                  "text": "Answer before the first of June"
+                },
+                {
+                  "kind": "button",
+                  "label": "Say you are coming",
+                  "link": "mailto:hello@example.com"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

@@ -1,6 +1,7 @@
 /// Public
 // Home
 export * from './home/HomeTypes';
+export * from './home/SiteManager';
 
 // Posts
 export * from './posts/PostTypes';
