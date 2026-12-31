@@ -67,7 +67,8 @@ const withContent = <T>(file: HomebaseFile<unknown>, content: T): HomebaseFile<T
 });
 
 const pagePayloads = ({ document, files }: FreePage): PayloadFile[] => [
-  { key: DOCUMENT_KEY, payload: new Blob([stringToUint8Array(document)], { type: 'text/html' }) },
+  // As plain text: anyone can open the public copy's document itself, and it isn't cleaned
+  { key: DOCUMENT_KEY, payload: new Blob([stringToUint8Array(document)], { type: 'text/plain' }) },
   ...files.map(({ name, content }, index) => ({
     key: `file_${String(index + 1).padStart(3, '0')}`,
     payload: content,
@@ -107,8 +108,8 @@ export const getPublicPage = async (
     : null;
 };
 
-const checkPage = (page: FreePage) => {
-  const problems = problemsOfPage(page);
+const checkPage = async (page: FreePage) => {
+  const problems = await problemsOfPage(page);
   if (problems.length) throw new Error(problems.join('\n'));
 };
 
@@ -151,9 +152,9 @@ export const getOwnSite = async (
   return large && withContent(file, { ...content, site: large.site });
 };
 
-const toStored = (own: OwnSite): { content: string; payloads: PayloadFile[] } => {
+const toStored = async (own: OwnSite): Promise<{ content: string; payloads: PayloadFile[] }> => {
   if (own.kind === PAGE) {
-    checkPage(own);
+    await checkPage(own);
     return {
       content: jsonStringify64({ name: own.name, kind: PAGE }),
       payloads: pagePayloads(own),
@@ -174,7 +175,7 @@ export const saveOwnSite = async (
   site: OwnSite,
   options?: { fileId?: string; versionTag?: string; previewThumbnail?: EmbeddedThumb }
 ): Promise<{ fileId: string; versionTag: string }> => {
-  const { content, payloads } = toStored(site);
+  const { content, payloads } = await toStored(site);
   const result = await uploadFile(
     dotYouClient,
     { storageOptions: { drive: DRIVE, overwriteFileId: options?.fileId } },
@@ -296,7 +297,7 @@ const deleteFormerCopies = async (dotYouClient: DotYouClient, activeId?: string)
 };
 
 const activatePage = async (dotYouClient: DotYouClient, siteId: string, page: FreePage) => {
-  checkPage(page);
+  await checkPage(page);
   const fileId = await uploadPublicCopy(dotYouClient, page);
   const site = { kind: PAGE, fileId };
   try {

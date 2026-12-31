@@ -149,8 +149,18 @@ export const findPageFile = <T extends { name: string }>(files: T[], address: st
 
 const size = (bytes: number) => `${Math.ceil(bytes / 1024)} KB`;
 
+// In the page a drawing runs nothing, but anyone can open the file itself
+const hasScript = (svg: string) =>
+  readTags(svg).some(
+    ({ name, attributes }) =>
+      /(^|:)(script|foreignobject)$/.test(name) ||
+      Object.entries(attributes).some(
+        ([key, value]) => key.startsWith('on') || /^\s*(javascript|data:text)/i.test(value)
+      )
+  );
+
 /** Why a page can't be saved, in words for whoever made it; empty when it can */
-export const problemsOfPage = ({ document, files }: FreePage): string[] => {
+export const problemsOfPage = async ({ document, files }: FreePage): Promise<string[]> => {
   const problems: string[] = [];
   const bytes = stringToUint8Array(document).length;
   if (!document.trim()) problems.push('The document is empty');
@@ -174,5 +184,8 @@ export const problemsOfPage = ({ document, files }: FreePage): string[] => {
     if (names.indexOf(name) !== index) problems.push(`Two files have the name ${name}`);
     else if (!used.has(name)) problems.push(`The file ${name} isn't used in the document`);
   });
+  for (const { name, content } of files)
+    if (content.type === 'image/svg+xml' && hasScript(await content.text()))
+      problems.push(`The drawing ${name} has script in it`);
   return [...new Set(problems)];
 };

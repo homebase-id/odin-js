@@ -364,7 +364,7 @@ describe('a free page', () => {
     expect(
       payloads?.map(({ key, descriptorContent, payload }) => [key, descriptorContent, payload.type])
     ).toEqual([
-      ['page_htm', undefined, 'text/html'],
+      ['page_htm', undefined, 'text/plain'],
       ['file_001', 'images/cow.jpg', 'image/jpeg'],
       ['file_002', 'sun.svg', 'image/svg+xml'],
     ]);

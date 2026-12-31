@@ -89,9 +89,9 @@ it('finds a file as the server does', () => {
 });
 
 describe('problemsOfPage', () => {
-  it('has none for a page with just the files it uses', () => {
+  it('has none for a page with just the files it uses', async () => {
     const html = '<h1>Hi</h1><img src="images/a.jpg"><style>a{background:url(./b.png)}</style>';
-    expect(problemsOfPage(page(html, 'images/a.jpg', 'b.png'))).toEqual([]);
+    expect(await problemsOfPage(page(html, 'images/a.jpg', 'b.png'))).toEqual([]);
   });
 
   it.each([
@@ -123,19 +123,33 @@ describe('problemsOfPage', () => {
       page('<img src="data:image/png;base64,AA">'),
       'A picture is written into',
     ],
-  ])('says when it %s', (_, bad, problem) => {
-    expect(problemsOfPage(bad)).toEqual([expect.stringContaining(problem)]);
+  ])('says when it %s', async (_, bad, problem) => {
+    expect(await problemsOfPage(bad)).toEqual([expect.stringContaining(problem)]);
   });
 
-  it('counts bytes and files', () => {
-    expect(problemsOfPage(page('æ'.repeat(MAX_DOCUMENT_BYTES / 2)))).toEqual([]);
-    expect(problemsOfPage(page('æ'.repeat(MAX_DOCUMENT_BYTES / 2) + 'a'))).toEqual([
+  it('counts bytes and files', async () => {
+    expect(await problemsOfPage(page('æ'.repeat(MAX_DOCUMENT_BYTES / 2)))).toEqual([]);
+    expect(await problemsOfPage(page('æ'.repeat(MAX_DOCUMENT_BYTES / 2) + 'a'))).toEqual([
       'The document is 513 KB, and the most is 512 KB',
     ]);
     const names = Array.from({ length: 25 }, (_, i) => `${i}.jpg`);
     const html = names.map((name) => `<img src="${name}">`).join('');
-    expect(problemsOfPage(page(html, ...names))).toEqual([
+    expect(await problemsOfPage(page(html, ...names))).toEqual([
       'The page has 25 files, and the most is 24',
     ]);
+  });
+
+  it.each([
+    ['<svg><script>x()</script></svg>', false],
+    ['<svg onload="x()"/>', false],
+    ['<svg><a xlink:href="javascript:x()"/></svg>', false],
+    ['<svg><foreignObject><p>x</p></foreignObject></svg>', false],
+    ['<svg><title>on the road</title><path d="M0 0" fill="url(#a)"/></svg>', true],
+  ])('takes a drawing without script only: %s', async (svg, isFine) => {
+    const content = new Blob([svg], { type: 'image/svg+xml' });
+    const files = [{ name: 'a.svg', content }];
+    expect(await problemsOfPage({ document: '<img src="a.svg">', files })).toEqual(
+      isFine ? [] : ['The drawing a.svg has script in it']
+    );
   });
 });
