@@ -28,6 +28,8 @@ interface DefaultTemplateSettings {
   };
   favicon: { fileKey: string } | { emoji: string } | undefined;
   cardDesign?: string;
+  /** The active site; without it the homepage is the theme's own */
+  site?: unknown;
 }
 
 export interface ThemeCoverSettings extends DefaultTemplateSettings {
@@ -232,7 +234,7 @@ export const useSiteData = () => {
 
     if (!staticData.owner || !staticData.home || isAuthenticated) {
       try {
-        return await getFullData();
+        return withPublishedSite(await getFullData(), staticData.home?.templateSettings);
       } catch (ex) {
         console.error('Fetching sitedata over api failed, fallback to static data', ex);
         return {
@@ -251,6 +253,21 @@ export const useSiteData = () => {
     staleTime: 1000 * 60 * 60, // 1 hour
   });
 };
+
+/** Someone signed in sees the published site too; the api's only when what is published couldn't be read */
+export const withPublishedSite = (data: SiteData, published: TemplateSettings): SiteData =>
+  published
+    ? {
+        ...data,
+        home: {
+          ...data.home,
+          templateSettings: data.home.templateSettings && {
+            ...data.home.templateSettings,
+            site: published.site,
+          },
+        },
+      }
+    : data;
 
 export const invalidateSiteData = (queryClient: QueryClient) => {
   queryClient.invalidateQueries({ queryKey: ['site-data'] });

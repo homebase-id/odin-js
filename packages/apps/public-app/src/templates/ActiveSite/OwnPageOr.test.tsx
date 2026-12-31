@@ -1,0 +1,96 @@
+import { Suspense } from 'react';
+import { prerenderToNodeStream } from 'react-dom/static';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { expect, it, vi } from 'vitest';
+import { OwnPageOr } from './OwnPageOr';
+
+let answer: object = {};
+vi.hoisted(() => {
+  vi.stubGlobal('window', { btoa, location: { hostname: 'frodo.dotyou.cloud', pathname: '/' } });
+  vi.stubGlobal('localStorage', { getItem: () => null });
+});
+vi.mock('emoji-picker-element', () => ({ Picker: class {}, Database: class {} }));
+vi.mock('@homebase-id/common-app', async (original) => ({
+  ...(await original<object>()),
+  useSiteData: () => answer,
+}));
+
+const page = (address: string, text: string, more: object[] = []) => ({
+  address,
+  title: address,
+  blocks: [{ kind: 'heading', text }, ...more],
+});
+const link = (to: string) => ({ kind: 'button', label: to, link: `/${to}` });
+const SITE = {
+  home: 'start',
+  pages: [
+    page('services', 'My services', [link('start'), link('about')]),
+    page('start', 'My start', [link('services')]),
+    page('about', 'My about'),
+  ],
+};
+const settings = (more: object) => ({
+  data: { owner: {}, home: { templateSettings: { themeId: '222', ...more } } },
+  isFetched: true,
+});
+
+const at = async (address: string) => {
+  const { prelude } = await prerenderToNodeStream(
+    <MemoryRouter initialEntries={[address]}>
+      <Suspense>
+        <Routes>
+          <Route element={<OwnPageOr />}>
+            <Route index element={<p>today’s home</p>} />
+            <Route path="about" element={<p>today’s about</p>} />
+            <Route path="posts" element={<p>today’s posts</p>} />
+          </Route>
+          <Route path="posts/:channel" element={<p>a channel</p>} />
+          <Route element={<OwnPageOr loading={null} />}>
+            <Route path="*" element={<p>not found</p>} />
+          </Route>
+        </Routes>
+      </Suspense>
+    </MemoryRouter>
+  );
+  let html = '';
+  for await (const chunk of prelude) html += chunk;
+  return html.replace(/<!--.*?-->/g, '');
+};
+
+it('draws the active site at its addresses, and today’s pages where it has none', async () => {
+  answer = settings({ site: SITE });
+  for (const address of ['/', '/start', '/start/']) expect(await at(address)).toContain('My start');
+  expect(await at('/services')).toContain('My services');
+  expect(await at('/Services')).toContain('My services');
+  expect(await at('/about')).toContain('My about');
+  expect(await at('/posts')).toBe('<p>today’s posts</p>');
+  expect(await at('/posts/mountains')).toBe('<p>a channel</p>');
+  expect(await at('/services/more')).toBe('<p>not found</p>');
+  expect(await at('/nowhere')).toBe('<p>not found</p>');
+});
+
+it('links its pages to each other at those addresses', async () => {
+  const links = [...(await at('/services')).matchAll(/href="([^"]*)"/g)].map((match) => match[1]);
+  expect(links).toEqual(['/', '/about']);
+});
+
+it('is today’s homepage without an active site, or with one that is no site', async () => {
+  const noPage = {
+    top: SITE.pages[0].blocks,
+    pages: [page('owner', 'Taken'), page('Not One', 'x')],
+  };
+  for (const site of [undefined, null, '', 'text', 0, {}, { pages: [] }, noPage]) {
+    answer = settings({ site });
+    expect(await at('/')).toBe('<p>today’s home</p>');
+    expect(await at('/about')).toBe('<p>today’s about</p>');
+    expect(await at('/services')).toBe('<p>not found</p>');
+  }
+});
+
+it('waits to say that a page isn’t there until it knows', async () => {
+  answer = { isFetched: false };
+  expect(await at('/services')).toBe('');
+  expect(await at('/')).toBe('<p>today’s home</p>');
+  answer = { isFetched: true };
+  expect(await at('/services')).toBe('<p>not found</p>');
+});

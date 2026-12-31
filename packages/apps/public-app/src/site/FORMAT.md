@@ -23,6 +23,15 @@ listed here gets its default.
 A page's `address` is 1 to 40 of a-z, 0-9 and `-`, and doesn't start with `-`. A second page with the same address is
 left out. `title` is its name in the menu; default the address.
 
+These addresses belong to Homebase itself, and a page with one is left out: `action`, `api`, `apps`, `assets`,
+`authorization-code-callback`, `capi`, `card`, `cards`, `cdn`, `config`, `emoji`, `ffmpeg-wasm`, `fonts`, `healthz`,
+`home-preview`, `homepage-templates`, `icons`, `linked`, `owner`, `ping`, `preview`, `pub`, `ssr`, `swagger`, `test-shutdown`.
+
+When the site is the owner's homepage, its `home` page is at `/` and every page at `/address`. Without a page `about`,
+`links`, `posts` or `connections`, that address still shows the page it had before, and a channel or a post
+(`/posts/…`) always has its own page. A site without a single page that can be used is not shown: the homepage is then the
+owner's old one.
+
 Drawn around the page, and not part of it: the site's own bar with the owner's photo, name (not on a phone), sign-in
 and dark mode, and the footer. Nothing can be placed over them. Since the bar already has the photo and name, a page needn't start with
 them.
