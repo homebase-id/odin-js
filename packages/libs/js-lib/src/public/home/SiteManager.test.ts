@@ -208,6 +208,12 @@ describe('activating', () => {
   });
   const themeIs = (one: object) =>
     vi.mocked(getProfileAttributes).mockResolvedValue([one] as never);
+  beforeEach(() => {
+    vi.mocked(patchFile).mockImplementation(async (_, __, ___, metadata, payloads) => {
+      const json = metadata.appData.content ?? (await textOf(payloads![0]));
+      themeIs(theme(JSON.parse(json).data));
+    });
+  });
   const site = (json: unknown) =>
     vi.mocked(getFileHeader).mockResolvedValue({
       fileId: 'site-1',
@@ -308,12 +314,11 @@ describe('a free page', () => {
   let data: Record<string, unknown> | undefined;
   const publicCopies = () =>
     Object.keys(drive).filter((id) => drive[id].fileMetadata.appData.fileType === 7311);
-  const add = (fileId: string, metadata: object, payloads: PayloadFile[] = [], created = count) => {
+  const add = (fileId: string, metadata: object, payloads: PayloadFile[] = []) => {
     drive[fileId] = {
       payloads: Object.fromEntries(payloads.map((p) => [p.key, p.payload])),
       fileMetadata: {
         ...metadata,
-        created,
         payloads: payloads.map((p) => ({
           key: p.key,
           descriptorContent: p.descriptorContent,
@@ -408,6 +413,16 @@ describe('a free page', () => {
     expect(log).toEqual(['upload 7310']);
   });
 
+  it('says why when it can’t be read, which isn’t that it is gone', async () => {
+    const fileId = await save();
+    vi.mocked(getPayloadBytes).mockImplementation(async (_, __, ___, ____, options) => {
+      if (options?.throwOnError) throw new Error('offline');
+      return null;
+    });
+    await expect(getOwnSite(client, fileId)).rejects.toThrow('offline');
+    await expect(activateSite(client, fileId)).rejects.toThrow('offline');
+  });
+
   it('is not sent when something is wrong with it', async () => {
     await expect(saveOwnSite(client, { ...myPage, files: files.slice(1) })).rejects.toThrow(
       "The document uses images/cow.jpg, which isn't among its files"
@@ -473,14 +488,23 @@ describe('a free page', () => {
     expect(data?.siteId).toBe(before);
   });
 
-  it('keeps the copy when the settings were saved though the answer never came', async () => {
-    const siteId = await save();
+  const loseAnswer = () =>
     vi.mocked(patchFile).mockImplementationOnce(async (_, __, ___, metadata) => {
       data = JSON.parse(metadata.appData.content as string).data;
       throw new Error('timeout');
     });
-    await activateSite(client, siteId);
-    expect(data).toMatchObject({ siteId, site: { fileId: publicCopies()[0] } });
+  it.each([
+    ['a page', () => save('Another'), 1],
+    ['a template', async () => (await saveOwnSite(client, { name: 'T', site: small })).fileId, 0],
+    ['Classic', async () => undefined, 0],
+  ])('goes on for %s when only the answer was lost', async (_, saveNext, copies) => {
+    await activate();
+    const next = await saveNext();
+    loseAnswer();
+    await (next ? activateSite(client, next) : activateClassic(client));
+    expect(data?.siteId).toBe(next);
+    expect(publicCopies()).toHaveLength(copies);
+    if (copies) expect(data?.site).toEqual({ kind: 'page', fileId: publicCopies()[0] });
   });
 
   it('keeps the copy when it can’t tell whether the settings were saved', async () => {
@@ -496,15 +520,18 @@ describe('a free page', () => {
     expect(publicCopies()).toEqual([]);
   });
 
-  it('says so when the former copy can’t be deleted, and leaves one that is being activated', async () => {
+  it.each([
+    ['deleted', deleteFile],
+    ['listed', queryBatch],
+  ])('says so when the former copy can’t be %s', async (_, step) => {
     await activate();
-    vi.mocked(deleteFile).mockRejectedValueOnce(new Error('offline'));
-    await expect(activateClassic(client)).rejects.toThrow('still public');
-
-    add('newer', { appData: { fileType: 7311 } }, [], 1e6);
-    await activate('Another');
-    expect(publicCopies()).toContain('newer');
-    expect(publicCopies()).toHaveLength(2);
+    const works = vi.mocked(step as typeof deleteFile).getMockImplementation()!;
+    vi.mocked(step).mockRejectedValue(new Error('offline'));
+    await expect(activateClassic(client)).rejects.toThrow(/still be public.*offline/);
+    vi.mocked(step as typeof deleteFile).mockImplementation(works);
+    // What is left goes with the next one
+    await activateClassic(client);
+    expect(publicCopies()).toEqual([]);
   });
 
   it('changes nothing, and leaves nothing public, without settings to name it', async () => {
@@ -531,7 +558,7 @@ describe('a free page', () => {
     const active = publicCopies();
     const siteId = await save('Another');
     vi.mocked(uploadFile).mockImplementationOnce(async (_, __, metadata, payloads) => {
-      add('lost', metadata, payloads, 1e6);
+      add('lost', metadata, payloads);
       throw new Error('timeout');
     });
     await expect(activateSite(client, siteId)).rejects.toThrow('timeout');
@@ -551,10 +578,65 @@ describe('a free page', () => {
     expect(publicCopies()).toHaveLength(1);
   });
 
+  describe('whose copy someone else deleted at the same moment', () => {
+    // It is gone as soon as the settings name it; `next` is what happens before they are saved again
+    const deleteOnce = (next = () => {}) => {
+      const saved = vi.mocked(patchFile).getMockImplementation();
+      vi.mocked(patchFile).mockImplementationOnce(async (...args) => {
+        await saved?.(...args);
+        publicCopies().forEach((fileId) => delete drive[fileId]);
+        vi.mocked(patchFile).mockImplementationOnce(async (...more) => {
+          next();
+          return saved?.(...more);
+        });
+      });
+    };
+    const expectActive = (siteId: string) => {
+      expect(data?.siteId).toBe(siteId);
+      expect(publicCopies()).toContain((data?.site as { fileId: string }).fileId);
+    };
+
+    it('stays active when the new copy can’t be made at once', async () => {
+      const siteId = await save();
+      deleteOnce(() => {
+        throw new Error('offline');
+      });
+      await activateSite(client, siteId);
+      expectActive(siteId);
+      expect(publicCopies()).toHaveLength(1);
+    });
+
+    it('stays active when another copy can’t be deleted after that', async () => {
+      const siteId = await save();
+      deleteOnce(() => {
+        add('late', { appData: { fileType: 7311 } });
+        vi.mocked(deleteFile).mockRejectedValueOnce(new Error('offline'));
+      });
+      await activateSite(client, siteId);
+      expectActive(siteId);
+      expect(publicCopies()).toHaveLength(1);
+    });
+
+    it('leaves the site alone that someone else activated since', async () => {
+      const siteId = await save();
+      const theirs = { ...settings, site: small, siteId: 'theirs' };
+      deleteOnce();
+      const upload = vi.mocked(uploadFile).getMockImplementation()!;
+      vi.mocked(uploadFile).mockImplementationOnce(upload);
+      vi.mocked(uploadFile).mockImplementationOnce(async (...args) => {
+        data = theirs;
+        return upload(...args);
+      });
+      await activateSite(client, siteId);
+      expect(data).toEqual(theirs);
+      expect(publicCopies()).toEqual([]);
+    });
+  });
+
   it('never loses the copy that someone else activated meanwhile', async () => {
     const siteId = await save();
     vi.mocked(patchFile).mockImplementationOnce(async () => {
-      add('theirs', { appData: { fileType: 7311 } }, [], 0);
+      add('theirs', { appData: { fileType: 7311 } });
       data = { ...settings, site: { kind: 'page', fileId: 'theirs' }, siteId: 'x' };
     });
     await activateSite(client, siteId);

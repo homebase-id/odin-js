@@ -49,7 +49,7 @@ Refuse it, and say why, when:
 - a file isn't used in the document, or two have the same name;
 - a stylesheet is still linked rather than in a `<style>`;
 - a drawing can run or load anything. Read it with an xml parser if there is one, and else decode its entities, with any
-  number of zeros in them (`&#0000117;`), and its css escapes; refuse one with an entity that is left. Then refuse `<script>`,
+  number of zeros in them (`&#0000117;`), and its css escapes; refuse one with an entity that is left, other than in a comment or CDATA. Then refuse `<script>`,
   `foreignObject`, `on…` attributes, `<!DOCTYPE`, `<!ENTITY`, `<?` other than the xml line, html, `xml:base`, an `href`
   that doesn't start with `#`, `url(` without a `#` after it, `@import` and `image-set(`, and text that isn't UTF-8.
   A file may have a `<style>` and pictures in it as `data:image/png` and the like; an svg in an address in the css may
@@ -79,42 +79,37 @@ readable by anyone. Two fields of its `data` say which site is active:
 
 Visitors get what is in the settings, so a site that is changed changes nothing for them until it is activated again.
 
-### Activating a free page
+### Activating a site, or none
 
-1. Read the site, document and all files, and the settings. Check the page as before saving; stop when anything can't be
-   read, or there are no settings. Note which files of type `7311` there are.
-2. Upload the **public copy**, always as a new file: type `7311`, readable by anyone (`anonymous`), **not encrypted**, no
-   distribution, the same payloads with the same keys, types and `descriptorContent`, and no content in the header.
-3. Save the settings with `site` and `siteId`. This one save switches. The server then makes the page and sends it at `/`.
-4. Delete the former public copies.
-5. Read the settings again, and look whether the copy they name is there.
+The same steps for a free page, a site of blocks and none ("Classic"):
 
-Never delete a copy before step 3: until then visitors need it. And read the settings right before any delete, never to
-delete the copy they name at that moment.
+1. Read the site and the settings. Stop when any of it can't be read, when there are no settings, when a free page has a
+   problem from the list above, or when a site of blocks has no pages: that one would take the homepage down.
+2. For a free page, upload the **public copy**, always as a new file: type `7311`, readable by anyone (`anonymous`),
+   **not encrypted**, no distribution, the same payloads with the same keys, types and `descriptorContent`, and no
+   content in the header.
+3. Save the settings with `site` and `siteId`, or without them for none. This one save switches: the server then makes
+   the page and sends it at `/`.
+4. Tidy up, as below, **also when step 2 or 3 failed**. It returns the settings as they are now.
+5. When step 2 or 3 failed, look at those settings. If they say what step 3 should have saved, only the answer was lost,
+   and all is well. If not, report the error.
 
-**When step 2 or 3 fails,** the copy may be there all the same, and the settings may be saved: only the answer was lost.
-Read the settings again:
+### Tidying up
 
-- they name the new copy: they were saved after all. Go on with step 4;
-- they name something else, or there are none: delete every `7311` file that wasn't there in step 1, and report the error;
-- they can't be read: delete nothing, since visitors may need the copy, and report the error. The next step 4 deletes it.
+Again and again, until there is nothing to do:
 
-**When the copy is gone in step 5,** someone else activated a site at the same moment, and their step 4 deleted it.
-Activate the site that `siteId` names once more, from step 1. When it is gone again after three times, save the settings
-without `site` and `siteId`, delete all public copies, and tell the owner to try again: so the homepage always works.
+1. List all files of type `7311`, and **then** read the settings. In that order, a copy that is named meanwhile is never
+   taken for a former one.
+2. Delete every one of those files but the one the settings name. For good (hard delete), not only as deleted. When one
+   can't be deleted, someone else may just have done it: list them again.
+3. When the settings name a copy that isn't in the list, someone else who activated a site at the same moment has deleted
+   it. Do steps 1 to 3 above again for the site in `siteId`, and go on whatever comes of it. After three times, save the
+   settings without `site` and `siteId`, and tell the owner to try again: so the homepage always works. Change the
+   settings only if they still name the copy that is gone.
 
-**When step 4 fails,** the new page is active, and a former one can still be opened by its address: tell the owner to try
-again.
-
-### Which former copies to delete
-
-All files of type `7311` but the one the settings name, and not those with a later `created` than that one: they belong to
-someone who is activating right now. Delete them for good (hard delete), not only as deleted.
-
-### Activating a site of blocks, or none
-
-Save the settings, and then do step 4, for **every** file of type `7311`, and step 5. A site of blocks without a single page is refused: it
-would take the homepage down.
+Never delete a copy outside of this: until the settings name another one, visitors need it. When the list or the settings
+can't be read, or it isn't done after six times, stop, and tell the owner that a former page may still be open to anyone,
+and to try again.
 
 ### Afterwards
 

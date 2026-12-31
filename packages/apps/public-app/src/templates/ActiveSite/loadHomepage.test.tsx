@@ -5,6 +5,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 // The app with a router as in a browser: `OwnPageOr` tells a link to `/` from a load of `/` by what react-router keeps
 // in the browser's history, so this fails when a new version keeps something else
 vi.mock('emoji-picker-element', () => ({ Picker: class {}, Database: class {} }));
+vi.mock('../../hooks/auth/useVerifyToken', () => ({ useVerifyToken: () => ({}) }));
 vi.mock('@homebase-id/common-app', () => ({
   HOME_ROOT_PATH: '/',
   useSiteData: () => ({
@@ -12,7 +13,7 @@ vi.mock('@homebase-id/common-app', () => ({
     isFetched: true,
     dataUpdatedAt: Infinity,
   }),
-  useDotYouClientContext: () => ({ isAuthenticated: () => false }),
+  useDotYouClientContext: () => ({ isAuthenticated: () => false, isOwner: () => false }),
   YouAuthLoginBox: () => null,
   HOME_SHARED_SECRET: '',
 }));

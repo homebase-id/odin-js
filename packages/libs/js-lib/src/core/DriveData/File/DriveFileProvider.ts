@@ -146,6 +146,8 @@ export const getPayloadAsJson = async <T>(
     axiosConfig?: AxiosRequestConfig;
     lastModified?: number;
     header?: PayloadFileHeader;
+    /** Without it a payload that can't be read is null, like one that isn't there */
+    throwOnError?: boolean;
   }
 ): Promise<T | null> => {
   const { systemFileType, lastModified } = options ?? { systemFileType: 'Standard' };
@@ -156,6 +158,7 @@ export const getPayloadAsJson = async <T>(
     axiosConfig: options?.axiosConfig,
     lastModified,
     header: options?.header,
+    throwOnError: options?.throwOnError,
   }).then((bytes) => parseBytesToObject<T>(bytes));
 };
 
@@ -172,6 +175,8 @@ export const getPayloadBytes = async (
     lastModified?: number;
     axiosConfig?: AxiosRequestConfig;
     header?: PayloadFileHeader;
+    /** Without it a payload that can't be read is null, like one that isn't there */
+    throwOnError?: boolean;
   }
 ): Promise<{ bytes: Uint8Array; contentType: ContentType } | null> => {
   assertIfDefined('DotYouClient', dotYouClient);
@@ -239,6 +244,7 @@ export const getPayloadBytes = async (
     .catch((error) => {
       if (error.response?.status === 404) return null;
       console.error('[odin-js:getPayloadBytes]', error);
+      if (options?.throwOnError) throw error;
       return null;
     });
 };

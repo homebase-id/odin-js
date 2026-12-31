@@ -205,6 +205,7 @@ export const findPageFile = <T extends { name: string }>(files: T[], address: st
     .map((name) => files.find((file) => file.name === name))
     .find((file) => !!file);
 
+const XML_PLAIN = /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>/g;
 const RASTER = 'data:image/(?:png|jpe?g|gif|webp|avif)[;,]';
 /**
  * Why a drawing can't be in a page, or undefined. In the page it is a picture, which runs and loads nothing. But anyone
@@ -217,8 +218,9 @@ const problemOfSvg = (svg: string, isFile: boolean): string | undefined => {
     return 'an instruction (<?...?>) or another encoding in it';
   if (!/>\s*$/.test(svg)) return 'no end: write # as %23 in an address';
   const text = decode(svg);
-  // Every & that is left has to be one that was written as &amp;
-  if (decode(svg.replace(/&(amp|#0*38|#x0*26);/gi, '')).includes('&')) return 'an unknown & in it';
+  // Every & that is left has to be one that was written as &amp;, or in a comment or CDATA, where it is only itself
+  const withoutPlain = svg.replace(XML_PLAIN, '').replace(/&(amp|#0*38|#x0*26);/gi, '');
+  if (decode(withoutPlain).includes('&')) return 'an unknown & in it';
 
   const isOwnPart = (address: string) =>
     new RegExp(isFile ? `^(#|${RASTER})` : '^#', 'i').test(address.trim());

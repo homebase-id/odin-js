@@ -2,6 +2,7 @@ import { lazy, type ReactNode, useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { HOME_ROOT_PATH, useDotYouClientContext, useSiteData } from '@homebase-id/common-app';
 import { publicPageOf } from '@homebase-id/js-lib/public';
+import { useVerifyToken } from '../../hooks/auth/useVerifyToken';
 import { AUTO_LOGON_PARAM } from '../../components/Auth/LoginBox/LoginBox';
 
 const ActiveSite = lazy(() => import('./ActiveSite'));
@@ -30,7 +31,10 @@ export const OwnPageOr = ({ loading = <Outlet /> }: { loading?: ReactNode }) => 
 const ServerPageOr = () => {
   const { dataUpdatedAt, refetch } = useSiteData();
   const { key, search } = useLocation();
-  const isSignedIn = useDotYouClientContext().isAuthenticated();
+  const client = useDotYouClientContext();
+  // The browser can have a secret left from a session that is over
+  const { data: isValid, isStale } = useVerifyToken(client.isOwner());
+  const isSignedIn = client.isAuthenticated() && !!isValid && !isStale;
   const [isAsked, setIsAsked] = useState(false);
 
   // To sign a visitor in the server sends the app, also when it has the page

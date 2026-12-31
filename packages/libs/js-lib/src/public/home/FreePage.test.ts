@@ -290,6 +290,7 @@ describe('a drawing', () => {
     `<path d="M2 6C90 2" fill="none" stroke="#5d412b" vector-effect="non-scaling-stroke"/>`,
     `<linearGradient id="g"/><rect id="r" fill="url(#g)" style="opacity:.5"/><use xlink:href="#r"/>`,
     `<text>on the road, 5 &gt; 4 &amp; back &#38; &#x0026; &quot;</text><!-- <script> -->`,
+    `<!-- salt & pepper --><text><![CDATA[salt & pepper <!-- ]]>and more</text><!-- &x; -->`,
     `<linearGradient id="a"/><rect style="fill:url(&quot;#a&quot;)"/><rect fill="url(&#39;#a&#39;)"/>`,
   ])('is taken when it names parts of itself only: %s', async (inside) => {
     const svg = `<?xml version="1.0" encoding="UTF-8"?>\n${drawing(inside)}`;

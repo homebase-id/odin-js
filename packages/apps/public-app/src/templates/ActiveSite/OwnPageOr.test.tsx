@@ -6,6 +6,7 @@ import { OwnPageOr } from './OwnPageOr';
 
 let answer: object = {};
 let isSignedIn = false;
+let token: { data?: boolean; isStale: boolean } = { isStale: true };
 vi.hoisted(() => {
   vi.stubGlobal('window', { btoa, location: { hostname: 'frodo.dotyou.cloud', pathname: '/' } });
   vi.stubGlobal('localStorage', { getItem: () => null });
@@ -14,8 +15,9 @@ vi.mock('emoji-picker-element', () => ({ Picker: class {}, Database: class {} })
 vi.mock('@homebase-id/common-app', async (original) => ({
   ...(await original<object>()),
   useSiteData: () => answer,
-  useDotYouClientContext: () => ({ isAuthenticated: () => isSignedIn }),
+  useDotYouClientContext: () => ({ isAuthenticated: () => isSignedIn, isOwner: () => false }),
 }));
+vi.mock('../../hooks/auth/useVerifyToken', () => ({ useVerifyToken: () => token }));
 
 const page = (address: string, text: string, more: object[] = []) => ({
   address,
@@ -125,6 +127,14 @@ it('signs a visitor in at /, and then goes to the free page', async () => {
     isSignedIn = false;
     expect(await at('/?youauth-logon=sam.example')).toBe('<p>today’s home</p>');
     isSignedIn = true;
+    // Not with a session that is over, or may be
+    for (token of [
+      { isStale: true },
+      { data: true, isStale: true },
+      { data: false, isStale: false },
+    ])
+      expect(await at('/?youauth-logon=sam.example')).toBe('<p>today’s home</p>');
+    token = { data: true, isStale: false };
     expect(await at('/?youauth-logon=sam.example')).toBe('');
   }
   isSignedIn = false;
