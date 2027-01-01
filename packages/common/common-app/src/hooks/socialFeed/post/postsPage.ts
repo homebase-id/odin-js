@@ -28,7 +28,7 @@ export type PostsPage = { results: Post[]; cursorState: PostsRest | undefined };
 
 const dateOf = ({ fileMetadata }: Post) => fileMetadata.appData.userDate || fileMetadata.created;
 const byDate = (a: Post, b: Post) => dateOf(b) - dateOf(a);
-const withPosts = (rest: PostsRest) =>
+const unlessDone = (rest: PostsRest) =>
   Object.values(rest).some(({ posts, hasMore }) => hasMore || posts.length) ? rest : undefined;
 
 const queriesOf = (rest: PostsRest, postType?: PostType) =>
@@ -92,7 +92,7 @@ export const takePage = (loaded: PostsRest): PostsPage => {
     id,
     { ...channel, posts: channel.posts.filter((post) => !taken.has(post)) },
   ]);
-  return { results, cursorState: withPosts(Object.fromEntries(rest)) };
+  return { results, cursorState: unlessDone(Object.fromEntries(rest)) };
 };
 
 /** An answer that has the newest posts of its channels already, such as the page's: all of them are its first page */
@@ -106,7 +106,7 @@ export const firstPageOf = async (
     results: Object.values(loaded)
       .flatMap(({ posts }) => posts)
       .sort(byDate),
-    cursorState: withPosts(Object.fromEntries(rest)),
+    cursorState: unlessDone(Object.fromEntries(rest)),
   };
 };
 
