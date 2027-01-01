@@ -78,7 +78,6 @@ export type StoreOptions = {
   /** Without its version tag, whatever version is there */
   replaces?: { fileId?: string; versionTag?: string };
 };
-/** Saves one file on the drive of the homepage, for whom it is there */
 export const store = async (
   dotYouClient: DotYouClient,
   place: typeof SAVED,
@@ -224,7 +223,17 @@ const readFile = async (
   { fileId, type }: ListedFile
 ): Promise<Blob | null> => {
   const options = { throwOnError: true };
-  const read = await getPayloadBytes(dotYouClient, DRIVE, fileId, DEFAULT_PAYLOAD_KEY, options);
+  const read = await getPayloadBytes(
+    dotYouClient,
+    DRIVE,
+    fileId,
+    DEFAULT_PAYLOAD_KEY,
+    options
+  ).catch((error) => {
+    // The server has the file, and lost its content
+    if (error.response?.status === 410) return null;
+    throw error;
+  });
   return read && new Blob([read.bytes], { type });
 };
 
@@ -261,7 +270,6 @@ const queryAll = async (
   }
 };
 
-/** The ids of all that is public of any page, and of its files */
 export const getPublicIds = async (dotYouClient: DotYouClient): Promise<string[]> =>
   (await queryAll(dotYouClient, { fileType: [PUBLIC.page, PUBLIC.file] })).map(
     ({ fileId }) => fileId

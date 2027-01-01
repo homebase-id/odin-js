@@ -469,6 +469,12 @@ describe('a free page', () => {
     delete drive[(await idsIn(fileId))[1]];
     expect(await getOwnSite(client, fileId)).toBeNull();
     await expect(activateSite(client, fileId)).rejects.toThrow('save it as a new site');
+    const works = vi.mocked(getPayloadBytes).getMockImplementation()!;
+    vi.mocked(getPayloadBytes).mockImplementation(async (...args) => {
+      if (args[3] === 'dflt_key') throw { response: { status: 410 } };
+      return works(...args);
+    });
+    await expect(activateSite(client, fileId)).rejects.toThrow('save it as a new site');
     expect(log).toEqual([]);
   });
 
@@ -733,6 +739,18 @@ describe('a free page', () => {
     vi.mocked(uploadFile).mockRejectedValue(new Error('storage'));
     await expect(activateSite(client, other)).rejects.toThrow('storage');
     expect([publicCopies(), publicFiles(), data]).toEqual([page, pictures, before]);
+  });
+
+  it('is made again when it was deleted, also when its header is left', async () => {
+    const siteId = await activate();
+    const [page] = publicCopies();
+    drive[page].fileMetadata.appData.fileType = 0;
+    drive[page].payloads = {};
+    const other = await save('Another');
+    vi.mocked(uploadFile).mockRejectedValueOnce(new Error('refused'));
+    await expect(activateSite(client, other)).rejects.toThrow('refused');
+    expect(data?.siteId).toBe(siteId);
+    await expectTidy();
   });
 
   it('stays up without a picture that is gone and can’t be made again', async () => {

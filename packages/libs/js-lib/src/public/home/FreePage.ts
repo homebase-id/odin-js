@@ -266,7 +266,6 @@ export const problemOfPageFile = async ({ content }: FreePageFile): Promise<stri
   return svg === undefined ? 'text that isn’t UTF-8' : problemOfSvg(svg, true);
 };
 
-/** What is wrong with the files of a page, by name */
 export const problemsOfFiles = async (files: FreePageFile[]): Promise<string[]> => {
   const problems = new Set<string>();
   for (const file of files) {

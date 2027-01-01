@@ -297,14 +297,16 @@ const changeTheme = async (
   );
 };
 
-/** The public page that the settings name, if any; its list is null when it isn't there. Throws when it can't be read. */
+type LivePage = { fileId: string; groupId?: string; files: ListedFile[] | null };
+/** The page that the settings name, if any; its list is null when it isn't `published`. Throws when it can't be read. */
 const readLivePage = async (
   dotYouClient: DotYouClient,
-  settings: HomepageSettings | undefined
-): Promise<{ fileId: string; groupId?: string; files: ListedFile[] | null } | null> => {
+  settings: HomepageSettings | undefined,
+  published: string[]
+): Promise<LivePage | null> => {
   const fileId = publicPageOf(settings?.site);
   if (!fileId) return null;
-  const page = await getFileHeader(dotYouClient, DRIVE, fileId);
+  const page = published.includes(fileId) && (await getFileHeader(dotYouClient, DRIVE, fileId));
   if (!page) return { fileId, files: null };
   const files = await readFileList(dotYouClient, page);
   if (!files) throw new Error('The list of files of the homepage can’t be read');
@@ -322,10 +324,9 @@ const readHomepage = async (dotYouClient: DotYouClient) => {
   // In this order: what the settings name after they were read isn't among these
   const published = await getPublicIds(dotYouClient);
   const settings = await getHomepageSettings(dotYouClient);
-  const live = await readLivePage(dotYouClient, settings);
+  const live = await readLivePage(dotYouClient, settings, published);
   const files = live?.files?.filter(({ fileId }) => published.includes(fileId)) ?? [];
-  const isMissing =
-    !!live && (!published.includes(live.fileId) || files.length !== live.files?.length);
+  const isMissing = !!live && files.length !== live.files?.length;
   return { published, settings, live: live && { ...live, files }, isMissing };
 };
 type Homepage = Awaited<ReturnType<typeof readHomepage>>;
@@ -365,7 +366,10 @@ const readSite = async (
     )
   );
   const files = await reuseStoredFiles(dotYouClient, page.files, known);
-  if (!files) throw new Error('A file of the page is gone: save it as a new site');
+  if (!files)
+    throw new Error(
+      'A file of the page is gone. Try again, and if that doesn’t help, save it as a new site'
+    );
   refuse(
     await problemsOfFiles(
       files.flatMap(({ name, content }) => (content ? [{ name, content }] : []))

@@ -46,6 +46,7 @@ says which files are the page's, and what the document calls them:
 - **The list counts, not the group.** While a page is saved there are files in the group that no page lists yet.
 - **`name`** is without `./` in front, and without `%20` and the like. The document may write it with those, and with `?…`
   behind it.
+- **`fileId`** is written as the server gives it, with dashes.
 - **`hash`** is the SHA-256 of the content, in lowercase hex.
 - **A file is never changed.** Another picture with the same name is another file.
 - **Content types:** `image/jpeg`, `image/png`, `image/webp`, `image/avif`, `image/gif`, `image/svg+xml`, `font/woff2`,
@@ -73,7 +74,7 @@ matters more: the server doesn't look into files, and anyone can open one that i
 
 1. When it takes the place of one, read that one's list, and which files of type `7312` its group has. A file in both,
    with the same `type` and `hash`, is used again. When the list can't be read, go on without it. So a file whose content is
-   lost comes back only when the page is saved as a new site.
+   lost comes back only when the page is saved as a new site, and a public one when Classic is activated in between.
 2. Upload the other files, a few at a time, and only then the page with its list. When a file fails, delete those that
    were uploaded and stop.
 3. Save over a page with the version tag it had in step 1, so that the server refuses it when someone saved since: their
@@ -81,6 +82,11 @@ matters more: the server doesn't look into files, and anyone can open one that i
    the files that were uploaded for it. Without an answer leave them: the page can still be saved, and need them.
 4. Then delete for good, of the group's files in step 1, those that aren't in the new list, when they were in the former
    one or are more than a day old. One that is newer and unknown can be of another save that is underway.
+
+### Deleting a site
+
+Not while it is the active one: activate another first. Delete all files of type `7312` with the group id of a free page,
+and then its own file, all for good. Without its page no list names them, and nothing else ever deletes them.
 
 ## The active site
 
