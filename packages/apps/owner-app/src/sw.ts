@@ -198,11 +198,11 @@ self.addEventListener('notificationclick', (event) => {
 
         // we're in the owner app at this point
         if (event.notification?.data?.options?.typeId === OWNER_SHAMIR_PASSWORD_RECOVERY_SHARD_REQUESTED) {
-          return `/owner/security/release-shards`
+          return {pathToOpen: `/owner/security/release-shards`};
         }
 
         if (event.notification?.data?.options?.typeId === OWNER_SHAMIR_PASSWORD_RECOVERY_RISK_REPORT_GENERATED) {
-          return `/owner/security/overview`
+          return {pathToOpen: `/owner/security/overview`};
         }
 
         const tagId = event.notification?.data?.options?.tagId;
