@@ -1,7 +1,6 @@
-import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Children, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  BLOG_POST_INFIITE_PAGE_SIZE,
   type ChannelDefinitionVm,
   flattenInfinteData,
   HOME_ROOT_PATH,
@@ -29,6 +28,7 @@ import type { CardPost } from '../cards/useCardData';
 import { useFollowLink } from '../components/ConnectionActions/FollowLink/FollowLink';
 import { BetterLink, useAllLinks } from '../components/ui/Layout/Links/Links';
 import { loadNearEnd } from '../hooks/moved/loadNearEnd';
+import { useFirstPosts } from '../hooks/posts/useFirstPosts';
 import { ExperienceBlock } from '../templates/Home/Common/About/About';
 import { useIsChannelShown } from '../templates/Home/Common/ChannelTeaser/ChannelTeaser';
 import Connections, {
@@ -560,12 +560,20 @@ const useWanted = ({ look, include }: ListBlock) => {
   };
 };
 
-const usePosts = (block: ListBlock) => {
+const usePosts = (block: ListBlock, count: number, has: (post: Post) => boolean = () => true) => {
   const { channelId, isKnown, shows } = useWanted(block);
-  const { data } = usePostsInfinite({ channelId, enabled: isKnown });
+  const { posts } = useFirstPosts({
+    channelId,
+    enabled: isKnown,
+    shows: (post) => shows(post) && has(post),
+    count,
+  });
   // Also a query that isn't enabled has what is cached: every channel's posts, as no channel is known
-  return isKnown ? flattenInfinteData<Post>(data, BLOG_POST_INFIITE_PAGE_SIZE).filter(shows) : [];
+  return isKnown ? posts.slice(0, block.limit) : [];
 };
+// As many as the server sends with the page (odin-core PagePosts.cs)
+const FIRST_OF_LIST = 10;
+const FIRST_OF_ROW = 6;
 
 export const PostList = ({ block }: List) => {
   const View = block.look === 'cards' ? PostCards : block.look === 'rows' ? PostRows : PostStream;
@@ -574,7 +582,7 @@ export const PostList = ({ block }: List) => {
 
 const PostStream = ({ block }: List) => {
   const { channels, channelId, isKnown, shows } = useWanted(block);
-  const posts = usePosts(block);
+  const posts = usePosts(block, Math.min(block.limit ?? FIRST_OF_LIST, FIRST_OF_LIST));
   const { self } = useAlign();
   if (block.title && !posts.length) return null;
   if (!isKnown) return channels ? <NoPosts /> : null;
@@ -596,7 +604,7 @@ const NoPosts = () => <SubtleMessage>{t('Nothing has been posted yet')}</SubtleM
 const PostCards = ({ block }: List) => {
   const href = usePostHref();
   const Tag = useItemTag(block);
-  const shown = usePosts(block).slice(0, block.limit);
+  const shown = usePosts(block, block.limit ?? MAX_LIMIT);
   if (!shown.length) return null;
   return (
     <Titled block={block}>
@@ -649,13 +657,11 @@ const PostCard = ({ post, Tag }: { post: CardPost; Tag: ItemTag }) => (
 );
 
 const useChannelPosts = (channel: Channel, shows: (post: Post) => boolean) => {
-  const { data, isFetched, hasNextPage, fetchNextPage } = usePostsInfinite({
+  const { data, hasNextPage, fetchNextPage } = usePostsInfinite({
     channelId: channel.fileMetadata.appData.uniqueId,
   });
-  const posts = flattenInfinteData<Post>(data, BLOG_POST_INFIITE_PAGE_SIZE).filter(shows);
   return {
-    posts,
-    isFetched,
+    posts: flattenInfinteData<Post>(data).filter(shows),
     hasNextPage,
     loadMore: () => fetchNextPage({ cancelRefetch: false }),
   };
@@ -664,8 +670,12 @@ const useChannelPosts = (channel: Channel, shows: (post: Post) => boolean) => {
 const PostRows = ({ block }: List) => {
   const { channels, shows } = useWanted(block);
   const useHasPosts = (channel: Channel) => {
-    const { posts, isFetched } = useChannelPosts(channel, shows);
-    return isFetched ? posts.length > 0 : undefined;
+    const { posts, isKnown } = useFirstPosts({
+      channelId: channel.fileMetadata.appData.uniqueId,
+      shows,
+      count: Math.min(block.limit ?? FIRST_OF_ROW, FIRST_OF_ROW),
+    });
+    return posts.length > 0 || (isKnown ? false : undefined);
   };
   if (!channels) return null;
   return (
@@ -754,6 +764,8 @@ const Scroller = ({
     observer.observe(list.current);
     return () => observer.disconnect();
   }, []);
+  // What the row holds is no part of its own size
+  useEffect(measure, [Children.count(children)]);
   const onScroll = () => {
     measure();
     if (list.current) loadNearEnd(list.current, loadMore);
@@ -800,15 +812,15 @@ const Scroller = ({
 };
 
 const LINE = 15;
+const pictureOf = (post: Post) =>
+  post.fileMetadata.appData.content.primaryMediaFile?.type?.startsWith('video')
+    ? undefined
+    : postImage(post);
 export const PictureList = ({ block }: List) => {
   const href = usePostHref();
-  const shown = usePosts(block)
-    .flatMap((post) => {
-      const isVideo = post.fileMetadata.appData.content.primaryMediaFile?.type?.startsWith('video');
-      const image = isVideo ? undefined : postImage(post);
-      return image ? [{ ...cardPost(post, href(post)), image }] : [];
-    })
-    .slice(0, block.limit);
+  const shown = usePosts(block, block.limit ?? MAX_LIMIT, (post) => !!pictureOf(post)).map(
+    (post) => ({ ...cardPost(post, href(post)), image: pictureOf(post)! })
+  );
   if (!shown.length) return null;
 
   const link = (post: (typeof shown)[number], className: string) => (

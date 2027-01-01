@@ -24,6 +24,17 @@ it.each([
   expect(loadMore).toHaveBeenCalledTimes(asked);
 });
 
+it('goes on once what came is drawn', async () => {
+  const row = { scrollWidth: 3000, clientWidth: 1000, scrollLeft: 2000 };
+  let frames = 0;
+  vi.stubGlobal('requestAnimationFrame', (next: () => void) => {
+    if (++frames === 3) row.scrollWidth = 9000;
+    next();
+  });
+  await loadNearEnd(row as HTMLElement, async () => undefined);
+  expect(frames).toBe(3);
+});
+
 it('goes on from the end when more has come, or there is no more', async () => {
   expect(await goesOn(2000, async () => undefined)).toBe(true);
   await loadNearEnd(rowAt(2000));

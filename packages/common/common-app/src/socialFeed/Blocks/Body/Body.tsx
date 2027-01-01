@@ -109,20 +109,14 @@ export const PostBody = ({
   // Only allow 7 new lines in caption; Remove the other new lines with regular spaces
   const splitCaption = effectivePost.caption.split('\n');
   const filteredCaption = splitCaption.slice(0, 7).join('\n') + splitCaption.slice(7).join(' ');
-  const hasMoreToShowNonArticle = useMemo(() => {
-    return (
-      !!hasFullTextPayload ||
-      (effectivePost.caption?.length ?? 0) > MAX_CHAR_FOR_SUMMARY ||
-      (!!effectivePost.captionAsRichText && effectivePost.caption.split('\n').length > 7)
-    );
-  }, [effectivePost, hasFullTextPayload]);
-  const captionAsRichText = useMemo(
-    () =>
-      hasFullTextPayload
-        ? spilledCaptionRichText(effectivePost.caption, effectivePost.captionAsRichText)
-        : effectivePost.captionAsRichText,
-    [effectivePost, hasFullTextPayload]
-  );
+  // No hooks from here on: a post that is edited can get its text, or another type, while it is shown
+  const hasMoreToShowNonArticle =
+    !!hasFullTextPayload ||
+    (effectivePost.caption?.length ?? 0) > MAX_CHAR_FOR_SUMMARY ||
+    (!!effectivePost.captionAsRichText && effectivePost.caption.split('\n').length > 7);
+  const captionAsRichText = hasFullTextPayload
+    ? spilledCaptionRichText(effectivePost.caption, effectivePost.captionAsRichText)
+    : effectivePost.captionAsRichText;
   return (
     <>
       <h1 className="text-foreground">

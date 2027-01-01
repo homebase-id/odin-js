@@ -30,7 +30,7 @@ import {
 } from '../hooks/socialFeed/channels/useChannels';
 import { postQueryKey } from '../hooks/socialFeed/post/usePost';
 import { firstPageOf } from '../hooks/socialFeed/post/postsPage';
-import { postsQueryKey } from '../hooks/socialFeed/post/usePostsInfinite';
+import { hasPostsQueryKey, postsQueryKey } from '../hooks/socialFeed/post/usePostsInfinite';
 
 /** A post or channel: its header, and the JSON of each payload its text is in, by key */
 type PublicFile = { header: HomebaseFile<string>; payloads: Record<string, object> };
@@ -73,11 +73,7 @@ const contentOf = <T extends object>({ header, payloads }: PublicFile): T | unde
   return Object.assign(JSON.parse(appData.content || '{}'), ...keys.map((key) => payloads[key]));
 };
 
-/**
- * Puts the page's data where the hooks look first, so that drawing the page asks for nothing. Someone who is signed in
- * can see more than is in it, so for them only the published file is used, and the rest is asked for.
- * @param path The address the page was sent for
- */
+/** Puts the data of the page at `path` where the hooks look first; someone signed in can see more, and asks for it */
 export const seedPageData = async (
   queryClient: QueryClient,
   dotYouClient: DotYouClient,
@@ -111,14 +107,17 @@ export const seedPageData = async (
   const channel = definition && toChannelVm(data.channel!.header, definition);
   if (channel && channelKey) set(channelQueryKey(host, channelKey), channel);
 
-  const setPosts = async (queryKey: unknown[], results: QueryBatchResponseResult[]) =>
-    set(queryKey, {
-      pages: [await firstPageOf(dotYouClient, { results })],
-      pageParams: [undefined],
-    });
+  const setPosts = async (queryKey: unknown[], results: QueryBatchResponseResult[]) => {
+    const page = await firstPageOf(dotYouClient, { results });
+    // An empty page with more to come would be drawn as a channel without posts
+    const isToAsk = !page.results.length && !!page.cursorState;
+    if (!isToAsk) set(queryKey, { pages: [page], pageParams: [undefined] });
+    return isToAsk;
+  };
   if (data.posts) await setPosts(postsQueryKey(), data.posts.results);
   for (const answer of data.channelPosts?.results ?? [])
-    await setPosts(postsQueryKey(answer.name), [answer]);
+    if (await setPosts(postsQueryKey(answer.name), [answer]))
+      set(hasPostsQueryKey(answer.name), true);
 
   if (data.latestArticles)
     await setPosts(postsQueryKey(data.latestArticles.name, 'Article'), [data.latestArticles]);

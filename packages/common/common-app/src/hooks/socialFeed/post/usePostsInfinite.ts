@@ -21,6 +21,9 @@ export const postsQueryKey = (channelId?: string, postType?: PostType, includeHi
   includeHidden,
 ];
 
+/** That a channel has posts, when the page came with that and none of them */
+export const hasPostsQueryKey = (channelId: string) => ['has-posts', formatGuidId(channelId)];
+
 export const usePostsInfinite = ({
   channelId,
   postType,

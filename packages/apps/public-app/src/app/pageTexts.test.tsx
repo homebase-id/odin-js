@@ -44,6 +44,13 @@ vi.mock('../../../../common/common-app/src/richText/article/ArticleDoc', async (
   };
 });
 vi.mock('@tanstack/react-virtual', () => import('../testing/windowVirtualizer'));
+// No effect runs here, so what they would ask for is kept for the test to do
+const loadsOn: (() => Promise<unknown>)[] = [];
+vi.mock('../hooks/posts/useLoadOn', () => ({
+  useLoadOn: (isShort: boolean, _: number, loadMore: () => Promise<unknown>) => {
+    if (isShort) loadsOn.push(loadMore);
+  },
+}));
 
 type Site = { home: string; pages: { address: string }[] };
 type Post = {
@@ -70,6 +77,8 @@ type Channel = {
 const TEMPLATES: { id: string; site: Site }[] = JSON.parse(templatesRaw);
 const FIXTURE: {
   templates: Record<string, Site>;
+  /** One of our own, with a page for each kind of list */
+  sites: Record<string, Site>;
   siteData: Record<string, object[]>;
   channels: Channel[];
   connections: string[];
@@ -78,7 +87,9 @@ const FIXTURE: {
 } = JSON.parse(fixtureRaw);
 
 const settingsOf = (page: Page) =>
-  page.template ? { themeId: '222', site: FIXTURE.templates[page.template] } : page.settings;
+  page.template
+    ? { themeId: '222', site: FIXTURE.templates[page.template] ?? FIXTURE.sites[page.template] }
+    : page.settings;
 
 const THEME = '8f7eb1c32fc72c0abf0cee09be588f26';
 const file = (fileType: number, content: object, more: object = {}) => ({
@@ -159,11 +170,12 @@ const answer = (page: Page, url: string, body: string): unknown => {
   if (drive) {
     const { fileType, dataType } = JSON.parse(body).queryParams;
     const channel = fileType?.includes(103) && channelOf(drive);
+    const after = Number(/"cursorState":"after (\d+)"/.exec(body)?.[1] ?? 0);
     return {
       includeMetadataHeader: true,
       searchResults: channel
         ? [definitionOf(channel)]
-        : postsOf(drive, dataType?.length ? 'Article' : undefined),
+        : postsOf(drive, dataType?.length ? 'Article' : undefined).slice(after),
     };
   }
   if (url.includes('/connected'))
@@ -304,6 +316,30 @@ const dataOf = (page: Page) => {
 // Pictures stay requests of their own, and other identities are asked for their names and photos
 const NOT_COUNTED = ['image', 'raw-image', 'external-profile'];
 
+/** What a browser runs once the page is drawn: what is used, and isn't there or isn't new */
+const toAsk = (queryClient: QueryClient, visited: Set<string>) => {
+  const toRun = queryClient
+    .getQueryCache()
+    .getAll()
+    .filter(({ queryHash, queryKey, options }) => {
+      const { queryFn, enabled } = options as { queryFn?: unknown; enabled?: boolean };
+      return (
+        !visited.has(queryHash) &&
+        !!queryFn &&
+        enabled !== false &&
+        !NOT_COUNTED.includes(queryKey[0] as string)
+      );
+    })
+    .filter((query) => {
+      const { staleTime = 0 } = query.options as {
+        staleTime?: number | ((q: typeof query) => number);
+      };
+      return query.isStaleByTime(typeof staleTime === 'function' ? staleTime(query) : staleTime);
+    });
+  toRun.forEach(({ queryHash }) => visited.add(queryHash));
+  return toRun;
+};
+
 /** As a browser draws the page it was sent with its data, and the addresses it asks for anything besides */
 const drawWithData = async (page: Page) => {
   const queryClient = newVisit();
@@ -325,27 +361,8 @@ const drawWithData = async (page: Page) => {
   const html = await htmlOf(page, queryClient);
   const visited = new Set<string>();
   for (;;) {
-    // What a browser runs once the page is drawn: what is used, and isn't there or isn't new
-    const toRun = queryClient
-      .getQueryCache()
-      .getAll()
-      .filter(({ queryHash, queryKey, options }) => {
-        const { queryFn, enabled } = options as { queryFn?: unknown; enabled?: boolean };
-        return (
-          !visited.has(queryHash) &&
-          !!queryFn &&
-          enabled !== false &&
-          !NOT_COUNTED.includes(queryKey[0] as string)
-        );
-      })
-      .filter((query) => {
-        const { staleTime = 0 } = query.options as {
-          staleTime?: number | ((q: typeof query) => number);
-        };
-        return query.isStaleByTime(typeof staleTime === 'function' ? staleTime(query) : staleTime);
-      });
+    const toRun = toAsk(queryClient, visited);
     if (!toRun.length) return { html, asked };
-    toRun.forEach(({ queryHash }) => visited.add(queryHash));
     await Promise.all(toRun.map((query) => query.fetch().catch(() => undefined)));
     await htmlOf(page, queryClient);
   }
@@ -407,4 +424,87 @@ it('has every template as it is now, and each of its pages', () => {
     expect(FIXTURE.pages.filter(({ template }) => template === id).map(({ path }) => path)).toEqual(
       site.pages.map(({ address }) => (address === site.home ? '/' : `/${address}`))
     );
+});
+
+/** Whether more comes as the visitor goes on, so that another way there can have more of it already */
+const goesOn = (page: Page) => {
+  const isStream = (part: unknown): boolean =>
+    !!part &&
+    typeof part === 'object' &&
+    ((part as { kind?: string }).kind === 'posts'
+      ? (part as { look?: string }).look !== 'cards'
+      : Object.values(part).some(isStream));
+  const site = (settingsOf(page) as { site?: Site }).site;
+  if (!site || /^\/posts\/[^/]*$/.test(page.path)) return true;
+  return isStream(site.pages.find(({ address }) => address === (page.path.slice(1) || site.home)));
+};
+/** What there is to read on a page, with where its links go */
+const partsOf = (html: string) =>
+  // Each visit has a host of its own
+  [...html.replace(/\d+\.(sam\.example)/g, '$1').matchAll(/<a[^>]* href="[^"]*"|>[^<]+/g)]
+    .map(([part]) => plain(part.replace(/^>|^<a.* href=/, '')))
+    .filter((part) => part && !/^(Loading\.\.\.|No more posts)$/.test(part));
+const NOTHING = 'Nothing has been posted yet';
+
+/** Opens the first page by its address and goes to the next by a click, until each has all that it asks for */
+const walk = async (...pages: Page[]) => {
+  let at = pages[0];
+  const queryClient = newVisit();
+  const host = window.location.hostname;
+  vi.stubGlobal('fetch', async (input: string | Request, init?: RequestInit) => {
+    const request = new Request(input, init);
+    return Response.json(answer(at, request.url, await request.text()));
+  });
+  await seedPageData(
+    queryClient,
+    new DotYouClient({ hostIdentity: host, api: ApiType.Guest }),
+    JSON.parse(JSON.stringify(dataOf(pages[0]))),
+    pages[0].path
+  );
+  let html = '';
+  for (const page of pages) {
+    at = page;
+    const visited = new Set<string>();
+    for (let round = 0; ; round++) {
+      if (round > 20) throw new Error(`${page.name} goes on asking`);
+      loadsOn.length = 0;
+      html = await htmlOf(page, queryClient);
+      const asked = toAsk(queryClient, visited);
+      const loads = asked.length ? [] : [...loadsOn];
+      if (!asked.length && !loads.length) break;
+      await Promise.all([...asked.map((query) => query.fetch()), ...loads.map((load) => load())]);
+    }
+  }
+  return { parts: partsOf(html), isAll: html.includes('No more posts') };
+};
+
+// Each site's own pages, and those of its channels and posts
+const SITES = Object.values(
+  Object.groupBy(
+    FIXTURE.pages.filter((page) => !page.post && !page.path.startsWith('/posts/')),
+    (page) => JSON.stringify(settingsOf(page))
+  )
+).map((pages) => {
+  const { template, settings } = pages![0];
+  const more = ['/posts/mountains', '/posts/kitchen', '/posts/kitchen/bread'].map((path) => ({
+    ...{ name: path, path, text: [], template, settings },
+  }));
+  return { name: pages![0].name.split(': ')[0], pages: [...pages!, ...more] as Page[] };
+});
+
+describe.each(SITES)('a walk through $name', ({ pages }) => {
+  it.each(pages)('to $path draws what its address does, from every other page', async (to) => {
+    const own = (await walk(to)).parts;
+    for (const from of pages.filter((page) => page !== to)) {
+      const { parts, isAll } = await walk(from, to);
+      const said = `from ${from.path}`;
+      if (!goesOn(to)) expect(parts, said).toEqual(own);
+      expect(parts.includes(NOTHING), said).toBe(own.includes(NOTHING));
+      const missing = own.filter((part) => !parts.includes(part));
+      // A channel's page shows the few that a row had, and more as the visitor scrolls
+      const isChannel = /^\/posts\/[^/]*$/.test(to.path);
+      if (!isChannel || isAll) expect(missing, said).toEqual([]);
+      else expect(parts.length, said).toBeGreaterThan(own.length / 4);
+    }
+  });
 });

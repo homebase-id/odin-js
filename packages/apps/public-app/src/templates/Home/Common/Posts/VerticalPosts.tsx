@@ -131,6 +131,7 @@ export const MainVerticalPosts = ({
   const isCut =
     !!limit && (shownPosts.length > limit || (shownPosts.length === limit && hasNextPage));
   const hasMorePosts = hasNextPage && !isCut;
+  const isLookingOn = isFetchingNextPage || (hasMoved && hasMorePosts);
 
   const parentRef = useRef<HTMLDivElement>(null);
   const parentOffsetRef = useRef(0);
@@ -186,7 +187,7 @@ export const MainVerticalPosts = ({
       hasMorePosts &&
       !isFetchingNextPage
     ) {
-      fetchNextPage();
+      fetchNextPage({ cancelRefetch: false });
     }
   }, [
     hasMoved,
@@ -202,7 +203,7 @@ export const MainVerticalPosts = ({
   return (
     <>
       <div className={className}>
-        {!isPostsLoaded ? (
+        {!isPostsLoaded || (!flattenedPosts.length && isLookingOn) ? (
           <div className="flex flex-col gap-4 px-4">
             <LoadingBlock className="h-10" />
             <LoadingBlock className="h-10" />

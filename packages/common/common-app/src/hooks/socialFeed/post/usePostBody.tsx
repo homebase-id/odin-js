@@ -4,6 +4,12 @@ import { PostContent } from '@homebase-id/js-lib/public';
 import { useDotYouClientContext } from '../../auth/useDotYouClientContext';
 import { getPayloadAsJsonOverPeerByGlobalTransitId } from '@homebase-id/js-lib/peer';
 
+export const postBodyQueryKey = (targetDrive: TargetDrive, fileId?: string) => [
+  'post-body',
+  targetDrive?.alias,
+  fileId,
+];
+
 export const usePostBody = ({
   targetDrive,
   fileId,
@@ -45,7 +51,7 @@ export const usePostBody = ({
   }
 
   return useQuery({
-    queryKey: ['post-body', targetDrive?.alias, fileId, payloadKey],
+    queryKey: [...postBodyQueryKey(targetDrive, fileId), payloadKey],
     queryFn: fetchFullTextPayload,
     enabled: !!enabled && !!fileId && !!payloadKey && !!targetDrive,
   });

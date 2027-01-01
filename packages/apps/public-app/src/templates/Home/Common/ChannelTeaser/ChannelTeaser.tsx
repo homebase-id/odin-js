@@ -1,6 +1,7 @@
 import { FC } from 'react';
 import { Link } from 'react-router-dom';
-import { HOME_ROOT_PATH, t, usePostsInfinite } from '@homebase-id/common-app';
+import { useQueryClient } from '@tanstack/react-query';
+import { hasPostsQueryKey, HOME_ROOT_PATH, t, usePostsInfinite } from '@homebase-id/common-app';
 import { ChannelDefinitionVm } from '@homebase-id/common-app';
 
 import { Arrow } from '@homebase-id/common-app/icons';
@@ -14,21 +15,19 @@ interface ChannelTeaserProps {
 /** A channel is shown once it has posts; a collaborative one always is */
 // eslint-disable-next-line react-refresh/only-export-components
 export const useIsChannelShown = (channel: HomebaseFile<ChannelDefinitionVm>) => {
-  const {
-    data: blogPosts,
-    isFetched: blogPostsFetched,
-    hasNextPage,
-  } = usePostsInfinite({
-    channelId: channel.fileMetadata.appData.uniqueId,
+  const channelId = channel.fileMetadata.appData.uniqueId as string;
+  const hasPosts = useQueryClient().getQueryData<boolean>(hasPostsQueryKey(channelId));
+  const { data: blogPosts, isFetched: blogPostsFetched } = usePostsInfinite({
+    channelId,
+    enabled: !hasPosts,
     // We don't pass the pageSize as it would force another call to the API when fetching the actual first page
   });
 
   const flattenedPosts = blogPosts ? blogPosts?.pages?.flatMap((page) => page.results) : [];
   return (
+    hasPosts ||
     !blogPostsFetched ||
     !!flattenedPosts?.length ||
-    // The page can come with the answer that there are posts, and none of them
-    hasNextPage ||
     !!channel.fileMetadata.appData.content.isCollaborative
   );
 };

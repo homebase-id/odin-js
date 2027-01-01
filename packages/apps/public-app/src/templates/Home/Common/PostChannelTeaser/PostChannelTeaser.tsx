@@ -91,6 +91,13 @@ export const PostChannelTeaser: FC<PostChannelTeaserProps> = ({
   });
 
   useEffect(() => {
+    const row = scrollContainer.current;
+    if (!row) return;
+    setIndex(row.scrollLeft / row.clientWidth);
+    setMaxIndex(row.scrollWidth / row.clientWidth - 1);
+  }, [flattenedPosts.length]);
+
+  useEffect(() => {
     // calculate index on load to ensure that there was no scroll state enforced by the browser
     calculateIndex();
   }, []);

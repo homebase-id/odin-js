@@ -9,10 +9,7 @@ import { tryJsonParse } from '@homebase-id/js-lib/helpers';
 import type { LinkPreviewDescriptor } from '@homebase-id/js-lib/media';
 import { OdinPayloadImage } from '@homebase-id/ui-lib';
 
-/**
- * A link in a post, from the post's file alone: only its sharp picture is fetched, as any picture. What the web wrote
- * before has the title and the picture together in JSON, which isn't read: such a card says that it is old.
- */
+/** A link in a post, from the post's file alone: what the web wrote has its title in a payload, which isn't read */
 export const LinkCard = ({
   payload,
   targetDrive,

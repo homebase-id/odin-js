@@ -72,10 +72,7 @@ export const restOf = async (
     )
   );
 
-/**
- * The newest posts of all channels together. One that is older than the oldest loaded of a channel with more waits, since
- * that channel can still have a newer one.
- */
+/** The newest posts of all channels; one older than the oldest loaded of a channel with more waits for that channel's */
 export const takePage = (loaded: PostsRest): PostsPage => {
   const channels = Object.entries(loaded);
   const sureUntil = Math.max(

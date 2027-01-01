@@ -5,6 +5,7 @@ import {
   getChannelDrive,
   POST_FULL_TEXT_PAYLOAD_KEY,
 } from '@homebase-id/js-lib/public';
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useManagePost } from '../../hooks/socialFeed/post/useManagePost';
@@ -18,7 +19,7 @@ import {
 import { VolatileInput, FileOverview, AllContactMentionDropdown } from '../../form';
 import { t } from '../../helpers';
 import { useChannel, usePortal } from '../../hooks';
-import { usePostBody } from '../../hooks/socialFeed/post/usePostBody';
+import { postBodyQueryKey, usePostBody } from '../../hooks/socialFeed/post/usePostBody';
 import { ErrorNotification, DialogWrapper, ActionButton } from '../../ui';
 import { Save } from '../../ui/Icons';
 import { CaptionPreview, WritePreviewToggle } from '../Composer/WritePreview';
@@ -37,6 +38,7 @@ export const EditPostDialog = ({
   onCancel: () => void;
 }) => {
   const target = usePortal('modal-container');
+  const queryClient = useQueryClient();
   const {
     update: { mutate: updatePost, error: updatePostError, status: updatePostStatus },
   } = useManagePost();
@@ -56,12 +58,14 @@ export const EditPostDialog = ({
     globalTransitId: incomingPostFile.fileMetadata.globalTransitId,
   };
   // A list has an old post without what is in its payload, and saving replaces that
-  const { data: oldPost, error: oldPostError } = usePostBody({
+  const { data: oldBody, error: oldPostError } = usePostBody({
     ...payloadOfPost,
     headerPostContent: incomingPostFile.fileMetadata.appData.content,
     payloadKey: DEFAULT_PAYLOAD_KEY,
     enabled: isOpen && hasOldPayload,
   });
+  // What is cached can be of a payload that is gone since
+  const oldPost = hasOldPayload ? oldBody : undefined;
   const { data: fullPost, error: fullPostError } = usePostBody({
     ...payloadOfPost,
     headerPostContent: oldPost ?? incomingPostFile.fileMetadata.appData.content,
@@ -106,7 +110,11 @@ export const EditPostDialog = ({
   }, [incomingPostFile, loadedPost]);
 
   useEffect(() => {
-    if (updatePostStatus === 'success') onConfirm();
+    if (updatePostStatus !== 'success') return;
+    onConfirm();
+    queryClient.removeQueries({
+      queryKey: postBodyQueryKey(payloadOfPost.targetDrive, payloadOfPost.fileId),
+    });
   }, [updatePostStatus]);
 
   if (!isOpen) return null;

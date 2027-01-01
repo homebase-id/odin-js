@@ -56,6 +56,7 @@ export const SCROLL_STORAGE_KEY = 'scroll-positions';
 export const placeOf = ({ key, pathname }: { key: string; pathname: string }) =>
   key === 'default' ? pathname : key;
 let stayedAt: string | undefined;
+const BY_HAND = ['wheel', 'touchmove', 'keydown', 'pointerdown'];
 
 /** Whether an address's #hash still says where to go: not behind the text, nor once the visitor went elsewhere in it */
 // eslint-disable-next-line react-refresh/only-export-components
@@ -63,6 +64,38 @@ export const useFollowsHash = () => {
   const isPageText = useIsPageText();
   const location = useLocation();
   return !isPageText && placeOf(location) !== stayedAt;
+};
+
+const SETTLED_AFTER = 500;
+/** Goes on to a place the page isn't long enough for yet, as a list loads on at its end, until the visitor moves */
+const goOnTo = (place: number) => {
+  let frame = 0;
+  let settled: ReturnType<typeof setTimeout> | undefined;
+  const heightNow = () => document.documentElement.scrollHeight;
+  const stop = () => {
+    cancelAnimationFrame(frame);
+    clearTimeout(settled);
+    observer.disconnect();
+    BY_HAND.forEach((type) => window.removeEventListener(type, stop));
+  };
+  const observer = new ResizeObserver(() => {
+    cancelAnimationFrame(frame);
+    clearTimeout(settled);
+    const height = heightNow();
+    // A frame later, so that the end of the list is seen to have gone; what came in between is seen first too
+    frame = requestAnimationFrame(() => {
+      if (heightNow() !== height) return;
+      window.scrollTo(0, place);
+      // A list goes a little up or down by itself while it measures its posts
+      if (window.scrollY >= place - 1)
+        settled = setTimeout(() => {
+          stop();
+          window.scrollTo(0, place);
+        }, SETTLED_AFTER);
+    });
+  });
+  observer.observe(document.body);
+  BY_HAND.forEach((type) => window.addEventListener(type, stop, { passive: true }));
 };
 
 const takeOver = () => {
@@ -86,6 +119,7 @@ const takeOver = () => {
   // The router starts at the top, and goes to the place a frame later
   flushSync(() => listeners.forEach((listener) => listener()));
   if (hasMoved || to) window.scrollTo(0, to);
+  if (!hasMoved && window.scrollY < to - 1) goOnTo(to);
 };
 
 const CHECK_EVERY = 25;

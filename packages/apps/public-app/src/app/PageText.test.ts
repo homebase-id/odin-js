@@ -1,5 +1,5 @@
 import { onlineManager, QueryClient } from '@tanstack/react-query';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { replaceWhenDrawn, SCROLL_STORAGE_KEY } from './PageText';
 
 const isThere = () => !remove.mock.calls.length;
@@ -20,17 +20,47 @@ const ask = (key: string) => {
   };
 };
 
+vi.stubGlobal('requestAnimationFrame', (next: () => void) => setTimeout(next, 16));
+vi.stubGlobal('cancelAnimationFrame', (frame: number) => clearTimeout(frame));
+
+let end = Infinity;
+let listeners: Record<string, () => void> = {};
+const listening = {
+  addEventListener: (type: string, listener: () => void) => (listeners[type] = listener),
+  removeEventListener: (type: string) => delete listeners[type],
+};
+let grow: () => void = () => undefined;
+vi.stubGlobal(
+  'ResizeObserver',
+  class {
+    constructor(private changed: () => void) {}
+    observe = () => (grow = this.changed);
+    disconnect = () => (grow = () => undefined);
+  }
+);
+
 const visit = ({ y = 0, hasMoved = false, key = undefined as string | undefined }) => {
   const dataset = hasMoved ? { moved: '' } : {};
-  vi.stubGlobal('document', { querySelector: () => ({ remove }), documentElement: { dataset } });
+  const documentElement = {
+    dataset,
+    get scrollHeight() {
+      return end + 800;
+    },
+  };
+  vi.stubGlobal('document', { querySelector: () => ({ remove }), documentElement, body: {} });
   const location = { pathname: '/about' };
-  vi.stubGlobal('window', { scrollY: y, scrollTo, location, history: { state: { key } } });
+  const window = { ...listening, scrollY: y, innerHeight: 800, scrollTo, location };
+  // No further than the page goes
+  scrollTo.mockImplementation((_, to) => (window.scrollY = Math.min(to, end)));
+  vi.stubGlobal('window', Object.assign(window, { history: { state: { key } } }));
 };
 
 beforeEach(() => {
   vi.useFakeTimers();
   remove.mockClear();
   scrollTo.mockClear();
+  end = Infinity;
+  listeners = {};
   visit({});
   queryClient = new QueryClient();
 });
@@ -142,4 +172,51 @@ it('keeps the place without a storage', async () => {
   });
   await takeOver();
   expect(scrollTo.mock.calls).toEqual([[0, 1800]]);
+});
+
+describe('a place further down than the page goes yet', () => {
+  const grownTo = async (to: number) => {
+    end = to;
+    scrollTo.mockClear();
+    grow();
+    await vi.advanceTimersByTimeAsync(20);
+    return window.scrollY;
+  };
+  beforeEach(async () => {
+    visit({});
+    end = 1000;
+    store({ '/about': 5000 });
+    await takeOver();
+    expect(window.scrollY).toBe(1000);
+  });
+
+  it('is gone to as the page grows, and then left alone', async () => {
+    expect(await grownTo(3000)).toBe(3000);
+    expect(await grownTo(9000)).toBe(5000);
+    window.scrollTo(0, 4900);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(window.scrollY).toBe(5000);
+    expect(listeners).toEqual({});
+    await grownTo(12000);
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  it('is not gone to before the page that grew is drawn once', async () => {
+    end = 3000;
+    grow();
+    end = 9000;
+    await vi.advanceTimersByTimeAsync(20);
+    expect(window.scrollY).toBe(1000);
+    expect(await grownTo(9000)).toBe(5000);
+  });
+
+  it.each(['wheel', 'touchmove', 'keydown', 'pointerdown'])(
+    'is not, once the visitor moved by %s',
+    async (type) => {
+      await grownTo(3000);
+      listeners[type]();
+      await grownTo(9000);
+      expect(scrollTo).not.toHaveBeenCalled();
+    }
+  );
 });
