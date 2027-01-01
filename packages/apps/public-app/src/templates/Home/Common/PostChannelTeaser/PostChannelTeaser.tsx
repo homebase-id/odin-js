@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import {
   ChannelDefinitionVm,
   HOME_ROOT_PATH,
+  listedCaption,
   PrimaryMedia,
   usePostsInfinite,
 } from '@homebase-id/common-app';
@@ -35,12 +36,26 @@ export const PostChannelTeaser: FC<PostChannelTeaserProps> = ({
   const [clientWidth, setClientWidth] = useState<number>();
   const scrollContainer = useRef<HTMLDivElement>(null);
 
-  const { data: blogPosts, isFetched: blogsFetched } = usePostsInfinite({
+  const {
+    data: blogPosts,
+    isFetched: blogsFetched,
+    hasNextPage,
+    fetchNextPage,
+    isFetchingNextPage,
+  } = usePostsInfinite({
     channelId: channel?.fileMetadata.appData.uniqueId,
   });
   const flattenedPosts = blogPosts ? blogPosts?.pages?.flatMap((page) => page.results) : [];
 
-  const doScroll = (direction: number) => {
+  const loadMore = async () => {
+    if (hasNextPage && !isFetchingNextPage) await fetchNextPage();
+  };
+
+  const doScroll = async (direction: number) => {
+    if (direction > 0 && hasNextPage) {
+      await loadMore();
+      await new Promise(requestAnimationFrame);
+    }
     if (scrollContainer?.current) {
       const newIndex = index + direction;
       setIndex(newIndex);
@@ -119,7 +134,11 @@ export const PostChannelTeaser: FC<PostChannelTeaserProps> = ({
         <div
           className="overflow-vertical-hidden overflow-horizontal-scroll flex w-full flex-nowrap"
           ref={scrollContainer}
-          onScroll={calculateIndex}
+          onScroll={(e) => {
+            calculateIndex();
+            const { scrollLeft, clientWidth, scrollWidth } = e.currentTarget;
+            if (scrollLeft + clientWidth * 2 > scrollWidth) loadMore();
+          }}
         >
           {flattenedPosts?.map((postFile) => {
             return (
@@ -176,7 +195,7 @@ const PostTeaser: FC<PostTeaserProps> = ({ className, postFile, linkRoot }) => {
 
   return (
     <div className={`mb-0 h-full flex-shrink-0 flex-grow-0 p-1 ${className}`}>
-      <Link to={linkRoot + (postContent.slug ?? '#')} className="flex flex-col">
+      <Link to={linkRoot + (postContent.slug ?? postContent.id)} className="flex flex-col">
         <div className="relative aspect-video overflow-hidden transition-transform duration-300 hover:scale-110">
           {postContent.primaryMediaFile && primaryPayload ? (
             <PrimaryMedia
@@ -189,12 +208,14 @@ const PostTeaser: FC<PostTeaserProps> = ({ className, postFile, linkRoot }) => {
             />
           ) : (
             <div className="flex h-full w-full overflow-hidden bg-surface-container-high text-outline-variant">
-              <p className="absolute inset-0 p-2 text-6xl leading-none">{postContent.caption}</p>
+              <p className="absolute inset-0 p-2 text-6xl leading-none">
+                {listedCaption(postContent)}
+              </p>
             </div>
           )}
         </div>
         <h2 className="title-font fade-overflow max-h-16 whitespace-normal break-words pt-2 text-lg text-opacity-90">
-          {postContent.caption}
+          {listedCaption(postContent)}
         </h2>
       </Link>
     </div>

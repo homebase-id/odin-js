@@ -40,7 +40,7 @@ const post = (channelName: string, caption?: string) => ({
         slug: `${caption}`,
         channelId: `id-${channelName}`,
         type: 'Media',
-        caption,
+        ...(caption === undefined ? {} : { caption }),
         primaryMediaFile: { fileKey: 'pst_mdi0', fileId: 'x', type: 'image/jpeg' },
       },
     },

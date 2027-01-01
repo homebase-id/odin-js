@@ -58,20 +58,19 @@ const ConnectionSection = ({ gridClassName, limit }: { gridClassName: string; li
     isLoading: connectionsLoading,
     hasNextPage: hasNextPageOnServer,
     fetchNextPage,
-    isFetchedAfterMount,
   } = useActiveConnections({
     pageSize: PAGE_SIZE,
   }).fetch;
 
   useEffect(() => {
-    if (!isFetchedAfterMount) return;
+    if (!connectionsFetched) return;
 
     if (connections?.pages[activePage - 1]) {
       // already have that
     } else {
       fetchNextPage();
     }
-  }, [activePage, isFetchedAfterMount]);
+  }, [activePage, connectionsFetched]);
 
   const hasNextPage = connections?.pages[activePage] || hasNextPageOnServer;
 
@@ -121,7 +120,6 @@ const FollowingSection = ({ gridClassName, limit }: { gridClassName: string; lim
     isLoading: identitiesLoading,
     hasNextPage: hasNextPageOnServer,
     fetchNextPage,
-    isFetchedAfterMount,
   } = useFollowingInfinite().fetch;
 
   const flattenedIdentities = identitiesIFollow?.pages.flatMap((page) => page?.results);
@@ -129,14 +127,14 @@ const FollowingSection = ({ gridClassName, limit }: { gridClassName: string; lim
   const [currentPage, setCurrentPage] = useState(1);
 
   useEffect(() => {
-    if (!isFetchedAfterMount) return;
+    if (!identitiesFetched) return;
 
     if (identitiesIFollow?.pages[currentPage - 1]) {
       // already have that
     } else {
       fetchNextPage();
     }
-  }, [currentPage, isFetchedAfterMount]);
+  }, [currentPage, identitiesFetched]);
 
   const hasNextPage = identitiesIFollow?.pages[currentPage] || hasNextPageOnServer;
 

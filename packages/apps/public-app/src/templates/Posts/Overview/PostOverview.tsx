@@ -29,6 +29,7 @@ import FollowLink from '../../../components/ConnectionActions/FollowLink/FollowL
 import Breadcrumbs from '../../../components/ui/Layout/Breadcrumbs/Breadcrumbs';
 import { HomebaseFile, SecurityGroupType } from '@homebase-id/js-lib/core';
 import { SaveCollaborativeChannelLink } from '../../../components/CollaborativeChannels/SaveCollaborativeChannelLink';
+import { useHasMoved } from '../../../hooks/moved/useHasMoved';
 import { useDocumentTitle } from '../../../hooks/title/useDocumentTitle';
 import { PublicPostComposer } from '../../../components/CollaborativeChannels/PublicPostComposer';
 
@@ -48,7 +49,7 @@ const PostOverview = () => {
     data,
     hasNextPage: hasMorePosts,
     fetchNextPage,
-    isFetchedAfterMount,
+    isFetched,
     isFetchingNextPage,
     isLoading,
   } = usePostsInfinite({
@@ -57,8 +58,9 @@ const PostOverview = () => {
   });
 
   const loadMoreRef = useRef<HTMLDivElement>(null);
+  const hasMoved = useHasMoved();
   useIntersection(
-    hasMorePosts ? loadMoreRef : undefined,
+    hasMorePosts && hasMoved ? loadMoreRef : undefined,
     () => {
       fetchNextPage();
     },
@@ -152,7 +154,7 @@ const PostOverview = () => {
           )}
 
           <div ref={loadMoreRef} className="h-1 w-full"></div>
-          {!hasMorePosts && blogPosts?.length && isFetchedAfterMount ? (
+          {!hasMorePosts && blogPosts?.length && isFetched ? (
             <div className="mt-5 italic opacity-50" key={'no-more'}>
               {t('No more posts')}
             </div>

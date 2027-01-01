@@ -14,7 +14,11 @@ interface ChannelTeaserProps {
 /** A channel is shown once it has posts; a collaborative one always is */
 // eslint-disable-next-line react-refresh/only-export-components
 export const useIsChannelShown = (channel: HomebaseFile<ChannelDefinitionVm>) => {
-  const { data: blogPosts, isFetched: blogPostsFetched } = usePostsInfinite({
+  const {
+    data: blogPosts,
+    isFetched: blogPostsFetched,
+    hasNextPage,
+  } = usePostsInfinite({
     channelId: channel.fileMetadata.appData.uniqueId,
     // We don't pass the pageSize as it would force another call to the API when fetching the actual first page
   });
@@ -23,6 +27,8 @@ export const useIsChannelShown = (channel: HomebaseFile<ChannelDefinitionVm>) =>
   return (
     !blogPostsFetched ||
     !!flattenedPosts?.length ||
+    // The page can come with the answer that there are posts, and none of them
+    hasNextPage ||
     !!channel.fileMetadata.appData.content.isCollaborative
   );
 };

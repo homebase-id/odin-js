@@ -6,6 +6,7 @@ import {
   flattenInfinteData,
   HOME_ROOT_PATH,
   ImageLightbox,
+  listedCaption,
   OwnerName,
   SubtleMessage,
   t,
@@ -39,7 +40,7 @@ import { ProfileText } from './RichText';
 import { LinesContext, useRank, useSite } from './SiteContext';
 import { SitePicture } from './SitePicture';
 import { useBannerSource, usePhotoSource } from './sitePictures';
-import { type ListBlock, readLink, type Size } from './siteFormat';
+import { type ListBlock, MAX_LIMIT, readLink, type Size } from './siteFormat';
 import {
   BOX_ALIGN,
   buttonLook,
@@ -225,14 +226,15 @@ export const ExperienceList = ({ block }: List) => {
         </ul>
       ) : (
         <div className={`${block.columns === 1 ? `max-w-2xl ${self}` : ''} ${gridOf(block)}`}>
-          {items.map(({ id, title, body, link, imageFileId, imageFileKey, lastModified }) => {
+          {items.map(({ id, title, body, link, ...image }) => {
             const address = ownAddress(link);
             // The card names the host of its link, so it only takes one that has a host
             const isWeb = !!address && /^https?:/.test(address);
             return (
               <ExperienceBlock
                 key={id}
-                {...{ title, imageFileId, imageFileKey, lastModified }}
+                {...image}
+                title={title}
                 link={isWeb ? address : undefined}
                 titleAs={Tag}
                 className="rounded-2xl! border-outline-variant py-6! border text-start"
@@ -541,7 +543,7 @@ const useWanted = ({ look, include }: ListBlock) => {
       post.fileMetadata.appData.content.channelId
     );
   const hasContent = (post: Post) => {
-    const { caption } = post.fileMetadata.appData.content;
+    const caption = listedCaption(post.fileMetadata.appData.content);
     // A whole post can't be drawn without a caption, not even an empty one
     return look === 'list' && typeof caption !== 'string'
       ? false
@@ -646,11 +648,18 @@ const PostCard = ({ post, Tag }: { post: CardPost; Tag: ItemTag }) => (
 );
 
 const useChannelPosts = (channel: Channel, shows: (post: Post) => boolean) => {
-  const { data, isFetched } = usePostsInfinite({
+  const { data, isFetched, hasNextPage, fetchNextPage, isFetchingNextPage } = usePostsInfinite({
     channelId: channel.fileMetadata.appData.uniqueId,
   });
   const posts = flattenInfinteData<Post>(data, BLOG_POST_INFIITE_PAGE_SIZE).filter(shows);
-  return { posts, isFetched };
+  return {
+    posts,
+    isFetched,
+    hasNextPage,
+    loadMore: async () => {
+      if (!isFetchingNextPage) await fetchNextPage();
+    },
+  };
 };
 
 const PostRows = ({ block }: List) => {
@@ -683,7 +692,9 @@ const PostRow = ({
   block,
   shows,
 }: List & { channel: Channel; shows: (post: Post) => boolean }) => {
-  const posts = useChannelPosts(channel, shows).posts.slice(0, block.limit);
+  const { posts: loaded, hasNextPage, loadMore } = useChannelPosts(channel, shows);
+  const posts = loaded.slice(0, block.limit ?? MAX_LIMIT);
+  const hasMore = hasNextPage && posts.length < (block.limit ?? MAX_LIMIT);
   const href = usePostHref();
   const rank = useRank(block);
   const Title = `h${rank}` as const;
@@ -702,7 +713,10 @@ const PostRow = ({
           <Arrow aria-hidden className={`${ARROW} text-primary!`} />
         </Link>
       </div>
-      <Scroller label={channel.fileMetadata.appData.content.name}>
+      <Scroller
+        label={channel.fileMetadata.appData.content.name}
+        loadMore={hasMore ? loadMore : undefined}
+      >
         {posts.map((post) => (
           <li key={post.fileId} className="w-[72%] max-w-72 shrink-0 snap-start sm:w-64">
             <PostCard post={cardPost(post, href(post))} Tag={Tag} />
@@ -714,7 +728,16 @@ const PostRow = ({
 };
 
 // A row that scrolls sideways; the arrows are for a mouse, a finger or the keyboard scrolls it without
-const Scroller = ({ label, children }: { label: string; children: ReactNode }) => {
+const Scroller = ({
+  label,
+  loadMore,
+  children,
+}: {
+  label: string;
+  /** While there are more than it has; asked for when the visitor comes near its end */
+  loadMore?: () => Promise<void>;
+  children: ReactNode;
+}) => {
   const list = useRef<HTMLUListElement>(null);
   const { safe } = useAlign();
   const [ends, setEnds] = useState({ start: true, end: true });
@@ -732,9 +755,18 @@ const Scroller = ({ label, children }: { label: string; children: ReactNode }) =
     observer.observe(list.current);
     return () => observer.disconnect();
   }, []);
-  const scroll = (pages: number) => {
+  const onScroll = () => {
+    measure();
+    const el = list.current;
+    if (el && Math.abs(el.scrollLeft) + el.clientWidth * 2 > el.scrollWidth) loadMore?.();
+  };
+  const scroll = async (pages: number) => {
     const el = list.current;
     if (!el) return;
+    if (pages > 0 && loadMore) {
+      await loadMore();
+      await new Promise(requestAnimationFrame);
+    }
     const forward = getComputedStyle(el).direction === 'rtl' ? -1 : 1;
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     el.scrollBy({
@@ -761,13 +793,13 @@ const Scroller = ({ label, children }: { label: string; children: ReactNode }) =
     <div className="relative">
       <ul
         ref={list}
-        onScroll={measure}
+        onScroll={onScroll}
         className={`-mx-5 flex snap-x scroll-px-5 gap-4 overflow-x-auto px-5 pb-2 [scrollbar-width:none] sm:mx-0 sm:scroll-px-0 sm:px-0 ${safe}`}
       >
         {children}
       </ul>
       {button(-1, ends.start)}
-      {button(1, ends.end)}
+      {button(1, ends.end && !loadMore)}
     </div>
   );
 };

@@ -20,6 +20,7 @@ import LoginDialog from '../../../../components/Dialog/LoginDialog/LoginDialog';
 import { HomebaseFile } from '@homebase-id/js-lib/core';
 import { stringGuidsEqual } from '@homebase-id/js-lib/helpers';
 import { useNavigate } from 'react-router-dom';
+import { useHasMoved } from '../../../../hooks/moved/useHasMoved';
 
 const VerticalPosts = ({ className }: { className?: string }) => {
   return (
@@ -111,6 +112,7 @@ export const MainVerticalPosts = ({
     ) || false;
 
   const [isLogin, setIsLogin] = useState(false);
+  const hasMoved = useHasMoved();
 
   const {
     data: blogPosts,
@@ -178,10 +180,16 @@ export const MainVerticalPosts = ({
     const [lastItem] = [...virtualizer.getVirtualItems()].reverse();
     if (!lastItem) return;
 
-    if (lastItem.index >= flattenedPosts?.length - 1 && hasMorePosts && !isFetchingNextPage) {
+    if (
+      hasMoved &&
+      lastItem.index >= flattenedPosts?.length - 1 &&
+      hasMorePosts &&
+      !isFetchingNextPage
+    ) {
       fetchNextPage();
     }
   }, [
+    hasMoved,
     hasMorePosts,
     fetchNextPage,
     flattenedPosts?.length,
