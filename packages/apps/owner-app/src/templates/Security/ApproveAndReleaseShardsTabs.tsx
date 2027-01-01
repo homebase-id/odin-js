@@ -9,7 +9,6 @@ import {
   rejectShardRequest,
   ShardApprovalRequest
 } from '../../provider/auth/ShamirProvider';
-import { useNotificationTapped } from '../../hooks/notifications/useNotificationTapped';
 
 const ApproveAndReleaseShardsTabs = () => {
   useRemoveNotifications({appId: OWNER_APP_ID});
@@ -48,8 +47,6 @@ const ApproveAndReleaseShardsTabs = () => {
   useEffect(() => {
     loadRequests();
   }, []);
-
-  useNotificationTapped(loadRequests);
 
   return (
     <div className="p-4">
