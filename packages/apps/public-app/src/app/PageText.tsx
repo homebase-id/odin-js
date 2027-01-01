@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect } from 'react';
+import { useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 import {
   onlineManager,
   type Query,
@@ -34,6 +35,34 @@ export const NotReady = () => {
   return null;
 };
 
+const listeners = new Set<() => void>();
+const listen = (listener: () => void) => {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+};
+/** Whether the server's text is still on the screen, and the app behind it */
+// eslint-disable-next-line react-refresh/only-export-components
+export const useIsPageText = () => useSyncExternalStore(listen, () => !!pageText());
+
+export const SCROLL_STORAGE_KEY = 'scroll-positions';
+
+// eslint-disable-next-line react-refresh/only-export-components
+export const handOverScroll = () => {
+  const positions = JSON.parse(sessionStorage.getItem(SCROLL_STORAGE_KEY) ?? '{}');
+  // As react-router names the place the document was loaded at
+  const place = window.history.state?.key ?? 'default';
+  const [visit] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+  const saved: number | undefined = visit?.type === 'navigate' ? undefined : positions[place];
+  const { scrollHeight, clientHeight } = document.documentElement;
+  const y = window.scrollY;
+  // The browser goes back to it as far as the text is long enough
+  const isBack =
+    saved !== undefined && Math.abs(y - Math.min(saved, scrollHeight - clientHeight)) < 2;
+  const to = isBack || !y ? saved : y;
+  sessionStorage.setItem(SCROLL_STORAGE_KEY, JSON.stringify({ ...positions, [place]: to }));
+  return to;
+};
+
 const CHECK_EVERY = 25;
 const MAX_WAIT = 20000;
 
@@ -51,7 +80,17 @@ export const replaceWhenDrawn = (queryClient: QueryClient) => {
     // Twice, as a query has its answer a moment before the page is drawn with it, and that may ask for more
     if (isReady && wasReady) {
       clearInterval(timer);
+      if (!pageText()) return;
+      let to: number | undefined = window.scrollY;
+      try {
+        to = handOverScroll();
+      } catch {
+        // No storage, so no place from before either
+      }
       pageText()?.remove();
+      // The router's scrolling starts at the top, and goes to the place a frame later
+      flushSync(() => listeners.forEach((listener) => listener()));
+      if (to) window.scrollTo(0, to);
     }
     wasReady = isReady;
   }, CHECK_EVERY);

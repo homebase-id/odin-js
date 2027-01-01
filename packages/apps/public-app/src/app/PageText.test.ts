@@ -1,6 +1,6 @@
 import { onlineManager, QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { replaceWhenDrawn } from './PageText';
+import { handOverScroll, replaceWhenDrawn, SCROLL_STORAGE_KEY } from './PageText';
 
 const isThere = () => !remove.mock.calls.length;
 const remove = vi.fn();
@@ -23,10 +23,11 @@ beforeEach(() => {
   vi.useFakeTimers();
   remove.mockClear();
   vi.stubGlobal('document', { querySelector: () => ({ remove }) });
+  vi.stubGlobal('window', { scrollY: 0 });
   queryClient = new QueryClient();
 });
 afterEach(() => {
-  stop();
+  stop?.();
   onlineManager.setOnline(true);
   vi.useRealTimers();
 });
@@ -86,4 +87,31 @@ it('goes after twenty seconds without an answer, which don’t count offline', a
 
   await vi.advanceTimersByTimeAsync(1100);
   expect(isThere()).toBe(false);
+});
+
+it.each([
+  // The visitor scrolled the text, or didn't
+  ['navigate', 1800, undefined, 1800],
+  ['navigate', 0, undefined, undefined],
+  // The router has an older page's place under the same name
+  ['navigate', 0, 900, undefined],
+  // The browser went back to the place, as far as the text goes
+  ['reload', 700, 700, 700],
+  ['back_forward', 2000, 5000, 5000],
+  ['reload', 0, 700, 700],
+  // And then the visitor scrolled on
+  ['reload', 1200, 700, 1200],
+])('hands over the place in the page: %s at %s, saved %s', (type, scrollY, saved, expected) => {
+  const store: Record<string, string> = {
+    [SCROLL_STORAGE_KEY]: JSON.stringify({ here: saved, other: 5 }),
+  };
+  vi.stubGlobal('sessionStorage', {
+    getItem: (key: string) => store[key],
+    setItem: (key: string, value: string) => (store[key] = value),
+  });
+  vi.stubGlobal('window', { scrollY, history: { state: { key: 'here' } } });
+  vi.stubGlobal('document', { documentElement: { scrollHeight: 2800, clientHeight: 800 } });
+  vi.spyOn(performance, 'getEntriesByType').mockReturnValue([{ type }] as never);
+  expect(handOverScroll()).toBe(expected);
+  expect(JSON.parse(store[SCROLL_STORAGE_KEY])).toEqual({ here: expected, other: 5 });
 });
