@@ -8,6 +8,7 @@ export * from './ui';
 export * from './provider';
 export * from './acl';
 export * from './channels';
+export * from './pageData/pageData';
 export * from './permissions';
 export * from './richText';
 export * from './media/Image';
