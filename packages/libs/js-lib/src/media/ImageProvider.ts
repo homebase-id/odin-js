@@ -4,6 +4,7 @@ import { DotYouClient } from '../core/DotYouClient';
 import {
   TargetDrive,
   getFileHeader,
+  HomebaseFile,
   ImageSize,
   SystemFileType,
   ImageContentType,
@@ -18,9 +19,13 @@ export const getDecryptedThumbnailMeta = (
   targetDrive: TargetDrive,
   fileId: string,
   fileKey: string,
-  systemFileType: SystemFileType | undefined
+  systemFileType: SystemFileType | undefined,
+  /** When it is known already */
+  knownHeader?: HomebaseFile
 ): Promise<ThumbnailMeta | undefined> => {
-  return getFileHeader(dotYouClient, targetDrive, fileId, { systemFileType }).then(
+  return Promise.resolve(
+    knownHeader ?? getFileHeader(dotYouClient, targetDrive, fileId, { systemFileType })
+  ).then(
     async (header) => {
       if (!header) return;
 

@@ -12,6 +12,7 @@ vi.hoisted(() => {
 });
 vi.mock('emoji-picker-element', () => ({ Picker: class {}, Database: class {} }));
 const { seedPageData } = await import('./pageData');
+const { fileHeaderQueryKey } = await import('@homebase-id/ui-lib');
 const { GetFile } = await import('@homebase-id/js-lib/public');
 
 const ID = 'a1000000-0000-4000-8000-000000000001';
@@ -68,6 +69,15 @@ it('has a post with its full text, under the address it was opened at', async ()
   expect(postOf(queryClient, 'a.sam.example')).toBe('Start with the onions');
   expect(queryClient.getQueryData(['verify-public-token'])).toBe(false);
   expect(queryClient.getQueryData(['site-data'])).toMatchObject({ owner: { displayName: 'Sam' } });
+});
+
+it('has the header of each post, for its pictures and videos', async () => {
+  const listed = { ...file({ id: 'l' }), fileId: 'listed' };
+  const { queryClient } = await seed('f.sam.example', false, {
+    posts: { results: [{ name: ID, searchResults: [listed] }] },
+  });
+  for (const fileId of ['f', 'listed'])
+    expect(queryClient.getQueryData(fileHeaderQueryKey(fileId))).toMatchObject({ fileId });
 });
 
 it('leaves a post whose text isn’t there to be asked for', async () => {

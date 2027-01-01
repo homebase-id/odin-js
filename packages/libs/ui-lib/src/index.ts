@@ -12,5 +12,6 @@ export * from './components/OdinAudio/OdinAudio';
 export * from './components/OdinAudio/OdinAudioWaveForm';
 
 // Hooks
+export * from './hooks/fileHeaderQueryKey';
 export * from './hooks/image/useImage';
 export * from './hooks/audio/useAudio';

@@ -15,6 +15,7 @@ import {
   SetFile,
   toPostFile,
 } from '@homebase-id/js-lib/public';
+import { fileHeaderQueryKey } from '@homebase-id/ui-lib';
 import { biographyQueryKey, publishedBiography } from '../hooks/attributes/biography/useBiography';
 import { linksQueryKey, publishedLinks } from '../hooks/attributes/links/useLinks';
 import { publishedSocials, socialsQueryKey } from '../hooks/attributes/links/useSocials';
@@ -105,9 +106,16 @@ export const seedPageData = async (
   const [, , channelKey, postKey] = path.split('/').map(decodeURIComponent);
   const definition = data.channel && contentOf<ChannelDefinition>(data.channel);
   const channel = definition && toChannelVm(data.channel!.header, definition);
-  if (channel && channelKey) set(channelQueryKey(host, channelKey), channel);
+  if (channel && channelKey)
+    for (const key of [channelKey, channel.fileMetadata.appData.uniqueId])
+      set(channelQueryKey(host, key), channel);
+
+  // For the pictures and videos in a post, which would ask for it
+  const setHeader = (header: HomebaseFile<string>) =>
+    set(fileHeaderQueryKey(header.fileId), header);
 
   const setPosts = async (queryKey: unknown[], results: QueryBatchResponseResult[]) => {
+    results.forEach(({ searchResults }) => searchResults.forEach(setHeader));
     const page = await firstPageOf(dotYouClient, { results });
     // An empty page with more to come would be drawn as a channel without posts
     const isToAsk = !page.results.length && !!page.cursorState;
@@ -123,6 +131,7 @@ export const seedPageData = async (
     await setPosts(postsQueryKey(data.latestArticles.name, 'Article'), [data.latestArticles]);
 
   const post = data.post && contentOf<PostContent>(data.post);
+  if (data.post) setHeader(data.post.header);
   if (channel && post && postKey)
     set(
       postQueryKey(host, channel.fileMetadata.appData.uniqueId, postKey),
