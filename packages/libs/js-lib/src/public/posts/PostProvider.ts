@@ -264,31 +264,58 @@ export const dsrToPostFile = async <T extends PostContent>(
       includeMetadataHeader
     );
 
-    if (!postContent) return null;
-
-    const file: HomebaseFile<T> = {
-      ...dsr,
-      fileMetadata: {
-        ...dsr.fileMetadata,
-        originalAuthor:
-          dsr.fileMetadata.originalAuthor ||
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          (postContent as any)?.authorOdinId ||
-          dsr.fileMetadata.senderOdinId,
-        appData: {
-          ...dsr.fileMetadata.appData,
-          content: postContent,
-        },
-      },
-    };
-
-    return file;
+    return postContent && toPostFile(dsr, postContent);
   } catch (ex) {
     console.error('[odin-js] failed to get the payload of a dsr', dsr, ex);
     return null;
   }
 };
 
+const toPostFile = <T extends PostContent>(dsr: HomebaseFile, content: T): HomebaseFile<T> => ({
+  ...dsr,
+  fileMetadata: {
+    ...dsr.fileMetadata,
+    originalAuthor:
+      dsr.fileMetadata.originalAuthor ||
+      content.authorOdinId ||
+      dsr.fileMetadata.senderOdinId,
+    appData: {
+      ...dsr.fileMetadata.appData,
+      content,
+    },
+  },
+});
+
+/** A post for a list, as its header has it: asks for nothing, so an old one can be without text (isWithoutText) */
+export const dsrToListedPostFile = async <T extends PostContent>(
+  dotYouClient: DotYouClient,
+  dsr: HomebaseFile,
+  targetDrive: TargetDrive
+): Promise<HomebaseFile<T> | null> => {
+  const { payloads, appData, isEncrypted } = dsr.fileMetadata;
+  if (isEncrypted && !dsr.sharedSecretEncryptedKeyHeader) return null;
+
+  const content = await getContentFromHeader<T>(dotYouClient, targetDrive, dsr, true).catch(
+    () => null
+  );
+  const isOld = payloads?.some(({ key }) => key === DEFAULT_PAYLOAD_KEY);
+  if (!isOld || content?.caption?.trim()) return content && toPostFile(dsr, content);
+
+  const id = content?.id ?? appData.tags?.[0]?.replace(/-/g, '');
+  if (!id) return null;
+  const media = payloads?.find(({ contentType }) => /^(image|video)\//.test(contentType ?? ''));
+  return toPostFile(dsr, {
+    primaryMediaFile: media && { fileKey: media.key, fileId: undefined, type: media.contentType },
+    type: 'Tweet',
+    channelId: targetDrive.alias,
+    ...content,
+    id,
+    caption: undefined,
+  } as Partial<T> as T);
+};
+
+/** Whether this is an old post as a list has it, whose text is only in the post itself. No stored post says undefined. */
+export const isWithoutText = (post: PostContent) => 'caption' in post && post.caption === undefined;
 
 // Built on top of getContentFromHeaderOrPayload
 // This function fetches the full json payload(if exists) and appends with the existing header content

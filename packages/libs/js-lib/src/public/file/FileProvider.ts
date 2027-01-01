@@ -107,6 +107,26 @@ export const publishProfileImageFile = async (
   return await httpClient.post('/optimization/cdn/profile-image', fileRequest);
 };
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const toFile = async (dataSlices: any[]) =>
+  new Map(
+    await Promise.all(
+      dataSlices.map(
+        async (dataSlice): Promise<[string, ResponseEntry[]]> => [
+          dataSlice.name,
+          await Promise.all(dataSlice?.files.map(convertFileToResponseEntry)),
+        ]
+      )
+    )
+  );
+
+/** Takes a file that came another way, in the shape it is published in; GetFile then doesn't ask for it */
+export const SetFile = (dotYouClient: DotYouClient, fileName: string, dataSlices: unknown[]) => {
+  const file = toFile(dataSlices);
+  _internalFileCache.set(`${dotYouClient.getRoot()}+${fileName}`, file);
+  return file;
+};
+
 export const GetFile = async (
   dotYouClient: DotYouClient,
   fileName: string
@@ -127,20 +147,7 @@ export const GetFile = async (
         //headers: { accept: '*/*', 'cache-control': 'max-age=20' },
       });
 
-      const parsedResponse = await Promise.all(
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        response.data?.map(async (dataSlice: any) => {
-          return [
-            dataSlice.name,
-            await Promise.all(
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              dataSlice?.files.map(async (file: any) => convertFileToResponseEntry(file))
-            ),
-          ];
-        })
-      );
-
-      return new Map(parsedResponse) as Map<string, ResponseEntry[]>;
+      return toFile(response.data);
     };
 
     const promise = fetchResponseMap(fileName);
