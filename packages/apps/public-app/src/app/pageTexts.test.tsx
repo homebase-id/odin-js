@@ -47,7 +47,7 @@ vi.mock('@tanstack/react-virtual', () => import('../testing/windowVirtualizer'))
 // No effect runs here, so what they would ask for is kept for the test to do
 const loadsOn: (() => Promise<unknown>)[] = [];
 vi.mock('../hooks/posts/useLoadOn', () => ({
-  useLoadOn: (isShort: boolean, _: number, loadMore: () => Promise<unknown>) => {
+  useLoadOn: (isShort: boolean, _data: unknown, _is: boolean, loadMore: () => Promise<unknown>) => {
     if (isShort) loadsOn.push(loadMore);
   },
 }));
@@ -358,11 +358,13 @@ const drawWithData = async (page: Page) => {
     page.path
   );
 
+  loadsOn.length = 0;
   const html = await htmlOf(page, queryClient);
+  const isShort = loadsOn.length > 0;
   const visited = new Set<string>();
   for (;;) {
     const toRun = toAsk(queryClient, visited);
-    if (!toRun.length) return { html, asked };
+    if (!toRun.length) return { html, asked, isShort };
     await Promise.all(toRun.map((query) => query.fetch().catch(() => undefined)));
     await htmlOf(page, queryClient);
   }
@@ -406,8 +408,10 @@ const expectTextIn = (html: string, page: Page) => {
 
 describe.each(FIXTURE.pages)('$name', (page) => {
   it('asks for nothing, and has all of the server’s text, from the data the page came with', async () => {
-    const { html, asked } = await drawWithData(page);
+    const { html, asked, isShort } = await drawWithData(page);
     expect(asked).toEqual([]);
+    // Nor does a list want more than it came with
+    expect(isShort).toBe(false);
     expectTextIn(html, page);
   });
 

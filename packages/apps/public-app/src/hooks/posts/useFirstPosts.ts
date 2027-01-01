@@ -18,11 +18,14 @@ export const useFirstPosts = ({
   /** How many are drawn first */
   count: number;
 }) => {
-  const { data, isFetched, hasNextPage, fetchNextPage } = usePostsInfinite({ channelId, enabled });
+  const { data, isFetched, isFetching, hasNextPage, fetchNextPage } = usePostsInfinite({
+    channelId,
+    enabled,
+  });
   const loaded = flattenInfinteData<HomebaseFile<PostContent>>(data).slice(0, LOOKED_THROUGH);
   const posts = loaded.filter(shows);
   const isShort =
     enabled !== false && !!hasNextPage && posts.length < count && loaded.length < LOOKED_THROUGH;
-  useLoadOn(isShort, loaded.length, () => fetchNextPage({ cancelRefetch: false }));
-  return { posts, isKnown: isFetched && !isShort };
+  useLoadOn(isShort, data, isFetching, () => fetchNextPage({ cancelRefetch: false }));
+  return { posts, isAll: isFetched && !hasNextPage };
 };

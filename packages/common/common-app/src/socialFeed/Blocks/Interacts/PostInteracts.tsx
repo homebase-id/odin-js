@@ -376,7 +376,9 @@ const CommentTeaserList = ({
   if (!reactionPreview) return null;
   if (!(isAll ? reactionPreview.totalCount : reactionPreview.comments.length)) return null;
 
-  const allEncrypted = reactionPreview.comments.every((comment) => comment.isEncrypted);
+  const allEncrypted =
+    !!reactionPreview.comments.length &&
+    reactionPreview.comments.every((comment) => comment.isEncrypted);
   return (
     <div className="mb-5">
       {isAll ? null : <hr className="mb-4 border-t-outline-variant"></hr>}

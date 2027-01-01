@@ -29,6 +29,7 @@ import FollowLink from '../../../components/ConnectionActions/FollowLink/FollowL
 import Breadcrumbs from '../../../components/ui/Layout/Breadcrumbs/Breadcrumbs';
 import { HomebaseFile, SecurityGroupType } from '@homebase-id/js-lib/core';
 import { SaveCollaborativeChannelLink } from '../../../components/CollaborativeChannels/SaveCollaborativeChannelLink';
+import { useReachPlace } from '../../../hooks/moved/placeToReach';
 import { useHasMoved } from '../../../hooks/moved/useHasMoved';
 import { useDocumentTitle } from '../../../hooks/title/useDocumentTitle';
 import { PublicPostComposer } from '../../../components/CollaborativeChannels/PublicPostComposer';
@@ -50,6 +51,7 @@ const PostOverview = () => {
     hasNextPage: hasMorePosts,
     fetchNextPage,
     isFetched,
+    isFetching,
     isFetchingNextPage,
     isLoading,
   } = usePostsInfinite({
@@ -66,6 +68,13 @@ const PostOverview = () => {
     },
     true
   );
+
+  useReachPlace({
+    data,
+    hasMore: !!hasMorePosts,
+    isFetching,
+    loadMore: () => fetchNextPage({ cancelRefetch: false }),
+  });
 
   const ListComponent = activeChannel
     ? activeChannel.fileMetadata.appData.content.templateId === ChannelTemplate.LargeCards

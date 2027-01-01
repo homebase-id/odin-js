@@ -61,7 +61,6 @@ export const PostChannelTeaser: FC<PostChannelTeaserProps> = ({
         left: newIndex * scrollContainer.current.clientWidth,
         behavior: 'smooth',
       });
-      setMaxIndex(scrollContainer.current.scrollWidth / scrollContainer.current.clientWidth - 1);
     }
   };
 
@@ -73,13 +72,21 @@ export const PostChannelTeaser: FC<PostChannelTeaserProps> = ({
     }
   };
 
+  // Also when there are more posts, or the row has another width; where it is only once a scroll has ended
   useEffect(() => {
-    if (disableAutomaticIndexCalculcation) {
-      setTimeout(() => {
-        setDisableAutomaticIndexCalculation(false);
-      }, 1000);
-    }
-  }, [disableAutomaticIndexCalculcation]);
+    const row = scrollContainer.current;
+    if (!row) return;
+    const observer = new ResizeObserver(() => {
+      calculateIndex();
+      setMaxIndex(row.scrollWidth / row.clientWidth - 1);
+    });
+    observer.observe(row);
+    const scrolled = setTimeout(() => setDisableAutomaticIndexCalculation(false), 1000);
+    return () => {
+      observer.disconnect();
+      clearTimeout(scrolled);
+    };
+  }, [disableAutomaticIndexCalculcation, flattenedPosts.length]);
 
   useEffect(() => {
     const handleResize = () => setClientWidth(document.documentElement.clientWidth);
@@ -89,18 +96,6 @@ export const PostChannelTeaser: FC<PostChannelTeaserProps> = ({
       window.removeEventListener('resize', handleResize);
     };
   });
-
-  useEffect(() => {
-    const row = scrollContainer.current;
-    if (!row) return;
-    setIndex(row.scrollLeft / row.clientWidth);
-    setMaxIndex(row.scrollWidth / row.clientWidth - 1);
-  }, [flattenedPosts.length]);
-
-  useEffect(() => {
-    // calculate index on load to ensure that there was no scroll state enforced by the browser
-    calculateIndex();
-  }, []);
 
   if (!flattenedPosts?.length && blogsFetched) {
     return <>{fallback}</> || null;
@@ -167,7 +162,7 @@ export const PostChannelTeaser: FC<PostChannelTeaserProps> = ({
             </button>
           </div>
         ) : null}
-        {index < maxIndex || hasNextPage ? (
+        {index < maxIndex - 0.01 || hasNextPage ? (
           <div className="absolute bottom-20 right-[-1.6rem] top-0 hidden w-14 flex-col justify-center bg-opacity-25 px-2 sm:flex">
             <button
               className="rounded-full bg-surface-container-high p-2"

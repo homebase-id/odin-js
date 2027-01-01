@@ -20,6 +20,7 @@ import LoginDialog from '../../../../components/Dialog/LoginDialog/LoginDialog';
 import { HomebaseFile } from '@homebase-id/js-lib/core';
 import { stringGuidsEqual } from '@homebase-id/js-lib/helpers';
 import { useNavigate } from 'react-router-dom';
+import { isReachingPlace, useReachPlace } from '../../../../hooks/moved/placeToReach';
 import { useHasMoved } from '../../../../hooks/moved/useHasMoved';
 
 const VerticalPosts = ({ className }: { className?: string }) => {
@@ -118,6 +119,7 @@ export const MainVerticalPosts = ({
     data: blogPosts,
     hasNextPage,
     fetchNextPage,
+    isFetching,
     isFetchingNextPage,
     isFetched: isPostsLoaded,
   } = usePostsInfinite({ channelId: channelId });
@@ -132,6 +134,13 @@ export const MainVerticalPosts = ({
     !!limit && (shownPosts.length > limit || (shownPosts.length === limit && hasNextPage));
   const hasMorePosts = hasNextPage && !isCut;
   const isLookingOn = isFetchingNextPage || (hasMoved && hasMorePosts);
+
+  useReachPlace({
+    data: blogPosts,
+    hasMore: hasMorePosts,
+    isFetching,
+    loadMore: () => fetchNextPage({ cancelRefetch: false }),
+  });
 
   const parentRef = useRef<HTMLDivElement>(null);
   const parentOffsetRef = useRef(0);
@@ -166,6 +175,7 @@ export const MainVerticalPosts = ({
       { adjustments = 0, behavior }: { adjustments?: number; behavior?: ScrollBehavior },
       instance: Virtualizer<Window, Element>
     ) => {
+      if (isReachingPlace()) return;
       // We block big adjustments to prevent the user from loosing their scroll position when expanding a post
       if (Math.abs(adjustments) >= window.screenY) return;
       const toOffset = offset + adjustments;
@@ -181,12 +191,7 @@ export const MainVerticalPosts = ({
     const [lastItem] = [...virtualizer.getVirtualItems()].reverse();
     if (!lastItem) return;
 
-    if (
-      hasMoved &&
-      lastItem.index >= flattenedPosts?.length - 1 &&
-      hasMorePosts &&
-      !isFetchingNextPage
-    ) {
+    if (hasMoved && lastItem.index >= flattenedPosts?.length - 1 && hasMorePosts && !isFetching) {
       fetchNextPage({ cancelRefetch: false });
     }
   }, [
@@ -194,7 +199,7 @@ export const MainVerticalPosts = ({
     hasMorePosts,
     fetchNextPage,
     flattenedPosts?.length,
-    isFetchingNextPage,
+    isFetching,
     virtualizer.getVirtualItems(),
   ]);
 
@@ -269,7 +274,7 @@ export const MainVerticalPosts = ({
               </div>
             </div>
           </div>
-        ) : (
+        ) : hasMorePosts ? null : (
           <SubtleMessage>{t('Nothing has been posted yet')}</SubtleMessage>
         )}
       </div>

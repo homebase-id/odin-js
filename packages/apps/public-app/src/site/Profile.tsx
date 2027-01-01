@@ -670,12 +670,12 @@ const useChannelPosts = (channel: Channel, shows: (post: Post) => boolean) => {
 const PostRows = ({ block }: List) => {
   const { channels, shows } = useWanted(block);
   const useHasPosts = (channel: Channel) => {
-    const { posts, isKnown } = useFirstPosts({
+    const { posts, isAll } = useFirstPosts({
       channelId: channel.fileMetadata.appData.uniqueId,
       shows,
       count: Math.min(block.limit ?? FIRST_OF_ROW, FIRST_OF_ROW),
     });
-    return posts.length > 0 || (isKnown ? false : undefined);
+    return posts.length > 0 || (isAll ? false : undefined);
   };
   if (!channels) return null;
   return (
