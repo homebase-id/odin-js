@@ -198,6 +198,10 @@ describe('problemsOfPage', () => {
     expect(await problemsOfPage(page(html, ...names))).toEqual([
       'The page has 201 files, and the most is 200',
     ]);
+    const long = `${'n'.repeat(197)}.jpg`;
+    expect(await problemsOfPage(page(`<img src="${long}">`, long))).toEqual([
+      `The name ${'n'.repeat(60)}... is longer than 200 characters`,
+    ]);
   });
 
   it('takes files of the types a page can have', async () => {

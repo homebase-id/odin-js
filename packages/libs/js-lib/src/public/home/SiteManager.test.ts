@@ -500,6 +500,22 @@ describe('a free page', () => {
       expect(log.filter((step) => step === 'upload 7312')).toHaveLength(1);
     });
 
+    it('gets a file back that went away', async () => {
+      const siteId = await save();
+      const [cow] = await idsIn(siteId);
+      delete drive[cow];
+      expect(await getOwnSite(client, siteId)).toBeNull();
+      await replace(siteId, {});
+      expect(await getOwnSite(client, siteId)).not.toBeNull();
+    });
+
+    it('can take the place of one whose list can’t be read', async () => {
+      const siteId = await save();
+      vi.mocked(getPayloadAsJson).mockRejectedValueOnce(new Error('corrupt'));
+      await replace(siteId, {});
+      expect(await getOwnSite(client, siteId)).not.toBeNull();
+    });
+
     it('leaves the files of other pages alone', async () => {
       const [siteId, other] = [await save(), await save('Another')];
       await replace(siteId, { document: '<p>', files: [] });
@@ -626,8 +642,12 @@ describe('a free page', () => {
     const second = await save('Another');
     log = [];
     await activateSite(client, second);
-    // The same pictures: those that are public are used again
-    expect(log).toEqual(['upload 7311', 'settings', `delete ${copy}`]);
+    // The same pictures, and yet files of its own
+    expect(log.slice(0, 4)).toEqual(['upload 7313', 'upload 7313', 'upload 7311', 'settings']);
+    for (const fileId of publicFiles())
+      expect(drive[fileId].fileMetadata.appData.groupId).toBe(
+        drive[second].fileMetadata.appData.groupId
+      );
     await expectTidy();
     expect(data).toMatchObject({ siteId: second, site: { fileId: publicCopies()[0] } });
   });
@@ -679,6 +699,59 @@ describe('a free page', () => {
     expect(data?.siteId).toBe(siteId);
     expect(publicFiles()).toHaveLength(2);
     await expectTidy();
+  });
+
+  const breakList = (broken: string) => {
+    const works = vi.mocked(getPayloadAsJson).getMockImplementation()!;
+    vi.mocked(getPayloadAsJson).mockImplementation(async (...args) => {
+      if (args[2] === broken) throw new Error('corrupt');
+      return works(...args);
+    });
+  };
+  it.each([
+    ['another page', () => save('Another')],
+    ['the same page', async () => data?.siteId as string],
+  ])('makes way for %s when its list can’t be read', async (_, next) => {
+    await activate();
+    breakList(publicCopies()[0]);
+    const siteId = await next();
+    await activateSite(client, siteId);
+    expect(data?.siteId).toBe(siteId);
+    await expectTidy();
+  });
+
+  it('is made again, and loses no file before that, when its list is lost at the same moment', async () => {
+    const siteId = await save();
+    const saved = vi.mocked(patchFile).getMockImplementation();
+    vi.mocked(patchFile).mockImplementationOnce(async (...args) => {
+      await saved?.(...args);
+      breakList(publicCopies()[0]);
+    });
+    await activateSite(client, siteId);
+    expect(log.slice(-7).filter((step) => step.startsWith('delete'))).toHaveLength(3);
+    expect(log.lastIndexOf('settings')).toBeLessThan(
+      log.findIndex((step) => step.startsWith('delete'))
+    );
+    expect(data?.siteId).toBe(siteId);
+    await expectTidy();
+  });
+
+  it('leaves one file public at the most when that can’t be deleted', async () => {
+    const many = Array.from({ length: 50 }, (_, index) => ({
+      name: `${index}.jpg`,
+      content: new Blob([`${index}`], { type: 'image/jpeg' }),
+    }));
+    const document = many.map(({ name }) => `<img src="${name}">`).join('');
+    const page: PageSite = { name: 'Many', kind: 'page', document, files: many };
+    await activateSite(client, (await saveOwnSite(client, page)).fileId);
+    const [stays] = publicFiles();
+    const works = vi.mocked(deleteFile).getMockImplementation()!;
+    vi.mocked(deleteFile).mockImplementation(async (...args) => {
+      if (args[2] === stays) throw new Error('offline');
+      return works(...args);
+    });
+    await expect(activateClassic(client)).rejects.toThrow('still be public');
+    expect([...publicCopies(), ...publicFiles()]).toEqual([stays]);
   });
 
   it('finds all that is public, however much there is', async () => {

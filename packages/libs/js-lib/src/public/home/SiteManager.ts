@@ -21,7 +21,9 @@ import { type FreePage, problemsOfDocument, problemsOfFiles, problemsOfPage } fr
 import { HomePageAttributes, HomePageConfig, HomePageThemeFields } from './HomeTypes';
 import {
   deleteForGood,
+  formerFiles,
   getPublicIds,
+  getSavedFiles,
   isRefused,
   type ListedFile,
   type PageToStore,
@@ -35,7 +37,6 @@ import {
   store,
   storePage,
   textPayload,
-  tidySavedFiles,
 } from './PageStore';
 
 const DRIVE = HomePageConfig.HomepageTargetDrive;
@@ -162,8 +163,12 @@ const savePage = async (
   former: HomebaseFile<unknown> | null,
   options?: SaveOptions
 ): Promise<Saved> => {
-  const before = (former && (await readFileList(dotYouClient, former))) ?? [];
-  const groupId = former?.fileMetadata.appData.groupId ?? getNewId();
+  const formerGroupId = former?.fileMetadata.appData.groupId;
+  const groupId = formerGroupId ?? getNewId();
+  const stored = formerGroupId ? await getSavedFiles(dotYouClient, formerGroupId) : [];
+  // One whose list can't be read is replaced all the same: then every file is uploaded
+  const list = former && (await readFileList(dotYouClient, former).catch(() => null));
+  const before = (list ?? []).filter((one) => stored.some(({ fileId }) => fileId === one.fileId));
   const saved = await storePage(dotYouClient, SAVED, {
     document,
     files: await reuseFiles(files, before),
@@ -179,8 +184,9 @@ const savePage = async (
       : undefined,
   });
   // The page is saved whatever comes of it, and the next save tidies too
-  if (former)
-    await tidySavedFiles(dotYouClient, groupId, saved.files, before).catch(() => undefined);
+  await deleteForGood(dotYouClient, formerFiles(stored, saved.files, before)).catch(
+    () => undefined
+  );
   return { fileId: saved.fileId, versionTag: saved.versionTag };
 };
 
@@ -291,15 +297,25 @@ const changeTheme = async (
   );
 };
 
-/** The ids of the public page and its files that the settings name, and its list of them; none of it when it has none */
+/** The public page that the settings name, if any; its list is null when it isn't there, or can't be read */
 const readLivePage = async (
   dotYouClient: DotYouClient,
   settings: HomepageSettings | undefined
-): Promise<{ fileId: string; files: ListedFile[] | null } | undefined> => {
+): Promise<{
+  fileId: string;
+  groupId?: string;
+  files: ListedFile[] | null;
+  error?: unknown;
+} | null> => {
   const fileId = publicPageOf(settings?.site);
-  if (!fileId) return undefined;
+  if (!fileId) return null;
   const page = await getFileHeader(dotYouClient, DRIVE, fileId);
-  return { fileId, files: page && (await readFileList(dotYouClient, page)) };
+  if (!page) return { fileId, files: null };
+  const { groupId } = page.fileMetadata.appData;
+  return readFileList(dotYouClient, page).then(
+    (files) => ({ fileId, groupId, files }),
+    (error) => ({ fileId, groupId, files: null, error })
+  );
 };
 
 const withActive = (data: HomepageSettings, site?: unknown, siteId?: string): HomepageSettings => ({
@@ -317,7 +333,7 @@ const readHomepage = async (dotYouClient: DotYouClient) => {
   const files = live?.files?.filter(({ fileId }) => published.includes(fileId)) ?? [];
   const isMissing =
     !!live && (!published.includes(live.fileId) || files.length !== live.files?.length);
-  return { published, settings, liveId: live?.fileId, liveFiles: files, isMissing };
+  return { published, settings, live: live && { ...live, files }, isMissing };
 };
 type Homepage = Awaited<ReturnType<typeof readHomepage>>;
 
@@ -341,19 +357,20 @@ const readSite = async (
     return site;
   }
 
-  const [page, { liveFiles }] = await Promise.all([
+  const [page, { live }] = await Promise.all([
     readStoredPage(dotYouClient, file),
     homepage ?? readHomepage(dotYouClient),
   ]);
   if (!page) throw notFound();
   const { document } = page;
+  const known = live?.groupId === groupId ? (live?.files ?? []) : [];
   refuse(
     problemsOfDocument(
       document,
       page.files.map(({ name }) => name)
     )
   );
-  const files = await reuseStoredFiles(dotYouClient, page.files, liveFiles);
+  const files = await reuseStoredFiles(dotYouClient, page.files, known);
   if (!files) throw notFound();
   refuse(
     await problemsOfFiles(
@@ -390,21 +407,25 @@ const trySave = async (
 };
 
 const MAX_REMADE = 3;
+// A list that stays unreadable is lost, and the page is made again
+const MAX_UNREADABLE = 3;
 const MAX_TURNS = 10;
-/**
- * Makes what is public agree with the settings, and returns those: all of it goes but the page they name and the files
- * in its list, and those have to be there. Two sites that are activated at the same moment can delete each other's: then
- * the page is made public again, and after `MAX_REMADE` tries the homepage goes back to the one without a site.
- */
+/** Makes what is public agree with the settings, and returns those; SITES-STORED.md has why it goes on until it does */
 const tidy = async (dotYouClient: DotYouClient): Promise<HomepageSettings | undefined> => {
   let error: unknown = new Error('The homepage keeps changing');
   let remade = 0;
+  let unreadable = 0;
   for (let turn = 1; turn <= MAX_TURNS; turn++) {
     const now = await readHomepage(dotYouClient).catch((e) => void (error = e));
     if (!now) continue;
-    const { published, settings, liveId, liveFiles, isMissing } = now;
-    const used = [liveId, ...liveFiles.map(({ fileId }) => fileId)];
-    const former = published.filter((fileId) => !used.includes(fileId));
+    const { published, settings, live, isMissing } = now;
+    if (live?.error && ++unreadable < MAX_UNREADABLE) {
+      error = live.error;
+      continue;
+    }
+    const used = [live?.fileId, ...(live?.files ?? []).map(({ fileId }) => fileId)];
+    // Without its list nobody knows which files the page still needs
+    const former = live?.error ? [] : published.filter((fileId) => !used.includes(fileId));
     // Someone else can have deleted one just before: the next turn sees
     await deleteForGood(dotYouClient, former).catch((e) => (error = e));
     if (!isMissing && !former.length) return settings;
@@ -420,7 +441,7 @@ const tidy = async (dotYouClient: DotYouClient): Promise<HomepageSettings | unde
     // Whatever comes of it, the next turn sees; a save that arrives late is too late by then, or is what it finds
     if (site || isLast)
       await changeTheme(dotYouClient, (data) =>
-        publicPageOf(data.site) === liveId
+        publicPageOf(data.site) === live?.fileId
           ? withActive(data, site, site ? siteId : undefined)
           : data
       ).catch(() => undefined);

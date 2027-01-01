@@ -55,7 +55,7 @@ says which files are the page's, and what the document calls them:
 
 Refuse it, and say why, when:
 
-- the document is empty or over 512 KB, or there are more than 200 files;
+- the document is empty or over 512 KB, or there are more than 200 files, or a name has more than 200 characters;
 - the document uses a file that isn't there, or loads anything from another website;
 - a file isn't used in the document, or two have the same name;
 - a stylesheet is still linked rather than in a `<style>`;
@@ -71,14 +71,15 @@ matters more: the server doesn't look into files, and anyone can open one that i
 
 ### Saving a free page
 
-1. When it takes the place of one, read that one's list. A file with the same `type` and `hash` is used again.
+1. When it takes the place of one, read that one's list, and which files of type `7312` its group has. A file in both,
+   with the same `type` and `hash`, is used again. When the list can't be read, go on without it.
 2. Upload the other files, a few at a time, and only then the page with its list. When a file fails, delete those that
    were uploaded and stop.
 3. Save over a page with the version tag it had in step 1, so that the server refuses it when someone saved since: their
    save deleted the files that are used again here. When the server refused the page (an answer from 400 to 499), delete
    the files that were uploaded for it. Without an answer leave them: the page can still be saved, and need them.
-4. Then, of the files of type `7312` in the group, delete for good those that aren't in the new list, when they were in
-   the former one or are more than a day old. One that is newer and unknown can be of another save that is underway.
+4. Then delete for good, of the group's files in step 1, those that aren't in the new list, when they were in the former
+   one or are more than a day old. One that is newer and unknown can be of another save that is underway.
 
 ## The active site
 
@@ -107,10 +108,11 @@ The same steps for a free page, a site of blocks and none ("Classic"):
 
 1. Read the site and the settings. Stop when any of it can't be read, when there are no settings, when a free page has a
    problem from the list above, or when a site of blocks has no pages: that one would take the homepage down.
-2. For a free page, upload the **public copy**: first its files and then the page with a list of those, always as new
+2. For a free page, upload the **public copy**: first its files, and then the page with a list of those, always as new
    files. The page is type `7311` and a file is type `7313`. They have the same payloads and group id as the saved ones,
-   and no content in the header, are readable by anyone (`anonymous`), **not encrypted**, and have no distribution. A file
-   in the list of the page that is public now, with the same `type` and `hash`, is used again, when it is still there.
+   no content in the header, no distribution, can be read by anyone (`anonymous`) and are **not encrypted**. When the
+   page that is public now has the same group id, a file in its list with the same `type` and `hash` is used again, if it
+   is still there. It was checked when it became public, and isn't read or checked again.
 3. Save the settings with `site` and `siteId`, or without them for none. This one save switches: the server then makes
    the page and sends it at `/`.
 4. When step 3 failed and the server didn't refuse it (an answer from 400 to 499), the save can still arrive, and name a
@@ -128,13 +130,14 @@ that arrives later is such a copy: the next time anything is activated deletes i
 
 Again and again, until there is nothing to do, and at most ten times:
 
-1. List all files of type `7311` and `7313`, **then** read the settings, and then the list of files of the page they name.
-   In that order, one that is named meanwhile is never taken for a former one. When any of it can't be read, start again.
-   Read on when there are more than one answer holds.
+1. List all files of type `7311` and `7313`, also when there is more than one answer holds. **Then** read the settings,
+   and then the list of files of the page they name. In that order, one that is named meanwhile is never taken for a
+   former one. When any of it can't be read, start again.
 2. Delete every one of them but the page the settings name and the files in its list. For good (hard delete), not only as
-   deleted. When one can't be deleted, someone else may just have done it: list them again.
-3. When that page or one of its files is gone, someone else who activated a site at the same moment has deleted it. Do steps
-   1 to 3 above again for the site in `siteId`, and go on whatever comes of it.
+   deleted. When one can't be deleted, go on with the others: someone else may just have done it.
+3. When that page or one of its files is gone, someone else who activated a site at the same moment has deleted it. Do
+   steps 1 to 3 above again for the site in `siteId`, and go on whatever comes of it. The same when its list can't be read
+   three times over; don't delete anything then until the settings name the new copy.
 4. When the copy is missing for the fourth time, so after three tries to make it again, or when there is no `siteId`, save
    the settings without `site` and `siteId` instead (step 3 above), and tell the owner to try again: so the
    homepage always works. This is the only time it is cleared.

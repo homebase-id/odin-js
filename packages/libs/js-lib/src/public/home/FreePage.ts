@@ -8,6 +8,8 @@ export type FreePage = { document: string; files: FreePageFile[] };
 // The server's own limit
 export const MAX_DOCUMENT_BYTES = 512 * 1024;
 export const MAX_PAGE_FILES = 200;
+// So that the list of the files stays within what the server reads
+export const MAX_NAME_LENGTH = 200;
 
 /** The files a page can have, by the end of their name */
 export const PAGE_FILE_TYPES: Record<string, string> = {
@@ -346,7 +348,11 @@ export const problemsOfDocument = (document: string, names: string[]): string[] 
   if (readTags(document).some(isPictureInData))
     problems.push('A picture is written into the html as data: put it in a file of its own');
   names.forEach((name, index) => {
-    if (names.indexOf(name) !== index) problems.push(`Two files have the name ${name}`);
+    if (name.length > MAX_NAME_LENGTH)
+      problems.push(
+        `The name ${name.slice(0, 60)}... is longer than ${MAX_NAME_LENGTH} characters`
+      );
+    else if (names.indexOf(name) !== index) problems.push(`Two files have the name ${name}`);
     else if (!used.has(name)) problems.push(`The file ${name} isn't used in the document`);
   });
   return [...new Set(problems)];

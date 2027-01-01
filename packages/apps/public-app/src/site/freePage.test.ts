@@ -3,6 +3,7 @@ import {
   HomePageConfig,
   LEFT_OUT,
   MAX_DOCUMENT_BYTES,
+  MAX_NAME_LENGTH,
   MAX_PAGE_FILES,
   PAGE_FILE_TYPES,
   problemsOfPage,
@@ -13,6 +14,7 @@ import STORED from './SITES-STORED.md?raw';
 it('FREE-PAGE.md has the limits, and an example that can be saved', async () => {
   expect(FREE_PAGE).toContain(`| The document, with its css | ${MAX_DOCUMENT_BYTES / 1024} KB |`);
   expect(FREE_PAGE).toContain(`| Files | ${MAX_PAGE_FILES} |`);
+  expect(FREE_PAGE).toContain(`with its folders | ${MAX_NAME_LENGTH} characters |`);
   const document = FREE_PAGE.match(/```html\n([\s\S]*?)```/)?.[1] ?? '';
   const files = ['fonts/hand.woff2', 'images/paper.png', 'images/oven.jpg'].map((name) => ({
     name,
@@ -48,5 +50,6 @@ it('SITES-STORED.md has the numbers and names the code uses', () => {
   ])
     expect(STORED).toContain(`\`${word}\``);
   expect(STORED).toContain(`more than ${MAX_PAGE_FILES} files`);
+  expect(STORED).toContain(`more than ${MAX_NAME_LENGTH} characters`);
   expect(STORED).toContain(`over ${MAX_DOCUMENT_BYTES / 1024} KB`);
 });

@@ -61,11 +61,15 @@ const mapFew = async <T, R>(items: T[], step: (item: T) => Promise<R>): Promise<
   return results;
 };
 
-/** For good; one that is gone already is fine */
+/** For good. One that can't be deleted doesn't keep the others, and is told at the end. */
 export const deleteForGood = async (dotYouClient: DotYouClient, fileIds: string[]) => {
+  const errors: unknown[] = [];
   await mapFew(fileIds, (fileId) =>
-    deleteFile(dotYouClient, DRIVE, fileId, undefined, undefined, undefined, true)
+    deleteFile(dotYouClient, DRIVE, fileId, undefined, undefined, undefined, true).catch((error) =>
+      errors.push(error)
+    )
   );
+  if (errors.length) throw errors[0];
 };
 
 export type StoreOptions = {
@@ -264,25 +268,21 @@ export const getPublicIds = async (dotYouClient: DotYouClient): Promise<string[]
   );
 
 const DAY = 24 * 60 * 60 * 1000;
-/**
- * Deletes the files of a saved page that it had before and has no more, and those that a save left behind that didn't
- * get through. One that is new and unknown can be of another save that is underway.
- */
-export const tidySavedFiles = async (
+export type SavedFile = { fileId: string; created: number };
+/** The files that are there of a saved page, whether it lists them or not */
+export const getSavedFiles = async (
   dotYouClient: DotYouClient,
-  groupId: string,
-  files: ListedFile[],
-  former: ListedFile[]
-): Promise<void> => {
-  const ids = (list: ListedFile[]) => new Set(list.map(({ fileId }) => fileId));
-  const [used, before] = [ids(files), ids(former)];
-  const stored = await queryAll(dotYouClient, { fileType: [SAVED.file], groupId: [groupId] });
-  const left = stored.filter(
-    ({ fileId, fileMetadata: { created } }) =>
-      !used.has(fileId) && (before.has(fileId) || created < Date.now() - DAY)
+  groupId: string
+): Promise<SavedFile[]> =>
+  (await queryAll(dotYouClient, { fileType: [SAVED.file], groupId: [groupId] })).map(
+    ({ fileId, fileMetadata: { created } }) => ({ fileId, created })
   );
-  await deleteForGood(
-    dotYouClient,
-    left.map(({ fileId }) => fileId)
-  );
+
+/** What goes of the `stored` files when a page is saved. A new one that no list has can be of another save underway. */
+export const formerFiles = (stored: SavedFile[], now: ListedFile[], before: ListedFile[]) => {
+  const has = (list: ListedFile[], id: string) => list.some(({ fileId }) => fileId === id);
+  return stored
+    .filter(({ fileId, created }) => has(before, fileId) || created < Date.now() - DAY)
+    .map(({ fileId }) => fileId)
+    .filter((fileId) => !has(now, fileId));
 };
