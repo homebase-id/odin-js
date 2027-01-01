@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  isOutOfReach,
   type LinkCardProps,
   LinkPreviewTextual,
   t,
@@ -60,7 +61,7 @@ export const LinkCard = ({
               className="absolute inset-0 h-full w-full object-cover blur-sm"
             />
           ) : null}
-          {isOld ? null : (
+          {isOld || isOutOfReach(dotYouClient, odinId) ? null : (
             <OdinPayloadImage
               dotYouClient={dotYouClient}
               odinId={odinId}

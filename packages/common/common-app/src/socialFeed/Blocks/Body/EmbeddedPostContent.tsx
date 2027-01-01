@@ -1,10 +1,11 @@
-import { EmbeddedPost } from '@homebase-id/js-lib/public';
+import { BlogConfig, EmbeddedPost, POST_LINKS_PAYLOAD_KEY } from '@homebase-id/js-lib/public';
 import { useEffect, useState } from 'react';
 import { t } from '../../../helpers';
 import { AuthorImage } from '../Author/AuthorImage';
 import { AuthorName } from '../Author/AuthorName';
 import { PostMeta } from '../Meta/Meta';
-import { useChannel } from '../../../hooks';
+import { useChannel, useDotYouClientContext } from '../../../hooks';
+import { isOutOfReach } from '../../../hooks/auth/isSignedOut';
 import { FakeAnchor } from '../../../ui';
 import { SecurityGroupType } from '@homebase-id/js-lib/core';
 import { PostBody } from './Body';
@@ -20,7 +21,13 @@ export const EmbeddedPostContent = ({
   className?: string;
   hideMedia?: boolean;
 }) => {
-  const [shouldHideMedia, setShouldHideMedia] = useState(hideMedia);
+  const dotYouClient = useDotYouClientContext();
+  const isRefused = isOutOfReach(dotYouClient, content.authorOdinId);
+  const [shouldHideMedia, setShouldHideMedia] = useState(
+    // Of another identity only this channel is known without asking
+    hideMedia || (isRefused && content.channelId !== BlogConfig.PublicChannelId)
+  );
+  const { previewThumbnail } = content;
 
   const { data: channel, status: channelStatus } = useChannel({
     odinId: content.authorOdinId,
@@ -84,7 +91,21 @@ export const EmbeddedPostContent = ({
           </div>
         </div>
 
-        {!shouldHideMedia ? (
+        {shouldHideMedia ? null : isRefused &&
+          content.primaryMediaFile?.fileKey !== POST_LINKS_PAYLOAD_KEY ? (
+          previewThumbnail ? (
+            <div className="overflow-hidden">
+              <img
+                src={`data:${previewThumbnail.contentType};base64,${previewThumbnail.content}`}
+                alt=""
+                className="max-h-[80vh] w-full object-cover blur-sm"
+                style={{
+                  aspectRatio: `${previewThumbnail.pixelWidth}/${previewThumbnail.pixelHeight}`,
+                }}
+              />
+            </div>
+          ) : null
+        ) : (
           <PostMedia
             postInfo={{
               fileId: content.primaryMediaFile?.fileId || content.fileId,
@@ -97,7 +118,7 @@ export const EmbeddedPostContent = ({
             }}
             odinId={content.authorOdinId}
           />
-        ) : null}
+        )}
       </FakeAnchor>
     </div>
   );
