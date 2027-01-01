@@ -193,10 +193,14 @@ describe('problemsOfPage', () => {
     expect(await problemsOfPage(page('æ'.repeat(MAX_DOCUMENT_BYTES / 2) + 'a'))).toEqual([
       'The document is 513 KB, and the most is 512 KB',
     ]);
-    const names = Array.from({ length: 25 }, (_, i) => `${i}.jpg`);
+    const names = Array.from({ length: 201 }, (_, i) => `${i}.jpg`);
     const html = names.map((name) => `<img src="${name}">`).join('');
     expect(await problemsOfPage(page(html, ...names))).toEqual([
-      'The page has 25 files, and the most is 24',
+      'The page has 201 files, and the most is 200',
+    ]);
+    const long = `${'n'.repeat(197)}.jpg`;
+    expect(await problemsOfPage(page(`<img src="${long}">`, long))).toEqual([
+      `The name ${'n'.repeat(60)}... is longer than 200 characters`,
     ]);
   });
 

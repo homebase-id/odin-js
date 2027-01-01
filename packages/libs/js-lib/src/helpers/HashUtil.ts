@@ -2,6 +2,10 @@ import { stringToUint8Array } from './DataUtil';
 
 export const sha256 = async (bytes: Uint8Array) => new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
 
+/** Lowercase hex */
+export const sha256Hex = async (bytes: Uint8Array) =>
+  Array.from(await sha256(bytes), (byte) => byte.toString(16).padStart(2, '0')).join('');
+
 const reduceSha256Hash = async (buffer: Uint8Array) => {
   const hash = await crypto.subtle.digest('SHA-256', buffer);
 

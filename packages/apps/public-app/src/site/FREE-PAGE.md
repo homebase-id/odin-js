@@ -24,7 +24,8 @@ identity.
 | Limit | |
 |---|---|
 | The document, with its css | 512 KB |
-| Files | 24 |
+| Files | 200 |
+| The name of a file, with its folders | 200 characters |
 
 Every file has to be used in the document, and every file the document uses has to be there. There is no limit on the
 size of a file, but visitors load them all: keep a photo under 300 KB, and all of them together under 2 MB.

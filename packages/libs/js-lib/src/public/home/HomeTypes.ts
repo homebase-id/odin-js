@@ -18,6 +18,9 @@ export class HomePageConfig {
   static readonly SiteFileType = 7310;
   /** The copy of a free page that visitors read while it is the active site: public */
   static readonly PublicPageFileType = 7311;
+  /** A picture or font of a free page: private, as the site is, and the public copy of one */
+  static readonly SiteAssetFileType = 7312;
+  static readonly PublicAssetFileType = 7313;
 }
 
 export class HomePageAttributes {

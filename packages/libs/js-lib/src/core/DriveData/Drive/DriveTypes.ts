@@ -158,6 +158,8 @@ export interface GetBatchQueryResultOptions {
 
 export interface QueryBatchResponse {
     cursorState: string;
+    /** There can be more when there are fewer results than asked for */
+    hasMoreRows?: boolean;
     queryTime: number;
     includeMetadataHeader: boolean;
     searchResults: HomebaseFile[];

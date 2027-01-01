@@ -5,9 +5,11 @@ export type FreePageFile = { name: string; content: Blob };
 /** One HTML document with its css in it, and the files it uses; the website's FREE-PAGE.md says what it can have */
 export type FreePage = { document: string; files: FreePageFile[] };
 
-// The server's own limits
+// The server's own limit
 export const MAX_DOCUMENT_BYTES = 512 * 1024;
-export const MAX_PAGE_FILES = 24;
+export const MAX_PAGE_FILES = 200;
+// So that the list of the files stays within what the server reads
+export const MAX_NAME_LENGTH = 200;
 
 /** The files a page can have, by the end of their name */
 export const PAGE_FILE_TYPES: Record<string, string> = {
@@ -264,6 +266,15 @@ export const problemOfPageFile = async ({ content }: FreePageFile): Promise<stri
   return svg === undefined ? 'text that isn’t UTF-8' : problemOfSvg(svg, true);
 };
 
+export const problemsOfFiles = async (files: FreePageFile[]): Promise<string[]> => {
+  const problems = new Set<string>();
+  for (const file of files) {
+    const problem = await problemOfPageFile(file);
+    if (problem) problems.add(`The file ${file.name} has ${problem}`);
+  }
+  return [...problems];
+};
+
 // As a browser does: a % that starts nothing stays, and the rest is decoded all the same
 const percentDecoded = (text: string) => {
   const bytes = stringToUint8Array(text);
@@ -304,8 +315,9 @@ const isPictureInData = ({ name, attributes }: HtmlTag) =>
   ['img', 'source', 'image', 'feimage'].includes(name) &&
   ['src', 'srcset', 'href', 'xlink:href'].some((key) => /^\s*data:/i.test(attributes[key] ?? ''));
 
-/** Why a page can't be saved, in words for whoever made it; empty when it can */
-export const problemsOfPage = async ({ document, files }: FreePage): Promise<string[]> => {
+/** What is wrong with a document and the names of its files, whatever is in them; empty when it can be saved */
+export const problemsOfDocument = (document: string, names: string[]): string[] => {
+  const files = names.map((name) => ({ name }));
   const problems: string[] = [];
   const bytes = stringToUint8Array(document).length;
   if (!document.trim()) problems.push('The document is empty');
@@ -334,14 +346,22 @@ export const problemsOfPage = async ({ document, files }: FreePage): Promise<str
   }
   if (readTags(document).some(isPictureInData))
     problems.push('A picture is written into the html as data: put it in a file of its own');
-  const names = files.map(({ name }) => name);
   names.forEach((name, index) => {
-    if (names.indexOf(name) !== index) problems.push(`Two files have the name ${name}`);
+    if (name.length > MAX_NAME_LENGTH)
+      problems.push(
+        `The name ${name.slice(0, 60)}... is longer than ${MAX_NAME_LENGTH} characters`
+      );
+    else if (names.indexOf(name) !== index) problems.push(`Two files have the name ${name}`);
     else if (!used.has(name)) problems.push(`The file ${name} isn't used in the document`);
   });
-  for (const file of files) {
-    const problem = await problemOfPageFile(file);
-    if (problem) problems.push(`The file ${file.name} has ${problem}`);
-  }
   return [...new Set(problems)];
 };
+
+/** Why a page can't be saved, in words for whoever made it; empty when it can */
+export const problemsOfPage = async ({ document, files }: FreePage): Promise<string[]> => [
+  ...problemsOfDocument(
+    document,
+    files.map(({ name }) => name)
+  ),
+  ...(await problemsOfFiles(files)),
+];
