@@ -1,4 +1,5 @@
 import {
+  isWithoutText,
   parseReactionPreview,
   PostContent,
   ReactionContext,
@@ -16,8 +17,11 @@ import {
   useEmojiSummary,
   HOME_ROOT_PATH,
   CanReactInfo,
+  useDotYouClientContext,
 } from '../../../..';
 
+import { isSignedOut } from '../../../hooks/auth/isSignedOut';
+import { listedCaption } from '../../PostListItem/listedCaption';
 import { CommentTeaser, Comment } from './Comments/Comment';
 import { CommentComposer } from './Comments/CommentComposer';
 import { LikeButton } from './Reactions/LikeButton';
@@ -123,8 +127,8 @@ export const PostInteracts = ({
           className="ml-auto flex flex-row items-center gap-2 font-semibold"
           onClick={(e) => e.stopPropagation()}
         >
-          {isPublic ? <ShareButton permalink={permalink} title={postContent.caption} /> : null}
-          {isOwner && isPublic ? <RepostButton postFile={postFile} permalink={permalink} /> : null}
+          {isPublic ? <ShareButton permalink={permalink} title={listedCaption(postContent)} /> : null}
+          {isOwner && isPublic && !isWithoutText(postContent) ? <RepostButton postFile={postFile} permalink={permalink} /> : null}
           {excludeComments ? null : commentsHref ? (
             <CommentsLink
               href={commentsHref}
@@ -163,7 +167,12 @@ export const PostInteracts = ({
         >
           <hr className="mb-4 border-t-outline-variant" />
           <Suspense fallback={null}>
-            <CommentList context={reactionContext} canReact={canReact} login={login} />
+            <CommentList
+              context={reactionContext}
+              canReact={canReact}
+              login={login}
+              preview={defaultExpanded ? parsedReactionPreview.comments : undefined}
+            />
           </Suspense>
         </div>
       ) : showSummary ? (
@@ -357,16 +366,20 @@ const CommentsLink = ({
 const CommentTeaserList = ({
   reactionPreview,
   onExpand,
+  isAll,
 }: {
   reactionPreview?: CommentsReactionSummary;
   onExpand: () => void;
+  /** All there are of them, and always a button to open them: where nothing else does */
+  isAll?: boolean;
 }) => {
-  if (!reactionPreview?.comments?.length) return null;
+  if (!reactionPreview) return null;
+  if (!(isAll ? reactionPreview.totalCount : reactionPreview.comments.length)) return null;
 
   const allEncrypted = reactionPreview.comments.every((comment) => comment.isEncrypted);
   return (
     <div className="mb-5">
-      <hr className="mb-4 border-t-outline-variant"></hr>
+      {isAll ? null : <hr className="mb-4 border-t-outline-variant"></hr>}
 
       <div
         className="flex cursor-pointer flex-col gap-[0.2rem]"
@@ -375,11 +388,11 @@ const CommentTeaserList = ({
           onExpand();
         }}
       >
-        {reactionPreview.comments.slice(0, 3).map((comment, index) => (
+        {reactionPreview.comments.slice(0, isAll ? undefined : 3).map((comment, index) => (
           <CommentTeaser commentData={comment} key={index} />
         ))}
       </div>
-      {reactionPreview?.totalCount > 3 || allEncrypted ? (
+      {reactionPreview?.totalCount > 3 || allEncrypted || isAll ? (
         <button
           onClick={(e) => {
             e.stopPropagation();
@@ -402,6 +415,7 @@ export const CommentList = ({
   login,
   composerFirst,
   threadClassName,
+  preview,
 }: {
   context: ReactionContext;
   canReact?: CanReactInfo;
@@ -410,8 +424,18 @@ export const CommentList = ({
   composerFirst?: boolean;
   /** Each comment and its replies in a box of their own, with this class */
   threadClassName?: string;
+  /** What the post has of them: shown to a visitor who isn't signed in, until they open them */
+  preview?: CommentsReactionSummary;
 }) => {
-  const { data: comments, hasNextPage, fetchNextPage } = useComments({ context }).fetch;
+  const isNobody = isSignedOut(useDotYouClientContext());
+  const [isOpen, setIsOpen] = useState(!preview || !isNobody);
+  const { data: comments, hasNextPage, fetchNextPage } = useComments({
+    context,
+    isEnabled: isOpen,
+  }).fetch;
+  const teasers = isOpen ? null : (
+    <CommentTeaserList reactionPreview={preview} onExpand={() => setIsOpen(true)} isAll />
+  );
   const newestFirst = comments?.pages.flatMap((page) => page.comments);
   // Under a composer at the top the newest come first, so a just-posted one shows right under it;
   // above one at the bottom, the oldest
@@ -429,6 +453,7 @@ export const CommentList = ({
   return (
     <>
       {composerFirst ? composer : older}
+      {teasers}
       {flattenedComments?.map((comment, index) => {
         const key = comment.fileId ?? index;
         const thread = (
