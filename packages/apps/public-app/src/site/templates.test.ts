@@ -2,7 +2,14 @@ import { expect, it } from 'vitest';
 import FILE from '../../public/homepage-templates/templates.json?raw';
 import { readSite } from './siteFormat';
 
-type Template = { id: string; name: string; picture: string; example?: true; site: object };
+type Template = {
+  id: string;
+  name: string;
+  picture: string;
+  example?: true;
+  coverPhoto?: true;
+  site: object;
+};
 const TEMPLATES: Template[] = JSON.parse(FILE);
 const pictures = Object.keys(import.meta.glob('../../public/homepage-templates/*.webp'));
 
@@ -34,4 +41,11 @@ it('marks those that come with text of their own', () => {
   const own = TEMPLATES.filter(({ site }) => texts(site).join(' ').length > 40);
   expect(TEMPLATES.filter(({ example }) => example)).toEqual(own);
   expect(own.map(({ id }) => id)).toEqual(['photographer', 'business', 'invitation']);
+});
+
+// The Homepage app offers the cover photo only where it can be seen
+it('marks those that show the cover photo', () => {
+  const shown = TEMPLATES.filter(({ site }) => JSON.stringify(readSite(site)).includes('"banner"'));
+  expect(TEMPLATES.filter(({ coverPhoto }) => coverPhoto)).toEqual(shown);
+  expect(shown.map(({ id }) => id)).toEqual(['posts', 'channels', 'business']);
 });

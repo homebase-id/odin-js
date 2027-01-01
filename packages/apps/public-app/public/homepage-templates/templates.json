@@ -1,8 +1,9 @@
 [
   {
     "id": "posts",
-    "name": "Posts",
+    "name": "Latest posts",
     "picture": "posts.webp",
+    "coverPhoto": true,
     "site": {
       "version": 1,
       "style": {
@@ -183,8 +184,9 @@
   },
   {
     "id": "channels",
-    "name": "Channels",
+    "name": "By topic",
     "picture": "channels.webp",
+    "coverPhoto": true,
     "site": {
       "version": 1,
       "style": {
@@ -773,6 +775,7 @@
     "name": "Small business",
     "picture": "business.webp",
     "example": true,
+    "coverPhoto": true,
     "site": {
       "version": 1,
       "style": {
