@@ -7,21 +7,9 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 
-/** What the server's text is made of: the page is ready once it has asked for these and got them */
-// eslint-disable-next-line react-refresh/only-export-components
-export const TEXT_QUERIES = [
-  'site-data',
-  'biography',
-  'links',
-  'socials',
-  'channels',
-  'channel',
-  'posts',
-  'post',
-  'active-connections',
-  'following',
-];
-const isOfText = ({ queryKey }: Query) => TEXT_QUERIES.includes(queryKey[0] as string);
+// What a page can't be drawn without. Not its lists: posts and connections can take seconds, and load in the drawn page
+const PAGE_QUERIES = ['site-data', 'biography', 'links', 'socials', 'channel', 'post'];
+const isOfText = ({ queryKey }: Query) => PAGE_QUERIES.includes(queryKey[0] as string);
 // Asked for and not there; one that is off isn't asked for, and one that waits for the network is
 const isWaitingFor = (queryClient: QueryClient) =>
   queryClient

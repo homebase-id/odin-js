@@ -5,7 +5,6 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
 import templatesRaw from '../../public/homepage-templates/templates.json?raw';
 import fixtureRaw from './__fixtures__/page-texts.json?raw';
-import { TEXT_QUERIES } from './PageText';
 
 // The same file as odin-core's, where a test writes the texts from the same data: what the server sends of a page before
 // the app has drawn it. Everything in it has to be on the drawn page too, for a visitor and for a search engine.
@@ -133,6 +132,20 @@ const { DotYouClientProvider } = await import('@homebase-id/common-app');
 const { OwnPageOr } = await import('../templates/ActiveSite/OwnPageOr');
 const { default: Home } = await import('../templates/Home/Home');
 
+// What the texts are made of
+const TEXT_QUERIES = [
+  'site-data',
+  'biography',
+  'links',
+  'socials',
+  'channels',
+  'channel',
+  'posts',
+  'post',
+  'active-connections',
+  'following',
+];
+
 const draw = async (page: Page) => {
   // A host of its own, as the app keeps what it read of one
   window.location.hostname = `${FIXTURE.pages.indexOf(page)}.sam.example`;
@@ -165,8 +178,7 @@ const draw = async (page: Page) => {
     let html = '';
     for await (const chunk of prelude) html += chunk;
 
-    // What the page asked for to be drawn, as a browser would fetch it. Only that: the app waits for no other query
-    // before it takes the server's text away, so all of the text has to come of these.
+    // What the page asked for, as a browser would fetch it
     const asked = queryClient
       .getQueryCache()
       .getAll()
