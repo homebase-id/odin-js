@@ -4,6 +4,7 @@ import {
   getPendingRequest,
   getSentRequest,
 } from '@homebase-id/js-lib/network';
+import { isSignedOut } from '../auth/isSignedOut';
 import { useDotYouClientContext } from '../auth/useDotYouClientContext';
 
 const domainRegex = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]{2,25}(?::\d{1,5})?$/i;
@@ -28,7 +29,7 @@ export const useConnectionInfo = ({ odinId }: { odinId?: string }) => {
     fetch: useQuery({
       queryKey: ['connection-info', odinId],
       queryFn: () => doGetConnectionInfo(odinId as string),
-      enabled: !!odinId,
+      enabled: !!odinId && !isSignedOut(dotYouClient),
       staleTime: 1000 * 5, // 5sec
     }),
   };

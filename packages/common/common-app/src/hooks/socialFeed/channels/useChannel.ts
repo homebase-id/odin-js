@@ -6,8 +6,9 @@ import {
   getChannelDefinitionBySlug,
 } from '@homebase-id/js-lib/public';
 
-import { ChannelDefinitionVm, parseChannelTemplate } from './useChannels';
+import { ChannelDefinitionVm, toChannelVm } from './useChannels';
 import { useDotYouClientContext } from '../../../..';
+import { isSignedOut } from '../../auth/isSignedOut';
 import { stringGuidsEqual } from '@homebase-id/js-lib/helpers';
 import { HomebaseFile, NewHomebaseFile } from '@homebase-id/js-lib/core';
 import { fetchCachedPublicChannels } from '../post/cachedDataHelpers';
@@ -20,7 +21,7 @@ type useChannelsProps = {
 
 export const useChannel = ({ odinId, channelKey }: useChannelsProps) => {
   const dotYouClient = useDotYouClientContext();
-  const isOwner = dotYouClient.isOwner;
+  const isOwner = dotYouClient.isOwner();
   const queryClient = useQueryClient();
 
   const fetchChannelData = async ({ channelKey }: useChannelsProps) => {
@@ -51,26 +52,13 @@ export const useChannel = ({ odinId, channelKey }: useChannelsProps) => {
         (await getChannelDefinition(dotYouClient, channelKey));
 
       if (directFetchOfChannel) {
-        return {
-          ...directFetchOfChannel,
-          fileMetadata: {
-            ...directFetchOfChannel.fileMetadata,
-            appData: {
-              ...directFetchOfChannel.fileMetadata.appData,
-              content: {
-                ...directFetchOfChannel.fileMetadata.appData.content,
-                template: parseChannelTemplate(
-                  directFetchOfChannel?.fileMetadata.appData.content?.templateId
-                ),
-              },
-            },
-          },
-        } as HomebaseFile<ChannelDefinitionVm>;
+        return toChannelVm(directFetchOfChannel);
       }
       return null;
     } else {
       // Optimization to not fetch similar content, might break if the public channel is adapted by the user... Perhaps we should always keep the slug?
       if (channelKey === BlogConfig.PublicChannelId) return BlogConfig.PublicChannelNewDsr;
+      if (isSignedOut(dotYouClient)) return null;
 
       return (
         (await getChannelBySlugOverPeer(dotYouClient, odinId, channelKey)) ||
