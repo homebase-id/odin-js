@@ -175,7 +175,7 @@ self.addEventListener('notificationclick', (event) => {
   console.log(event.notification);
   event.notification.close();
 
-  const {pathToOpen, postMessageData, reload}: { pathToOpen: string; postMessageData?: unknown; reload?: boolean } =
+  const {pathToOpen, postMessageData}: { pathToOpen: string; postMessageData?: unknown } =
     (() => {
         // Chat opens the Kotlin/WASM app at its root: it routes by URL fragment, not path, so it has
         // no per-conversation URL to open. Mail has no web app any more and falls through to the
@@ -196,11 +196,11 @@ self.addEventListener('notificationclick', (event) => {
 
         // we're in the owner app at this point
         if (event.notification?.data?.options?.typeId === OWNER_SHAMIR_PASSWORD_RECOVERY_SHARD_REQUESTED) {
-          return {pathToOpen: `/owner/security/release-shards`, reload: true};
+          return {pathToOpen: `/owner/security/release-shards`, postMessageData: {refresh: true}};
         }
 
         if (event.notification?.data?.options?.typeId === OWNER_SHAMIR_PASSWORD_RECOVERY_RISK_REPORT_GENERATED) {
-          return {pathToOpen: `/owner/security/overview`, reload: true};
+          return {pathToOpen: `/owner/security/overview`, postMessageData: {refresh: true}};
         }
 
         const tagId = event.notification?.data?.options?.tagId;
@@ -236,8 +236,7 @@ self.addEventListener('notificationclick', (event) => {
           matchingClient.postMessage(postMessageData);
         }
 
-        // The security pages load once, so one already open doesn't show what the notification is about.
-        return matchingClient.focus().then((client) => (reload ? client.navigate(urlToOpen) : client));
+        return matchingClient.focus();
       } else {
         return self.clients.openWindow(urlToOpen);
       }

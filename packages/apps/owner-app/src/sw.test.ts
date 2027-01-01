@@ -41,12 +41,13 @@ describe('a tapped notification', () => {
     expect(openWindow).toHaveBeenCalledWith(`https://frodo.dotyou.cloud${path}`);
   });
 
-  it('reloads a security page that is already open', async () => {
+  it('tells a security page that is already open to refresh', async () => {
     const url = 'https://frodo.dotyou.cloud/owner/security/release-shards';
-    const openTab = { url, focus: async () => openTab, navigate: vi.fn() };
+    const openTab = { url, focus: vi.fn(), postMessage: vi.fn() };
     matchAll.mockResolvedValue([openTab]);
     await tap('260e370d-85d5-4ed9-92ed-bb2b36b0f73c');
-    expect(openTab.navigate).toHaveBeenCalledWith(url);
+    expect(openTab.postMessage).toHaveBeenCalledWith({ refresh: true });
+    expect(openTab.focus).toHaveBeenCalled();
     expect(openWindow).not.toHaveBeenCalled();
   });
 });

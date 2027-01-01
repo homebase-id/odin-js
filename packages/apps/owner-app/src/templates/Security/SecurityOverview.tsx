@@ -17,6 +17,7 @@ import { Check, Exclamation } from '@homebase-id/common-app/icons';
 import { SettingsRow } from './SettingsRow';
 import { getDealNeedsDealing } from '../../provider/auth/ZeroKnowledgeProvider';
 import { loginHref } from '../../hooks/auth/useAuth';
+import { useNotificationTapped } from '../../hooks/notifications/useNotificationTapped';
 
 export const SecurityOverview = () => {
   const [openDialog, setOpenDialog] = useState<
@@ -45,6 +46,8 @@ export const SecurityOverview = () => {
   useEffect(() => {
     reset();
   }, []);
+
+  useNotificationTapped(reset);
 
   const handleConfirmDialog = async () => {
     setOpenDialog('none');
