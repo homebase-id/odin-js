@@ -20,6 +20,21 @@ export const parseChannelTemplate = (templateId: number | undefined) => {
       : ChannelTemplate.ClassicBlog;
 };
 
+export const toChannelVm = <T>(
+  file: HomebaseFile<T>,
+  content = file.fileMetadata.appData.content as ChannelDefinition | undefined
+) =>
+  ({
+    ...file,
+    fileMetadata: {
+      ...file.fileMetadata,
+      appData: {
+        ...file.fileMetadata.appData,
+        content: { ...content, template: parseChannelTemplate(content?.templateId) },
+      },
+    },
+  }) as HomebaseFile<ChannelDefinitionVm>;
+
 export const useChannels = ({
   isAuthenticated,
   isOwner,
@@ -33,23 +48,7 @@ export const useChannels = ({
   const fetchChannelData = async () => {
     const fetchDynamicData = async () => {
       try {
-        return (await getChannelDefinitions(dotYouClient))?.map((channel) => {
-          return {
-            ...channel,
-            fileMetadata: {
-              ...channel.fileMetadata,
-              appData: {
-                ...channel.fileMetadata.appData,
-                content: {
-                  ...channel.fileMetadata.appData.content,
-                  template: parseChannelTemplate(
-                    channel?.fileMetadata?.appData?.content?.templateId
-                  ),
-                },
-              },
-            },
-          } as HomebaseFile<ChannelDefinitionVm>;
-        });
+        return (await getChannelDefinitions(dotYouClient))?.map((channel) => toChannelVm(channel));
       } catch (e) {
         console.error('[useChannels] failed to fetch dynamic data', e);
       }
