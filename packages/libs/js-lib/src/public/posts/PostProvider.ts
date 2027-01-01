@@ -306,7 +306,7 @@ export const dsrToListedPostFile = async <T extends PostContent>(
   const media = payloads?.find(({ contentType }) => /^(image|video)\//.test(contentType ?? ''));
   return toPostFile(dsr, {
     primaryMediaFile: media && { fileKey: media.key, fileId: undefined, type: media.contentType },
-    type: 'Tweet',
+    type: appData.dataType === BlogConfig.ArticleDataType ? 'Article' : 'Tweet',
     channelId: targetDrive.alias,
     ...content,
     id,

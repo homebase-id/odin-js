@@ -51,6 +51,14 @@ it.each(['', '{}', { type: 'Article' }, { caption: ' ' }])(
   }
 );
 
+it('is an article by its data type when its header doesn’t say', async () => {
+  const typeOf = async (dataType: number) =>
+    (await listed('', [OLD], { appData: { content: '', tags: [TAG], dataType } }))!.fileMetadata
+      .appData.content.type;
+  expect(await typeOf(300)).toBe('Article');
+  expect(await typeOf(100)).toBe('Tweet');
+});
+
 it('is not listed when it can’t be opened', async () => {
   expect(await listed({ caption: 'x' }, [], { isEncrypted: true })).toBeNull();
   expect(await listed('', [OLD], { appData: { content: '' } })).toBeNull();
