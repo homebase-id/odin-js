@@ -58,6 +58,8 @@ type Post = {
   userDate: number;
   content: { id?: string; slug?: string; type?: string };
   payloads?: Record<string, { slug?: string }>;
+  /** Payloads that aren't read, such as a video */
+  files?: { key: string; contentType: string }[];
 };
 type Page = {
   name: string;
@@ -125,9 +127,9 @@ const siteDataOf = (page: Page) => [
   })),
 ];
 
-const headerOf = ({ fileId, userDate, content, payloads = {} }: Post) => {
+const headerOf = ({ fileId, userDate, content, payloads = {}, files = [] }: Post) => {
   const header = file(101, content, { userDate });
-  const payloadsOfPost = Object.keys(payloads).map((key) => ({ key }));
+  const payloadsOfPost = [...Object.keys(payloads).map((key) => ({ key })), ...files];
   return {
     ...header,
     fileId,
@@ -412,6 +414,8 @@ describe.each(FIXTURE.pages)('$name', (page) => {
     expect(asked).toEqual([]);
     // Nor does a list want more than it came with
     expect(isShort).toBe(false);
+    // Another identity's media is asked for as soon as it is on the screen, and refused
+    expect(html.match(/data-odinid="[^"]*"/g) ?? []).toEqual([]);
     expectTextIn(html, page);
   });
 
