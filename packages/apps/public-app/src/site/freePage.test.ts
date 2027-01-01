@@ -37,11 +37,16 @@ it('SITES-STORED.md has the numbers and names the code uses', () => {
   for (const word of [
     HomePageConfig.SiteFileType,
     HomePageConfig.PublicPageFileType,
+    HomePageConfig.SiteAssetFileType,
+    HomePageConfig.PublicAssetFileType,
     'page_htm',
-    'file_001',
+    'page_files',
     'dflt_key',
     'text/plain',
+    'application/json',
     ...Object.values(PAGE_FILE_TYPES),
   ])
     expect(STORED).toContain(`\`${word}\``);
+  expect(STORED).toContain(`more than ${MAX_PAGE_FILES} files`);
+  expect(STORED).toContain(`over ${MAX_DOCUMENT_BYTES / 1024} KB`);
 });

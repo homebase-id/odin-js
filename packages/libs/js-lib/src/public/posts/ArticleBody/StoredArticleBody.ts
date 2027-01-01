@@ -3,6 +3,7 @@
  * `body` is the reduced copy old clients read; `slateHash` ties `bodyDoc` to that exact copy, so a
  * body an old client edited no longer matches and is read instead.
  */
+import { sha256Hex } from '../../../helpers/HashUtil';
 import { slateToTiptap, tiptapText, tiptapToSlate, type SlateNode, type TiptapJSONContent } from './SlateTiptap';
 
 export const BODY_DOC_FORMAT = 'tiptap-v1';
@@ -12,8 +13,7 @@ export type StoredArticleBody = { body: SlateNode[]; bodyDoc: StoredBodyDoc };
 
 /** Lowercase hex SHA-256 of the UTF-8 bytes of JSON.stringify(body). */
 export async function slateHash(body: unknown): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(body)));
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+  return sha256Hex(new TextEncoder().encode(JSON.stringify(body)));
 }
 
 /** The `body` and `bodyDoc` an article stores for a document. */

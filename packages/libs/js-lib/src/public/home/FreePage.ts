@@ -5,9 +5,9 @@ export type FreePageFile = { name: string; content: Blob };
 /** One HTML document with its css in it, and the files it uses; the website's FREE-PAGE.md says what it can have */
 export type FreePage = { document: string; files: FreePageFile[] };
 
-// The server's own limits
+// The server's own limit
 export const MAX_DOCUMENT_BYTES = 512 * 1024;
-export const MAX_PAGE_FILES = 24;
+export const MAX_PAGE_FILES = 200;
 
 /** The files a page can have, by the end of their name */
 export const PAGE_FILE_TYPES: Record<string, string> = {
@@ -304,8 +304,17 @@ const isPictureInData = ({ name, attributes }: HtmlTag) =>
   ['img', 'source', 'image', 'feimage'].includes(name) &&
   ['src', 'srcset', 'href', 'xlink:href'].some((key) => /^\s*data:/i.test(attributes[key] ?? ''));
 
-/** Why a page can't be saved, in words for whoever made it; empty when it can */
-export const problemsOfPage = async ({ document, files }: FreePage): Promise<string[]> => {
+/**
+ * Why a page can't be saved, in words for whoever made it; empty when it can. A file without its content is one that was
+ * checked before.
+ */
+export const problemsOfPage = async ({
+  document,
+  files,
+}: {
+  document: string;
+  files: { name: string; content?: Blob }[];
+}): Promise<string[]> => {
   const problems: string[] = [];
   const bytes = stringToUint8Array(document).length;
   if (!document.trim()) problems.push('The document is empty');
@@ -339,9 +348,9 @@ export const problemsOfPage = async ({ document, files }: FreePage): Promise<str
     if (names.indexOf(name) !== index) problems.push(`Two files have the name ${name}`);
     else if (!used.has(name)) problems.push(`The file ${name} isn't used in the document`);
   });
-  for (const file of files) {
-    const problem = await problemOfPageFile(file);
-    if (problem) problems.push(`The file ${file.name} has ${problem}`);
+  for (const { name, content } of files) {
+    const problem = content && (await problemOfPageFile({ name, content }));
+    if (problem) problems.push(`The file ${name} has ${problem}`);
   }
   return [...new Set(problems)];
 };

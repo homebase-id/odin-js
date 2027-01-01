@@ -305,20 +305,38 @@ describe('a free page', () => {
   const html = '<h1>Æble</h1><img src="images/cow.jpg"><style>a{background:url(sun.svg)}</style>';
   const myPage: PageSite = { name: 'My page', kind: 'page', document: html, files };
   const settings = { themeId: '222', headerImageKey: 'headr_key' };
+  const MOO = '47dfae9288abf3d5d2252abfb0bd6ac9662637d646e6df9d5d274bc336e27abc';
 
   // A drive with what is uploaded, changed and deleted, and the order in which it happened
-  type Metadata = { appData: { fileType?: number; content?: string }; [field: string]: unknown };
+  type Metadata = {
+    appData: { fileType?: number; groupId?: string; content?: string };
+    [field: string]: unknown;
+  };
   let drive: Record<string, { fileMetadata: Metadata; payloads: Record<string, Blob> }>;
   let log: string[];
   let count: number;
+  let tags: number;
   let data: Record<string, unknown> | undefined;
   let version: number;
-  const publicCopies = () =>
-    Object.keys(drive).filter((id) => drive[id].fileMetadata.appData.fileType === 7311);
+  const ofType = (...types: number[]) =>
+    Object.keys(drive).filter((id) => types.includes(drive[id].fileMetadata.appData.fileType!));
+  const publicCopies = () => ofType(7311);
+  const publicFiles = () => ofType(7313);
+  const listOf = async (fileId: string): Promise<Record<string, string>[]> =>
+    JSON.parse(await drive[fileId].payloads.page_files.text());
+  const idsIn = async (fileId: string) => (await listOf(fileId)).map((file) => file.fileId);
+  // Nothing is public but the page the settings name and the files it lists
+  const expectTidy = async () => {
+    const active = publicPageOf(data?.site);
+    expect(publicCopies()).toEqual(active ? [active] : []);
+    expect(publicFiles().sort()).toEqual(active ? (await idsIn(active)).sort() : []);
+  };
   const add = (fileId: string, metadata: object, payloads: PayloadFile[] = []) => {
     drive[fileId] = {
       payloads: Object.fromEntries(payloads.map((p) => [p.key, p.payload])),
       fileMetadata: {
+        created: Date.now(),
+        versionTag: `${++tags}`,
         ...metadata,
         payloads: payloads.map((p) => ({
           key: p.key,
@@ -334,14 +352,18 @@ describe('a free page', () => {
     drive = {};
     log = [];
     count = 0;
+    tags = 0;
     data = settings;
     version = 1;
     vi.mocked(uploadFile).mockImplementation(async (_, instructions, metadata, payloads) => {
       const overwritten = instructions.storageOptions?.overwriteFileId;
       const fileId = overwritten ?? `file-${++count}`;
+      const { versionTag, ...rest } = metadata;
+      if (overwritten && drive[fileId].fileMetadata.versionTag !== versionTag)
+        throw Object.assign(new Error('changed'), { response: { status: 400 } });
       log.push(`upload ${metadata.appData.fileType}`);
-      add(fileId, metadata, payloads);
-      return { file: { fileId }, newVersionTag: 'v1' } as never;
+      add(fileId, rest, payloads);
+      return { file: { fileId }, newVersionTag: `${tags}` } as never;
     });
     vi.mocked(getFileHeader).mockImplementation(async (_, __, fileId) => {
       const metadata = drive[fileId]?.fileMetadata;
@@ -354,10 +376,19 @@ describe('a free page', () => {
       const payload = drive[fileId]?.payloads[key];
       return payload && ({ bytes: new Uint8Array(await payload.arrayBuffer()) } as never);
     });
-    vi.mocked(queryBatch).mockImplementation(async (_, params) => {
-      const copies = publicCopies().map((fileId) => ({ fileId, ...drive[fileId] }));
-      const isTheme = !(params as { fileType: number[] }).fileType.includes(7311);
-      return { searchResults: isTheme ? (data ? [{}] : []) : copies } as never;
+    vi.mocked(getPayloadAsJson).mockImplementation(async (_, __, fileId, key) => {
+      const payload = drive[fileId]?.payloads[key];
+      return payload ? JSON.parse(await payload.text()) : null;
+    });
+    vi.mocked(queryBatch).mockImplementation(async (_, params, options) => {
+      const { fileType, groupId } = params as { fileType: number[]; groupId?: string[] };
+      if (fileType.includes(77)) return { searchResults: data ? [{}] : [] } as never;
+      const found = ofType(...fileType)
+        .map((fileId) => ({ fileId, ...drive[fileId] }))
+        .filter((file) => !groupId || groupId.includes(file.fileMetadata.appData.groupId!));
+      const start = Number(options?.cursorState ?? 0);
+      const end = start + (options?.maxRecords ?? 10);
+      return { searchResults: found.slice(start, end), cursorState: `${end}` } as never;
     });
     vi.mocked(deleteFile).mockImplementation(async (_, __, fileId) => {
       log.push(`delete ${fileId}`);
@@ -384,23 +415,41 @@ describe('a free page', () => {
     return siteId;
   };
 
-  it('is saved as the server reads it: the document, and each file with its name', async () => {
-    await save();
-    const [, , metadata, payloads, , encrypt] = vi.mocked(uploadFile).mock.calls[0];
-    expect(encrypt).toBe(true);
-    expect(metadata).toMatchObject({
-      isEncrypted: true,
-      accessControlList: { requiredSecurityGroup: 'owner' },
-      appData: { fileType: 7310, content: '{"name":"My page","kind":"page"}' },
+  it('is saved as the server reads it: each file by itself, and the page with a list of them', async () => {
+    const siteId = await save();
+    const calls = vi.mocked(uploadFile).mock.calls;
+    expect(log).toEqual(['upload 7312', 'upload 7312', 'upload 7310']);
+    for (const [, , metadata, , , encrypt] of calls) {
+      expect(encrypt).toBe(true);
+      expect(metadata).toMatchObject({
+        isEncrypted: true,
+        allowDistribution: false,
+        accessControlList: { requiredSecurityGroup: 'owner' },
+      });
+    }
+    const { appData } = drive[siteId].fileMetadata;
+    expect(appData.content).toBe('{"name":"My page","kind":"page"}');
+    expect(appData.groupId).toMatch(/^[\da-f]{32}$/);
+
+    const { page_htm, page_files } = drive[siteId].payloads;
+    expect([page_htm.type, page_files.type]).toEqual(['text/plain', 'application/json']);
+    expect(await page_htm.text()).toBe(html);
+    const list = await listOf(siteId);
+    // sha256sum of "moo"
+    expect(list[0]).toEqual({
+      name: 'images/cow.jpg',
+      fileId: list[0].fileId,
+      type: 'image/jpeg',
+      hash: MOO,
     });
-    expect(
-      payloads?.map(({ key, descriptorContent, payload }) => [key, descriptorContent, payload.type])
-    ).toEqual([
-      ['page_htm', undefined, 'text/plain'],
-      ['file_001', 'images/cow.jpg', 'image/jpeg'],
-      ['file_002', 'sun.svg', 'image/svg+xml'],
-    ]);
-    payloads?.forEach(({ key }) => expect(key).toMatch(/^[a-z0-9_]{8,10}$/));
+    expect(list.map(({ name, type }) => [name, type])).toEqual(
+      files.map(({ name, content }) => [name, content.type])
+    );
+    for (const { fileId, type } of list) {
+      expect(drive[fileId].fileMetadata.appData.groupId).toBe(appData.groupId);
+      expect(Object.keys(drive[fileId].payloads)).toEqual(['dflt_key']);
+      expect(drive[fileId].payloads.dflt_key.type).toBe(type);
+    }
   });
 
   it('is read back the same, and not at all when a part is gone', async () => {
@@ -412,10 +461,128 @@ describe('a free page', () => {
     );
     expect(await site.files[0].content.text()).toBe('moo');
 
-    delete drive[fileId].payloads.file_002;
+    log = [];
+    const { payloads } = drive[fileId];
+    for (const gone of ['page_htm', 'page_files']) {
+      drive[fileId].payloads = { ...payloads, [gone]: undefined as never };
+      expect(await getOwnSite(client, fileId)).toBeNull();
+      await expect(activateSite(client, fileId)).rejects.toThrow('not found');
+    }
+    drive[fileId].payloads = payloads;
+    delete drive[(await idsIn(fileId))[1]];
     expect(await getOwnSite(client, fileId)).toBeNull();
-    await expect(activateSite(client, fileId)).rejects.toThrow();
-    expect(log).toEqual(['upload 7310']);
+    await expect(activateSite(client, fileId)).rejects.toThrow('not found');
+    expect(log).toEqual([]);
+  });
+
+  describe('that is saved again', () => {
+    const calf = { name: 'images/cow.jpg', content: new Blob(['mø'], { type: 'image/jpeg' }) };
+    const replace = (fileId: string, more: Partial<PageSite>, versionTag?: string) =>
+      saveOwnSite(client, { ...myPage, ...more }, { fileId, versionTag });
+
+    it('uploads the files that changed only, and deletes those it has no more', async () => {
+      const siteId = await save();
+      const [cow, sun] = await idsIn(siteId);
+      const { groupId } = drive[siteId].fileMetadata.appData;
+      log = [];
+      await replace(siteId, { document: `${html}<p>More</p>` });
+      expect(log).toEqual(['upload 7310']);
+      expect(await idsIn(siteId)).toEqual([cow, sun]);
+
+      log = [];
+      await replace(siteId, { files: [calf, files[1]] });
+      expect(log).toEqual(['upload 7312', 'upload 7310', `delete ${cow}`]);
+      expect((await idsIn(siteId))[1]).toBe(sun);
+      expect(ofType(7312).sort()).toEqual((await idsIn(siteId)).sort());
+      expect(drive[siteId].fileMetadata.appData.groupId).toBe(groupId);
+    });
+
+    it('takes the same content as another type for another file', async () => {
+      const siteId = await save();
+      log = [];
+      const content = new Blob(['moo'], { type: 'image/png' });
+      await replace(siteId, { files: [{ name: 'images/cow.jpg', content }, files[1]] });
+      expect(log.filter((step) => step === 'upload 7312')).toHaveLength(1);
+    });
+
+    it('leaves the files of other pages alone', async () => {
+      const [siteId, other] = [await save(), await save('Another')];
+      await replace(siteId, { document: '<p>', files: [] });
+      expect(ofType(7312).sort()).toEqual((await idsIn(other)).sort());
+    });
+
+    it('is not saved over one that someone saved since, and leaves nothing behind', async () => {
+      const siteId = await save();
+      const before = ofType(7312);
+      const works = vi.mocked(uploadFile).getMockImplementation()!;
+      vi.mocked(uploadFile).mockImplementationOnce(async (...args) => {
+        drive[siteId].fileMetadata.versionTag = 'theirs';
+        return works(...args);
+      });
+      await expect(replace(siteId, { files: [calf, files[1]] })).rejects.toThrow('changed');
+      expect(ofType(7312)).toEqual(before);
+      await expect(replace(siteId, {}, 'older')).rejects.toThrow('changed');
+      expect(await idsIn(siteId)).toEqual(before);
+    });
+
+    it('leaves nothing behind when a file can’t be uploaded', async () => {
+      vi.mocked(uploadFile).mockImplementationOnce(async () => {
+        throw new Error('offline');
+      });
+      await expect(save()).rejects.toThrow('offline');
+      expect(drive).toEqual({});
+    });
+
+    it('keeps the files when the page may be saved after all', async () => {
+      const siteId = await save();
+      const works = vi.mocked(uploadFile).getMockImplementation()!;
+      vi.mocked(uploadFile).mockImplementation(async (...args) => {
+        const saved = await works(...args);
+        if (args[2].appData.fileType === 7310) throw new Error('timeout');
+        return saved;
+      });
+      await expect(replace(siteId, { files: [calf, files[1]] })).rejects.toThrow('timeout');
+      vi.mocked(uploadFile).mockImplementation(works);
+      const site = (await getOwnSite(client, siteId))?.fileMetadata.appData.content as PageSite;
+      expect(await site.files[0].content.text()).toBe('mø');
+    });
+
+    it('deletes what a save left behind a day ago, not what one underway may have uploaded', async () => {
+      const siteId = await save();
+      const { groupId } = drive[siteId].fileMetadata.appData;
+      const left = (created: number) => ({ created, appData: { fileType: 7312, groupId } });
+      add('old', left(Date.now() - 25 * 60 * 60 * 1000));
+      add('new', left(Date.now() - 23 * 60 * 60 * 1000));
+      await replace(siteId, {});
+      expect(ofType(7312)).toContain('new');
+      expect(ofType(7312)).not.toContain('old');
+    });
+
+    it('is saved though what it had before can’t be deleted', async () => {
+      const siteId = await save();
+      vi.mocked(deleteFile).mockRejectedValueOnce(new Error('offline'));
+      await replace(siteId, { files: [calf, files[1]] });
+      expect(await idsIn(siteId)).toHaveLength(2);
+    });
+  });
+
+  it('can have many more files than one file has payloads', async () => {
+    const many = Array.from({ length: 200 }, (_, index) => ({
+      name: `${index}.jpg`,
+      content: new Blob([`${index}`], { type: 'image/jpeg' }),
+    }));
+    const document = many.map(({ name }) => `<img src="${name}">`).join('');
+    const page: PageSite = { name: 'Many', kind: 'page', document, files: many };
+    const { fileId } = await saveOwnSite(client, page);
+    await activateSite(client, fileId);
+    expect(publicFiles()).toHaveLength(200);
+    await expectTidy();
+    const list = await listOf(publicCopies()[0]);
+    expect(list.map(({ name }) => name)).toEqual(many.map(({ name }) => name));
+    expect(await drive[list[150].fileId].payloads.dflt_key.text()).toBe('150');
+    await expect(
+      saveOwnSite(client, { ...page, files: [...many, { ...many[0], name: 'x.jpg' }] })
+    ).rejects.toThrow('the most is 200');
   });
 
   it('says why when it can’t be read, which isn’t that it is gone', async () => {
@@ -443,16 +610,93 @@ describe('a free page', () => {
       allowDistribution: false,
       accessControlList: { requiredSecurityGroup: 'anonymous' },
     });
-    expect(vi.mocked(uploadFile).mock.calls[1][5]).toBe(false);
-    expect(await getPublicPage(client, copy)).toMatchObject({ document: html });
+    const [siteGroup, copyGroup] = [first, copy].map(
+      (id) => drive[id].fileMetadata.appData.groupId
+    );
+    expect(copyGroup).toBe(siteGroup);
+    for (const fileId of publicFiles())
+      expect(drive[fileId].fileMetadata).toMatchObject({
+        isEncrypted: false,
+        allowDistribution: false,
+        accessControlList: { requiredSecurityGroup: 'anonymous' },
+        appData: { groupId: siteGroup },
+      });
+    vi.mocked(uploadFile)
+      .mock.calls.filter(([, , { appData }]) => [7311, 7313].includes(appData.fileType!))
+      .forEach((call) => expect(call[5]).toBe(false));
+    expect(publicFiles()).toHaveLength(2);
+    const shown = await getPublicPage(client, copy);
+    expect(shown).toMatchObject({ document: html });
+    expect(await shown?.files[0].content.text()).toBe('moo');
     expect(await getPublicPage(client, first)).toBeNull();
     expect(data).toEqual({ ...settings, site: { kind: 'page', fileId: copy }, siteId: first });
 
     log = [];
-    const second = await activate('Another');
-    expect(log).toEqual(['upload 7310', 'upload 7311', 'settings', `delete ${copy}`]);
+    const second = await save('Another');
+    log = [];
+    await activateSite(client, second);
+    // The same pictures: those that are public are used again
+    expect(log).toEqual(['upload 7311', 'settings', `delete ${copy}`]);
+    await expectTidy();
     expect(data).toMatchObject({ siteId: second, site: { fileId: publicCopies()[0] } });
     expect(publicCopies()).toHaveLength(1);
+  });
+
+  it('uploads the pictures that changed before the page, and deletes the former ones after', async () => {
+    const siteId = await activate();
+    const [copy] = publicCopies();
+    const [cow, sun] = await idsIn(copy);
+    const content = new Blob(['mø'], { type: 'image/jpeg' });
+    await saveOwnSite(
+      client,
+      { ...myPage, files: [{ name: 'images/cow.jpg', content }, files[1]] },
+      { fileId: siteId }
+    );
+    expect(await idsIn(copy)).toEqual([cow, sun]);
+    log = [];
+    vi.mocked(getPayloadBytes).mockClear();
+    await activateSite(client, siteId);
+    expect(log.slice(0, 3)).toEqual(['upload 7313', 'upload 7311', 'settings']);
+    expect(log.slice(3).sort()).toEqual([`delete ${cow}`, `delete ${copy}`].sort());
+    // Nor is the one that is public read again
+    expect(
+      vi
+        .mocked(getPayloadBytes)
+        .mock.calls.map(([, , , key]) => key)
+        .sort()
+    ).toEqual(['dflt_key', 'page_htm']);
+    expect((await listOf(publicCopies()[0]))[1].fileId).toBe(sun);
+    await expectTidy();
+  });
+
+  it('gets a public file back that went away', async () => {
+    const siteId = await activate();
+    const [lost] = publicFiles();
+    delete drive[lost];
+    await activateSite(client, siteId);
+    expect(publicFiles()).toHaveLength(2);
+    await expectTidy();
+  });
+
+  it('is made public again when a file of it goes away at the same moment', async () => {
+    const siteId = await save();
+    const saved = vi.mocked(patchFile).getMockImplementation();
+    vi.mocked(patchFile).mockImplementationOnce(async (...args) => {
+      await saved?.(...args);
+      delete drive[publicFiles()[0]];
+    });
+    await activateSite(client, siteId);
+    expect(data?.siteId).toBe(siteId);
+    expect(publicFiles()).toHaveLength(2);
+    await expectTidy();
+  });
+
+  it('finds all that is public, however much there is', async () => {
+    for (let index = 0; index < 2500; index++)
+      add(`left-${index}`, { appData: { fileType: 7313 } });
+    await activate();
+    expect(publicFiles()).toHaveLength(2);
+    await expectTidy();
   });
 
   it.each([
@@ -468,7 +712,8 @@ describe('a free page', () => {
     await activate();
     log = [];
     await change();
-    expect(publicCopies()).toEqual([]);
+    await expectTidy();
+    expect([...publicCopies(), ...publicFiles()]).toEqual([]);
     expect(log.indexOf('settings')).toBeLessThan(
       log.findIndex((step) => step.startsWith('delete'))
     );
@@ -609,7 +854,7 @@ describe('a free page', () => {
     const siteId = await save();
     data = undefined;
     await expect(activateSite(client, siteId)).rejects.toThrow('no homepage settings');
-    expect(log).toEqual(['upload 7310']);
+    expect([...publicCopies(), ...publicFiles()]).toEqual([]);
   });
 
   it('keeps the copy when the settings are there and can’t be read', async () => {
@@ -693,21 +938,22 @@ describe('a free page', () => {
       const theirs = { ...settings, site: small, siteId: 'theirs' };
       deleteOnce();
       const upload = vi.mocked(uploadFile).getMockImplementation()!;
-      vi.mocked(uploadFile).mockImplementationOnce(upload);
-      vi.mocked(uploadFile).mockImplementationOnce(async (...args) => {
-        data = theirs;
+      vi.mocked(uploadFile).mockImplementation(async (...args) => {
+        const isCopy = args[2].appData.fileType === 7311;
+        if (isCopy && log.includes('upload 7311')) data = theirs;
         return upload(...args);
       });
       await activateSite(client, siteId);
       expect(data).toEqual(theirs);
-      expect(publicCopies()).toEqual([]);
+      await expectTidy();
     });
   });
 
   it('never loses the copy that someone else activated meanwhile', async () => {
     const siteId = await save();
     vi.mocked(patchFile).mockImplementationOnce(async () => {
-      add('theirs', { appData: { fileType: 7311 } });
+      const list = new Blob(['[]'], { type: 'application/json' });
+      add('theirs', { appData: { fileType: 7311 } }, [{ key: 'page_files', payload: list }]);
       data = { ...settings, site: { kind: 'page', fileId: 'theirs' }, siteId: 'x' };
     });
     await activateSite(client, siteId);
@@ -718,12 +964,16 @@ describe('a free page', () => {
   it('goes back to the homepage without a site when its copy keeps going away', async () => {
     const siteId = await save();
     const saved = vi.mocked(patchFile).getMockImplementation();
+    // A turn that is lost to something else is no try
+    vi.mocked(patchFile).mockImplementationOnce(async (...args) => {
+      await saved?.(...args);
+      publicCopies().forEach((fileId) => delete drive[fileId]);
+      vi.mocked(queryBatch).mockRejectedValueOnce(new Error('offline'));
+    });
     vi.mocked(patchFile).mockImplementation(async (...args) => {
       publicCopies().forEach((fileId) => delete drive[fileId]);
       return saved?.(...args);
     });
-    // Turns that are lost to something else are no tries
-    vi.mocked(queryBatch).mockRejectedValueOnce(new Error('offline'));
     await expect(activateSite(client, siteId)).rejects.toThrow('at the same moment');
     expect(log.filter((step) => step === 'upload 7311')).toHaveLength(1 + 3);
     expect(data).toEqual(settings);

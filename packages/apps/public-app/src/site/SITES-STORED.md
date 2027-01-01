@@ -1,15 +1,15 @@
 # How the sites of an owner are stored and activated
 
 For any program that saves or activates a site, such as the Homepage app. What is in a site is in [FORMAT.md](FORMAT.md)
-(blocks) and [FREE-PAGE.md](FREE-PAGE.md) (a free page). The code that does all of this is `SiteManager.ts` and
-`FreePage.ts` in js-lib, `src/public/home`.
+(blocks) and [FREE-PAGE.md](FREE-PAGE.md) (a free page). The code that does all of this is `SiteManager.ts`,
+`PageStore.ts` and `FreePage.ts` in js-lib, `src/public/home`.
 
 Everything is on the Homepage Config drive: alias `toGuidId('homepage_drive')`, `ec83345af6a747d4404ef8b0f8844caa`, and
 type `597241530e3ef24b28b9a75ec3a5c45c`.
 
 ## A site
 
-One file for each, only for its owner.
+One file for each, only for its owner. A free page has a file for each of its pictures and fonts as well.
 
 | | |
 |---|---|
@@ -28,15 +28,26 @@ and `site` as in FORMAT.md. When that JSON is 7000 characters or more as base64,
 
 **A free page:** the header is `{ "name", "kind": "page" }`, and everything else is in payloads:
 
-| Payload | Key | Content type | `descriptorContent` |
-|---|---|---|---|
-| The document, UTF-8 | `page_htm` | `text/plain` | none |
-| Each file | `file_001`, `file_002`, … | its own | its name in the document, such as `images/cow.jpg` |
+| Payload | Key | Content type |
+|---|---|---|
+| The document, UTF-8 | `page_htm` | `text/plain` |
+| The list of its files | `page_files` | `application/json` |
+
+Each picture or font is a file of its own: type `7312`, with the same access as the page, and its content in the payload
+`dflt_key` with its own content type. The page and its files have the same group id, a new one for each page. The list
+says which files are the page's, and what the document calls them:
+
+```json
+[{ "name": "images/cow.jpg", "fileId": "…", "type": "image/jpeg", "hash": "…" }]
+```
 
 - **`text/plain`, never `text/html`:** the same payload is in the public copy, where anyone can open it, and there it
   isn't cleaned. As html it would run whatever is in it, on the owner's own domain.
-- **The name of a file** is without `./` in front, and without `%20` and the like. The document may write it with those,
-  and with `?…` behind it.
+- **The list counts, not the group.** While a page is saved there are files in the group that no page lists yet.
+- **`name`** is without `./` in front, and without `%20` and the like. The document may write it with those, and with `?…`
+  behind it.
+- **`hash`** is the SHA-256 of the content, in lowercase hex.
+- **A file is never changed.** Another picture with the same name is another file.
 - **Content types:** `image/jpeg`, `image/png`, `image/webp`, `image/avif`, `image/gif`, `image/svg+xml`, `font/woff2`,
   `font/woff`, `font/ttf`, `font/otf`. The server sends a file as the type it was saved with.
 
@@ -44,7 +55,7 @@ and `site` as in FORMAT.md. When that JSON is 7000 characters or more as base64,
 
 Refuse it, and say why, when:
 
-- the document is empty or over 512 KB, or there are more than 24 files;
+- the document is empty or over 512 KB, or there are more than 200 files;
 - the document uses a file that isn't there, or loads anything from another website;
 - a file isn't used in the document, or two have the same name;
 - a stylesheet is still linked rather than in a `<style>`;
@@ -57,6 +68,17 @@ Refuse it, and say why, when:
 
 The server cleans the document again when it is published, so this is to tell the owner in time. The one for drawings
 matters more: the server doesn't look into files, and anyone can open one that is public.
+
+### Saving a free page
+
+1. When it takes the place of one, read that one's list. A file with the same `type` and `hash` is used again.
+2. Upload the other files, a few at a time, and only then the page with its list. When a file fails, delete those that
+   were uploaded and stop.
+3. Save over a page with the version tag it had in step 1, so that the server refuses it when someone saved since: their
+   save deleted the files that are used again here. When the server refused the page (an answer from 400 to 499), delete
+   the files that were uploaded for it. Without an answer leave them: the page can still be saved, and need them.
+4. Then, of the files of type `7312` in the group, delete for good those that aren't in the new list, when they were in
+   the former one or are more than a day old. One that is newer and unknown can be of another save that is underway.
 
 ## The active site
 
@@ -85,9 +107,10 @@ The same steps for a free page, a site of blocks and none ("Classic"):
 
 1. Read the site and the settings. Stop when any of it can't be read, when there are no settings, when a free page has a
    problem from the list above, or when a site of blocks has no pages: that one would take the homepage down.
-2. For a free page, upload the **public copy**, always as a new file: type `7311`, readable by anyone (`anonymous`),
-   **not encrypted**, no distribution, the same payloads with the same keys, types and `descriptorContent`, and no
-   content in the header.
+2. For a free page, upload the **public copy**: first its files and then the page with a list of those, always as new
+   files. The page is type `7311` and a file is type `7313`. They have the same payloads and group id as the saved ones,
+   and no content in the header, are readable by anyone (`anonymous`), **not encrypted**, and have no distribution. A file
+   in the list of the page that is public now, with the same `type` and `hash`, is used again, when it is still there.
 3. Save the settings with `site` and `siteId`, or without them for none. This one save switches: the server then makes
    the page and sends it at `/`.
 4. When step 3 failed and the server didn't refuse it (an answer from 400 to 499), the save can still arrive, and name a
@@ -105,12 +128,13 @@ that arrives later is such a copy: the next time anything is activated deletes i
 
 Again and again, until there is nothing to do, and at most ten times:
 
-1. List all files of type `7311`, and **then** read the settings. In that order, a copy that is named meanwhile is never
-   taken for a former one. When they can't be read, start again.
-2. Delete every one of those files but the one the settings name. For good (hard delete), not only as deleted. When one
-   can't be deleted, someone else may just have done it: list them again.
-3. When the settings name a copy that isn't in the list, someone else who activated a site at the same moment has deleted
-   it. Do steps 1 to 3 above again for the site in `siteId`, and go on whatever comes of it.
+1. List all files of type `7311` and `7313`, **then** read the settings, and then the list of files of the page they name.
+   In that order, one that is named meanwhile is never taken for a former one. When any of it can't be read, start again.
+   Read on when there are more than one answer holds.
+2. Delete every one of them but the page the settings name and the files in its list. For good (hard delete), not only as
+   deleted. When one can't be deleted, someone else may just have done it: list them again.
+3. When that page or one of its files is gone, someone else who activated a site at the same moment has deleted it. Do steps
+   1 to 3 above again for the site in `siteId`, and go on whatever comes of it.
 4. When the copy is missing for the fourth time, so after three tries to make it again, or when there is no `siteId`, save
    the settings without `site` and `siteId` instead (step 3 above), and tell the owner to try again: so the
    homepage always works. This is the only time it is cleared.
