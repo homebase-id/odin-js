@@ -14,6 +14,183 @@
 
     <!-- @@identifier-content@@ -->
 
+    <!-- The page's text from the server, in the place of the app until that has drawn the page (src/app/PageText.tsx).
+         The server adds the site's own colours as the two variables, and its fonts as the two attributes. -->
+    <style>
+      @font-face {
+        font-family: 'Montserrat';
+        font-weight: 300 600;
+        font-display: swap;
+        src: url('/fonts/montserrat-normal-300-600.woff2') format('woff2');
+      }
+      @font-face {
+        font-family: 'Montserrat Alternates';
+        font-weight: 300;
+        font-display: swap;
+        src: url('/fonts/montserrat-alternates-normal-300.woff2') format('woff2');
+      }
+      @font-face {
+        font-family: 'Montserrat Alternates';
+        font-weight: 600;
+        font-display: swap;
+        src: url('/fonts/montserrat-alternates-normal-600.woff2') format('woff2');
+      }
+      @font-face {
+        font-family: 'Newsreader';
+        font-weight: 300 500;
+        font-display: swap;
+        src: url('/fonts/newsreader-normal-300-500.woff2') format('woff2');
+      }
+      @font-face {
+        font-family: 'Caveat';
+        font-weight: 500 700;
+        font-display: swap;
+        src: url('/fonts/caveat-normal-500-700.woff2') format('woff2');
+      }
+      @font-face {
+        font-family: 'Archivo Black';
+        font-weight: 400;
+        font-display: swap;
+        src: url('/fonts/archivo-black-normal-400.woff2') format('woff2');
+      }
+      @font-face {
+        font-family: 'Space Mono';
+        font-weight: 400;
+        font-display: swap;
+        src: url('/fonts/space-mono-normal-400.woff2') format('woff2');
+      }
+      @font-face {
+        font-family: 'Space Mono';
+        font-weight: 700;
+        font-display: swap;
+        src: url('/fonts/space-mono-normal-700.woff2') format('woff2');
+      }
+      :root {
+        --page-text-ground: var(--page-text-page-background, 242 245 249);
+        --page-text-ink: var(--page-text-foreground, 27 27 29);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --page-text-ground: var(--page-text-page-background, 27 28 31);
+          --page-text-ink: var(--page-text-foreground, 226 225 229);
+        }
+      }
+      :root:has(#page-text) {
+        color-scheme: light dark;
+        background: rgb(var(--page-text-ground));
+      }
+      body {
+        margin: 0;
+      }
+      #page-text {
+        --font: ui-sans-serif, system-ui, sans-serif;
+        --heading-font: var(--font);
+        box-sizing: border-box;
+        min-height: 100vh;
+        padding: 5rem 1.25rem 4rem;
+        background: rgb(var(--page-text-ground));
+        color: rgb(var(--page-text-ink));
+        font: 400 1.0625rem/1.65 var(--font);
+        overflow-wrap: anywhere;
+      }
+      #page-text[data-font='montserrat'] {
+        --font: 'Montserrat', system-ui, sans-serif;
+      }
+      #page-text[data-font='montserrat-alt'] {
+        --font: 'Montserrat Alternates', system-ui, sans-serif;
+      }
+      #page-text[data-font='newsreader'] {
+        --font: 'Newsreader', Georgia, serif;
+      }
+      #page-text[data-font='caveat'] {
+        --font: 'Caveat', cursive;
+      }
+      #page-text[data-font='archivo-black'] {
+        --font: 'Archivo Black', system-ui, sans-serif;
+      }
+      #page-text[data-font='space-mono'] {
+        --font: 'Space Mono', ui-monospace, monospace;
+      }
+      #page-text[data-heading-font='montserrat'] {
+        --heading-font: 'Montserrat', system-ui, sans-serif;
+      }
+      #page-text[data-heading-font='montserrat-alt'] {
+        --heading-font: 'Montserrat Alternates', system-ui, sans-serif;
+      }
+      #page-text[data-heading-font='newsreader'] {
+        --heading-font: 'Newsreader', Georgia, serif;
+      }
+      #page-text[data-heading-font='caveat'] {
+        --heading-font: 'Caveat', cursive;
+      }
+      #page-text[data-heading-font='archivo-black'] {
+        --heading-font: 'Archivo Black', system-ui, sans-serif;
+      }
+      #page-text[data-heading-font='space-mono'] {
+        --heading-font: 'Space Mono', ui-monospace, monospace;
+      }
+      #page-text > * {
+        max-width: 42rem;
+        margin: 0 auto 1rem;
+      }
+      #page-text :is(h1, h2, h3, h4, h5, h6) {
+        margin-bottom: 0.5rem;
+        font: 600 1.125rem/1.3 var(--heading-font);
+      }
+      #page-text h1 {
+        font-size: 2.25rem;
+        line-height: 1.15;
+      }
+      #page-text h2 {
+        margin-top: 2rem;
+        font-size: 1.5rem;
+      }
+      #page-text article :is(h1, h2, h3, h4) {
+        margin-top: 0;
+        font-size: 1.125rem;
+      }
+      #page-text a {
+        color: inherit;
+        text-decoration: underline;
+        text-underline-offset: 0.2em;
+      }
+      #page-text p {
+        margin-bottom: 0.75rem;
+        white-space: pre-line;
+      }
+      #page-text :is(ul, ol) {
+        padding-left: 1.25rem;
+        list-style: disc;
+      }
+      #page-text ol {
+        list-style: decimal;
+      }
+      #page-text li {
+        margin: 0.25rem 0;
+      }
+      #page-text nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 1.25rem;
+      }
+      #page-text summary {
+        font-weight: 600;
+      }
+      #page-text img {
+        display: block;
+        max-width: 100%;
+        height: auto;
+        max-height: 70vh;
+        border-radius: 0.5rem;
+      }
+      /* Laid out as ever, so the app can tell when it is ready, but neither seen nor heard twice */
+      #page-text ~ #root {
+        position: absolute;
+        inset: 0 0 auto;
+        visibility: hidden;
+      }
+    </style>
+
     <!-- Open issue on HTML Standard: https://github.com/whatwg/html/issues/7887 -->
     <!-- Open Bug on Chrome to respect the spec: https://bugs.chromium.org/p/chromium/issues/detail?id=1072144#c18 -->
     <!--
@@ -31,9 +208,7 @@
     </script>
   </head>
   <body class="overflow-x-hidden">
-    <noscript>
-     <!-- @@noscript-identifier-content@@ -->
-    </noscript>
+    <!-- @@page-text@@ -->
     <div id="root"></div>
     <script type="module" src="/src/index.tsx"></script>
   </body>

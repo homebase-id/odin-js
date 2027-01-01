@@ -29,6 +29,7 @@ import { t, useSiteData } from '@homebase-id/common-app';
 import { OwnPageOr } from '../templates/ActiveSite/OwnPageOr';
 import { LoginBox } from '../components/Auth/LoginBox/LoginBox';
 import { useValidateAuthorization } from '../hooks/auth/useAuth';
+import { ReplacePageText } from './PageText';
 
 const Home = lazy(() => import('../templates/Home/Home'));
 const PostOverview = lazy(() => import('../templates/Posts/Overview/PostOverview'));
@@ -51,11 +52,12 @@ function App() {
           path={HOME_ROOT_PATH}
           element={
             <Layout>
-              <ErrorBoundary>
-                <Suspense fallback={<></>}>
+              <Suspense fallback={<></>}>
+                <ErrorBoundary>
                   <Outlet />
-                </Suspense>
-              </ErrorBoundary>
+                </ErrorBoundary>
+                <ReplacePageText />
+              </Suspense>
             </Layout>
           }
         >
