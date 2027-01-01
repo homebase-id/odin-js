@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
 import {
   notifyManager,
   type Query,
@@ -38,7 +38,7 @@ export const NotReady = () => {
 };
 
 /**
- * Takes the server's text of the page away, which shows the app (index.html). To stand after the page, in the same
+ * Takes the server's text of the page away, which shows the app (pageText.css). To stand after the page, in the same
  * Suspense: until what the page is drawn with has loaded, its effects don't run.
  */
 export const ReplacePageText = () => {
@@ -46,30 +46,15 @@ export const ReplacePageText = () => {
   const isRestoring = useIsRestoring();
   const isWaiting = useSyncExternalStore(
     (listener) => queryClient.getQueryCache().subscribe(notifyManager.batchCalls(listener)),
-    () => isWaitingFor(queryClient)
+    () => !!document.getElementById('page-text') && isWaitingFor(queryClient)
   );
   const isHeld = useSyncExternalStore(listen, () => held > 0);
 
-  // Suspense hides the page again when what it got needs another part of the app, and shows it once that is there
-  const isShown = useRef(false);
-  const [timesShown, setTimesShown] = useState(0);
-  useLayoutEffect(() => {
-    isShown.current = true;
-    setTimesShown((times) => times + 1);
-    return () => {
-      isShown.current = false;
-    };
-  }, []);
-
   useEffect(() => {
-    if (isRestoring || isHeld || isWaiting) return;
-    // A query has its answer a moment before the page is drawn with it, and the page may then ask for more
-    const timer = setTimeout(() => {
-      if (isShown.current && !isWaitingFor(queryClient))
-        document.getElementById('page-text')?.remove();
-    });
-    return () => clearTimeout(timer);
-  }, [queryClient, timesShown, isRestoring, isHeld, isWaiting]);
+    // Asked again, as the page just drawn may have asked for more
+    if (isRestoring || held > 0 || isWaitingFor(queryClient)) return;
+    document.getElementById('page-text')?.remove();
+  }, [queryClient, isRestoring, isHeld, isWaiting]);
 
   return null;
 };

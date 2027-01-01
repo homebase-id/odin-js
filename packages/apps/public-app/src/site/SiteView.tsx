@@ -1,5 +1,4 @@
 import { useMemo } from 'react';
-import '../cards/fonts.css';
 import './site.css';
 import { BlockView, Container } from './Blocks';
 import { isContainer, type Block, type ContainerBlock, type Site } from './siteFormat';

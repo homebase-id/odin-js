@@ -5,6 +5,7 @@ import { FONT_STACKS } from '../cards/CardDesign';
 
 // Vitest gives an empty file for an imported one
 const css = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+const LOOK = css('./pageText.css');
 const FONTS = css('../cards/fonts.css');
 const THEME = css('../../../../common/common-app/src/theme/homebase-m3.css');
 
@@ -17,20 +18,19 @@ it('has the place for the server’s text, before the app and outside a noscript
   expect(PAGE).not.toContain('noscript');
 });
 
-it('knows every font of a site, and loads the files the app does', () => {
+it('knows every font of a site', () => {
   for (const [id, stack] of Object.entries(FONT_STACKS)) {
     const family = stack.split(',')[0];
-    for (const attribute of ['data-font', 'data-heading-font'])
-      expect(PAGE).toMatch(
-        new RegExp(`\\[${attribute}='${id}'\\] {\\s*--(heading-)?font: ${family}`)
-      );
-    expect(PAGE).toContain(`font-family: ${family};`);
+    expect(LOOK).toMatch(
+      new RegExp(
+        `\\[data-font='${id}'\\],\\s*#page-text\\[data-heading-font='${id}'\\][^{]*{\\s*font-family: ${family},`
+      )
+    );
+    expect(FONTS).toContain(`font-family: ${family};`);
   }
-  const files = [...PAGE.matchAll(/\/fonts\/[^']*/g)].map(([file]) => file);
-  expect(files.filter((file) => !FONTS.includes(file))).toEqual([]);
 });
 
-it('has Homebase’s own colours for a site without its own', () => {
+it('has Homebase’s own dark colours for a site without its own', () => {
   const colorsOf = (selector: string) => {
     const rules = THEME.slice(THEME.indexOf(`${selector} {`)).split('}')[0];
     const value = (name: string): string => {
@@ -40,6 +40,6 @@ it('has Homebase’s own colours for a site without its own', () => {
     };
     return [value('page-background'), value('foreground')];
   };
-  const own = [...PAGE.matchAll(/var\(--page-text-(?:page-background|foreground), ([\d ]+)\)/g)];
-  expect(own.map(([, color]) => color)).toEqual([...colorsOf(':root'), ...colorsOf('.dark')]);
+  const own = [...LOOK.matchAll(/var\(--page-text-(?:page-background|foreground), ([\d ]+)\)/g)];
+  expect(own.map(([, color]) => color)).toEqual(colorsOf('.dark'));
 });

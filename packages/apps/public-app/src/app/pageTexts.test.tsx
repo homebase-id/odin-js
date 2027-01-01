@@ -31,16 +31,7 @@ vi.mock('emoji-picker-element', () => ({ Picker: class {}, Database: class {} })
 // In a portal, which needs a browser
 vi.mock('../components/Dialog/LoginDialog/LoginDialog', () => ({ default: () => null }));
 // Draws what is on the screen, and there is none
-vi.mock('@tanstack/react-virtual', async (original) => ({
-  ...(await original<object>()),
-  useWindowVirtualizer: ({ count }: { count: number }) => ({
-    getVirtualItems: () =>
-      [...Array(count).keys()].map((index) => ({ index, key: index, start: 0 })),
-    getTotalSize: () => 0,
-    measureElement: undefined,
-    options: { scrollMargin: 0 },
-  }),
-}));
+vi.mock('@tanstack/react-virtual', () => import('../testing/windowVirtualizer'));
 
 type Site = { home: string; pages: { address: string }[] };
 type Page = { name: string; path: string; text: string[]; template?: string; settings?: object };

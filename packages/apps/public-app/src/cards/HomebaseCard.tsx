@@ -1,5 +1,4 @@
 import type { FC } from 'react';
-import './fonts.css';
 import { CardBackground } from './parts/Background';
 import { cardVars, type LayoutId, type LayoutProps } from './CardDesign';
 import { PosterCard } from './layouts/poster/PosterCard';

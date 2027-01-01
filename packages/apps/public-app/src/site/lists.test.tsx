@@ -22,14 +22,7 @@ vi.hoisted(() => {
 });
 // Registers itself with the browser when it is imported
 vi.mock('emoji-picker-element', () => ({ Picker: class {}, Database: class {} }));
-// Every row, as if the screen had no end
-vi.mock('@tanstack/react-virtual', () => ({
-  useWindowVirtualizer: ({ count }: { count: number }) => ({
-    getTotalSize: () => 0,
-    getVirtualItems: () => Array.from({ length: count }, (_, index) => ({ key: index, index })),
-    options: { scrollMargin: 0 },
-  }),
-}));
+vi.mock('@tanstack/react-virtual', () => import('../testing/windowVirtualizer'));
 
 const channel = (name: string) => ({
   fileId: name,
