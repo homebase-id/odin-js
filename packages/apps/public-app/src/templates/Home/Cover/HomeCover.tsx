@@ -29,7 +29,7 @@ const HomeCover = ({ templateSettings }: { templateSettings?: ThemeCoverSettings
     <section className="body-font my-auto">
       <div className="container mx-auto px-5 py-5">
         <div className="flex flex-col lg:flex-row lg:gap-5">
-          <div className="mx-auto mb-12 min-w-[15rem] md:max-w-[30rem] lg:w-1/2 lg:max-w-[35rem]">
+          <div className="mx-auto mb-12 w-80 max-w-full lg:w-1/2 lg:max-w-[35rem]">
             {owner?.profileImageFileId && owner?.profileImageFileKey && targetDrive ? (
               <Image
                 fileId={owner.profileImageFileId}
@@ -37,6 +37,7 @@ const HomeCover = ({ templateSettings }: { templateSettings?: ThemeCoverSettings
                 previewThumbnail={owner?.profileImagePreviewThumbnail}
                 lastModified={owner?.profileImageLastModified}
                 targetDrive={targetDrive}
+                keepSize
                 className="w-full"
               />
             ) : null}

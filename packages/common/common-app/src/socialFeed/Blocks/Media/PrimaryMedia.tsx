@@ -58,6 +58,7 @@ export const PrimaryMedia = ({
     <div onClick={doNavigate}>
       {isImage ? (
         <Image
+          keepSize
           odinId={odinId}
           targetDrive={getChannelDrive(channelId)}
           fileId={fileId}

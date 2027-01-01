@@ -5,10 +5,9 @@ import {
   MinimalProfileFields,
   Attribute,
   getProfileAttributes,
-  getProfileAttribute,
 } from '@homebase-id/js-lib/profile';
-import { GetFile } from '@homebase-id/js-lib/public';
-import { PayloadDescriptor } from '@homebase-id/js-lib/core';
+import { GetFile, type ResponseEntry } from '@homebase-id/js-lib/public';
+import type { EmbeddedThumb } from '@homebase-id/js-lib/core';
 import { getProfileAttributesOverPeer } from '@homebase-id/js-lib/peer';
 import { useDotYouClientContext } from '../../auth/useDotYouClientContext';
 
@@ -23,6 +22,7 @@ type ExperienceData = {
   link?: string;
   imageFileId?: string;
   imageFileKey?: string;
+  imagePreviewThumbnail?: EmbeddedThumb;
   lastModified: number | undefined;
   body: string | Record<string, unknown>[];
   id: string;
@@ -35,6 +35,46 @@ export type BiographyData = {
   experience: ExperienceData[];
 };
 
+/** Undefined when the file has none of it, or not all */
+export const publishedBiography = (
+  siteData: Map<string, ResponseEntry[]>
+): BiographyData | undefined => {
+  const sections = ['short-bio', 'short-bio-summary', 'long-bio'].map((name) => siteData.get(name));
+  const entries = sections.flatMap((section) => section ?? []);
+  if (!sections.some(Boolean) || entries.some(({ payload }) => !payload)) return;
+
+  const [bio, summary, experience] = sections.map(
+    (section) =>
+      section
+        ?.map(({ header, payload }) => ({ header, attr: payload as Attribute }))
+        .sort((a, b) => a.attr.priority - b.attr.priority) ?? []
+  );
+  const first = ([entry]: typeof bio): BioData | undefined =>
+    entry && {
+      body: entry.attr.data?.[MinimalProfileFields.BioId] as string,
+      id: entry.attr.id,
+      priority: entry.attr.priority,
+    };
+
+  return {
+    bioData: first(bio),
+    bioSummary: first(summary),
+    experience: experience.map(({ header, attr }) => ({
+      title: attr.data?.[MinimalProfileFields.ExperienceTitleId] as string,
+      body: attr.data?.[MinimalProfileFields.ExperienceDecriptionId] as
+        | string
+        | Record<string, unknown>[],
+      link: attr.data?.[MinimalProfileFields.ExperienceLinkId] as string,
+      imageFileKey: attr.data?.[MinimalProfileFields.ExperienceImageFileKey] as string,
+      imagePreviewThumbnail: header.fileMetadata.appData.previewThumbnail,
+      lastModified: header.fileMetadata.updated,
+      imageFileId: header.fileId,
+      id: attr.id,
+      priority: attr.priority,
+    })),
+  };
+};
+
 export const useBiography = (props?: { odinId: string } | undefined) => {
   const { odinId } = props || {};
 
@@ -43,114 +83,8 @@ export const useBiography = (props?: { odinId: string } | undefined) => {
   const queryClient = useQueryClient();
 
   const fetchData: (odinId?: string) => Promise<BiographyData | undefined> = async () => {
-    const fetchStaticData = async (): Promise<BiographyData | undefined> => {
-      if (odinId) return undefined;
-
-      const fileData = await GetFile(dotYouClient, 'sitedata.json');
-      if (!fileData.has('short-bio') && !fileData.has('long-bio') && !fileData.has('short-bio-summary')) return;
-
-      const bioAttributes = await (async () => {
-        const shortBioEntries = fileData.get('short-bio');
-        if (!shortBioEntries) return undefined;
-        const allPromise = await Promise.all(
-          shortBioEntries.map(async (entry) => {
-            let attr: Attribute | undefined = entry.payload as Attribute;
-            if (
-              !attr &&
-              entry.header.fileMetadata.payloads?.filter(
-                (payload: PayloadDescriptor) => payload.contentType === 'application/json'
-              ).length !== 0 &&
-              entry.header.fileMetadata.appData.uniqueId
-            ) {
-              console.warn(entry, 'fetching attribute, not enough data in static file');
-              // Fetch attribute if it is not included in the static data
-              attr = (
-                await getProfileAttribute(
-                  dotYouClient,
-                  BuiltInProfiles.StandardProfileId,
-                  entry.header.fileMetadata.appData.uniqueId
-                )
-              )?.fileMetadata.appData.content;
-            }
-
-            if (!attr) return undefined;
-            return {
-              body: attr.data?.[MinimalProfileFields.BioId] as string,
-              id: attr.id,
-              priority: attr.priority,
-            };
-          })
-        );
-
-        return (allPromise.filter(Boolean) as BioData[]).sort(
-          (a, b) => a.priority - b.priority
-        );
-      })();
-
-      const experienceAttributes: ExperienceData[] | undefined = fileData
-        .get('long-bio')
-        ?.map((entry) => {
-          const attribute = entry.payload as Attribute;
-
-          return {
-            title: attribute.data?.[MinimalProfileFields.ExperienceTitleId] as string,
-            body: attribute.data?.[MinimalProfileFields.ExperienceDecriptionId] as
-              | string
-              | Record<string, unknown>[],
-            link: attribute.data?.[MinimalProfileFields.ExperienceLinkId] as string,
-            imageFileKey: attribute.data?.[MinimalProfileFields.ExperienceImageFileKey] as string,
-            lastModified: entry.header.fileMetadata.updated,
-            imageFileId: entry.header.fileId,
-            id: attribute.id,
-            priority: attribute.priority,
-          };
-        })
-        .sort((a, b) => a.priority - b.priority);
-
-      const bioSummaryAttributes = await (async () => {
-        const shortBioEntries = fileData.get('short-bio-summary');
-        if (!shortBioEntries) return undefined;
-        const allPromise = await Promise.all(
-          shortBioEntries.map(async (entry) => {
-            let attr: Attribute | undefined = entry.payload as Attribute;
-            if (
-              !attr &&
-              entry.header.fileMetadata.payloads?.filter(
-                (payload: PayloadDescriptor) => payload.contentType === 'application/json'
-              ).length !== 0 &&
-              entry.header.fileMetadata.appData.uniqueId
-            ) {
-              console.warn(entry, 'fetching attribute, not enough data in static file');
-              // Fetch attribute if it is not included in the static data
-              attr = (
-                await getProfileAttribute(
-                  dotYouClient,
-                  BuiltInProfiles.StandardProfileId,
-                  entry.header.fileMetadata.appData.uniqueId
-                )
-              )?.fileMetadata.appData.content;
-            }
-
-            if (!attr) return undefined;
-            return {
-              body: attr.data?.[MinimalProfileFields.BioId] as string,
-              id: attr.id,
-              priority: attr.priority,
-            };
-          })
-        );
-
-        return (allPromise.filter(Boolean) as BioData[]).sort(
-          (a, b) => a.priority - b.priority
-        );
-      })();
-
-      return {
-        bioData: bioAttributes?.[0],
-        bioSummary: bioSummaryAttributes?.[0],
-        experience: experienceAttributes || [],
-      };
-    };
+    const fetchStaticData = async (): Promise<BiographyData | undefined> =>
+      odinId ? undefined : publishedBiography(await GetFile(dotYouClient, 'sitedata.json'));
 
     const fetchDynamicData = async (): Promise<BiographyData | undefined> => {
       try {
@@ -190,6 +124,7 @@ export const useBiography = (props?: { odinId: string } | undefined) => {
               | Record<string, unknown>[],
             link: attr.data?.[MinimalProfileFields.ExperienceLinkId] as string,
             imageFileKey: attr.data?.[MinimalProfileFields.ExperienceImageFileKey] as string,
+            imagePreviewThumbnail: dsr.fileMetadata.appData.previewThumbnail,
             lastModified: dsr.fileMetadata.updated,
             imageFileId: dsr.fileId,
             id: attr.id,

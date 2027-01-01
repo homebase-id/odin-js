@@ -6,7 +6,7 @@ import {
   LinkFields,
   getProfileAttributes,
 } from '@homebase-id/js-lib/profile';
-import { GetFile } from '@homebase-id/js-lib/public';
+import { GetFile, type ResponseEntry } from '@homebase-id/js-lib/public';
 import { getProfileAttributesOverPeer } from '@homebase-id/js-lib/peer';
 import { useDotYouClientContext } from '../../auth/useDotYouClientContext';
 
@@ -20,6 +20,28 @@ interface LinkData {
   priority: number;
 }
 
+/** Last one first, as the file is read; what shows them puts them in order */
+export const publishedLinks = (siteData: Map<string, ResponseEntry[]>): LinkData[] | undefined =>
+  siteData
+    .get('link')
+    ?.flatMap(({ payload }) => {
+      const { id, priority, data } = (payload ?? {}) as Attribute;
+      return data
+        ? [
+            {
+              text: data[LinkFields.LinkText] as string,
+              target: data[LinkFields.LinkTarget] as string,
+              style: data[LinkFields.LinkStyle],
+              icon: data[LinkFields.LinkIcon],
+              thumb: data[LinkFields.LinkThumb],
+              id,
+              priority,
+            },
+          ]
+        : [];
+    })
+    .sort((attrA, attrB) => attrB.priority - attrA.priority);
+
 export const useLinks = (props?: { odinId: string } | undefined) => {
   const { odinId } = props || {};
 
@@ -32,29 +54,7 @@ export const useLinks = (props?: { odinId: string } | undefined) => {
       if (odinId) return null;
 
       const fileData = await GetFile(dotYouClient, 'sitedata.json');
-      if (fileData.has('link')) {
-        const linkAttributes = (
-          fileData
-            .get('link')
-            ?.map((entry) => {
-              const attribute = entry.payload as Attribute;
-              if (!attribute.data) return undefined;
-
-              return {
-                text: attribute.data[LinkFields.LinkText] as string,
-                target: attribute.data[LinkFields.LinkTarget] as string,
-                style: attribute.data[LinkFields.LinkStyle],
-                icon: attribute.data[LinkFields.LinkIcon],
-                thumb: attribute.data[LinkFields.LinkThumb],
-                id: attribute.id,
-                priority: attribute.priority,
-              };
-            })
-            .filter(Boolean) as LinkData[]
-        ).sort((attrA, attrB) => attrB.priority - attrA.priority);
-
-        return linkAttributes;
-      }
+      return publishedLinks(fileData);
     };
 
     const fetchDynamicData = async () => {
