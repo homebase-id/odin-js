@@ -1,11 +1,9 @@
 /// <reference lib="webworker" />
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore
 
 declare const self: ServiceWorkerGlobalScope;
 
 // service worker typescript: https://joshuatz.com/posts/2021/strongly-typed-service-workers/
-// export default null;
+export {};
 
 self.addEventListener('install', () => {
   console.log('SW installed');
@@ -158,7 +156,7 @@ self.addEventListener('push', function (event) {
           timestamp: payload.timestamp,
           silent: payload.options.silent,
           data: payload,
-        });
+        } as NotificationOptions);
       })
     );
 
@@ -198,11 +196,11 @@ self.addEventListener('notificationclick', (event) => {
 
         // we're in the owner app at this point
         if (event.notification?.data?.options?.typeId === OWNER_SHAMIR_PASSWORD_RECOVERY_SHARD_REQUESTED) {
-          return `/owner/security/release-shards`
+          return {pathToOpen: `/owner/security/release-shards`};
         }
 
         if (event.notification?.data?.options?.typeId === OWNER_SHAMIR_PASSWORD_RECOVERY_RISK_REPORT_GENERATED) {
-          return `/owner/security/overview`
+          return {pathToOpen: `/owner/security/overview`};
         }
 
         const tagId = event.notification?.data?.options?.tagId;
