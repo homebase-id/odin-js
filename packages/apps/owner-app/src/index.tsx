@@ -15,9 +15,10 @@ if ('serviceWorker' in navigator) {
   if (window.location.pathname === OWNER_ROOT) {
     window.location.assign(window.location.href + '/');
   } else {
+    const isProduction = import.meta.env.MODE === 'production';
     navigator.serviceWorker.register(
-      import.meta.env.MODE === 'production' ? '/owner/sw.js' : '/owner/dev-sw.js?dev-sw',
-      { scope: `${OWNER_ROOT}/` }
+      isProduction ? '/owner/sw.js' : '/owner/dev-sw.js?dev-sw',
+      { scope: `${OWNER_ROOT}/`, type: isProduction ? 'classic' : 'module' }
     );
   }
 }
