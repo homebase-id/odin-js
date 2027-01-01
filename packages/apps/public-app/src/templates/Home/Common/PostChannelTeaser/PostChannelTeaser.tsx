@@ -14,6 +14,7 @@ import { Arrow } from '@homebase-id/common-app/icons';
 import { t } from '@homebase-id/common-app';
 import { ActionLink } from '@homebase-id/common-app';
 
+import { loadNearEnd } from '../../../../hooks/moved/loadNearEnd';
 import './PostChannelTeaser.css';
 import { HomebaseFile, PayloadDescriptor } from '@homebase-id/js-lib/core';
 
@@ -41,21 +42,16 @@ export const PostChannelTeaser: FC<PostChannelTeaserProps> = ({
     isFetched: blogsFetched,
     hasNextPage,
     fetchNextPage,
-    isFetchingNextPage,
   } = usePostsInfinite({
     channelId: channel?.fileMetadata.appData.uniqueId,
   });
   const flattenedPosts = blogPosts ? blogPosts?.pages?.flatMap((page) => page.results) : [];
 
-  const loadMore = async () => {
-    if (hasNextPage && !isFetchingNextPage) await fetchNextPage();
-  };
+  const loadMore = hasNextPage ? () => fetchNextPage({ cancelRefetch: false }) : undefined;
 
   const doScroll = async (direction: number) => {
-    if (direction > 0 && hasNextPage) {
-      await loadMore();
-      await new Promise(requestAnimationFrame);
-    }
+    if (direction > 0 && scrollContainer.current)
+      await loadNearEnd(scrollContainer.current, loadMore);
     if (scrollContainer?.current) {
       const newIndex = index + direction;
       setIndex(newIndex);
@@ -136,8 +132,7 @@ export const PostChannelTeaser: FC<PostChannelTeaserProps> = ({
           ref={scrollContainer}
           onScroll={(e) => {
             calculateIndex();
-            const { scrollLeft, clientWidth, scrollWidth } = e.currentTarget;
-            if (scrollLeft + clientWidth * 2 > scrollWidth) loadMore();
+            loadNearEnd(e.currentTarget, loadMore);
           }}
         >
           {flattenedPosts?.map((postFile) => {
@@ -165,7 +160,7 @@ export const PostChannelTeaser: FC<PostChannelTeaserProps> = ({
             </button>
           </div>
         ) : null}
-        {index < maxIndex ? (
+        {index < maxIndex || hasNextPage ? (
           <div className="absolute bottom-20 right-[-1.6rem] top-0 hidden w-14 flex-col justify-center bg-opacity-25 px-2 sm:flex">
             <button
               className="rounded-full bg-surface-container-high p-2"

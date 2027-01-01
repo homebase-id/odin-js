@@ -2,48 +2,25 @@ import {
   DotYouClient,
   FileQueryParams,
   GetBatchQueryResultOptions,
-  SystemFileType,
   QueryBatchCollectionResponse,
-  DEFAULT_QUERY_BATCH_RESULT_OPTION,
 } from '@homebase-id/js-lib/core';
 import { stringifyArrayToQueryParams } from '@homebase-id/js-lib/helpers';
-import { BlogConfig, ChannelDefinition, GetFile, ResponseEntry } from '@homebase-id/js-lib/public';
-import { toChannelVm } from '../channels/useChannels';
-
-export const fetchCachedPublicChannels = async (dotYouClient: DotYouClient) => {
-  const channels = publishedChannels(await GetFile(dotYouClient, 'sitedata.json'));
-  return channels.length ? channels : null;
-};
-
-export const publishedChannels = (siteData: Map<string, ResponseEntry[]>) =>
-  [...siteData.values()]
-    .flat()
-    .filter(
-      ({ header }) => header.fileMetadata.appData.fileType === BlogConfig.ChannelDefinitionFileType
-    )
-    .map(({ header, payload }) => toChannelVm(header, payload as ChannelDefinition | undefined));
 
 export const queryBatchCachedCollection = async (
   dotYouClient: DotYouClient,
   queries: {
     name: string;
     queryParams: FileQueryParams;
-    resultOptions?: GetBatchQueryResultOptions;
-  }[],
-  systemFileType?: SystemFileType
+    resultOptions: GetBatchQueryResultOptions;
+  }[]
 ): Promise<QueryBatchCollectionResponse> => {
-  const client = dotYouClient.createAxiosClient({
-    systemFileType,
-  });
+  const client = dotYouClient.createAxiosClient();
 
-  const updatedQueries = queries.map((query) => {
-    const ro = query.resultOptions ?? DEFAULT_QUERY_BATCH_RESULT_OPTION;
-    return {
-      ...query,
-      queryParams: { ...query.queryParams, fileState: query.queryParams.fileState || [1] },
-      resultOptionsRequest: ro,
-    };
-  });
+  const updatedQueries = queries.map((query) => ({
+    ...query,
+    queryParams: { ...query.queryParams, fileState: query.queryParams.fileState || [1] },
+    resultOptionsRequest: query.resultOptions,
+  }));
 
   const requestPromise = (() => {
     const queryParams = stringifyArrayToQueryParams([

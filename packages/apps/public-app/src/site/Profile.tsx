@@ -28,6 +28,7 @@ import { socialLabel } from '../cards/parts/Socials';
 import type { CardPost } from '../cards/useCardData';
 import { useFollowLink } from '../components/ConnectionActions/FollowLink/FollowLink';
 import { BetterLink, useAllLinks } from '../components/ui/Layout/Links/Links';
+import { loadNearEnd } from '../hooks/moved/loadNearEnd';
 import { ExperienceBlock } from '../templates/Home/Common/About/About';
 import { useIsChannelShown } from '../templates/Home/Common/ChannelTeaser/ChannelTeaser';
 import Connections, {
@@ -648,7 +649,7 @@ const PostCard = ({ post, Tag }: { post: CardPost; Tag: ItemTag }) => (
 );
 
 const useChannelPosts = (channel: Channel, shows: (post: Post) => boolean) => {
-  const { data, isFetched, hasNextPage, fetchNextPage, isFetchingNextPage } = usePostsInfinite({
+  const { data, isFetched, hasNextPage, fetchNextPage } = usePostsInfinite({
     channelId: channel.fileMetadata.appData.uniqueId,
   });
   const posts = flattenInfinteData<Post>(data, BLOG_POST_INFIITE_PAGE_SIZE).filter(shows);
@@ -656,9 +657,7 @@ const useChannelPosts = (channel: Channel, shows: (post: Post) => boolean) => {
     posts,
     isFetched,
     hasNextPage,
-    loadMore: async () => {
-      if (!isFetchingNextPage) await fetchNextPage();
-    },
+    loadMore: () => fetchNextPage({ cancelRefetch: false }),
   };
 };
 
@@ -735,7 +734,7 @@ const Scroller = ({
 }: {
   label: string;
   /** While there are more than it has; asked for when the visitor comes near its end */
-  loadMore?: () => Promise<void>;
+  loadMore?: () => Promise<unknown>;
   children: ReactNode;
 }) => {
   const list = useRef<HTMLUListElement>(null);
@@ -757,16 +756,12 @@ const Scroller = ({
   }, []);
   const onScroll = () => {
     measure();
-    const el = list.current;
-    if (el && Math.abs(el.scrollLeft) + el.clientWidth * 2 > el.scrollWidth) loadMore?.();
+    if (list.current) loadNearEnd(list.current, loadMore);
   };
   const scroll = async (pages: number) => {
     const el = list.current;
     if (!el) return;
-    if (pages > 0 && loadMore) {
-      await loadMore();
-      await new Promise(requestAnimationFrame);
-    }
+    if (pages > 0) await loadNearEnd(el, loadMore);
     const forward = getComputedStyle(el).direction === 'rtl' ? -1 : 1;
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     el.scrollBy({

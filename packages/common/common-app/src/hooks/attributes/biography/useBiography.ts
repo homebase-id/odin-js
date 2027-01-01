@@ -75,6 +75,8 @@ export const publishedBiography = (
   };
 };
 
+export const biographyQueryKey = (odinId?: string) => ['biography', odinId || ''];
+
 export const useBiography = (props?: { odinId: string } | undefined) => {
   const { odinId } = props || {};
 
@@ -166,7 +168,7 @@ export const useBiography = (props?: { odinId: string } | undefined) => {
       // We are authenticated, so we might have more data when fetching non-static data; Let's do so async with timeout to allow other static info to load and render
       setTimeout(async () => {
         const dynamicData = await fetchDynamicData();
-        if (dynamicData) queryClient.setQueryData(['biography', odinId || ''], dynamicData);
+        if (dynamicData) queryClient.setQueryData(biographyQueryKey(odinId), dynamicData);
       }, 500);
     }
 
@@ -174,7 +176,7 @@ export const useBiography = (props?: { odinId: string } | undefined) => {
   };
 
   return useQuery({
-    queryKey: ['biography', odinId || ''],
+    queryKey: biographyQueryKey(odinId),
     queryFn: () => fetchData(odinId),
     staleTime: 1000 * 60 * 60 * 24, // 24 hours
   });

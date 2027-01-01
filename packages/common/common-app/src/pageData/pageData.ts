@@ -1,22 +1,34 @@
 import { QueryClient } from '@tanstack/react-query';
 import {
-  CursoredResult,
+  DEFAULT_PAYLOAD_KEY,
   DotYouClient,
   HomebaseFile,
   NumberCursoredResult,
   QueryBatchCollectionResponse,
-  QueryBatchResponse,
+  QueryBatchResponseResult,
 } from '@homebase-id/js-lib/core';
-import { formatGuidId, stringGuidsEqual } from '@homebase-id/js-lib/helpers';
 import { ActiveConnection } from '@homebase-id/js-lib/network';
-import { ChannelDefinition, PostContent, SetFile } from '@homebase-id/js-lib/public';
-import { isSignedOut } from '../hooks/auth/isSignedOut';
-import { publishedBiography } from '../hooks/attributes/biography/useBiography';
-import { publishedLinks } from '../hooks/attributes/links/useLinks';
-import { publishedSocials } from '../hooks/attributes/links/useSocials';
-import { publishedSiteData } from '../hooks/siteData/useSiteData';
-import { ChannelDefinitionVm, toChannelVm } from '../hooks/socialFeed/channels/useChannels';
-import { publishedChannels } from '../hooks/socialFeed/post/cachedDataHelpers';
+import {
+  ChannelDefinition,
+  POST_FULL_TEXT_PAYLOAD_KEY,
+  PostContent,
+  SetFile,
+  toPostFile,
+} from '@homebase-id/js-lib/public';
+import { biographyQueryKey, publishedBiography } from '../hooks/attributes/biography/useBiography';
+import { linksQueryKey, publishedLinks } from '../hooks/attributes/links/useLinks';
+import { publishedSocials, socialsQueryKey } from '../hooks/attributes/links/useSocials';
+import { isSignedOut, PUBLIC_TOKEN_QUERY_KEY } from '../hooks/auth/isSignedOut';
+import { setFirstConnections } from '../hooks/connections/useConnections';
+import { FOLLOWING_QUERY_KEY } from '../hooks/follow/useFollowing';
+import { publishedSiteData, SITE_DATA_QUERY_KEY } from '../hooks/siteData/useSiteData';
+import { channelQueryKey } from '../hooks/socialFeed/channels/useChannel';
+import {
+  CHANNELS_QUERY_KEY,
+  publishedChannels,
+  toChannelVm,
+} from '../hooks/socialFeed/channels/useChannels';
+import { postQueryKey } from '../hooks/socialFeed/post/usePost';
 import { firstPageOf } from '../hooks/socialFeed/post/postsPage';
 import { postsQueryKey } from '../hooks/socialFeed/post/usePostsInfinite';
 
@@ -33,7 +45,7 @@ export type PageData = {
   channelPosts?: QueryBatchCollectionResponse;
   channel?: PublicFile;
   post?: PublicFile;
-  latestArticles?: QueryBatchResponse;
+  latestArticles?: QueryBatchResponseResult;
   connections?: NumberCursoredResult<ActiveConnection>;
   following?: { results: { odinId: string }[]; cursor: string };
   /** The visitor sent no sign-in cookie */
@@ -51,22 +63,14 @@ export const takePageData = (): PageData | undefined => {
   }
 };
 
-/** With its full text, or undefined when a payload with some of it isn't there */
-const withText = <T extends object>({
-  header,
-  payloads,
-}: PublicFile): HomebaseFile<T> | undefined => {
+/** All a post or channel says, or undefined when a payload with some of it isn't there */
+const contentOf = <T extends object>({ header, payloads }: PublicFile): T | undefined => {
   const { appData, payloads: listed } = header.fileMetadata;
-  const keys = ['dflt_key', 'pst_text'].filter((key) => listed?.some((p) => p.key === key));
-  if (keys.some((key) => !payloads[key])) return;
-  const content: T = Object.assign(
-    JSON.parse(appData.content || '{}'),
-    ...keys.map((key) => payloads[key])
+  const keys = [DEFAULT_PAYLOAD_KEY, POST_FULL_TEXT_PAYLOAD_KEY].filter((key) =>
+    listed?.some((payload) => payload.key === key)
   );
-  return {
-    ...header,
-    fileMetadata: { ...header.fileMetadata, appData: { ...appData, content } },
-  };
+  if (keys.some((key) => !payloads[key])) return;
+  return Object.assign(JSON.parse(appData.content || '{}'), ...keys.map((key) => payloads[key]));
 };
 
 /**
@@ -85,80 +89,51 @@ export const seedPageData = async (
 
   const host = dotYouClient.getHostIdentity();
   const set = (queryKey: unknown[], value: unknown) => queryClient.setQueryData(queryKey, value);
-  const setPages = <T>(queryKey: unknown[], page: T) =>
-    set(queryKey, { pages: [page], pageParams: [undefined] });
 
-  if (data.isSignedOut) set(['verify-public-token'], false);
+  if (data.isSignedOut) set(PUBLIC_TOKEN_QUERY_KEY, false);
 
-  const channels = siteData ? publishedChannels(siteData) : [];
   if (siteData) {
-    set(['site-data'], publishedSiteData(siteData));
+    set(SITE_DATA_QUERY_KEY, publishedSiteData(siteData));
     // A section without any isn't always in the file
-    set(['links', ''], publishedLinks(siteData) ?? []);
-    set(['socials', ''], publishedSocials(siteData) ?? []);
-    set(['biography', ''], publishedBiography(siteData));
-    set(['channels'], channels);
-  }
-
-  const idOf = (channel: HomebaseFile<ChannelDefinitionVm>) =>
-    channel.fileMetadata.appData.uniqueId as string;
-  for (const channel of channels) {
-    const { slug } = channel.fileMetadata.appData.content;
-    for (const key of [idOf(channel), idOf(channel).replace(/-/g, ''), slug])
-      set(['channel', host, key], channel);
+    set(linksQueryKey(), publishedLinks(siteData) ?? []);
+    set(socialsQueryKey(), publishedSocials(siteData) ?? []);
+    set(biographyQueryKey(), publishedBiography(siteData));
+    const channels = publishedChannels(siteData);
+    set(CHANNELS_QUERY_KEY, channels);
+    for (const channel of channels) {
+      const { uniqueId, content } = channel.fileMetadata.appData;
+      for (const key of [uniqueId, content.slug]) set(channelQueryKey(host, key), channel);
+    }
   }
 
   const [, , channelKey, postKey] = path.split('/').map(decodeURIComponent);
-  const definition = data.channel && withText<ChannelDefinition>(data.channel);
-  const channel = definition && toChannelVm(definition);
-  if (channel && channelKey) set(['channel', host, channelKey], channel);
+  const definition = data.channel && contentOf<ChannelDefinition>(data.channel);
+  const channel = definition && toChannelVm(data.channel!.header, definition);
+  if (channel && channelKey) set(channelQueryKey(host, channelKey), channel);
 
-  // As the channel lists have them
-  const channelIdOf = (name: string) =>
-    [...(channel ? [channel] : []), ...channels]
-      .map(idOf)
-      .find((id) => stringGuidsEqual(id, name)) ?? formatGuidId(name);
-
-  if (data.posts) setPages(postsQueryKey(), await firstPageOf(dotYouClient, data.posts));
+  const setPosts = async (queryKey: unknown[], results: QueryBatchResponseResult[]) =>
+    set(queryKey, {
+      pages: [await firstPageOf(dotYouClient, { results })],
+      pageParams: [undefined],
+    });
+  if (data.posts) await setPosts(postsQueryKey(), data.posts.results);
   for (const answer of data.channelPosts?.results ?? [])
-    setPages(
-      postsQueryKey(channelIdOf(answer.name)),
-      await firstPageOf(dotYouClient, { results: [answer] })
+    await setPosts(postsQueryKey(answer.name), [answer]);
+
+  if (data.latestArticles)
+    await setPosts(postsQueryKey(data.latestArticles.name, 'Article'), [data.latestArticles]);
+
+  const post = data.post && contentOf<PostContent>(data.post);
+  if (channel && post && postKey)
+    set(
+      postQueryKey(host, channel.fileMetadata.appData.uniqueId, postKey),
+      toPostFile(data.post!.header, post)
     );
 
-  if (channel && data.latestArticles) {
-    const answer = { ...data.latestArticles, name: idOf(channel) };
-    setPages(
-      postsQueryKey(idOf(channel), 'Article'),
-      await firstPageOf(dotYouClient, { results: [answer] })
-    );
-  }
-
-  const post = data.post && withText<PostContent>(data.post);
-  if (channel && post && postKey) {
-    const { originalAuthor, senderOdinId, appData } = post.fileMetadata;
-    set(['post', host, idOf(channel), postKey], {
-      ...post,
-      fileMetadata: {
-        ...post.fileMetadata,
-        originalAuthor: originalAuthor || appData.content.authorOdinId || senderOdinId,
-      },
-    });
-  }
-
-  if (data.connections) {
-    setPages(['active-connections', 30], data.connections);
-    // The hook asks each time it is used; not right after the page brought them
-    queryClient.setQueryDefaults(['active-connections', 30], {
-      staleTime: ({ state }) => (state.dataUpdateCount === 1 ? 1000 * 60 * 60 : 0),
-    });
-  }
+  if (data.connections) setFirstConnections(queryClient, data.connections);
   if (data.following) {
     const { results, cursor } = data.following;
-    const following: CursoredResult<string[]> = {
-      results: results.map(({ odinId }) => odinId),
-      cursorState: cursor,
-    };
-    setPages(['following'], following);
+    const page = { results: results.map(({ odinId }) => odinId), cursorState: cursor };
+    set(FOLLOWING_QUERY_KEY, { pages: [page], pageParams: [undefined] });
   }
 };

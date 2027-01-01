@@ -271,7 +271,7 @@ export const dsrToPostFile = async <T extends PostContent>(
   }
 };
 
-const toPostFile = <T extends PostContent>(dsr: HomebaseFile, content: T): HomebaseFile<T> => ({
+export const toPostFile = <T extends PostContent>(dsr: HomebaseFile, content: T): HomebaseFile<T> => ({
   ...dsr,
   fileMetadata: {
     ...dsr.fileMetadata,

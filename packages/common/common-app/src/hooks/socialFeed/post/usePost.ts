@@ -16,7 +16,6 @@ import {
   PostContent,
 } from '@homebase-id/js-lib/public';
 
-import { usePostsInfiniteReturn } from './usePostsInfinite';
 import { DotYouClient, getPayloadAsJson, getPayloadAsJsonByUniqueId, HomebaseFile, NewHomebaseFile } from '@homebase-id/js-lib/core';
 import { useChannel } from '../channels/useChannel';
 import { stringGuidsEqual } from '@homebase-id/js-lib/helpers';
@@ -99,6 +98,13 @@ const hydratePostWithFullTextIfAvailable = async ({
   };
 };
 
+export const postQueryKey = (odinId?: string, channelId?: string, postKey?: string) => [
+  'post',
+  odinId,
+  channelId,
+  postKey,
+];
+
 export const usePost = ({ odinId, channelKey, postKey }: usePostProps = {}) => {
   const { data: channel } = useChannel({
     odinId,
@@ -111,18 +117,6 @@ export const usePost = ({ odinId, channelKey, postKey }: usePostProps = {}) => {
 
   return useQuery(
     getPostQueryOptions(dotYouClient, queryClient, isOwner, odinId, channel || undefined, postKey)
-  );
-};
-
-const getLocalCachedBlogs = (queryClient: QueryClient, channelId?: string) => {
-  const infinite =
-    queryClient.getQueryData<InfiniteData<usePostsInfiniteReturn>>(['posts', channelId]) ||
-    queryClient.getQueryData<InfiniteData<usePostsInfiniteReturn>>(['posts', undefined]);
-  if (infinite) return infinite.pages.flatMap((page) => page.results);
-
-  return (
-    queryClient.getQueryData<HomebaseFile<PostContent>[]>(['blog-recents', channelId]) ||
-    queryClient.getQueryData<HomebaseFile<PostContent>[]>(['blog-recents', undefined])
   );
 };
 
@@ -143,19 +137,6 @@ const fetchBlog = async ({
   if (!channel || !postKey) return null;
 
   if (!odinId || odinId === dotYouClient.getHostIdentity()) {
-    // Search in cache
-    const localBlogs = getLocalCachedBlogs(queryClient, channel.fileMetadata.appData.uniqueId);
-    if (localBlogs) {
-      const foundBlog = localBlogs.find(
-        (blog) =>
-          blog.fileMetadata.appData.content?.slug === postKey ||
-          stringGuidsEqual(blog.fileMetadata.appData.content.id, postKey) ||
-          stringGuidsEqual(blog.fileId, postKey) ||
-          stringGuidsEqual(blog.fileMetadata.globalTransitId, postKey)
-      );
-      if (foundBlog) return foundBlog;
-    }
-
     const postFile =
       (await getPostBySlug(
         dotYouClient,
@@ -253,12 +234,11 @@ export const getPostQueryOptions: (
   channel,
   postKey
 ) => ({
-  queryKey: [
-    'post',
+  queryKey: postQueryKey(
     odinId || dotYouClient.getHostIdentity(),
     channel?.fileMetadata.appData.uniqueId,
-    postKey,
-  ],
+    postKey
+  ),
   queryFn: () =>
     fetchBlog({ dotYouClient, queryClient, odinId, channel, postKey: postKey as string }),
   enabled: !!channel && !!postKey,
@@ -272,7 +252,7 @@ export const invalidatePost = (
   postKey?: string | undefined
 ) => {
   queryClient.invalidateQueries({
-    queryKey: ['post', odinId, channelId, postKey].filter(Boolean),
+    queryKey: postQueryKey(odinId, channelId, postKey).filter(Boolean),
     exact: !!odinId && !!channelId && !!postKey,
   });
 };

@@ -7,6 +7,7 @@ import {
 import { formatGuidId } from '@homebase-id/js-lib/helpers';
 import {
   BlogConfig,
+  ChannelDefinition,
   dsrToListedPostFile,
   getChannelDefinitions,
   GetTargetDriveFromChannelId,
@@ -14,8 +15,8 @@ import {
   PostType,
   postTypeToDataType,
 } from '@homebase-id/js-lib/public';
-import { ChannelDefinitionVm } from '../channels/useChannels';
-import { fetchCachedPublicChannels, queryBatchCachedCollection } from './cachedDataHelpers';
+import { ChannelDefinitionVm, fetchCachedPublicChannels } from '../channels/useChannels';
+import { queryBatchCachedCollection } from './cachedDataHelpers';
 
 export const POSTS_PAGE_SIZE = 30;
 
@@ -112,21 +113,20 @@ export const firstPageOf = async (
 
 const unread: Rest = { posts: [], hasMore: true };
 
-/** What the home page's cache has of the channels, for the first page of someone who isn't signed in */
-const fetchCached = async (dotYouClient: DotYouClient, postType?: PostType) => {
-  const channels = (await fetchCachedPublicChannels(dotYouClient)) ?? [];
-  const onHomePage = channels.filter(
-    ({ fileMetadata }) => fileMetadata.appData.content.showOnHomePage
-  );
-  const ids = onHomePage.map(({ fileMetadata }) => fileMetadata.appData.uniqueId as string);
-  return restOf(
-    dotYouClient,
-    await queryBatchCachedCollection(
-      dotYouClient,
-      queriesOf(Object.fromEntries(ids.map((id) => [id, unread])))
-    ),
-    postType
-  );
+const isOnHomepage = ({ fileMetadata }: HomebaseFile<ChannelDefinitionVm | ChannelDefinition>) =>
+  fileMetadata.appData.content.showOnHomePage;
+
+/** What the home page's cache has of its channels, for the first page of someone who isn't signed in */
+const fetchCached = async (
+  dotYouClient: DotYouClient,
+  channels: HomebaseFile<ChannelDefinitionVm>[],
+  postType?: PostType
+) => {
+  const ids = channels
+    .filter(isOnHomepage)
+    .map(({ fileMetadata }) => fileMetadata.appData.uniqueId as string);
+  const queries = queriesOf(Object.fromEntries(ids.map((id) => [id, unread])));
+  return restOf(dotYouClient, await queryBatchCachedCollection(dotYouClient, queries), postType);
 };
 
 /** @param rest Of the page before; without it, it is the first */
@@ -149,21 +149,19 @@ export const fetchPostsPage = async ({
   includeHidden?: boolean;
 }): Promise<PostsPage> => {
   const start = async (): Promise<PostsRest> => {
-    const cached = isAuthenticated ? {} : await fetchCached(dotYouClient, postType);
-    // None of the type in the cached ones can mean that they are further back
-    const known = Object.entries(cached).filter(([, { posts }]) => posts.length);
-    if (channelId) {
-      const id = formatGuidId(channelId);
-      return { [id]: known.find(([name]) => name === id)?.[1] ?? unread };
-    }
     const published = isAuthenticated ? null : await fetchCachedPublicChannels(dotYouClient);
-    const all = published ?? channels ?? (await getChannelDefinitions(dotYouClient));
-    const shown = all.filter(
-      ({ fileMetadata }) => includeHidden || fileMetadata.appData.content.showOnHomePage
-    );
-    const ids = shown.map(({ fileMetadata }) => formatGuidId(fileMetadata.appData.uniqueId));
+    const cached: PostsRest = isAuthenticated
+      ? {}
+      : await fetchCached(dotYouClient, published ?? [], postType);
+    const all = async () => {
+      const known = published ?? channels ?? (await getChannelDefinitions(dotYouClient));
+      const shown = includeHidden ? known : known.filter(isOnHomepage);
+      return shown.map(({ fileMetadata }) => formatGuidId(fileMetadata.appData.uniqueId as string));
+    };
+    const ids = channelId ? [formatGuidId(channelId)] : await all();
+    // None of the type in the cached ones can mean that they are further back
     return Object.fromEntries(
-      ids.map((id) => [id as string, known.find(([name]) => name === id)?.[1] ?? unread])
+      ids.map((id) => [id, cached[id]?.posts.length ? cached[id] : unread])
     );
   };
 

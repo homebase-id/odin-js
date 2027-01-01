@@ -8,9 +8,8 @@ import {
 } from '@homebase-id/js-lib/public';
 
 import {
-  ChannelDefinitionVm,
   invalidateChannels,
-  parseChannelTemplate,
+  toChannelVm,
   updateCacheChannels,
 } from './useChannels';
 import {
@@ -134,21 +133,7 @@ export const useManageChannel = () => {
     save: useMutation({
       mutationFn: saveData,
       onMutate: async (toSaveChannel) => {
-        const toSaveChannelAsVm = {
-          ...toSaveChannel,
-          fileMetadata: {
-            ...toSaveChannel.fileMetadata,
-            appData: {
-              ...toSaveChannel.fileMetadata.appData,
-              content: {
-                ...toSaveChannel.fileMetadata.appData.content,
-                template: parseChannelTemplate(
-                  toSaveChannel?.fileMetadata.appData.content?.templateId
-                ),
-              },
-            },
-          },
-        } as HomebaseFile<ChannelDefinitionVm>;
+        const toSaveChannelAsVm = toChannelVm(toSaveChannel);
 
         // Update channels
         const previousChannels = updateCacheChannels(queryClient, (data) => [

@@ -143,8 +143,6 @@ export const GetFile = async (
         url: `/cdn/${fileName}`,
         baseURL: dotYouClient.getRoot(),
         withCredentials: false,
-        // Force headers to have the same as the preload manual fetch, and to allow a cached resource
-        //headers: { accept: '*/*', 'cache-control': 'max-age=20' },
       });
 
       return toFile(response.data);

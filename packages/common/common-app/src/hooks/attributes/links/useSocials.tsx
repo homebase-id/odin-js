@@ -63,6 +63,8 @@ export const publishedSocials = (siteData: Map<string, ResponseEntry[]>) =>
       ?.filter(Boolean) as LinkType[] | undefined
   )?.sort((attrA, attrB) => attrA.priority - attrB.priority);
 
+export const socialsQueryKey = (odinId?: string) => ['socials', odinId || ''];
+
 export const useSocials = (props?: { odinId: string } | undefined) => {
   const { odinId } = props || {};
 
@@ -118,7 +120,7 @@ export const useSocials = (props?: { odinId: string } | undefined) => {
       // We are authenticated, so we might have more data when fetching non-static data; Let's do so async with timeout to allow other static info to load and render
       setTimeout(async () => {
         const dynamicData = await fetchDynamicData();
-        if (dynamicData) queryClient.setQueryData(['socials', odinId || ''], dynamicData);
+        if (dynamicData) queryClient.setQueryData(socialsQueryKey(odinId), dynamicData);
       }, 500);
     }
 
@@ -126,7 +128,7 @@ export const useSocials = (props?: { odinId: string } | undefined) => {
   };
 
   return useQuery({
-    queryKey: ['socials', odinId || ''],
+    queryKey: socialsQueryKey(odinId),
     queryFn: () => fetchData(odinId),
     staleTime: 1000 * 60 * 60 * 24, // 24 hours
   });

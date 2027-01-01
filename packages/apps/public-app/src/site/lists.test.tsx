@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { DotYouClientProvider } from '@homebase-id/common-app';
+import { DotYouClientProvider, postsQueryKey } from '@homebase-id/common-app';
 import { describe, expect, it, vi } from 'vitest';
 import { SiteView } from './SiteView';
 import { LISTS, readSite } from './siteFormat';
@@ -57,10 +57,10 @@ const clientWith = (data?: Data) => {
   const some = <T,>(item: T) => (has ? [item] : []);
   const set = (key: unknown[], value: unknown) => client.setQueryData(key, value);
   set(['channels'], channels.map(channel));
-  set(['posts', '', '', false], page(posts));
+  set(postsQueryKey(), page(posts));
   channels.forEach((name) =>
     set(
-      ['posts', `id-${name}`, '', false],
+      postsQueryKey(`id-${name}`),
       page(posts.filter((p) => p.fileMetadata.appData.content.channelId === `id-${name}`))
     )
   );

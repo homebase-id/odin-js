@@ -84,6 +84,8 @@ type SiteData = {
   home: HomeSiteData;
 };
 
+export const SITE_DATA_QUERY_KEY = ['site-data'];
+
 const pageLoadedAt = Date.now();
 
 // The browser keeps this data between visits, so what an earlier page load saved is shown but fetched again
@@ -244,7 +246,7 @@ export const useSiteData = () => {
         return withPublishedSite(await getFullData(), staticData.home?.templateSettings);
       } catch (ex) {
         console.error('Fetching sitedata over api failed, fallback to static data', ex);
-        return orSaved(staticData, queryClient.getQueryData<SiteData>(['site-data']));
+        return orSaved(staticData, queryClient.getQueryData<SiteData>(SITE_DATA_QUERY_KEY));
       }
     }
 
@@ -252,7 +254,7 @@ export const useSiteData = () => {
   };
 
   return useQuery({
-    queryKey: ['site-data'],
+    queryKey: SITE_DATA_QUERY_KEY,
     queryFn: fetchData,
     staleTime: siteDataStaleTime,
   });
@@ -280,7 +282,7 @@ export const withPublishedSite = (data: SiteData, published: TemplateSettings): 
     : data;
 
 export const invalidateSiteData = (queryClient: QueryClient) => {
-  queryClient.invalidateQueries({ queryKey: ['site-data'] });
+  queryClient.invalidateQueries({ queryKey: SITE_DATA_QUERY_KEY });
 };
 
 // Best first, by the rule that picks the status the site shows
@@ -327,10 +329,7 @@ const publishedOwner = (fileData: Map<string, ResponseEntry[]>): OwnerSiteData =
 export const publishedSiteData = (fileData: Map<string, ResponseEntry[]>): SiteData => {
   const owner = publishedOwner(fileData);
   return {
-    owner: getOwnerDataStatic(fileData) ?? {
-      ...owner,
-      displayName: owner.displayName ?? window.location.hostname,
-    },
+    owner: { ...owner, displayName: owner.displayName ?? window.location.hostname },
     home: getHomeDataStatic(fileData) ?? {},
   };
 };

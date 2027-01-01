@@ -6,18 +6,29 @@ import {
   getChannelDefinitionBySlug,
 } from '@homebase-id/js-lib/public';
 
-import { ChannelDefinitionVm, toChannelVm } from './useChannels';
+import {
+  ChannelDefinitionVm,
+  CHANNELS_QUERY_KEY,
+  fetchCachedPublicChannels,
+  toChannelVm,
+} from './useChannels';
 import { useDotYouClientContext } from '../../../..';
 import { isSignedOut } from '../../auth/isSignedOut';
-import { stringGuidsEqual } from '@homebase-id/js-lib/helpers';
+import { formatGuidId, isAGuidId, stringGuidsEqual } from '@homebase-id/js-lib/helpers';
 import { HomebaseFile, NewHomebaseFile } from '@homebase-id/js-lib/core';
-import { fetchCachedPublicChannels } from '../post/cachedDataHelpers';
 import { getChannelOverPeer, getChannelBySlugOverPeer } from '@homebase-id/js-lib/peer';
 
 type useChannelsProps = {
   odinId?: string;
   channelKey?: string;
 };
+
+/** @param channelKey The channel's slug, or its id in any spelling */
+export const channelQueryKey = (odinId: string, channelKey?: string) => [
+  'channel',
+  odinId,
+  channelKey && isAGuidId(channelKey) ? formatGuidId(channelKey) : channelKey,
+];
 
 export const useChannel = ({ odinId, channelKey }: useChannelsProps) => {
   const dotYouClient = useDotYouClientContext();
@@ -28,9 +39,8 @@ export const useChannel = ({ odinId, channelKey }: useChannelsProps) => {
     if (!channelKey) return null;
 
     if (!odinId || odinId === dotYouClient.getHostIdentity()) {
-      const cachedChannels = queryClient.getQueryData<HomebaseFile<ChannelDefinitionVm>[]>([
-        'channels',
-      ]);
+      const cachedChannels =
+        queryClient.getQueryData<HomebaseFile<ChannelDefinitionVm>[]>(CHANNELS_QUERY_KEY);
       if (cachedChannels) {
         const foundChannel = cachedChannels.find(
           (chnl) =>
@@ -70,7 +80,7 @@ export const useChannel = ({ odinId, channelKey }: useChannelsProps) => {
 
   return {
     fetch: useQuery({
-      queryKey: ['channel', odinId || dotYouClient.getHostIdentity(), channelKey],
+      queryKey: channelQueryKey(odinId || dotYouClient.getHostIdentity(), channelKey),
       queryFn: () => fetchChannelData({ channelKey }),
       staleTime: 1000 * 60 * 60, // 1 hour
       enabled: !!channelKey,
@@ -79,7 +89,7 @@ export const useChannel = ({ odinId, channelKey }: useChannelsProps) => {
 };
 
 export const invalidateChannel = (queryClient: QueryClient, odinId: string, channelKey: string) => {
-  queryClient.invalidateQueries({ queryKey: ['channel', odinId, channelKey] });
+  queryClient.invalidateQueries({ queryKey: channelQueryKey(odinId, channelKey) });
 };
 
 export const updateCacheChannel = (
@@ -92,11 +102,11 @@ export const updateCacheChannel = (
 ) => {
   const queryData = queryClient.getQueryData<
     HomebaseFile<ChannelDefinition> | NewHomebaseFile<ChannelDefinition> | null
-  >(['channel', odinId, channelKey]);
+  >(channelQueryKey(odinId, channelKey));
   if (!queryData) return;
 
   const newQueryData = transformFn(queryData);
   if (!newQueryData) return;
 
-  queryClient.setQueryData(['channel', odinId, channelKey], newQueryData);
+  queryClient.setQueryData(channelQueryKey(odinId, channelKey), newQueryData);
 };

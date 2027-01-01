@@ -8,7 +8,7 @@ import {
 } from '@homebase-id/js-lib/helpers';
 
 const Ping = () => {
-  const { data: securityContext } = useSecurityContext().fetch;
+  const { data: securityContext } = useSecurityContext(undefined, true).fetch;
   if (!securityContext) return null;
 
   const { odinId, securityLevel } = securityContext.caller;

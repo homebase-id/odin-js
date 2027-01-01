@@ -1,8 +1,9 @@
 import { QueryClient, useInfiniteQuery } from '@tanstack/react-query';
+import { formatGuidId } from '@homebase-id/js-lib/helpers';
 import { PostType } from '@homebase-id/js-lib/public';
 import { useChannels } from '../channels/useChannels';
 import { useDotYouClientContext } from '../../auth/useDotYouClientContext';
-import { fetchPostsPage, POSTS_PAGE_SIZE, PostsPage, PostsRest } from './postsPage';
+import { fetchPostsPage, POSTS_PAGE_SIZE, PostsRest } from './postsPage';
 
 type usePostsInfiniteProps = {
   channelId?: string;
@@ -11,13 +12,11 @@ type usePostsInfiniteProps = {
   includeHidden?: boolean;
 };
 
-export type usePostsInfiniteReturn = PostsPage;
-
 export const BLOG_POST_INFIITE_PAGE_SIZE = POSTS_PAGE_SIZE;
 
 export const postsQueryKey = (channelId?: string, postType?: PostType, includeHidden = false) => [
   'posts',
-  channelId || '',
+  channelId ? formatGuidId(channelId) : '',
   postType || '',
   includeHidden,
 ];
@@ -53,5 +52,8 @@ export const usePostsInfinite = ({
 };
 
 export const invalidatePosts = (queryClient: QueryClient, channelId: string) => {
-  queryClient.invalidateQueries({ queryKey: ['posts', channelId], exact: false });
+  queryClient.invalidateQueries({
+    queryKey: postsQueryKey(channelId).slice(0, 2),
+    exact: false,
+  });
 };

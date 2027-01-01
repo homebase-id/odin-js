@@ -2,6 +2,7 @@ import { QueryClient, useInfiniteQuery, useMutation, useQueryClient } from '@tan
 import { createOrUpdateFollow, fetchFollowing, FollowRequest } from '@homebase-id/js-lib/network';
 import { useDotYouClientContext } from '../auth/useDotYouClientContext';
 
+export const FOLLOWING_QUERY_KEY = ['following'];
 const PAGE_SIZE = 30;
 export const useFollowingInfinite = () => {
   const queryClient = useQueryClient();
@@ -31,7 +32,7 @@ export const useFollowingInfinite = () => {
 
   return {
     fetch: useInfiniteQuery({
-      queryKey: ['following'],
+      queryKey: FOLLOWING_QUERY_KEY,
       queryFn: ({ pageParam }) => fetchFollowingInternal({ pageParam }),
       initialPageParam: undefined as string | undefined,
       getNextPageParam: (lastPage) =>
@@ -54,5 +55,5 @@ export const useFollowingInfinite = () => {
 };
 
 export const invalidateFollowing = async (queryClient: QueryClient) => {
-  await queryClient.invalidateQueries({ queryKey: ['following'] });
+  await queryClient.invalidateQueries({ queryKey: FOLLOWING_QUERY_KEY });
 };
