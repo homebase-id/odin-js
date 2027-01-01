@@ -101,6 +101,7 @@ export const PrimaryMedia = ({
         </>
       ) : isLink ? (
         <LinkPreviewItem
+          keepPlace
           odinId={odinId}
           globalTransitId={globalTransitId}
           targetDrive={getChannelDrive(channelId)}
