@@ -16,14 +16,11 @@ export const LinkPreviewTextual = ({
   descriptor,
   size,
   className,
-  keepPlace,
 }: {
   linkPreview?: LinkPreview | undefined;
   descriptor?: LinkPreviewDescriptor;
   size?: 'sm' | 'md';
   className?: string;
-  /** As high before the title and description are there as with them: a line for the one, two for the other */
-  keepPlace?: boolean;
 }) => {
   return (
     <a
@@ -34,13 +31,13 @@ export const LinkPreviewTextual = ({
     >
       <div className="">
         <>
-          <p className={`capitalize font-bold ${keepPlace ? 'truncate' : ''}`}>
+          <p className="capitalize font-bold">
             {getHostFromUrl(descriptor?.url || linkPreview?.url)}
           </p>
           <p
             className={`text-sm text-primary group-hover:underline ${
               size === 'sm' ? 'max-h-[1.3rem] overflow-hidden' : ''
-            } ${keepPlace ? 'truncate' : ''}`}
+            }`}
           >
             {ellipsisAtMaxChar(
               descriptor?.title || linkPreview?.title || linkPreview?.url || descriptor?.url || '',
@@ -49,7 +46,7 @@ export const LinkPreviewTextual = ({
           </p>
 
           {size !== 'sm' ? (
-            <p className={`text-sm ${keepPlace ? 'line-clamp-2 h-10 leading-5' : ''}`}>
+            <p className="text-sm">
               {ellipsisAtMaxChar(linkPreview?.description || descriptor?.description, 140)}
             </p>
           ) : null}
@@ -148,54 +145,6 @@ export const LinkPreviewImage = ({
   );
 };
 
-/** The picture of a link in a place whose shape the post's own file says, whatever comes: the picture, another or none */
-const LinkPreviewPicture = ({
-  linkPreview,
-  descriptor,
-  previewThumbnail,
-  onLoad,
-}: {
-  linkPreview?: LinkPreview;
-  descriptor: LinkPreviewDescriptor;
-  previewThumbnail?: EmbeddedThumb;
-  onLoad?: () => void;
-}) => {
-  const { imageWidth, imageHeight } = descriptor;
-  const { pixelWidth, pixelHeight } = previewThumbnail ?? {};
-  const aspectRatio =
-    imageWidth && imageHeight
-      ? imageWidth / imageHeight
-      : pixelWidth && pixelHeight
-        ? pixelWidth / pixelHeight
-        : 16 / 9;
-
-  return (
-    <a
-      href={linkPreview?.url || descriptor.url}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="relative block w-full overflow-hidden bg-foreground/10"
-      style={{ aspectRatio }}
-    >
-      {previewThumbnail ? (
-        <img
-          src={`data:${previewThumbnail.contentType};base64,${previewThumbnail.content}`}
-          alt=""
-          className="absolute inset-0 h-full w-full object-cover blur-sm"
-        />
-      ) : null}
-      {linkPreview?.imageUrl ? (
-        <img
-          src={linkPreview.imageUrl}
-          alt={linkPreview.url}
-          className="absolute inset-0 h-full w-full bg-background object-cover"
-          onLoad={onLoad}
-        />
-      ) : null}
-    </a>
-  );
-};
-
 export const LinkPreviewItem = ({
   targetDrive,
   odinId,
@@ -205,7 +154,6 @@ export const LinkPreviewItem = ({
   payload,
   className,
   onLoad,
-  keepPlace,
 }: {
   targetDrive: TargetDrive;
   odinId?: string;
@@ -215,8 +163,6 @@ export const LinkPreviewItem = ({
   payload: PayloadDescriptor;
   className?: string;
   onLoad?: () => void;
-  /** Nothing moves when what the payload has of the link comes */
-  keepPlace?: boolean;
 }) => {
   const { data: linkMetadata } = useLinkMetadata({
     odinId,
@@ -244,16 +190,8 @@ export const LinkPreviewItem = ({
         linkPreview={linkPreview}
         descriptor={descriptorInfo}
         className={`rounded-t-md break-words p-2 bg-primary/10`}
-        keepPlace={keepPlace}
       />
-      {!descriptorInfo?.hasImage ? null : keepPlace ? (
-        <LinkPreviewPicture
-          linkPreview={linkPreview}
-          descriptor={descriptorInfo}
-          previewThumbnail={payload.previewThumbnail}
-          onLoad={onLoad}
-        />
-      ) : (
+      {descriptorInfo?.hasImage ? (
         <LinkPreviewImage
           linkPreview={linkPreview}
           className="w-full"
@@ -262,7 +200,7 @@ export const LinkPreviewItem = ({
           previewThumbnail={payload.previewThumbnail}
           onLoad={onLoad}
         />
-      )}
+      ) : null}
     </div>
   );
 };

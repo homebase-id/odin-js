@@ -14,6 +14,7 @@ export * from './richText';
 export * from './media/Image';
 export * from './media/Video';
 export * from './media/Link';
+export * from './media/LinkCardContext';
 export * from './media/PdfHandler';
 export * from './socialFeed';
 export * from './identity';

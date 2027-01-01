@@ -12,8 +12,8 @@ import { ExtensionThumbnail } from '../../../form/files/ExtensionThumbnail';
 import { useFile } from '../../../hooks';
 import { Download } from '../../../ui/Icons';
 import { bytesToSize, t } from '../../../helpers';
-import { LinkPreviewItem } from '../../../media/Link';
-import { useEffect } from 'react';
+import { LinkCardContext } from '../../../media/LinkCardContext';
+import { useContext, useEffect } from 'react';
 import { PDFHandler } from '../../../media/PdfHandler';
 
 export const PrimaryMedia = ({
@@ -47,6 +47,7 @@ export const PrimaryMedia = ({
     onClick && onClick(e);
   };
 
+  const LinkCard = useContext(LinkCardContext);
   const isVideo =
     file.contentType?.startsWith('video') ||
     file.contentType?.startsWith('application/vnd.apple.mpegurl');
@@ -100,13 +101,14 @@ export const PrimaryMedia = ({
           )}
         </>
       ) : isLink ? (
-        <LinkPreviewItem
-          keepPlace
+        <LinkCard
           odinId={odinId}
           globalTransitId={globalTransitId}
           targetDrive={getChannelDrive(channelId)}
           fileId={fileId}
           payload={file as PayloadDescriptor}
+          lastModified={lastModified}
+          probablyEncrypted={probablyEncrypted}
           className="mx-2 mt-2 border rounded-t-lg"
         />
       ) : (

@@ -17,6 +17,7 @@ import {
   DotYouClientProvider,
   ErrorBoundary,
   HOME_ROOT_PATH,
+  LinkCardContext,
   NotFound,
   OdinQueryClient,
   PREVIEW_ROOT,
@@ -29,6 +30,7 @@ import { t, useSiteData } from '@homebase-id/common-app';
 import { OwnPageOr } from '../templates/ActiveSite/OwnPageOr';
 import { LoginBox } from '../components/Auth/LoginBox/LoginBox';
 import { useValidateAuthorization } from '../hooks/auth/useAuth';
+import { LinkCard } from '../components/Post/LinkCard';
 import { WithPageData } from './PageData';
 import { NotReady, ReplacePageText } from './PageText';
 
@@ -116,7 +118,9 @@ function App() {
       <OdinQueryClient app="public" type="indexeddb">
         <DotYouClientProvider>
           <WithPageData>
-            <RouterProvider router={router} />
+            <LinkCardContext value={LinkCard}>
+              <RouterProvider router={router} />
+            </LinkCardContext>
           </WithPageData>
         </DotYouClientProvider>
       </OdinQueryClient>
