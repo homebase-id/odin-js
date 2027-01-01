@@ -5,6 +5,7 @@ import '@fontsource-variable/inter';
 import { t } from '../../../helpers';
 import { Image } from '../../../media/Image';
 import { openingExcerpt } from '../../ArticleReader/abstractSubtitle';
+import { listedCaption } from '../../PostListItem/listedCaption';
 import { PostPermalink } from '../../PostListItem/PostPermalink';
 
 // The reader's font (Journal's Inter)
@@ -54,7 +55,7 @@ export const ArticleTeaser = ({
         className="line-clamp-2 text-[20px] font-semibold leading-[1.3] text-foreground"
         style={INTER_STYLE}
       >
-        <PostPermalink href={permalink}>{article.caption}</PostPermalink>
+        <PostPermalink href={permalink}>{listedCaption(article)}</PostPermalink>
       </h1>
       {summary ? (
         <p

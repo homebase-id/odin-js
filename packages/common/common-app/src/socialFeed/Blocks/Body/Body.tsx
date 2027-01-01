@@ -3,6 +3,7 @@ import {
   POST_FULL_TEXT_PAYLOAD_KEY,
   PostContent,
   getChannelDrive,
+  isWithoutText,
 } from '@homebase-id/js-lib/public';
 import { ReactNode, useMemo, useState } from 'react';
 import { ellipsisAtMaxChar, spilledCaptionRichText, t } from '../../../helpers';
@@ -10,6 +11,7 @@ import { ArticleBody, RichTextRenderer, captionBlocksClassName } from '../../../
 import { EmbeddedPostContent } from './EmbeddedPostContent';
 import { PayloadDescriptor, TargetDrive } from '@homebase-id/js-lib/core';
 import { usePostBody } from '../../../hooks/socialFeed/post/usePostBody';
+import { listedCaption } from '../../PostListItem/listedCaption';
 import { PostPermalink } from '../../PostListItem/PostPermalink';
 
 const MAX_CHAR_FOR_SUMMARY = 400;
@@ -31,7 +33,7 @@ export const PostBody = ({
   globalTransitId: string | undefined;
   payloads?: PayloadDescriptor[];
   lastModified: number | undefined;
-  /** Links an article's title to the post */
+  /** Links an article's title to the post, or the message in the place of an old one's text */
   permalink?: string;
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
@@ -53,6 +55,14 @@ export const PostBody = ({
   const effectivePost = useMemo(() => {
     return fullPost || post;
   }, [fullPost, post]);
+
+  if (isWithoutText(effectivePost)) {
+    return (
+      <h1 className="text-foreground">
+        <PostPermalink href={permalink}>{listedCaption(effectivePost)}</PostPermalink>
+      </h1>
+    );
+  }
 
   if (effectivePost.type === 'Article') {
     const articlePost = effectivePost as Article;

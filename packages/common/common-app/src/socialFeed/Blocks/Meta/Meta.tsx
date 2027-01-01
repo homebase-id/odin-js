@@ -12,6 +12,7 @@ import { EditPostDialog } from '../../EditPostDialog/EditPostDialog';
 import { Persons, UserX, Times, Flag, Link, Trash, Lock } from '../../../ui/Icons';
 import { FEED_ROOT_PATH, HOME_ROOT_PATH } from '../../../constants';
 import { useDotYouClientContext } from '../../../hooks';
+import { listedCaption } from '../../PostListItem/listedCaption';
 import { PostPermalink } from '../../PostListItem/PostPermalink';
 
 type PostMetaChannel =
@@ -350,7 +351,7 @@ const GroupChannelActions = ({
       ),
       confirmOptions: {
         title: `${t('Remove')} "${
-          postFile.fileMetadata.appData.content.caption.substring(0, 50) || t('Untitled')
+          listedCaption(postFile.fileMetadata.appData.content).substring(0, 50) || t('Untitled')
         }"`,
         buttonText: 'Permanently remove',
         body: t('Are you sure you want to remove this post? This action cannot be undone.'),

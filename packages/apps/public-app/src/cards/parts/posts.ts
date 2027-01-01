@@ -1,4 +1,9 @@
-import { useChannels, useDotYouClientContext, HOME_ROOT_PATH } from '@homebase-id/common-app';
+import {
+  useChannels,
+  useDotYouClientContext,
+  HOME_ROOT_PATH,
+  listedCaption,
+} from '@homebase-id/common-app';
 import {
   Article,
   BlogConfig,
@@ -72,7 +77,7 @@ export const cardPost = (post: Post, href: string): CardPost => {
     id: post.fileId,
     href,
     date: post.fileMetadata.appData.userDate ?? post.fileMetadata.created,
-    title: content.caption,
+    title: listedCaption(content),
     excerpt: article?.abstract,
     minutes: article?.readingTimeStats?.minutes,
     image: postImage(post),

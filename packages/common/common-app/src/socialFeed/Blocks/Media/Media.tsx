@@ -7,6 +7,7 @@ import {
 } from '@homebase-id/js-lib/core';
 import { MediaGallery } from './MediaGallery';
 import { PrimaryMedia } from './PrimaryMedia';
+import { listedCaption } from '../../PostListItem/listedCaption';
 
 const EXCLUDE_PAYLOAD_KEYS = [
   DEFAULT_PAYLOAD_KEY,
@@ -57,7 +58,7 @@ export const PostMedia = ({
             className || ''
           } relative aspect-square overflow-hidden bg-surface-container-high text-outline-variant`}
         >
-          <p className="absolute inset-0 p-2 text-9xl">{post.caption}</p>
+          <p className="absolute inset-0 p-2 text-9xl">{listedCaption(post)}</p>
         </div>
       );
     }
