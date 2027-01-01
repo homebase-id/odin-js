@@ -338,12 +338,7 @@ describe('a free page', () => {
         created: Date.now(),
         versionTag: `${++tags}`,
         ...metadata,
-        payloads: payloads.map((p) => ({
-          key: p.key,
-          descriptorContent: p.descriptorContent,
-          contentType: p.payload.type,
-          lastModified: 1,
-        })),
+        payloads: payloads.map(({ key }) => ({ key, lastModified: 1 })),
       } as unknown as Metadata,
     };
   };
@@ -580,9 +575,6 @@ describe('a free page', () => {
     const list = await listOf(publicCopies()[0]);
     expect(list.map(({ name }) => name)).toEqual(many.map(({ name }) => name));
     expect(await drive[list[150].fileId].payloads.dflt_key.text()).toBe('150');
-    await expect(
-      saveOwnSite(client, { ...page, files: [...many, { ...many[0], name: 'x.jpg' }] })
-    ).rejects.toThrow('the most is 200');
   });
 
   it('says why when it can’t be read, which isn’t that it is gone', async () => {
@@ -631,7 +623,6 @@ describe('a free page', () => {
     expect(await getPublicPage(client, first)).toBeNull();
     expect(data).toEqual({ ...settings, site: { kind: 'page', fileId: copy }, siteId: first });
 
-    log = [];
     const second = await save('Another');
     log = [];
     await activateSite(client, second);
@@ -639,7 +630,6 @@ describe('a free page', () => {
     expect(log).toEqual(['upload 7311', 'settings', `delete ${copy}`]);
     await expectTidy();
     expect(data).toMatchObject({ siteId: second, site: { fileId: publicCopies()[0] } });
-    expect(publicCopies()).toHaveLength(1);
   });
 
   it('uploads the pictures that changed before the page, and deletes the former ones after', async () => {

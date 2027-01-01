@@ -2,7 +2,6 @@ import {
   DEFAULT_PAYLOAD_KEY,
   deleteFile,
   EmbeddedThumb,
-  getFileHeader,
   getPayloadAsJson,
   getPayloadBytes,
   HomebaseFile,
@@ -63,23 +62,23 @@ const mapFew = async <T, R>(items: T[], step: (item: T) => Promise<R>): Promise<
 };
 
 /** For good; one that is gone already is fine */
-export const deletePageFiles = async (dotYouClient: DotYouClient, fileIds: string[]) => {
+export const deleteForGood = async (dotYouClient: DotYouClient, fileIds: string[]) => {
   await mapFew(fileIds, (fileId) =>
     deleteFile(dotYouClient, DRIVE, fileId, undefined, undefined, undefined, true)
   );
 };
 
-const store = async (
+export type StoreOptions = {
+  content?: string;
+  previewThumbnail?: EmbeddedThumb;
+  /** Without its version tag, whatever version is there */
+  replaces?: { fileId?: string; versionTag?: string };
+};
+/** Saves one file on the drive of the homepage, for whom it is there */
+export const store = async (
   dotYouClient: DotYouClient,
   place: typeof SAVED,
-  file: {
-    fileType: number;
-    groupId: string;
-    payloads: PayloadFile[];
-    content?: string;
-    previewThumbnail?: EmbeddedThumb;
-    replaces?: { fileId: string; versionTag: string };
-  }
+  file: StoreOptions & { fileType: number; groupId?: string; payloads: PayloadFile[] }
 ): Promise<{ fileId: string; versionTag: string }> => {
   const { fileType, groupId, content, previewThumbnail, payloads, replaces } = file;
   const result = await uploadFile(
@@ -96,21 +95,35 @@ const store = async (
     undefined,
     place.isEncrypted
   );
-  if (!result) throw new Error('The page was not saved');
+  if (!result) throw new Error('The site was not saved');
   return { fileId: result.file.fileId, versionTag: result.newVersionTag };
 };
 
-export const findSame = (file: { type: string; hash: string }, known: ListedFile[]) =>
-  known.find(({ type, hash }) => type === file.type && hash === file.hash);
-
+const reuse = ({ name, type, hash }: Omit<ListedFile, 'fileId'>, known: ListedFile[]) => {
+  const same = known.find((one) => type === one.type && hash === one.hash);
+  return same && { name, type, hash, fileId: same.fileId };
+};
 /** The files as they are to be stored: one of `known` with the same content is used again */
 export const reuseFiles = (files: FreePageFile[], known: ListedFile[]): Promise<FileToStore[]> =>
   mapFew(files, async ({ name, content }) => {
-    const { type } = content;
     const hash = await sha256Hex(new Uint8Array(await content.arrayBuffer()));
-    const same = findSame({ type, hash }, known);
-    return same ? { name, type, hash, fileId: same.fileId } : { name, type, hash, content };
+    const file = { name, type: content.type, hash };
+    return reuse(file, known) ?? { ...file, content };
   });
+/** The same for files that are stored already, somewhere else: only what isn't used again is read. Null when one is gone. */
+export const reuseStoredFiles = async (
+  dotYouClient: DotYouClient,
+  files: ListedFile[],
+  known: ListedFile[]
+): Promise<FileToStore[] | null> => {
+  const found = await mapFew(files, async (file): Promise<FileToStore | null> => {
+    const { name, type, hash } = file;
+    const same = reuse(file, known);
+    const content = same ? null : await readFile(dotYouClient, file);
+    return same ?? (content && { name, type, hash, content });
+  });
+  return found.every((file) => !!file) ? found : null;
+};
 
 /** The server said no, so nothing comes of it any more; without an answer it can still happen */
 export const isRefused = (error: unknown): boolean => {
@@ -118,23 +131,27 @@ export const isRefused = (error: unknown): boolean => {
   return !!status && status < 500;
 };
 
-const textPayload = (key: string, type: string, text: string): PayloadFile => ({
+export const textPayload = (key: string, type: string, text: string): PayloadFile => ({
   key,
   payload: new Blob([stringToUint8Array(text)], { type }),
 });
 
+export type PageToStore = StoreOptions & {
+  document: string;
+  files: FileToStore[];
+  /** The same for the page and its files */
+  groupId?: string;
+};
 /** Stores the files that aren't there yet, and then the page that lists them */
 export const storePage = async (
   dotYouClient: DotYouClient,
   place: typeof SAVED,
-  page: { document: string; files: FileToStore[]; groupId: string },
-  options?: Pick<Parameters<typeof store>[2], 'content' | 'previewThumbnail' | 'replaces'>
+  { document, files: toStore, groupId, ...options }: PageToStore
 ): Promise<{ fileId: string; versionTag: string; files: ListedFile[] }> => {
-  const { groupId } = page;
   const added: string[] = [];
   let isPageSent = false;
   try {
-    const files = await mapFew(page.files, async (file): Promise<ListedFile> => {
+    const files = await mapFew(toStore, async (file): Promise<ListedFile> => {
       if (!file.content) return file;
       const { name, type, hash, content } = file;
       const payloads = [{ key: DEFAULT_PAYLOAD_KEY, payload: content }];
@@ -148,7 +165,7 @@ export const storePage = async (
     });
     const payloads = [
       // As plain text: anyone can open the public copy's document itself, and it isn't cleaned
-      textPayload(DOCUMENT_KEY, 'text/plain', page.document),
+      textPayload(DOCUMENT_KEY, 'text/plain', document),
       textPayload(FILE_LIST_KEY, 'application/json', jsonStringify64(files)),
     ];
     isPageSent = true;
@@ -157,7 +174,7 @@ export const storePage = async (
   } catch (error) {
     // A page whose answer was lost can be there, and need them
     if (!isPageSent || isRefused(error))
-      await deletePageFiles(dotYouClient, added).catch(() => undefined);
+      await deleteForGood(dotYouClient, added).catch(() => undefined);
     throw error;
   }
 };
@@ -197,34 +214,28 @@ export const readStoredPage = async (
   return document && files ? { document: byteArrayToString(document.bytes), files } : null;
 };
 
-/** What is in the files, or null when one isn't there; throws when one can't be read */
-export const readFiles = async (
+// Without its version: a file never changes
+const readFile = async (
   dotYouClient: DotYouClient,
-  files: ListedFile[]
-): Promise<FreePageFile[] | null> => {
-  const read = await mapFew(files, async ({ name, fileId, type }) => {
-    const header = await getFileHeader(dotYouClient, DRIVE, fileId);
-    if (!header) return null;
-    const options = payloadOptions(header, DEFAULT_PAYLOAD_KEY);
-    const payload = await getPayloadBytes(
-      dotYouClient,
-      DRIVE,
-      fileId,
-      DEFAULT_PAYLOAD_KEY,
-      options
-    );
-    return payload && { name, content: new Blob([payload.bytes], { type }) };
-  });
-  return read.every((file) => !!file) ? read : null;
+  { fileId, type }: ListedFile
+): Promise<Blob | null> => {
+  const options = { throwOnError: true };
+  const read = await getPayloadBytes(dotYouClient, DRIVE, fileId, DEFAULT_PAYLOAD_KEY, options);
+  return read && new Blob([read.bytes], { type });
 };
 
+/** The page with what is in its files, or null when any of it isn't there; throws when it can't be read */
 export const readPage = async (
   dotYouClient: DotYouClient,
   page: HomebaseFile<unknown>
 ): Promise<FreePage | null> => {
   const stored = await readStoredPage(dotYouClient, page);
-  const files = stored && (await readFiles(dotYouClient, stored.files));
-  return files && { document: stored.document, files };
+  if (!stored) return null;
+  const files = await mapFew(stored.files, async (file) => {
+    const content = await readFile(dotYouClient, file);
+    return content && { name: file.name, content };
+  });
+  return files.every((file) => !!file) ? { document: stored.document, files } : null;
 };
 
 const queryAll = async (
@@ -247,7 +258,7 @@ const queryAll = async (
 };
 
 /** The ids of all that is public of any page, and of its files */
-export const getPublicFiles = async (dotYouClient: DotYouClient): Promise<string[]> =>
+export const getPublicIds = async (dotYouClient: DotYouClient): Promise<string[]> =>
   (await queryAll(dotYouClient, { fileType: [PUBLIC.page, PUBLIC.file] })).map(
     ({ fileId }) => fileId
   );
@@ -270,7 +281,7 @@ export const tidySavedFiles = async (
     ({ fileId, fileMetadata: { created } }) =>
       !used.has(fileId) && (before.has(fileId) || created < Date.now() - DAY)
   );
-  await deletePageFiles(
+  await deleteForGood(
     dotYouClient,
     left.map(({ fileId }) => fileId)
   );

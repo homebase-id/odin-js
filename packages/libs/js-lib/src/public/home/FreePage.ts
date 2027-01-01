@@ -264,6 +264,16 @@ export const problemOfPageFile = async ({ content }: FreePageFile): Promise<stri
   return svg === undefined ? 'text that isn’t UTF-8' : problemOfSvg(svg, true);
 };
 
+/** What is wrong with the files of a page, by name */
+export const problemsOfFiles = async (files: FreePageFile[]): Promise<string[]> => {
+  const problems = new Set<string>();
+  for (const file of files) {
+    const problem = await problemOfPageFile(file);
+    if (problem) problems.add(`The file ${file.name} has ${problem}`);
+  }
+  return [...problems];
+};
+
 // As a browser does: a % that starts nothing stays, and the rest is decoded all the same
 const percentDecoded = (text: string) => {
   const bytes = stringToUint8Array(text);
@@ -304,17 +314,9 @@ const isPictureInData = ({ name, attributes }: HtmlTag) =>
   ['img', 'source', 'image', 'feimage'].includes(name) &&
   ['src', 'srcset', 'href', 'xlink:href'].some((key) => /^\s*data:/i.test(attributes[key] ?? ''));
 
-/**
- * Why a page can't be saved, in words for whoever made it; empty when it can. A file without its content is one that was
- * checked before.
- */
-export const problemsOfPage = async ({
-  document,
-  files,
-}: {
-  document: string;
-  files: { name: string; content?: Blob }[];
-}): Promise<string[]> => {
+/** What is wrong with a document and the names of its files, whatever is in them; empty when it can be saved */
+export const problemsOfDocument = (document: string, names: string[]): string[] => {
+  const files = names.map((name) => ({ name }));
   const problems: string[] = [];
   const bytes = stringToUint8Array(document).length;
   if (!document.trim()) problems.push('The document is empty');
@@ -343,14 +345,18 @@ export const problemsOfPage = async ({
   }
   if (readTags(document).some(isPictureInData))
     problems.push('A picture is written into the html as data: put it in a file of its own');
-  const names = files.map(({ name }) => name);
   names.forEach((name, index) => {
     if (names.indexOf(name) !== index) problems.push(`Two files have the name ${name}`);
     else if (!used.has(name)) problems.push(`The file ${name} isn't used in the document`);
   });
-  for (const { name, content } of files) {
-    const problem = content && (await problemOfPageFile({ name, content }));
-    if (problem) problems.push(`The file ${name} has ${problem}`);
-  }
   return [...new Set(problems)];
 };
+
+/** Why a page can't be saved, in words for whoever made it; empty when it can */
+export const problemsOfPage = async ({ document, files }: FreePage): Promise<string[]> => [
+  ...problemsOfDocument(
+    document,
+    files.map(({ name }) => name)
+  ),
+  ...(await problemsOfFiles(files)),
+];

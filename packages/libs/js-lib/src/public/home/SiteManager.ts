@@ -6,10 +6,7 @@ import {
   HomebaseFile,
   MAX_HEADER_CONTENT_BYTES,
   patchFile,
-  PayloadFile,
   queryBatch,
-  SecurityGroupType,
-  uploadFile,
 } from '../../core/core';
 import { DotYouClient } from '../../core/DotYouClient';
 import {
@@ -20,23 +17,24 @@ import {
   uint8ArrayToBase64,
 } from '../../helpers/DataUtil';
 import { Attribute, AttributeConfig, getProfileAttributes } from '../../profile/profile';
-import { type FreePage, type FreePageFile, problemsOfPage } from './FreePage';
+import { type FreePage, problemsOfDocument, problemsOfFiles, problemsOfPage } from './FreePage';
 import { HomePageAttributes, HomePageConfig, HomePageThemeFields } from './HomeTypes';
 import {
-  deletePageFiles,
-  type FileToStore,
-  findSame,
-  getPublicFiles,
+  deleteForGood,
+  getPublicIds,
   isRefused,
   type ListedFile,
+  type PageToStore,
   PUBLIC,
   readFileList,
-  readFiles,
   readPage,
   readStoredPage,
   reuseFiles,
+  reuseStoredFiles,
   SAVED,
+  store,
   storePage,
+  textPayload,
   tidySavedFiles,
 } from './PageStore';
 
@@ -64,10 +62,7 @@ const hasPages = (site: unknown) => {
 };
 const fitsHeader = (json: string) =>
   uint8ArrayToBase64(stringToUint8Array(json)).length < MAX_HEADER_CONTENT_BYTES;
-const jsonPayload = (json: string): PayloadFile => ({
-  key: DEFAULT_PAYLOAD_KEY,
-  payload: new Blob([stringToUint8Array(json)], { type: 'application/json' }),
-});
+const jsonPayload = (json: string) => textPayload(DEFAULT_PAYLOAD_KEY, 'application/json', json);
 const hasDefaultPayload = ({ fileMetadata }: HomebaseFile<unknown>) =>
   !!fileMetadata.payloads?.some((payload) => payload.key === DEFAULT_PAYLOAD_KEY);
 
@@ -90,8 +85,7 @@ export const getPublicPage = async (
     : null;
 };
 
-const checkPage = async (page: Parameters<typeof problemsOfPage>[0]) => {
-  const problems = await problemsOfPage(page);
+const refuse = (problems: string[]) => {
   if (problems.length) throw new Error(problems.join('\n'));
 };
 
@@ -122,9 +116,9 @@ const getSiteFile = async (
 const readBlocks = async (
   dotYouClient: DotYouClient,
   file: HomebaseFile<OwnSite>
-): Promise<HomebaseFile<BlockSite> | null> => {
+): Promise<BlockSite | null> => {
   const content = file.fileMetadata.appData.content as BlockSite;
-  if (!hasDefaultPayload(file)) return withContent(file, content);
+  if (!hasDefaultPayload(file)) return content;
   const large = await getPayloadAsJson<Pick<BlockSite, 'site'>>(
     dotYouClient,
     DRIVE,
@@ -132,7 +126,7 @@ const readBlocks = async (
     DEFAULT_PAYLOAD_KEY,
     { header: file, lastModified: file.fileMetadata.updated, throwOnError: true }
   );
-  return large && withContent(file, { ...content, site: large.site });
+  return large && { ...content, site: large.site };
 };
 
 export const getOwnSite = async (
@@ -142,7 +136,10 @@ export const getOwnSite = async (
   const file = await getSiteFile(dotYouClient, fileId);
   if (!file) return null;
   const { name, kind } = file.fileMetadata.appData.content;
-  if (kind !== PAGE) return readBlocks(dotYouClient, file);
+  if (kind !== PAGE) {
+    const site = await readBlocks(dotYouClient, file);
+    return site && withContent(file, site);
+  }
   const page = await readPage(dotYouClient, file);
   return page && withContent(file, { name, kind, ...page });
 };
@@ -157,58 +154,30 @@ const toStored = ({ name, template, site }: BlockSite) => {
 };
 
 type SaveOptions = { fileId?: string; versionTag?: string; previewThumbnail?: EmbeddedThumb };
-
-const saveBlocks = async (
-  dotYouClient: DotYouClient,
-  site: BlockSite,
-  options?: SaveOptions
-): Promise<{ fileId: string; versionTag: string }> => {
-  const { content, payloads } = toStored(site);
-  const result = await uploadFile(
-    dotYouClient,
-    { storageOptions: { drive: DRIVE, overwriteFileId: options?.fileId } },
-    {
-      versionTag: options?.versionTag,
-      allowDistribution: false,
-      isEncrypted: true,
-      accessControlList: { requiredSecurityGroup: SecurityGroupType.Owner },
-      appData: {
-        fileType: HomePageConfig.SiteFileType,
-        content,
-        previewThumbnail: options?.previewThumbnail,
-      },
-    },
-    payloads,
-    undefined,
-    true
-  );
-  if (!result) throw new Error('The site was not saved');
-  return { fileId: result.file.fileId, versionTag: result.newVersionTag };
-};
+type Saved = { fileId: string; versionTag: string };
 
 const savePage = async (
   dotYouClient: DotYouClient,
   { name, document, files }: PageSite,
-  former: HomebaseFile<SiteInfo> | undefined,
+  former: HomebaseFile<unknown> | null,
   options?: SaveOptions
-): Promise<{ fileId: string; versionTag: string }> => {
+): Promise<Saved> => {
   const before = (former && (await readFileList(dotYouClient, former))) ?? [];
   const groupId = former?.fileMetadata.appData.groupId ?? getNewId();
-  // By the version it was read at: another save since has deleted the files that are used again here
-  const replaces = former && {
-    fileId: former.fileId,
-    versionTag: options?.versionTag ?? former.fileMetadata.versionTag,
-  };
-  const saved = await storePage(
-    dotYouClient,
-    SAVED,
-    { document, files: await reuseFiles(files, before), groupId },
-    {
-      content: jsonStringify64({ name, kind: PAGE }),
-      previewThumbnail: options?.previewThumbnail,
-      replaces,
-    }
-  );
+  const saved = await storePage(dotYouClient, SAVED, {
+    document,
+    files: await reuseFiles(files, before),
+    groupId,
+    content: jsonStringify64({ name, kind: PAGE }),
+    previewThumbnail: options?.previewThumbnail,
+    // By the version it was read at: another save since has deleted the files that are used again here
+    replaces: former
+      ? {
+          fileId: former.fileId,
+          versionTag: options?.versionTag ?? former.fileMetadata.versionTag,
+        }
+      : undefined,
+  });
   // The page is saved whatever comes of it, and the next save tidies too
   if (former)
     await tidySavedFiles(dotYouClient, groupId, saved.files, before).catch(() => undefined);
@@ -220,22 +189,22 @@ export const saveOwnSite = async (
   dotYouClient: DotYouClient,
   site: OwnSite,
   options?: SaveOptions
-): Promise<{ fileId: string; versionTag: string }> => {
-  if (site.kind === PAGE) await checkPage(site);
-  let former: HomebaseFile<SiteInfo> | undefined;
-  if (options?.fileId) {
-    const file = await getFileHeader<SiteInfo>(dotYouClient, DRIVE, options.fileId);
-    if (file?.fileMetadata.appData.fileType !== HomePageConfig.SiteFileType)
-      throw new Error('The site to replace was not found');
-    if (file.fileMetadata.appData.content.kind !== site.kind)
-      throw new Error(
-        'A page can only take the place of a page, and a site of blocks of one of blocks'
-      );
-    former = file;
-  }
+): Promise<Saved> => {
+  if (site.kind === PAGE) refuse(await problemsOfPage(site));
+  const former = options?.fileId ? await getSiteFile(dotYouClient, options.fileId) : null;
+  if (options?.fileId && !former) throw new Error('The site to replace was not found');
+  if (former && former.fileMetadata.appData.content.kind !== site.kind)
+    throw new Error(
+      'A page can only take the place of a page, and a site of blocks of one of blocks'
+    );
   return site.kind === PAGE
     ? savePage(dotYouClient, site, former, options)
-    : saveBlocks(dotYouClient, site, options);
+    : store(dotYouClient, SAVED, {
+        ...toStored(site),
+        fileType: SAVED.page,
+        previewThumbnail: options?.previewThumbnail,
+        replaces: options,
+      });
 };
 
 /** The Theme attribute, or undefined when there is none; throws when there is one that can't be read */
@@ -339,51 +308,59 @@ const withActive = (data: HomepageSettings, site?: unknown, siteId?: string): Ho
   [HomePageThemeFields.SiteId]: siteId,
 });
 
-/** What is public now, and what of it the settings name */
+/** What is public now, and what of it the settings name: the page, and the files in its list that are there */
 const readHomepage = async (dotYouClient: DotYouClient) => {
   // In this order: what the settings name after they were read isn't among these
-  const published = await getPublicFiles(dotYouClient);
+  const published = await getPublicIds(dotYouClient);
   const settings = await getHomepageSettings(dotYouClient);
-  return { published, settings, live: await readLivePage(dotYouClient, settings) };
+  const live = await readLivePage(dotYouClient, settings);
+  const files = live?.files?.filter(({ fileId }) => published.includes(fileId)) ?? [];
+  const isMissing =
+    !!live && (!published.includes(live.fileId) || files.length !== live.files?.length);
+  return { published, settings, liveId: live?.fileId, liveFiles: files, isMissing };
 };
+type Homepage = Awaited<ReturnType<typeof readHomepage>>;
 
-type PageToActivate = {
-  kind: typeof PAGE;
-  document: string;
-  files: FileToStore[];
-  groupId: string;
-};
-type SiteToActivate = PageToActivate | BlockSite;
+type SiteToActivate = ({ kind: typeof PAGE } & PageToStore) | BlockSite;
 
 /** The site to activate, when it can be. Of a page's files, those that are public already aren't read. */
-const readSite = async (dotYouClient: DotYouClient, siteId: string): Promise<SiteToActivate> => {
+const readSite = async (
+  dotYouClient: DotYouClient,
+  siteId: string,
+  homepage?: Homepage
+): Promise<SiteToActivate> => {
   const notFound = () => new Error('The site to activate was not found');
   const file = await getSiteFile(dotYouClient, siteId);
   if (!file) throw notFound();
-  if (file.fileMetadata.appData.content.kind !== PAGE) {
-    const site = (await readBlocks(dotYouClient, file))?.fileMetadata.appData.content;
+  const { content, groupId } = file.fileMetadata.appData;
+  if (content.kind !== PAGE) {
+    const site = await readBlocks(dotYouClient, file);
     if (!site) throw notFound();
     // It would take the homepage down
     if (!hasPages(site.site)) throw new Error('The site to activate has no pages');
     return site;
   }
 
-  const page = await readStoredPage(dotYouClient, file);
+  const [page, { liveFiles }] = await Promise.all([
+    readStoredPage(dotYouClient, file),
+    homepage ?? readHomepage(dotYouClient),
+  ]);
   if (!page) throw notFound();
-  const { published, live } = await readHomepage(dotYouClient);
-  const known = live?.files?.filter(({ fileId }) => published.includes(fileId)) ?? [];
-  const added = page.files.filter((one) => !findSame(one, known));
-  const contents = await readFiles(dotYouClient, added);
-  if (!contents) throw notFound();
-  const files = page.files.map(({ name, type, hash }): FileToStore => {
-    const same = findSame({ type, hash }, known);
-    if (same) return { name, type, hash, fileId: same.fileId };
-    const { content } = contents.find((one) => one.name === name) as FreePageFile;
-    return { name, type, hash, content };
-  });
-  await checkPage({ document: page.document, files });
-  const groupId = file.fileMetadata.appData.groupId ?? getNewId();
-  return { kind: PAGE, document: page.document, files, groupId };
+  const { document } = page;
+  refuse(
+    problemsOfDocument(
+      document,
+      page.files.map(({ name }) => name)
+    )
+  );
+  const files = await reuseStoredFiles(dotYouClient, page.files, liveFiles);
+  if (!files) throw notFound();
+  refuse(
+    await problemsOfFiles(
+      files.flatMap(({ name, content }) => (content ? [{ name, content }] : []))
+    )
+  );
+  return { kind: PAGE, document, files, groupId };
 };
 
 /** What the settings hold of a site; a page gets a public copy for it */
@@ -425,12 +402,11 @@ const tidy = async (dotYouClient: DotYouClient): Promise<HomepageSettings | unde
   for (let turn = 1; turn <= MAX_TURNS; turn++) {
     const now = await readHomepage(dotYouClient).catch((e) => void (error = e));
     if (!now) continue;
-    const { published, settings, live } = now;
-    const used = live ? [live.fileId, ...(live.files ?? []).map(({ fileId }) => fileId)] : [];
+    const { published, settings, liveId, liveFiles, isMissing } = now;
+    const used = [liveId, ...liveFiles.map(({ fileId }) => fileId)];
     const former = published.filter((fileId) => !used.includes(fileId));
     // Someone else can have deleted one just before: the next turn sees
-    await deletePageFiles(dotYouClient, former).catch((e) => (error = e));
-    const isMissing = !!live && (!live.files || used.some((fileId) => !published.includes(fileId)));
+    await deleteForGood(dotYouClient, former).catch((e) => (error = e));
     if (!isMissing && !former.length) return settings;
     if (!isMissing) continue;
 
@@ -438,13 +414,13 @@ const tidy = async (dotYouClient: DotYouClient): Promise<HomepageSettings | unde
     const isLast = !siteId || remade++ === MAX_REMADE;
     const site = isLast
       ? undefined
-      : await readSite(dotYouClient, siteId)
+      : await readSite(dotYouClient, siteId, now)
           .then((own) => toActive(dotYouClient, own))
           .catch(() => undefined);
     // Whatever comes of it, the next turn sees; a save that arrives late is too late by then, or is what it finds
     if (site || isLast)
       await changeTheme(dotYouClient, (data) =>
-        publicPageOf(data.site) === live.fileId
+        publicPageOf(data.site) === liveId
           ? withActive(data, site, site ? siteId : undefined)
           : data
       ).catch(() => undefined);
