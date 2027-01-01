@@ -27,13 +27,31 @@
         if (window.location.pathname === '/card' && (host === 'app' || host === 'frame')) return;
         const apiDomain = `https://${window.location.hostname}`;
         fetch(`${apiDomain}/cdn/sitedata.json`, { cache: 'no-cache' });
+
+        // As useDarkMode, for the page's text from the server, which is there before the app
+        const prefersDark =
+          new URLSearchParams(window.location.search).get('prefersDark') ??
+          localStorage.getItem('prefersDark');
+        if (prefersDark !== null)
+          document.documentElement.dataset.prefersDark = prefersDark === '1' ? '1' : '0';
+
+        // For PageText.tsx: whether the visitor has moved, and no place from an earlier visit
+        ['wheel', 'touchmove', 'keydown', 'pointerdown'].forEach((type) =>
+          window.addEventListener(type, () => (document.documentElement.dataset.moved = ''), {
+            once: true,
+            passive: true,
+          })
+        );
+        if (performance.getEntriesByType('navigation')[0]?.type === 'navigate') {
+          const places = JSON.parse(sessionStorage.getItem('scroll-positions') ?? '{}');
+          delete places[window.location.pathname];
+          sessionStorage.setItem('scroll-positions', JSON.stringify(places));
+        }
       })();
     </script>
   </head>
   <body class="overflow-x-hidden">
-    <noscript>
-     <!-- @@noscript-identifier-content@@ -->
-    </noscript>
+    <!-- @@page-text@@ -->
     <div id="root"></div>
     <script type="module" src="/src/index.tsx"></script>
   </body>

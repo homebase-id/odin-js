@@ -5,6 +5,7 @@ import { Helmet } from 'react-helmet-async';
 import { Toaster, useDotYouClientContext, useRawImage } from '@homebase-id/common-app';
 import { GetTargetDriveFromProfileId } from '@homebase-id/js-lib/profile';
 import { HomePageConfig } from '@homebase-id/js-lib/public';
+import { placeOf, SCROLL_STORAGE_KEY, useIsPageText } from '../../../app/PageText';
 import { RGB_TRIPLE, siteColorVars } from './siteColorVars';
 
 const faviconSvg = (emoji: string) =>
@@ -20,10 +21,12 @@ interface LayoutProps {
 
 export const Layout: FC<LayoutProps> = ({ children }) => {
   const isOwner = useDotYouClientContext().isOwner();
+  // Once it is there it puts the page where the visitor is, or was
+  const isPageText = useIsPageText();
 
   return (
     <NoLayout>
-      <ScrollRestoration />
+      {isPageText ? null : <ScrollRestoration storageKey={SCROLL_STORAGE_KEY} getKey={placeOf} />}
       <div
         className={`relative flex flex-row bg-page-background text-foreground ${
           isOwner ? 'pb-14 md:pb-0' : ''

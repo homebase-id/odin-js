@@ -1,11 +1,12 @@
 import type { JSONContent } from '@tiptap/core';
 import { articleDocOf, type Article } from '@homebase-id/js-lib/public';
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 // With the lazy viewer chunk, so every app that shows an article (owner-app too) styles its math
 import 'katex/dist/katex.min.css';
 // The blocks' colours (the --article-* variables), wherever an article shows
 import './articleProse.css';
 import { RichTextRenderer } from '../renderer/RichTextRenderer';
+import { ArticleLoadingContext } from './ArticleLoadingContext';
 import { ArticleDocRenderer, type ArticleDocOptions } from './ArticleDocRenderer';
 
 export type ArticleDocProps = {
@@ -23,6 +24,7 @@ type Resolved = { doc: JSONContent } | { failed: true } | undefined;
 /** An article's body through the Tiptap viewer: its `bodyDoc` while that still matches `body`. */
 const ArticleDoc = ({ article, ...props }: ArticleDocProps) => {
   const [resolved, setResolved] = useState<Resolved>();
+  const loading = useContext(ArticleLoadingContext);
 
   useEffect(() => {
     let current = true;
@@ -37,7 +39,7 @@ const ArticleDoc = ({ article, ...props }: ArticleDocProps) => {
     };
   }, [article.body, article.bodyDoc]);
 
-  if (!resolved) return null;
+  if (!resolved) return loading;
   if ('failed' in resolved)
     return (
       <RichTextRenderer

@@ -6,15 +6,7 @@ import { MainVerticalPosts } from './VerticalPosts';
 let posts: string[] = [];
 let hasNextPage = false;
 
-vi.mock('@tanstack/react-virtual', () => ({
-  // Every row, as if the screen had no end
-  useWindowVirtualizer: ({ count }: { count: number }) => ({
-    getTotalSize: () => 0,
-    getVirtualItems: () => Array.from({ length: count }, (_, index) => ({ key: index, index })),
-    options: { scrollMargin: 0 },
-    measureElement: undefined,
-  }),
-}));
+vi.mock('@tanstack/react-virtual', () => import('../../../../testing/windowVirtualizer'));
 vi.mock('../../../../components/Dialog/LoginDialog/LoginDialog', () => ({ default: () => null }));
 vi.mock('@homebase-id/common-app', () => ({
   t: (text: string) => text,

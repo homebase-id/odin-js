@@ -4,6 +4,7 @@ import { HOME_ROOT_PATH, useDotYouClientContext, useSiteData } from '@homebase-i
 import { publicPageOf } from '@homebase-id/js-lib/public';
 import { useVerifyToken } from '../../hooks/auth/useVerifyToken';
 import { AUTO_LOGON_PARAM } from '../../hooks/auth/useAuth';
+import { NotReady } from '../../app/PageText';
 
 const ActiveSite = lazy(() => import('./ActiveSite'));
 
@@ -49,5 +50,5 @@ const ServerPageOr = () => {
     else if (isOld) refetch().finally(() => setIsAsked(true));
   }, [isElsewhere, isOld, refetch]);
 
-  return isElsewhere || isOld || isSession ? null : <Outlet />;
+  return isElsewhere || isOld || isSession ? <NotReady /> : <Outlet />;
 };
