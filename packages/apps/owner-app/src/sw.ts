@@ -1,11 +1,9 @@
 /// <reference lib="webworker" />
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore
 
 declare const self: ServiceWorkerGlobalScope;
 
 // service worker typescript: https://joshuatz.com/posts/2021/strongly-typed-service-workers/
-// export default null;
+export {};
 
 self.addEventListener('install', () => {
   console.log('SW installed');
@@ -158,7 +156,7 @@ self.addEventListener('push', function (event) {
           timestamp: payload.timestamp,
           silent: payload.options.silent,
           data: payload,
-        });
+        } as NotificationOptions);
       })
     );
 
