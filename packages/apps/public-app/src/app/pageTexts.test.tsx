@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { type FC, Suspense } from 'react';
 import { prerenderToNodeStream } from 'react-dom/static';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import templatesRaw from '../../public/homepage-templates/templates.json?raw';
 import fixtureRaw from './__fixtures__/page-texts.json?raw';
 
@@ -59,6 +59,8 @@ type Page = {
   template?: string;
   settings?: object;
   post?: Post;
+  /** How many posts of each channel the page's data has, by the channel's alias */
+  first?: { posts?: Record<string, number>; channelPosts?: Record<string, number> };
 };
 type Channel = {
   alias: string;
@@ -171,7 +173,8 @@ const answer = (page: Page, url: string, body: string): unknown => {
   throw new Error(`Not in the fixture: ${url}`);
 };
 
-const { DotYouClientProvider } = await import('@homebase-id/common-app');
+const { DotYouClientProvider, seedPageData } = await import('@homebase-id/common-app');
+const { ApiType, DotYouClient } = await import('@homebase-id/js-lib/core');
 const { OwnPageOr } = await import('../templates/ActiveSite/OwnPageOr');
 const { default: Home } = await import('../templates/Home/Home');
 const { default: PostOverview } = await import('../templates/Posts/Overview/PostOverview');
@@ -191,43 +194,54 @@ const TEXT_QUERIES = [
   'following',
 ];
 
-const draw = async (page: Page) => {
-  // A host of its own, as the app keeps what it read of one
-  window.location.hostname = `${FIXTURE.pages.indexOf(page)}.sam.example`;
+const htmlOf = async (page: Page, queryClient: QueryClient) => {
+  const { prelude } = await prerenderToNodeStream(
+    <QueryClientProvider client={queryClient}>
+      <DotYouClientProvider>
+        <MemoryRouter initialEntries={[page.path]}>
+          <Suspense>
+            <Routes>
+              <Route element={<OwnPageOr />}>
+                {['/', '/about', '/links', '/posts', '/connections'].map((path) => (
+                  <Route key={path} path={path} element={<Home />} />
+                ))}
+              </Route>
+              <Route path="posts/:channelKey" element={<PostOverview />} />
+              <Route path="posts/:channelKey/:postKey" element={<PostDetail />} />
+              <Route
+                path="posts/:channelKey/:postKey/:attachmentKey"
+                element={<PostImageDetail />}
+              />
+              <Route element={<OwnPageOr loading={null} />}>
+                <Route path="*" element={<p>not found</p>} />
+              </Route>
+            </Routes>
+          </Suspense>
+        </MemoryRouter>
+      </DotYouClientProvider>
+    </QueryClientProvider>
+  );
+  let html = '';
+  for await (const chunk of prelude) html += chunk;
+  return html;
+};
+
+// A host of its own, as the app keeps what it read of one
+let hosts = 0;
+const newVisit = () => {
+  window.location.hostname = `${hosts++}.sam.example`;
+  return new QueryClient({ defaultOptions: { queries: { retry: false } } });
+};
+
+/** As the app draws a page that came without data: it asks for what it needs */
+const drawAsking = async (page: Page) => {
+  const queryClient = newVisit();
   vi.stubGlobal('fetch', async (input: string | Request, init?: RequestInit) => {
     const request = new Request(input, init);
     return Response.json(answer(page, request.url, await request.text()));
   });
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   for (let round = 0; ; round++) {
-    const { prelude } = await prerenderToNodeStream(
-      <QueryClientProvider client={queryClient}>
-        <DotYouClientProvider>
-          <MemoryRouter initialEntries={[page.path]}>
-            <Suspense>
-              <Routes>
-                <Route element={<OwnPageOr />}>
-                  {['/', '/about', '/links', '/posts', '/connections'].map((path) => (
-                    <Route key={path} path={path} element={<Home />} />
-                  ))}
-                </Route>
-                <Route path="posts/:channelKey" element={<PostOverview />} />
-                <Route path="posts/:channelKey/:postKey" element={<PostDetail />} />
-                <Route
-                  path="posts/:channelKey/:postKey/:attachmentKey"
-                  element={<PostImageDetail />}
-                />
-                <Route element={<OwnPageOr loading={null} />}>
-                  <Route path="*" element={<p>not found</p>} />
-                </Route>
-              </Routes>
-            </Suspense>
-          </MemoryRouter>
-        </DotYouClientProvider>
-      </QueryClientProvider>
-    );
-    let html = '';
-    for await (const chunk of prelude) html += chunk;
+    const html = await htmlOf(page, queryClient);
 
     // What the page asked for, as a browser would fetch it
     const asked = queryClient
@@ -241,6 +255,99 @@ const draw = async (page: Page) => {
     // Posts are of the channels, which come first
     const first = asked.filter((query) => query.queryKey[0] !== 'posts');
     await Promise.all((first.length ? first : asked).map((query) => query.fetch()));
+  }
+};
+
+/** The first posts of a channel, with more to go on with when there are */
+const answerOf = (alias: string, count: number, type?: string) => {
+  const posts = postsOf(alias, type);
+  return {
+    name: alias.replace(/-/g, ''),
+    includeMetadataHeader: true,
+    queryTime: 1,
+    searchResults: posts.slice(0, count),
+    cursorState: `after ${count}`,
+    hasMoreRows: count < posts.length,
+  };
+};
+const fileOf = (header: ReturnType<typeof headerOf>, payloads: object = {}) => ({
+  header,
+  payloads,
+});
+/** As the server sends it with the page (odin-core PageAnswers.cs) */
+const dataOf = (page: Page) => {
+  const collection = (counts?: Record<string, number>) =>
+    counts && {
+      results: Object.entries(counts).map(([alias, count]) => answerOf(alias, count)),
+    };
+  const [, , channelKey, postKey, pictureKey] = page.path.split('/');
+  const channel = FIXTURE.channels.find(
+    ({ definition }) => (definition as { slug: string }).slug === channelKey
+  );
+  const post = postKey && (page.post ?? channel?.posts.find((post) => isOpened(page, post)));
+  return {
+    siteData: siteDataOf(page),
+    isSignedOut: true,
+    posts: collection(page.first?.posts),
+    channelPosts: collection(
+      page.first?.channelPosts ?? (channel && !post ? { [channel.alias]: 10 } : undefined)
+    ),
+    channel: channel && fileOf(definitionOf(channel) as never),
+    post: post ? fileOf(headerOf(post), post.payloads) : undefined,
+    latestArticles:
+      channel && post && !pictureKey ? answerOf(channel.alias, 4, 'Article') : undefined,
+    connections: { results: FIXTURE.connections.map((odinId) => ({ odinId })), cursor: null },
+    following: { results: FIXTURE.following.map((odinId) => ({ odinId })), cursor: '' },
+  };
+};
+
+// Pictures stay requests of their own, and other identities are asked for their names and photos
+const NOT_COUNTED = ['image', 'raw-image', 'external-profile'];
+
+/** As a browser draws the page it was sent with its data, and the addresses it asks for anything besides */
+const drawWithData = async (page: Page) => {
+  const queryClient = newVisit();
+  const host = window.location.hostname;
+  const asked: string[] = [];
+  vi.stubGlobal('fetch', async (input: string | Request) => {
+    const { url } = new Request(input);
+    // A visit before this one may still ask for something
+    if (new URL(url).hostname === host) asked.push(url);
+    throw new Error('offline');
+  });
+  await seedPageData(
+    queryClient,
+    new DotYouClient({ hostIdentity: host, api: ApiType.Guest }),
+    JSON.parse(JSON.stringify(dataOf(page))),
+    page.path
+  );
+
+  const html = await htmlOf(page, queryClient);
+  const visited = new Set<string>();
+  for (;;) {
+    // What a browser runs once the page is drawn: what is used, and isn't there or isn't new
+    const toRun = queryClient
+      .getQueryCache()
+      .getAll()
+      .filter(({ queryHash, queryKey, options }) => {
+        const { queryFn, enabled } = options as { queryFn?: unknown; enabled?: boolean };
+        return (
+          !visited.has(queryHash) &&
+          !!queryFn &&
+          enabled !== false &&
+          !NOT_COUNTED.includes(queryKey[0] as string)
+        );
+      })
+      .filter((query) => {
+        const { staleTime = 0 } = query.options as {
+          staleTime?: number | ((q: typeof query) => number);
+        };
+        return query.isStaleByTime(typeof staleTime === 'function' ? staleTime(query) : staleTime);
+      });
+    if (!toRun.length) return { html, asked };
+    toRun.forEach(({ queryHash }) => visited.add(queryHash));
+    await Promise.all(toRun.map((query) => query.fetch().catch(() => undefined)));
+    await htmlOf(page, queryClient);
   }
 };
 
@@ -260,8 +367,7 @@ const linksIn = (html: string) =>
     plain(href).replace(/(.)\/$/, '$1')
   );
 
-it.each(FIXTURE.pages)('$name: all of the server’s text is on the page', async (page) => {
-  const html = await draw(page);
+const expectTextIn = (html: string, page: Page) => {
   const labels = [...html.matchAll(/ aria-label="([^"]*)"/g)].map(([, label]) => label);
   // Without a space between two elements, as a mark in a sentence is one too
   const drawn = plain(
@@ -279,6 +385,18 @@ it.each(FIXTURE.pages)('$name: all of the server’s text is on the page', async
 
   const hrefs = linksIn(html);
   expect(linksIn(text).filter((href) => !hrefs.includes(href))).toEqual([]);
+};
+
+describe.each(FIXTURE.pages)('$name', (page) => {
+  it('asks for nothing, and has all of the server’s text, from the data the page came with', async () => {
+    const { html, asked } = await drawWithData(page);
+    expect(asked).toEqual([]);
+    expectTextIn(html, page);
+  });
+
+  it('asks for what it needs, and has all of the server’s text, without it', async () => {
+    expectTextIn(await drawAsking(page), page);
+  });
 });
 
 it('has every template as it is now, and each of its pages', () => {
