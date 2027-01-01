@@ -112,5 +112,7 @@ body > #page-text img {
 body > #page-text ~ #root {
   position: absolute;
   inset: 0 0 auto;
+  height: 100vh;
+  overflow: clip;
   visibility: hidden;
 }

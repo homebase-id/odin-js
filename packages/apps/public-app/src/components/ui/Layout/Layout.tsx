@@ -5,7 +5,7 @@ import { Helmet } from 'react-helmet-async';
 import { Toaster, useDotYouClientContext, useRawImage } from '@homebase-id/common-app';
 import { GetTargetDriveFromProfileId } from '@homebase-id/js-lib/profile';
 import { HomePageConfig } from '@homebase-id/js-lib/public';
-import { SCROLL_STORAGE_KEY, useIsPageText } from '../../../app/PageText';
+import { placeOf, SCROLL_STORAGE_KEY, useIsPageText } from '../../../app/PageText';
 import { RGB_TRIPLE, siteColorVars } from './siteColorVars';
 
 const faviconSvg = (emoji: string) =>
@@ -26,7 +26,7 @@ export const Layout: FC<LayoutProps> = ({ children }) => {
 
   return (
     <NoLayout>
-      {isPageText ? null : <ScrollRestoration storageKey={SCROLL_STORAGE_KEY} />}
+      {isPageText ? null : <ScrollRestoration storageKey={SCROLL_STORAGE_KEY} getKey={placeOf} />}
       <div
         className={`relative flex flex-row bg-page-background text-foreground ${
           isOwner ? 'pb-14 md:pb-0' : ''

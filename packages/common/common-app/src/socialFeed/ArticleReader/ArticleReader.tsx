@@ -68,6 +68,7 @@ export const ArticleReader = ({
   login,
   barEnd,
   hideBar,
+  followsHash = true,
 }: {
   odinId?: string;
   channel?: HomebaseFile<ChannelDefinition> | NewHomebaseFile<ChannelDefinition>;
@@ -81,6 +82,8 @@ export const ArticleReader = ({
   barEnd?: ReactNode;
   /** No bar at all: a native app around the page draws its own */
   hideBar?: boolean;
+  /** Goes to the address's #hash; not while the reader is somewhere else */
+  followsHash?: boolean;
 }) => {
   const article = postFile.fileMetadata.appData.content as Article;
   const authorOdinId = postFile.fileMetadata.originalAuthor || odinId;
@@ -129,7 +132,7 @@ export const ArticleReader = ({
   const [zoom, setZoom] = useState<{ images: LightboxImage[]; index: number }>();
 
   useEscape(onBack);
-  useArrivalHash(proseRef);
+  useArrivalHash(proseRef, followsHash);
   // The live blocks' theme, read off <html> (articleProse.css): the article's palette while the reader is open
   useEffect(() => {
     document.documentElement.setAttribute('data-article-reader', '');
@@ -641,8 +644,9 @@ const useActiveHeading = (headings: RailHeading[]) => {
  * and kept there while the body above it renders (the viewer's chunk, then its images), until the
  * reader scrolls, clicks or types, or 10 seconds pass.
  */
-const useArrivalHash = (body: RefObject<HTMLElement | null>) => {
+const useArrivalHash = (body: RefObject<HTMLElement | null>, isOn: boolean) => {
   useEffect(() => {
+    if (!isOn) return;
     const hash = window.location.hash.slice(1);
     const element = body.current;
     if (!hash || !element) return;
@@ -668,7 +672,7 @@ const useArrivalHash = (body: RefObject<HTMLElement | null>) => {
     resize.observe(element);
     if (responses) resize.observe(responses);
     return stop;
-  }, [body]);
+  }, [body, isOn]);
 };
 
 /**

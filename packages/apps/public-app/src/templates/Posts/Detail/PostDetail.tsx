@@ -15,7 +15,7 @@ import { useState } from 'react';
 import LoginDialog from '../../../components/Dialog/LoginDialog/LoginDialog';
 import { captionToTitle } from '../../../hooks/title/captionToTitle';
 import { useDocumentTitle } from '../../../hooks/title/useDocumentTitle';
-import { NotReady } from '../../../app/PageText';
+import { NotReady, useFollowsHash } from '../../../app/PageText';
 import { SiteNav } from '../../../components/ui/Layout/Header/Header';
 
 const PostDetail = () => {
@@ -32,6 +32,7 @@ const PostDetail = () => {
   const isOwner = dotYouClient.isOwner();
   const isAuthenticated = dotYouClient.isAuthenticated();
   const [isLogin, setIsLogin] = useState(false);
+  const followsHash = useFollowsHash();
 
   const post = postData?.fileMetadata.appData.content;
   useDocumentTitle(
@@ -62,6 +63,7 @@ const PostDetail = () => {
           onBack={() => (location.key !== 'default' ? navigate(-1) : navigate(HOME_ROOT_PATH))}
           login={() => setIsLogin(true)}
           barEnd={<SiteNav />}
+          followsHash={followsHash}
         />
         {/* On the reader's paper too, so no strip of the site's background shows below the article */}
         <div className="article-page">

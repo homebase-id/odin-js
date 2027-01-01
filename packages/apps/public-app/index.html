@@ -34,6 +34,19 @@
           localStorage.getItem('prefersDark');
         if (prefersDark !== null)
           document.documentElement.dataset.prefersDark = prefersDark === '1' ? '1' : '0';
+
+        // For PageText.tsx: whether the visitor has moved, and no place from an earlier visit
+        ['wheel', 'touchmove', 'keydown', 'pointerdown'].forEach((type) =>
+          window.addEventListener(type, () => (document.documentElement.dataset.moved = ''), {
+            once: true,
+            passive: true,
+          })
+        );
+        if (performance.getEntriesByType('navigation')[0]?.type === 'navigate') {
+          const places = JSON.parse(sessionStorage.getItem('scroll-positions') ?? '{}');
+          delete places[window.location.pathname];
+          sessionStorage.setItem('scroll-positions', JSON.stringify(places));
+        }
       })();
     </script>
   </head>

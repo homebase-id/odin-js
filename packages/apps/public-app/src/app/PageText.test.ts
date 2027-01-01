@@ -1,9 +1,10 @@
 import { onlineManager, QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { handOverScroll, replaceWhenDrawn, SCROLL_STORAGE_KEY } from './PageText';
+import { replaceWhenDrawn, SCROLL_STORAGE_KEY } from './PageText';
 
 const isThere = () => !remove.mock.calls.length;
 const remove = vi.fn();
+const scrollTo = vi.fn();
 let queryClient: QueryClient;
 let stop: () => void;
 
@@ -19,11 +20,18 @@ const ask = (key: string) => {
   };
 };
 
+const visit = ({ y = 0, hasMoved = false, key = undefined as string | undefined }) => {
+  const dataset = hasMoved ? { moved: '' } : {};
+  vi.stubGlobal('document', { querySelector: () => ({ remove }), documentElement: { dataset } });
+  const location = { pathname: '/about' };
+  vi.stubGlobal('window', { scrollY: y, scrollTo, location, history: { state: { key } } });
+};
+
 beforeEach(() => {
   vi.useFakeTimers();
   remove.mockClear();
-  vi.stubGlobal('document', { querySelector: () => ({ remove }) });
-  vi.stubGlobal('window', { scrollY: 0 });
+  scrollTo.mockClear();
+  visit({});
   queryClient = new QueryClient();
 });
 afterEach(() => {
@@ -89,29 +97,49 @@ it('goes after twenty seconds without an answer, which don’t count offline', a
   expect(isThere()).toBe(false);
 });
 
-it.each([
-  // The visitor scrolled the text, or didn't
-  ['navigate', 1800, undefined, 1800],
-  ['navigate', 0, undefined, undefined],
-  // The router has an older page's place under the same name
-  ['navigate', 0, 900, undefined],
-  // The browser went back to the place, as far as the text goes
-  ['reload', 700, 700, 700],
-  ['back_forward', 2000, 5000, 5000],
-  ['reload', 0, 700, 700],
-  // And then the visitor scrolled on
-  ['reload', 1200, 700, 1200],
-])('hands over the place in the page: %s at %s, saved %s', (type, scrollY, saved, expected) => {
-  const store: Record<string, string> = {
-    [SCROLL_STORAGE_KEY]: JSON.stringify({ here: saved, other: 5 }),
-  };
+const store = (places?: object) => {
+  const kept = { [SCROLL_STORAGE_KEY]: JSON.stringify(places ?? {}) } as Record<string, string>;
   vi.stubGlobal('sessionStorage', {
-    getItem: (key: string) => store[key],
-    setItem: (key: string, value: string) => (store[key] = value),
+    getItem: (key: string) => kept[key],
+    setItem: (key: string, value: string) => (kept[key] = value),
   });
-  vi.stubGlobal('window', { scrollY, history: { state: { key: 'here' } } });
-  vi.stubGlobal('document', { documentElement: { scrollHeight: 2800, clientHeight: 800 } });
-  vi.spyOn(performance, 'getEntriesByType').mockReturnValue([{ type }] as never);
-  expect(handOverScroll()).toBe(expected);
-  expect(JSON.parse(store[SCROLL_STORAGE_KEY])).toEqual({ here: expected, other: 5 });
+  return () => JSON.parse(kept[SCROLL_STORAGE_KEY]);
+};
+const takeOver = async () => {
+  stop = replaceWhenDrawn(queryClient);
+  await vi.advanceTimersByTimeAsync(50);
+  expect(isThere()).toBe(false);
+};
+
+it.each([
+  ['of a visitor who scrolled', { y: 1800, hasMoved: true }, {}, 1800],
+  ['of one who scrolled back to the top', { hasMoved: true }, { '/about': 700 }, 0],
+  ['the browser went to by itself', { y: 700 }, {}, 700],
+  ['from before, below the end of the text', { y: 900 }, { '/about': 5000 }, 5000],
+  ['from before, by its key', { y: 900, key: 'k' }, { '/about': 1, k: 5000 }, 5000],
+  ['of a first visit', {}, {}, undefined],
+  ['of a first visit, and not that of another page', {}, { '/links': 900 }, undefined],
+])('keeps the place %s', async (_, how, places, expected) => {
+  visit(how);
+  const kept = store(places);
+  await takeOver();
+
+  expect(scrollTo.mock.calls).toEqual(expected === undefined ? [] : [[0, expected]]);
+  const name = 'key' in how ? how.key : '/about';
+  expect(kept()).toEqual({ ...places, [name]: expected });
+  if (expected !== undefined)
+    expect(scrollTo.mock.invocationCallOrder[0]).toBeGreaterThan(
+      remove.mock.invocationCallOrder[0]
+    );
+});
+
+it('keeps the place without a storage', async () => {
+  visit({ y: 1800, hasMoved: true });
+  vi.stubGlobal('sessionStorage', {
+    getItem: () => {
+      throw new Error('denied');
+    },
+  });
+  await takeOver();
+  expect(scrollTo.mock.calls).toEqual([[0, 1800]]);
 });

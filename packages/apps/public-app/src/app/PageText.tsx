@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
+import { useLocation } from 'react-router-dom';
 import {
   onlineManager,
   type Query,
@@ -42,25 +43,49 @@ const listen = (listener: () => void) => {
 };
 /** Whether the server's text is still on the screen, and the app behind it */
 // eslint-disable-next-line react-refresh/only-export-components
-export const useIsPageText = () => useSyncExternalStore(listen, () => !!pageText());
+export const useIsPageText = () =>
+  useSyncExternalStore(
+    listen,
+    () => !!pageText(),
+    () => false
+  );
 
 export const SCROLL_STORAGE_KEY = 'scroll-positions';
-
+/** A document is always loaded at the key 'default', so that place goes by its address */
 // eslint-disable-next-line react-refresh/only-export-components
-export const handOverScroll = () => {
-  const positions = JSON.parse(sessionStorage.getItem(SCROLL_STORAGE_KEY) ?? '{}');
-  // As react-router names the place the document was loaded at
-  const place = window.history.state?.key ?? 'default';
-  const [visit] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
-  const saved: number | undefined = visit?.type === 'navigate' ? undefined : positions[place];
-  const { scrollHeight, clientHeight } = document.documentElement;
-  const y = window.scrollY;
-  // The browser goes back to it as far as the text is long enough
-  const isBack =
-    saved !== undefined && Math.abs(y - Math.min(saved, scrollHeight - clientHeight)) < 2;
-  const to = isBack || !y ? saved : y;
-  sessionStorage.setItem(SCROLL_STORAGE_KEY, JSON.stringify({ ...positions, [place]: to }));
-  return to;
+export const placeOf = ({ key, pathname }: { key: string; pathname: string }) =>
+  key === 'default' ? pathname : key;
+let stayedAt: string | undefined;
+
+/** Whether an address's #hash still says where to go: not behind the text, nor once the visitor went elsewhere in it */
+// eslint-disable-next-line react-refresh/only-export-components
+export const useFollowsHash = () => {
+  const isPageText = useIsPageText();
+  const location = useLocation();
+  return !isPageText && placeOf(location) !== stayedAt;
+};
+
+const takeOver = () => {
+  // index.html listens for it from the start
+  const hasMoved = 'moved' in document.documentElement.dataset;
+  const key = window.history.state?.key ?? 'default';
+  const place = placeOf({ key, pathname: window.location.pathname });
+  let to = window.scrollY;
+  try {
+    const places = JSON.parse(sessionStorage.getItem(SCROLL_STORAGE_KEY) ?? '{}');
+    // The browser goes back by itself, but no further than the text
+    if (!hasMoved) to = Math.max(to, places[place] ?? 0);
+    places[place] = hasMoved ? to : to || undefined;
+    sessionStorage.setItem(SCROLL_STORAGE_KEY, JSON.stringify(places));
+  } catch {
+    // No storage, so no place from before
+  }
+  if (hasMoved) stayedAt = place;
+
+  pageText()?.remove();
+  // The router starts at the top, and goes to the place a frame later
+  flushSync(() => listeners.forEach((listener) => listener()));
+  if (hasMoved || to) window.scrollTo(0, to);
 };
 
 const CHECK_EVERY = 25;
@@ -80,17 +105,7 @@ export const replaceWhenDrawn = (queryClient: QueryClient) => {
     // Twice, as a query has its answer a moment before the page is drawn with it, and that may ask for more
     if (isReady && wasReady) {
       clearInterval(timer);
-      if (!pageText()) return;
-      let to: number | undefined = window.scrollY;
-      try {
-        to = handOverScroll();
-      } catch {
-        // No storage, so no place from before either
-      }
-      pageText()?.remove();
-      // The router's scrolling starts at the top, and goes to the place a frame later
-      flushSync(() => listeners.forEach((listener) => listener()));
-      if (to) window.scrollTo(0, to);
+      if (pageText()) takeOver();
     }
     wasReady = isReady;
   }, CHECK_EVERY);
