@@ -483,17 +483,19 @@ const walk = async (...pages: Page[]) => {
 };
 
 // Each site's own pages, and those of its channels and posts
-const SITES = Object.values(
-  Object.groupBy(
-    FIXTURE.pages.filter((page) => !page.post && !page.path.startsWith('/posts/')),
-    (page) => JSON.stringify(settingsOf(page))
-  )
-).map((pages) => {
-  const { template, settings } = pages![0];
+const pagesOfSites = new Map<string, Page[]>();
+FIXTURE.pages
+  .filter((page) => !page.post && !page.path.startsWith('/posts/'))
+  .forEach((page) => {
+    const site = JSON.stringify(settingsOf(page));
+    pagesOfSites.set(site, [...(pagesOfSites.get(site) ?? []), page]);
+  });
+const SITES = [...pagesOfSites.values()].map((pages) => {
+  const { template, settings } = pages[0];
   const more = ['/posts/mountains', '/posts/kitchen', '/posts/kitchen/bread'].map((path) => ({
     ...{ name: path, path, text: [], template, settings },
   }));
-  return { name: pages![0].name.split(': ')[0], pages: [...pages!, ...more] as Page[] };
+  return { name: pages[0].name.split(': ')[0], pages: [...pages, ...more] as Page[] };
 });
 
 describe.each(SITES)('a walk through $name', ({ pages }) => {
