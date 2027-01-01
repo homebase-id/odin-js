@@ -507,6 +507,7 @@
     "id": "photographer",
     "name": "Photographer",
     "picture": "photographer.webp",
+    "example": true,
     "site": {
       "version": 1,
       "style": {
@@ -771,6 +772,7 @@
     "id": "business",
     "name": "Small business",
     "picture": "business.webp",
+    "example": true,
     "site": {
       "version": 1,
       "style": {
@@ -1236,6 +1238,7 @@
     "id": "invitation",
     "name": "Invitation",
     "picture": "invitation.webp",
+    "example": true,
     "site": {
       "version": 1,
       "style": {
