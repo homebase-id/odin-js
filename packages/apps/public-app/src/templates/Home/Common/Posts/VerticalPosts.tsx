@@ -1,6 +1,6 @@
 import { Virtualizer, useWindowVirtualizer } from '@tanstack/react-virtual';
 import { PostContent } from '@homebase-id/js-lib/public';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import {
   BLOG_POST_INFIITE_PAGE_SIZE,
   HOME_ROOT_PATH,
@@ -20,8 +20,8 @@ import LoginDialog from '../../../../components/Dialog/LoginDialog/LoginDialog';
 import { HomebaseFile } from '@homebase-id/js-lib/core';
 import { stringGuidsEqual } from '@homebase-id/js-lib/helpers';
 import { useNavigate } from 'react-router-dom';
-import { isReachingPlace, useReachPlace } from '../../../../hooks/moved/placeToReach';
 import { useHasMoved } from '../../../../hooks/moved/useHasMoved';
+import { useLoadOn } from '../../../../hooks/posts/useLoadOn';
 
 const VerticalPosts = ({ className }: { className?: string }) => {
   return (
@@ -135,13 +135,6 @@ export const MainVerticalPosts = ({
   const hasMorePosts = hasNextPage && !isCut;
   const isLookingOn = isFetchingNextPage || (hasMoved && hasMorePosts);
 
-  useReachPlace({
-    data: blogPosts,
-    hasMore: hasMorePosts,
-    isFetching,
-    loadMore: () => fetchNextPage({ cancelRefetch: false }),
-  });
-
   const parentRef = useRef<HTMLDivElement>(null);
   const parentOffsetRef = useRef(0);
 
@@ -175,7 +168,6 @@ export const MainVerticalPosts = ({
       { adjustments = 0, behavior }: { adjustments?: number; behavior?: ScrollBehavior },
       instance: Virtualizer<Window, Element>
     ) => {
-      if (isReachingPlace()) return;
       // We block big adjustments to prevent the user from loosing their scroll position when expanding a post
       if (Math.abs(adjustments) >= window.screenY) return;
       const toOffset = offset + adjustments;
@@ -187,23 +179,11 @@ export const MainVerticalPosts = ({
     },
   });
 
-  useEffect(() => {
-    const [lastItem] = [...virtualizer.getVirtualItems()].reverse();
-    if (!lastItem) return;
-
-    if (hasMoved && lastItem.index >= flattenedPosts?.length - 1 && hasMorePosts && !isFetching) {
-      fetchNextPage({ cancelRefetch: false });
-    }
-  }, [
-    hasMoved,
-    hasMorePosts,
-    fetchNextPage,
-    flattenedPosts?.length,
-    isFetching,
-    virtualizer.getVirtualItems(),
-  ]);
-
   const items = virtualizer.getVirtualItems();
+  const isEndInSight = !!items.length && items[items.length - 1].index >= flattenedPosts.length - 1;
+  useLoadOn(hasMoved && hasMorePosts && isEndInSight, blogPosts, isFetching, () =>
+    fetchNextPage({ cancelRefetch: false })
+  );
 
   return (
     <>

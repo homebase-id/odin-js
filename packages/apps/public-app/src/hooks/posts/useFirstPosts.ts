@@ -27,5 +27,5 @@ export const useFirstPosts = ({
   const isShort =
     enabled !== false && !!hasNextPage && posts.length < count && loaded.length < LOOKED_THROUGH;
   useLoadOn(isShort, data, isFetching, () => fetchNextPage({ cancelRefetch: false }));
-  return { posts, isAll: isFetched && !hasNextPage };
+  return { posts, isKnown: isFetched && !isShort };
 };

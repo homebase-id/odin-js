@@ -8,7 +8,7 @@ import {
   useIsRestoring,
   useQueryClient,
 } from '@tanstack/react-query';
-import { goToPlace } from '../hooks/moved/placeToReach';
+import { countAsMoved } from '../hooks/moved/useHasMoved';
 
 // Not a page's lists: those can take seconds, and load in the drawn page
 const PAGE_QUERIES = ['site-data', 'biography', 'links', 'socials', 'channel', 'post'];
@@ -66,11 +66,41 @@ export const useFollowsHash = () => {
   return !isPageText && placeOf(location) !== stayedAt;
 };
 
+const placeNow = () =>
+  placeOf({ key: window.history.state?.key ?? 'default', pathname: window.location.pathname });
+
+const BY_HAND = ['wheel', 'touchmove', 'keydown', 'pointerdown'];
+const KEPT_FOR = 10000;
+/** Goes to where the visitor was, and again whenever the page gets another size: lists load on, and measure their posts */
+const keepAt = (y: number) => {
+  const page = placeNow();
+  let frame = 0;
+  const stop = () => {
+    cancelAnimationFrame(frame);
+    clearTimeout(timer);
+    observer.disconnect();
+    BY_HAND.forEach((type) => window.removeEventListener(type, stop));
+  };
+  const observer = new ResizeObserver(() => {
+    cancelAnimationFrame(frame);
+    const height = document.body.offsetHeight;
+    // A list loads on each time its end comes in sight, so that has to be seen to have gone first
+    frame = requestAnimationFrame(() => {
+      if (placeNow() !== page) stop();
+      else if (document.body.offsetHeight === height) window.scrollTo(0, y);
+    });
+  });
+  const timer = setTimeout(stop, KEPT_FOR);
+  BY_HAND.forEach((type) => window.addEventListener(type, stop, { passive: true }));
+  window.scrollTo(0, y);
+  observer.observe(document.body);
+  countAsMoved();
+};
+
 const takeOver = () => {
   // index.html listens for it from the start
   const hasMoved = 'moved' in document.documentElement.dataset;
-  const key = window.history.state?.key ?? 'default';
-  const place = placeOf({ key, pathname: window.location.pathname });
+  const place = placeNow();
   let to = window.scrollY;
   try {
     const places = JSON.parse(sessionStorage.getItem(SCROLL_STORAGE_KEY) ?? '{}');
@@ -87,7 +117,7 @@ const takeOver = () => {
   // The router starts at the top, and goes to the place a frame later
   flushSync(() => listeners.forEach((listener) => listener()));
   if (hasMoved) window.scrollTo(0, to);
-  else if (to) goToPlace(to);
+  else if (to) keepAt(to);
 };
 
 const CHECK_EVERY = 25;

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 
-/** Loads on while there is too little, once for each `data` of the query: when that stayed the same, it failed */
+/** Loads on while there is too little; a request that failed, so with the same `data`, only after there was enough */
 export const useLoadOn = (
   isShort: boolean,
   data: unknown,
@@ -10,6 +10,7 @@ export const useLoadOn = (
   const askedWith = useRef<unknown>(undefined);
   useEffect(() => {
     // Another fetch under way is answered without more
+    if (!isShort) askedWith.current = undefined;
     if (!isShort || isFetching || askedWith.current === data) return;
     askedWith.current = data;
     loadMore();
