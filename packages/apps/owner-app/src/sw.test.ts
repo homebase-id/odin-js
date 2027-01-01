@@ -4,6 +4,7 @@ const OWNER_APP_ID = 'ac126e09-54cb-4878-a690-856be692da16';
 
 const handlers: Record<string, (event: unknown) => void> = {};
 const openWindow = vi.fn();
+const matchAll = vi.fn();
 
 const tap = async (typeId: string) => {
   let done: Promise<unknown> | undefined;
@@ -17,6 +18,7 @@ const tap = async (typeId: string) => {
 describe('a tapped notification', () => {
   beforeEach(() => {
     openWindow.mockReset();
+    matchAll.mockResolvedValue([]);
   });
 
   beforeAll(async () => {
@@ -25,7 +27,7 @@ describe('a tapped notification', () => {
       addEventListener: (type: string, handler: (event: unknown) => void) =>
         (handlers[type] = handler),
       location: { origin: 'https://frodo.dotyou.cloud' },
-      clients: { matchAll: async () => [], openWindow },
+      clients: { matchAll, openWindow },
     });
     await import('./sw');
   });
@@ -37,5 +39,14 @@ describe('a tapped notification', () => {
   ])('opens the page for %s', async (_, typeId, path) => {
     await tap(typeId);
     expect(openWindow).toHaveBeenCalledWith(`https://frodo.dotyou.cloud${path}`);
+  });
+
+  it('reloads a security page that is already open', async () => {
+    const url = 'https://frodo.dotyou.cloud/owner/security/release-shards';
+    const openTab = { url, focus: async () => openTab, navigate: vi.fn() };
+    matchAll.mockResolvedValue([openTab]);
+    await tap('260e370d-85d5-4ed9-92ed-bb2b36b0f73c');
+    expect(openTab.navigate).toHaveBeenCalledWith(url);
+    expect(openWindow).not.toHaveBeenCalled();
   });
 });
