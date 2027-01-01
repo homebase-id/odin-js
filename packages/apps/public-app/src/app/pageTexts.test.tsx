@@ -1,13 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Suspense } from 'react';
+import { type FC, Suspense } from 'react';
 import { prerenderToNodeStream } from 'react-dom/static';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
 import templatesRaw from '../../public/homepage-templates/templates.json?raw';
 import fixtureRaw from './__fixtures__/page-texts.json?raw';
 
-// The same file as odin-core's, where a test writes the texts from the same data: what the server sends of a page before
-// the app has drawn it. Everything in it has to be on the drawn page too, for a visitor and for a search engine.
+// odin-core has the same fixture, and a test that writes the texts in it from the same data
 
 vi.hoisted(() => {
   const location = {
@@ -21,6 +20,7 @@ vi.hoisted(() => {
     btoa,
     atob,
     location,
+    matchMedia: () => ({ matches: false }),
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
   };
@@ -30,15 +30,40 @@ vi.hoisted(() => {
 vi.mock('emoji-picker-element', () => ({ Picker: class {}, Database: class {} }));
 // In a portal, which needs a browser
 vi.mock('../components/Dialog/LoginDialog/LoginDialog', () => ({ default: () => null }));
-// Draws what is on the screen, and there is none
+vi.mock('../components/ui/Layout/Header/Header', () => ({ SiteNav: () => null }));
+vi.mock('@2002bishwajeet/live-blocks', () => ({ LiveBlock: () => null }));
+// Waits for a hash in an effect
+vi.mock('../../../../common/common-app/src/richText/article/ArticleDoc', async () => {
+  const { ArticleDocRenderer } = await vi.importActual<{ ArticleDocRenderer: FC<{ doc: object }> }>(
+    '../../../../common/common-app/src/richText/article/ArticleDocRenderer'
+  );
+  return {
+    default: ({ article, ...props }: { article: { bodyDoc: { doc: object } } }) => (
+      <ArticleDocRenderer doc={article.bodyDoc.doc} {...props} />
+    ),
+  };
+});
 vi.mock('@tanstack/react-virtual', () => import('../testing/windowVirtualizer'));
 
 type Site = { home: string; pages: { address: string }[] };
-type Page = { name: string; path: string; text: string[]; template?: string; settings?: object };
+type Post = {
+  fileId: string;
+  userDate: number;
+  content: { id?: string; slug?: string; type?: string };
+  payloads?: Record<string, { slug?: string }>;
+};
+type Page = {
+  name: string;
+  path: string;
+  text: string[];
+  template?: string;
+  settings?: object;
+  post?: Post;
+};
 type Channel = {
   alias: string;
   definition: object;
-  posts: { fileId: string; userDate: number; content: object }[];
+  posts: Post[];
 };
 const TEMPLATES: { id: string; site: Site }[] = JSON.parse(templatesRaw);
 const FIXTURE: {
@@ -66,6 +91,7 @@ const file = (fileType: number, content: object, more: object = {}) => ({
   },
   serverMetadata: { accessControlList: { requiredSecurityGroup: 'anonymous' } },
 });
+const definitionOf = ({ alias, definition }: Channel) => file(103, definition, { uniqueId: alias });
 const siteDataOf = (page: Page) => [
   ...Object.entries({ ...FIXTURE.siteData, theme: [{ data: settingsOf(page) }] }).map(
     ([name, attributes]) => ({
@@ -80,24 +106,41 @@ const siteDataOf = (page: Page) => [
       })),
     })
   ),
-  ...FIXTURE.channels.map(({ alias, definition }) => ({
-    name: alias,
-    files: [{ header: file(103, definition, { uniqueId: alias }), payloads: [] }],
+  ...FIXTURE.channels.map((channel) => ({
+    name: channel.alias,
+    files: [{ header: definitionOf(channel), payloads: [] }],
   })),
 ];
 
-// None for the drive of the profile, which the app asks too, a moment after it read what is published
-const postsOf = (alias: string) =>
-  FIXTURE.channels
-    .find((channel) => channel.alias.replace(/-/g, '') === alias.replace(/-/g, ''))
-    ?.posts.map(({ fileId, userDate, content }) => ({
-      ...file(101, content, { userDate }),
-      fileId,
-    })) ?? [];
+const headerOf = ({ fileId, userDate, content, payloads = {} }: Post) => {
+  const header = file(101, content, { userDate });
+  const payloadsOfPost = Object.keys(payloads).map((key) => ({ key }));
+  return {
+    ...header,
+    fileId,
+    fileMetadata: { ...header.fileMetadata, payloads: payloadsOfPost },
+  };
+};
+const channelOf = (alias: string) =>
+  FIXTURE.channels.find((channel) => channel.alias.replace(/-/g, '') === alias.replace(/-/g, ''));
+const postsOf = (alias: string, type?: string) =>
+  channelOf(alias)
+    ?.posts.filter(({ content }) => !type || content.type === type)
+    .map(headerOf) ?? [];
+const isOpened = (page: Page, { content, payloads }: Post) =>
+  page.path.split('/')[3] === (payloads?.dflt_key?.slug ?? content.slug);
 const answer = (page: Page, url: string, body: string): unknown => {
+  const posts = [
+    ...FIXTURE.channels.flatMap(({ posts }) => posts),
+    ...(page.post ? [page.post] : []),
+  ];
+  const payload = /\/files\/([^/]*)\/payload\/(\w*)/.exec(url);
+  if (payload) return posts.find(({ fileId }) => fileId === payload[1])?.payloads?.[payload[2]];
+  if (url.includes('/files/by-uid/')) return headerOf(posts.find((post) => isOpened(page, post))!);
   if (url.includes('/cdn/sitedata.json')) return siteDataOf(page);
+  if (url.includes('/drives?'))
+    return { results: FIXTURE.channels.map(({ alias }) => ({ targetDrive: { alias, type: '' } })) };
   if (url.includes('/cacheable/qbc')) {
-    // In the address as [0].name, [1].name…, or in the body when there are many
     const names = [...new URL(url).searchParams].flatMap(([key, value]) =>
       key.endsWith('.name') ? [value] : []
     );
@@ -111,7 +154,16 @@ const answer = (page: Page, url: string, body: string): unknown => {
     };
   }
   const drive = /\/drives\/([^/]*)\/files\/query-batch/.exec(url)?.[1];
-  if (drive) return { includeMetadataHeader: true, searchResults: postsOf(drive) };
+  if (drive) {
+    const { fileType, dataType } = JSON.parse(body).queryParams;
+    const channel = fileType?.includes(103) && channelOf(drive);
+    return {
+      includeMetadataHeader: true,
+      searchResults: channel
+        ? [definitionOf(channel)]
+        : postsOf(drive, dataType?.length ? 'Article' : undefined),
+    };
+  }
   if (url.includes('/connected'))
     return { results: FIXTURE.connections.map((odinId) => ({ odinId })) };
   if (url.includes('/identities-i-follow'))
@@ -122,8 +174,10 @@ const answer = (page: Page, url: string, body: string): unknown => {
 const { DotYouClientProvider } = await import('@homebase-id/common-app');
 const { OwnPageOr } = await import('../templates/ActiveSite/OwnPageOr');
 const { default: Home } = await import('../templates/Home/Home');
+const { default: PostOverview } = await import('../templates/Posts/Overview/PostOverview');
+const { default: PostDetail } = await import('../templates/Posts/Detail/PostDetail');
+const { default: PostImageDetail } = await import('../templates/Posts/Detail/PostImageDetail');
 
-// What the texts are made of
 const TEXT_QUERIES = [
   'site-data',
   'biography',
@@ -157,6 +211,12 @@ const draw = async (page: Page) => {
                     <Route key={path} path={path} element={<Home />} />
                   ))}
                 </Route>
+                <Route path="posts/:channelKey" element={<PostOverview />} />
+                <Route path="posts/:channelKey/:postKey" element={<PostDetail />} />
+                <Route
+                  path="posts/:channelKey/:postKey/:attachmentKey"
+                  element={<PostImageDetail />}
+                />
                 <Route element={<OwnPageOr loading={null} />}>
                   <Route path="*" element={<p>not found</p>} />
                 </Route>
@@ -207,7 +267,8 @@ it.each(FIXTURE.pages)('$name: all of the server’s text is on the page', async
   const drawn = plain(
     [...labels, html.replace(/<!--.*?-->|<(style|script).*?<\/\1>|<[^>]*>/g, '')].join(' ')
   ).replace(/ /g, '');
-  const text = page.text.join('\n');
+  // Each has the date in its own way
+  const text = page.text.join('\n').replace(/<time.*?<\/time>/g, '');
 
   const missing = text
     .replace(/<\/?(strong|em)>/g, '')

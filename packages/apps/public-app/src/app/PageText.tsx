@@ -7,15 +7,18 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 
-// What a page can't be drawn without. Not its lists: posts and connections can take seconds, and load in the drawn page
+// Not a page's lists: those can take seconds, and load in the drawn page
 const PAGE_QUERIES = ['site-data', 'biography', 'links', 'socials', 'channel', 'post'];
 const isOfText = ({ queryKey }: Query) => PAGE_QUERIES.includes(queryKey[0] as string);
-// Asked for and not there; one that is off isn't asked for, and one that waits for the network is
+// A query that is off is pending and idle
 const isWaitingFor = (queryClient: QueryClient) =>
   queryClient
     .getQueryCache()
     .findAll({ predicate: isOfText })
     .some(({ state }) => state.status === 'pending' && state.fetchStatus !== 'idle');
+
+// By its place: an article's heading "Page text" has the same id
+const pageText = () => document.querySelector('body > #page-text');
 
 let held = 0;
 const listeners = new Set<() => void>();
@@ -28,7 +31,7 @@ const listen = (listener: () => void) => {
   return () => void listeners.delete(listener);
 };
 
-/** In the place of a page that is still to come, for a reason of its own */
+/** Keeps the server's text, in the place of what a page isn't drawn without */
 export const NotReady = () => {
   useLayoutEffect(() => {
     hold(1);
@@ -37,23 +40,23 @@ export const NotReady = () => {
   return null;
 };
 
-/**
- * Takes the server's text of the page away, which shows the app (pageText.css). To stand after the page, in the same
- * Suspense: until what the page is drawn with has loaded, its effects don't run.
- */
+/** Takes the server's text away once the page is drawn. To stand in the page's Suspense */
 export const ReplacePageText = () => {
   const queryClient = useQueryClient();
   const isRestoring = useIsRestoring();
   const isWaiting = useSyncExternalStore(
     (listener) => queryClient.getQueryCache().subscribe(notifyManager.batchCalls(listener)),
-    () => !!document.getElementById('page-text') && isWaitingFor(queryClient)
+    () => !!pageText() && isWaitingFor(queryClient)
   );
   const isHeld = useSyncExternalStore(listen, () => held > 0);
 
   useEffect(() => {
-    // Asked again, as the page just drawn may have asked for more
-    if (isRestoring || held > 0 || isWaitingFor(queryClient)) return;
-    document.getElementById('page-text')?.remove();
+    if (isRestoring || isHeld || isWaiting) return;
+    // A query has its answer a moment before the page is drawn with it, and that may ask for more
+    const timer = setTimeout(() => {
+      if (!held && !isWaitingFor(queryClient)) pageText()?.remove();
+    });
+    return () => clearTimeout(timer);
   }, [queryClient, isRestoring, isHeld, isWaiting]);
 
   return null;

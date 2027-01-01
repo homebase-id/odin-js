@@ -27,6 +27,13 @@
         if (window.location.pathname === '/card' && (host === 'app' || host === 'frame')) return;
         const apiDomain = `https://${window.location.hostname}`;
         fetch(`${apiDomain}/cdn/sitedata.json`, { cache: 'no-cache' });
+
+        // As useDarkMode, for the page's text from the server, which is there before the app
+        const prefersDark =
+          new URLSearchParams(window.location.search).get('prefersDark') ??
+          localStorage.getItem('prefersDark');
+        if (prefersDark !== null)
+          document.documentElement.dataset.prefersDark = prefersDark === '1' ? '1' : '0';
       })();
     </script>
   </head>

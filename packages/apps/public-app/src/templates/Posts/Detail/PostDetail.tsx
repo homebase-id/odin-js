@@ -1,5 +1,6 @@
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
+  ArticleLoadingContext,
   ArticleReader,
   HOME_ROOT_PATH,
   PostDetailCard,
@@ -14,6 +15,7 @@ import { useState } from 'react';
 import LoginDialog from '../../../components/Dialog/LoginDialog/LoginDialog';
 import { captionToTitle } from '../../../hooks/title/captionToTitle';
 import { useDocumentTitle } from '../../../hooks/title/useDocumentTitle';
+import { NotReady } from '../../../app/PageText';
 import { SiteNav } from '../../../components/ui/Layout/Header/Header';
 
 const PostDetail = () => {
@@ -50,7 +52,7 @@ const PostDetail = () => {
 
   if (postData && post?.type === 'Article') {
     return (
-      <>
+      <ArticleLoadingContext value={<NotReady />}>
         <ArticleReader
           channel={channel || undefined}
           postFile={postData}
@@ -72,7 +74,7 @@ const PostDetail = () => {
           title={t('Login required')}
           returnPath={window.location.pathname}
         />
-      </>
+      </ArticleLoadingContext>
     );
   }
 

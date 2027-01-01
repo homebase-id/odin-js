@@ -13,8 +13,7 @@ import { font, isRecord, oneOf, readButtonLook } from '../cards/overrides';
 import { WALLPAPERS } from '../cards/wallpapers';
 
 // FORMAT.md describes the format: a site as JSON, every block and setting, and the rules. Change it there too.
-// The server reads it as well, for the text it sends of a page (odin-core PublicPage/Sites/SiteReader.cs): what is
-// dropped here is dropped there.
+// odin-core PublicPage/Sites/SiteReader.cs reads it too: what is dropped here has to be dropped there
 
 export const MAX_DEPTH = 6;
 // As many posts as a list has without asking for more

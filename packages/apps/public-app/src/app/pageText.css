@@ -1,21 +1,27 @@
-/* The page's text from the server, in the place of the app until that has drawn the page (PageText.tsx).
-   The server adds the site's own colours as the two variables, and its fonts as the two attributes. */
+/* The server writes the site's own colours as --page-text-page-background and -foreground, and its fonts as data- attributes */
 :root {
+  --page-text-scheme: light;
   --page-text-ground: var(--page-text-page-background, var(--color-page-background));
   --page-text-ink: var(--page-text-foreground, var(--color-foreground));
 }
 /* The app's own dark colours, which it sets only once it runs */
+:root[data-prefers-dark='1'] {
+  --page-text-scheme: dark;
+  --page-text-ground: var(--page-text-page-background, 27 28 31);
+  --page-text-ink: var(--page-text-foreground, 226 225 229);
+}
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-prefers-dark]) {
+    --page-text-scheme: dark;
     --page-text-ground: var(--page-text-page-background, 27 28 31);
     --page-text-ink: var(--page-text-foreground, 226 225 229);
   }
 }
-:root:has(#page-text) {
-  color-scheme: light dark;
+:root:has(> body > #page-text) {
+  color-scheme: var(--page-text-scheme);
   background: rgb(var(--page-text-ground));
 }
-#page-text {
+body > #page-text {
   min-height: 100vh;
   padding: 5rem 1.25rem 4rem;
   background: rgb(var(--page-text-ground));
@@ -26,84 +32,84 @@
     sans-serif;
   overflow-wrap: anywhere;
 }
-#page-text[data-font='montserrat'],
-#page-text[data-heading-font='montserrat'] :is(h1, h2, h3, h4, h5, h6) {
+body > #page-text[data-font='montserrat'],
+body > #page-text[data-heading-font='montserrat'] :is(h1, h2, h3, h4, h5, h6) {
   font-family: 'Montserrat', system-ui, sans-serif;
 }
-#page-text[data-font='montserrat-alt'],
-#page-text[data-heading-font='montserrat-alt'] :is(h1, h2, h3, h4, h5, h6) {
+body > #page-text[data-font='montserrat-alt'],
+body > #page-text[data-heading-font='montserrat-alt'] :is(h1, h2, h3, h4, h5, h6) {
   font-family: 'Montserrat Alternates', system-ui, sans-serif;
 }
-#page-text[data-font='newsreader'],
-#page-text[data-heading-font='newsreader'] :is(h1, h2, h3, h4, h5, h6) {
+body > #page-text[data-font='newsreader'],
+body > #page-text[data-heading-font='newsreader'] :is(h1, h2, h3, h4, h5, h6) {
   font-family: 'Newsreader', Georgia, serif;
 }
-#page-text[data-font='caveat'],
-#page-text[data-heading-font='caveat'] :is(h1, h2, h3, h4, h5, h6) {
+body > #page-text[data-font='caveat'],
+body > #page-text[data-heading-font='caveat'] :is(h1, h2, h3, h4, h5, h6) {
   font-family: 'Caveat', cursive;
 }
-#page-text[data-font='archivo-black'],
-#page-text[data-heading-font='archivo-black'] :is(h1, h2, h3, h4, h5, h6) {
+body > #page-text[data-font='archivo-black'],
+body > #page-text[data-heading-font='archivo-black'] :is(h1, h2, h3, h4, h5, h6) {
   font-family: 'Archivo Black', system-ui, sans-serif;
 }
-#page-text[data-font='space-mono'],
-#page-text[data-heading-font='space-mono'] :is(h1, h2, h3, h4, h5, h6) {
+body > #page-text[data-font='space-mono'],
+body > #page-text[data-heading-font='space-mono'] :is(h1, h2, h3, h4, h5, h6) {
   font-family: 'Space Mono', ui-monospace, monospace;
 }
-#page-text > * {
+body > #page-text > * {
   max-width: 42rem;
   margin: 0 auto 1rem;
 }
-#page-text :is(h1, h2, h3, h4, h5, h6) {
+body > #page-text :is(h1, h2, h3, h4, h5, h6) {
   margin-bottom: 0.5rem;
   font-size: 1.125rem;
   font-weight: 600;
   line-height: 1.3;
 }
-#page-text h1 {
+body > #page-text h1 {
   font-size: 2.25rem;
   line-height: 1.15;
 }
-#page-text h2 {
+body > #page-text h2 {
   margin-top: 2rem;
   font-size: 1.5rem;
 }
-#page-text article :is(h1, h2, h3, h4) {
+body > #page-text article :is(h1, h2, h3, h4) {
   margin-top: 0;
   font-size: 1.125rem;
 }
-#page-text a {
+body > #page-text a {
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
-#page-text p {
+body > #page-text p {
   margin-bottom: 0.75rem;
   white-space: pre-line;
 }
-#page-text :is(ul, ol) {
+body > #page-text :is(ul, ol) {
   padding-left: 1.25rem;
   list-style: disc;
 }
-#page-text ol {
+body > #page-text ol {
   list-style: decimal;
 }
-#page-text li {
+body > #page-text li {
   margin: 0.25rem 0;
 }
-#page-text nav {
+body > #page-text nav {
   display: flex;
   flex-wrap: wrap;
   gap: 0.25rem 1.25rem;
 }
-#page-text summary {
+body > #page-text summary {
   font-weight: 600;
 }
-#page-text img {
+body > #page-text img {
   max-height: 70vh;
   border-radius: 0.5rem;
 }
 /* Laid out as ever, since a page measures itself while it is drawn, but neither seen nor heard twice */
-#page-text ~ #root {
+body > #page-text ~ #root {
   position: absolute;
   inset: 0 0 auto;
   visibility: hidden;
