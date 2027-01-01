@@ -297,25 +297,18 @@ const changeTheme = async (
   );
 };
 
-/** The public page that the settings name, if any; its list is null when it isn't there, or can't be read */
+/** The public page that the settings name, if any; its list is null when it isn't there. Throws when it can't be read. */
 const readLivePage = async (
   dotYouClient: DotYouClient,
   settings: HomepageSettings | undefined
-): Promise<{
-  fileId: string;
-  groupId?: string;
-  files: ListedFile[] | null;
-  error?: unknown;
-} | null> => {
+): Promise<{ fileId: string; groupId?: string; files: ListedFile[] | null } | null> => {
   const fileId = publicPageOf(settings?.site);
   if (!fileId) return null;
   const page = await getFileHeader(dotYouClient, DRIVE, fileId);
   if (!page) return { fileId, files: null };
-  const { groupId } = page.fileMetadata.appData;
-  return readFileList(dotYouClient, page).then(
-    (files) => ({ fileId, groupId, files }),
-    (error) => ({ fileId, groupId, files: null, error })
-  );
+  const files = await readFileList(dotYouClient, page);
+  if (!files) throw new Error('The list of files of the homepage can’t be read');
+  return { fileId, groupId: page.fileMetadata.appData.groupId, files };
 };
 
 const withActive = (data: HomepageSettings, site?: unknown, siteId?: string): HomepageSettings => ({
@@ -359,7 +352,8 @@ const readSite = async (
 
   const [page, { live }] = await Promise.all([
     readStoredPage(dotYouClient, file),
-    homepage ?? readHomepage(dotYouClient),
+    // Only to use files again: without it, all are uploaded
+    homepage ?? readHomepage(dotYouClient).catch(() => ({ live: null })),
   ]);
   if (!page) throw notFound();
   const { document } = page;
@@ -371,7 +365,7 @@ const readSite = async (
     )
   );
   const files = await reuseStoredFiles(dotYouClient, page.files, known);
-  if (!files) throw notFound();
+  if (!files) throw new Error('A file of the page is gone: save it as a new site');
   refuse(
     await problemsOfFiles(
       files.flatMap(({ name, content }) => (content ? [{ name, content }] : []))
@@ -407,25 +401,17 @@ const trySave = async (
 };
 
 const MAX_REMADE = 3;
-// A list that stays unreadable is lost, and the page is made again
-const MAX_UNREADABLE = 3;
 const MAX_TURNS = 10;
 /** Makes what is public agree with the settings, and returns those; SITES-STORED.md has why it goes on until it does */
 const tidy = async (dotYouClient: DotYouClient): Promise<HomepageSettings | undefined> => {
   let error: unknown = new Error('The homepage keeps changing');
   let remade = 0;
-  let unreadable = 0;
   for (let turn = 1; turn <= MAX_TURNS; turn++) {
     const now = await readHomepage(dotYouClient).catch((e) => void (error = e));
     if (!now) continue;
     const { published, settings, live, isMissing } = now;
-    if (live?.error && ++unreadable < MAX_UNREADABLE) {
-      error = live.error;
-      continue;
-    }
     const used = [live?.fileId, ...(live?.files ?? []).map(({ fileId }) => fileId)];
-    // Without its list nobody knows which files the page still needs
-    const former = live?.error ? [] : published.filter((fileId) => !used.includes(fileId));
+    const former = published.filter((fileId) => !used.includes(fileId));
     // Someone else can have deleted one just before: the next turn sees
     await deleteForGood(dotYouClient, former).catch((e) => (error = e));
     if (!isMissing && !former.length) return settings;
@@ -433,11 +419,13 @@ const tidy = async (dotYouClient: DotYouClient): Promise<HomepageSettings | unde
 
     const siteId = settings?.siteId;
     const isLast = !siteId || remade++ === MAX_REMADE;
+    // A page that misses a picture is better than none
+    if (isLast && live && published.includes(live.fileId)) break;
     const site = isLast
       ? undefined
       : await readSite(dotYouClient, siteId, now)
           .then((own) => toActive(dotYouClient, own))
-          .catch(() => undefined);
+          .catch((e) => void (error = e));
     // Whatever comes of it, the next turn sees; a save that arrives late is too late by then, or is what it finds
     if (site || isLast)
       await changeTheme(dotYouClient, (data) =>

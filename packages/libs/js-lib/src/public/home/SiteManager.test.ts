@@ -383,7 +383,9 @@ describe('a free page', () => {
         .filter((file) => !groupId || groupId.includes(file.fileMetadata.appData.groupId!));
       const start = Number(options?.cursorState ?? 0);
       const end = start + (options?.maxRecords ?? 10);
-      return { searchResults: found.slice(start, end), cursorState: `${end}` } as never;
+      // The server counts a file that the caller may not see, and then leaves it out
+      const searchResults = found.slice(start, end).filter(({ fileId }) => fileId !== 'hidden');
+      return { searchResults, cursorState: `${end}`, hasMoreRows: end < found.length } as never;
     });
     vi.mocked(deleteFile).mockImplementation(async (_, __, fileId) => {
       log.push(`delete ${fileId}`);
@@ -466,7 +468,7 @@ describe('a free page', () => {
     drive[fileId].payloads = payloads;
     delete drive[(await idsIn(fileId))[1]];
     expect(await getOwnSite(client, fileId)).toBeNull();
-    await expect(activateSite(client, fileId)).rejects.toThrow('not found');
+    await expect(activateSite(client, fileId)).rejects.toThrow('save it as a new site');
     expect(log).toEqual([]);
   });
 
@@ -720,20 +722,30 @@ describe('a free page', () => {
     await expectTidy();
   });
 
-  it('is made again, and loses no file before that, when its list is lost at the same moment', async () => {
-    const siteId = await save();
-    const saved = vi.mocked(patchFile).getMockImplementation();
-    vi.mocked(patchFile).mockImplementationOnce(async (...args) => {
-      await saved?.(...args);
-      breakList(publicCopies()[0]);
-    });
-    await activateSite(client, siteId);
-    expect(log.slice(-7).filter((step) => step.startsWith('delete'))).toHaveLength(3);
-    expect(log.lastIndexOf('settings')).toBeLessThan(
-      log.findIndex((step) => step.startsWith('delete'))
-    );
-    expect(data?.siteId).toBe(siteId);
-    await expectTidy();
+  it.each([
+    ['fails to be read', () => breakList(publicCopies()[0])],
+    ['is damaged', () => (drive[publicCopies()[0]].payloads.page_files = new Blob(['{}']))],
+  ])('stays up with all its files when another is refused and its list %s', async (_, happens) => {
+    await activate();
+    const [page, pictures, before] = [publicCopies(), publicFiles(), data];
+    const other = await save('Another');
+    happens();
+    vi.mocked(uploadFile).mockRejectedValue(new Error('storage'));
+    await expect(activateSite(client, other)).rejects.toThrow('storage');
+    expect([publicCopies(), publicFiles(), data]).toEqual([page, pictures, before]);
+  });
+
+  it('stays up without a picture that is gone and can’t be made again', async () => {
+    await activate();
+    const [page] = publicCopies();
+    const before = data;
+    const other = await save('Another');
+    delete drive[publicFiles()[0]];
+    vi.mocked(uploadFile).mockRejectedValue(new Error('storage'));
+    await expect(activateSite(client, other)).rejects.toThrow('storage');
+    expect(publicCopies()).toEqual([page]);
+    expect(publicFiles()).toHaveLength(1);
+    expect(data).toBe(before);
   });
 
   it('leaves one file public at the most when that can’t be deleted', async () => {
@@ -756,8 +768,9 @@ describe('a free page', () => {
 
   it('finds all that is public, however much there is', async () => {
     for (let index = 0; index < 2500; index++)
-      add(`left-${index}`, { appData: { fileType: 7313 } });
+      add(index ? `left-${index}` : 'hidden', { appData: { fileType: 7313 } });
     await activate();
+    delete drive.hidden;
     expect(publicFiles()).toHaveLength(2);
     await expectTidy();
   });

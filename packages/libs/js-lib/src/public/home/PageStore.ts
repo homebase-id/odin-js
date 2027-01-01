@@ -256,7 +256,7 @@ const queryAll = async (
       { cursorState, maxRecords, includeMetadataHeader: false }
     );
     all.push(...page.searchResults);
-    if (page.searchResults.length < maxRecords) return all;
+    if (!page.hasMoreRows) return all;
     cursorState = page.cursorState;
   }
 };
