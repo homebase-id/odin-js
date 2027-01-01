@@ -74,26 +74,37 @@ const KEPT_FOR = 10000;
 /** Goes to where the visitor was, and again whenever the page gets another size: lists load on, and measure their posts */
 const keepAt = (y: number) => {
   const page = placeNow();
+  /** Where that left the page, once it is told: in the same moment a list can go back to where it was */
+  let at: number | undefined;
   let frame = 0;
   const stop = () => {
     cancelAnimationFrame(frame);
     clearTimeout(timer);
     observer.disconnect();
+    window.removeEventListener('scroll', onScroll);
     BY_HAND.forEach((type) => window.removeEventListener(type, stop));
+  };
+  const go = () => {
+    if (placeNow() !== page) return stop();
+    const from = window.scrollY;
+    window.scrollTo(0, y);
+    if (window.scrollY !== from) at = undefined;
+  };
+  // Some ways to scroll say nothing else. By itself a list moves the page less than a screen, as it measures its posts
+  const onScroll = () => {
+    at ??= window.scrollY;
+    const end = document.documentElement.scrollHeight - window.innerHeight;
+    if (window.scrollY < Math.min(at, end) - window.innerHeight) stop();
   };
   const observer = new ResizeObserver(() => {
     cancelAnimationFrame(frame);
-    const height = document.body.offsetHeight;
-    // A list loads on each time its end comes in sight, so that has to be seen to have gone first
-    frame = requestAnimationFrame(() => {
-      if (placeNow() !== page) stop();
-      else if (document.body.offsetHeight === height) window.scrollTo(0, y);
-    });
+    frame = requestAnimationFrame(go);
   });
   const timer = setTimeout(stop, KEPT_FOR);
   BY_HAND.forEach((type) => window.addEventListener(type, stop, { passive: true }));
-  window.scrollTo(0, y);
+  go();
   observer.observe(document.body);
+  window.addEventListener('scroll', onScroll, { passive: true });
   countAsMoved();
 };
 
@@ -111,7 +122,7 @@ const takeOver = () => {
   } catch {
     // No storage, so no place from before
   }
-  if (hasMoved) stayedAt = place;
+  if (hasMoved || to) stayedAt = place;
 
   pageText()?.remove();
   // The router starts at the top, and goes to the place a frame later

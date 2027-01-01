@@ -22,6 +22,8 @@ const ask = (key: string) => {
 
 /** As long as the page is, and how far down it can be scrolled */
 let end = Infinity;
+vi.stubGlobal('requestAnimationFrame', (next: () => void) => setTimeout(next, 16));
+vi.stubGlobal('cancelAnimationFrame', (frame: number) => clearTimeout(frame));
 let resized: () => void = () => undefined;
 vi.stubGlobal(
   'ResizeObserver',
@@ -31,19 +33,23 @@ vi.stubGlobal(
     disconnect = () => (resized = () => undefined);
   }
 );
-vi.stubGlobal('requestAnimationFrame', (next: () => void) => setTimeout(next, 16));
-vi.stubGlobal('cancelAnimationFrame', (frame: number) => clearTimeout(frame));
 
 const visit = ({ y = 0, hasMoved = false, key = undefined as string | undefined }) => {
-  const documentElement = { dataset: hasMoved ? { moved: '' } : {} };
-  const body = {
-    get offsetHeight() {
-      return end;
+  const documentElement = {
+    dataset: hasMoved ? { moved: '' } : {},
+    get scrollHeight() {
+      return end + 800;
     },
   };
-  vi.stubGlobal('document', { querySelector: () => ({ remove }), documentElement, body });
+  vi.stubGlobal('document', { querySelector: () => ({ remove }), documentElement });
   const window = Object.assign(new EventTarget(), {
-    ...{ scrollY: y, scrollTo, location: { pathname: '/about' }, history: { state: { key } } },
+    ...{
+      scrollY: y,
+      innerHeight: 800,
+      scrollTo,
+      location: { pathname: '/about' },
+      history: { state: { key } },
+    },
   });
   scrollTo.mockImplementation((_, to) => (window.scrollY = Math.min(to, end)));
   vi.stubGlobal('window', window);
@@ -174,6 +180,10 @@ describe('a place from before', () => {
     await vi.advanceTimersByTimeAsync(20);
     return window.scrollY;
   };
+  const scrolledTo = (y: number) => {
+    window.scrollTo(0, y);
+    window.dispatchEvent(new Event('scroll'));
+  };
   beforeEach(async () => {
     end = 1000;
     store({ '/about': 5000 });
@@ -193,13 +203,14 @@ describe('a place from before', () => {
     expect(await changeTo(9000)).toBe(5000);
   });
 
-  it('is not gone to before the page that grew is drawn once', async () => {
-    end = 3000;
-    resized();
-    end = 9000;
-    await vi.advanceTimersByTimeAsync(20);
-    expect(window.scrollY).toBe(1000);
+  it('is gone to whatever a list does meanwhile, as it measures its posts', async () => {
+    // Back to where it was, in the same moment
+    await changeTo(4000);
+    scrolledTo(1000);
     expect(await changeTo(9000)).toBe(5000);
+    scrolledTo(5000);
+    scrolledTo(4300);
+    expect(await changeTo(9500)).toBe(5000);
   });
 
   it('counts as a move, so that the lists load on', () => {
@@ -208,6 +219,13 @@ describe('a place from before', () => {
 
   it.each<[string, () => unknown]>([
     ['at another address', () => (window.location.pathname = '/links')],
+    [
+      'once the page was scrolled more than a screen up by something else',
+      () => {
+        scrolledTo(2100);
+        window.scrollTo(0, 3000);
+      },
+    ],
     ['after ten seconds', () => vi.advanceTimersByTimeAsync(10000)],
     ...['wheel', 'touchmove', 'keydown', 'pointerdown'].map((type): [string, () => unknown] => [
       `once the visitor moved by ${type}`,
@@ -215,6 +233,7 @@ describe('a place from before', () => {
     ]),
   ])('is left alone %s', async (_, happens) => {
     await changeTo(3000);
+    scrolledTo(3000);
     await happens();
     expect(await changeTo(9000)).toBe(3000);
     window.location.pathname = '/about';

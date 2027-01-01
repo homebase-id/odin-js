@@ -14,7 +14,6 @@ import {
   usePostsInfinite,
   useChannel,
   flattenInfinteData,
-  useIntersection,
   LoadingBlock,
   NotFound,
   BLOG_POST_INFIITE_PAGE_SIZE,
@@ -30,6 +29,8 @@ import Breadcrumbs from '../../../components/ui/Layout/Breadcrumbs/Breadcrumbs';
 import { HomebaseFile, SecurityGroupType } from '@homebase-id/js-lib/core';
 import { SaveCollaborativeChannelLink } from '../../../components/CollaborativeChannels/SaveCollaborativeChannelLink';
 import { useHasMoved } from '../../../hooks/moved/useHasMoved';
+import { useIsInSight } from '../../../hooks/moved/useIsInSight';
+import { useLoadOn } from '../../../hooks/posts/useLoadOn';
 import { useDocumentTitle } from '../../../hooks/title/useDocumentTitle';
 import { PublicPostComposer } from '../../../components/CollaborativeChannels/PublicPostComposer';
 
@@ -50,6 +51,7 @@ const PostOverview = () => {
     hasNextPage: hasMorePosts,
     fetchNextPage,
     isFetched,
+    isFetching,
     isFetchingNextPage,
     isLoading,
   } = usePostsInfinite({
@@ -59,12 +61,9 @@ const PostOverview = () => {
 
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const hasMoved = useHasMoved();
-  useIntersection(
-    hasMorePosts && hasMoved ? loadMoreRef : undefined,
-    () => {
-      fetchNextPage({ cancelRefetch: false });
-    },
-    true
+  const isEndInSight = useIsInSight(loadMoreRef, data);
+  useLoadOn(hasMoved && hasMorePosts && isEndInSight, data, isFetching, () =>
+    fetchNextPage({ cancelRefetch: false })
   );
 
   const ListComponent = activeChannel
