@@ -208,7 +208,12 @@ export const ShareButton = ({ permalink, title }: { permalink: string; title?: s
         <span className="sr-only">{t('Share')}</span>
       </button>
       {showShareDialog ? (
-        <ShareDialog onClose={() => setShowShareDialog(false)} href={permalink} title={title} />
+        <ShareDialog
+          onClose={() => setShowShareDialog(false)}
+          onFailed={() => setShowShareDialog(false)}
+          href={permalink}
+          title={title}
+        />
       ) : null}
     </>
   );
@@ -252,6 +257,7 @@ export const RepostButton = ({
           }}
           isOpen={isRepostDialogOpen}
           onClose={() => setIsReposeDialogOpen(false)}
+          onFailed={() => setIsReposeDialogOpen(false)}
         />
       ) : null}
     </>

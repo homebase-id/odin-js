@@ -9,10 +9,9 @@ const hostConfig = {
   port: 3000,
 };
 
-/** In kB, minified. Look for what came along before raising it */
+/** In kB, minified, without the reader of articles, which a page fetches after this. Look for what came along before raising it */
 const MAX_FIRST_LOAD = 1100;
 
-/** Stops the build when a page needs too much code before it can be drawn */
 const firstLoad = (): Plugin => ({
   name: 'first-load',
   apply: 'build',

@@ -68,6 +68,7 @@ export const EmojiSelector = ({
               onInput(emojiDetail.unicode);
               setIsOpen(false);
             }}
+            onFailed={() => setIsOpen(false)}
             key={'emoji-picker'}
           />
         ) : null}

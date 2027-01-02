@@ -10,6 +10,7 @@ interface OdinHlsProps extends OdinVideoProps {
   videoMetaData: SegmentedVideoMetadata;
   videoRef: React.RefObject<HTMLVideoElement | null>;
   onFatalError?: () => void;
+  onNoPlayer?: () => void;
 }
 
 export const HlsSource = ({
@@ -22,6 +23,7 @@ export const HlsSource = ({
   // videoMetaData,
   videoRef,
   onFatalError,
+  onNoPlayer,
   systemFileType,
   lastModified,
 }: OdinHlsProps) => {
@@ -75,7 +77,10 @@ export const HlsSource = ({
       hlsInstance.on(Hls.Events.ERROR, (_, data) => fail(data));
       hlsInstance.loadSource(hlsManifest);
     };
-    play().catch((e) => !isGone && fail(e));
+    play().catch((e) => {
+      console.error('[Odin-Video]-HLS', e);
+      if (!isGone) onNoPlayer?.();
+    });
 
     return () => {
       isGone = true;

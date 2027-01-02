@@ -260,6 +260,7 @@ export const ReactionsBar = forwardRef(
                       else handleLike(emojiDetail.unicode);
                       setIsCustomOpen(false);
                     }}
+                    onFailed={() => setIsCustomOpen(false)}
                     key={'emoji-picker'}
                   />
                 </div>,

@@ -107,6 +107,7 @@ export const OwnerActions = ({
           isOpen={isEditOpen}
           onConfirm={() => setIsEditOpen(false)}
           onCancel={() => setIsEditOpen(false)}
+          onFailed={() => setIsEditOpen(false)}
         />
       ) : null}
     </div>

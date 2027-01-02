@@ -1,16 +1,14 @@
 import { type ComponentType, useEffect, useState } from 'react';
-import { ErrorNotification } from './Alert/ErrorNotification';
+import { t } from '../helpers/i18n/dictionary';
+import { useErrors } from '../hooks/errors/useErrors';
 
-/**
- * A component whose code is fetched when it is first drawn, such as a dialog: nothing is in its place until then. When it
- * can't be fetched there is a message, and the page stays; it is tried again when it is next opened.
- */
+/** Not React's lazy, which never tries again after it failed. What opened it has to close it then: `onFailed` */
 export const onDemand = <P extends object>(load: () => Promise<ComponentType<P>>) => {
   let Loaded: ComponentType<P> | undefined;
 
-  const OnDemand = (props: P) => {
+  const OnDemand = ({ onFailed, ...props }: P & { onFailed?: () => void }) => {
     const [Component, setComponent] = useState(() => Loaded);
-    const [error, setError] = useState<unknown>();
+    const addError = useErrors().add;
 
     useEffect(() => {
       if (Component) return;
@@ -19,11 +17,15 @@ export const onDemand = <P extends object>(load: () => Promise<ComponentType<P>>
           Loaded = component;
           setComponent(() => component);
         })
-        .catch(setError);
+        .catch((error) => {
+          console.error(error);
+          // A page from before a release asks for a file that is gone
+          addError(error, undefined, t('This could not be loaded. Reload the page and try again.'));
+          onFailed?.();
+        });
     }, []);
 
-    if (error) return <ErrorNotification error={error} />;
-    return Component ? <Component {...props} /> : null;
+    return Component ? <Component {...(props as unknown as P)} /> : null;
   };
   return OnDemand;
 };

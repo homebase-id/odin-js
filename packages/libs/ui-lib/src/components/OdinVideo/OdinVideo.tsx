@@ -157,6 +157,7 @@ export const OdinVideo = (videoProps: OdinVideoProps) => {
             videoMetaData={videoMetaData as SegmentedVideoMetadata}
             videoRef={videoRef}
             onFatalError={() => setShouldFallback(true)}
+            onNoPlayer={() => setFatalError(true)}
           />
         ) : (
           <DirectSource
