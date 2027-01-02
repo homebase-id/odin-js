@@ -4,15 +4,11 @@ import { withRef } from '@udecode/cn';
 
 import { PlateElement } from '../../components/plate-ui/plate-element';
 
-import { Database } from 'emoji-picker-element';
 import { NativeEmoji } from 'emoji-picker-element/shared';
 import { DropdownValue, RTEDropdown } from '../Dropdown/RTEDropdown';
 import { TNode } from '@udecode/plate';
 import { PlateEditor } from '@udecode/plate-core/react';
-import { getPlainTextFromRichText } from '@homebase-id/common-app';
-const database = new Database({
-  dataSource: '/emoji/emoji-data.json',
-});
+import { emojiDatabase, getPlainTextFromRichText } from '@homebase-id/common-app';
 
 const onSelectItem = (editor: PlateEditor, item: DropdownValue, node: TNode) => {
   if (node) {
@@ -41,10 +37,11 @@ export const EmojiDropdownInputElement = withRef<typeof PlateElement>(({ ...prop
   useEffect(() => {
     (async () => {
       if (!value || value.trim().length === 0) return [];
-      const skintone = await database.getPreferredSkinTone();
+      const skintone = await emojiDatabase().getPreferredSkinTone();
 
-      const filteredEmojis = ((await database.getEmojiBySearchQuery(value.replace(/:$/, ''))) ||
-        []) as NativeEmoji[];
+      const filteredEmojis = ((await emojiDatabase().getEmojiBySearchQuery(
+        value.replace(/:$/, '')
+      )) || []) as NativeEmoji[];
 
       const dropdownValues: DropdownValue[] = filteredEmojis.map((emoji) => {
         const unicode =
