@@ -1,12 +1,9 @@
-import { Database } from 'emoji-picker-element';
 import { NativeEmoji } from 'emoji-picker-element/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { emojiDatabase } from '../../helpers/emojiDatabase';
 import { useMostSpace, usePortal } from '../../hooks';
 import { VolatileInputAutoCompleteProps } from './VolatileInput';
-const database = new Database({
-  dataSource: '/emoji/emoji-data.json',
-});
 
 export const EmojiDropdown = ({ query, onInput, position }: VolatileInputAutoCompleteProps) => {
   const target = usePortal('emoji-container');
@@ -17,11 +14,18 @@ export const EmojiDropdown = ({ query, onInput, position }: VolatileInputAutoCom
   const { verticalSpace, horizontalSpace } = useMostSpace(wrapperRef);
 
   useEffect(() => {
+    let isCurrent = true;
     (async () => {
       if (!query || !query.startsWith(':')) return;
-      setEmojis((await database.getEmojiBySearchQuery(query.slice(1))) as NativeEmoji[]);
+      const found = await emojiDatabase().getEmojiBySearchQuery(query.slice(1));
+      // The first search waits for the list
+      if (!isCurrent) return;
+      setEmojis(found as NativeEmoji[]);
       setActiveIndex(0);
     })();
+    return () => {
+      isCurrent = false;
+    };
   }, [query]);
 
   const handleKeyDown = useCallback(

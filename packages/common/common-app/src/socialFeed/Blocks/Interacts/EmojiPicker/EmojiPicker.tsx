@@ -1,30 +1,12 @@
 import 'emoji-picker-element';
+import type { Picker } from 'emoji-picker-element';
+import type { EmojiClickEvent } from 'emoji-picker-element/shared';
 import React, { useEffect } from 'react';
 import { IS_DARK_CLASSNAME } from '../../../../hooks/darkMode/useDarkMode';
-import { Database } from 'emoji-picker-element';
+import { EMOJI_LIST } from '../../../../helpers/emojiDatabase';
 
-interface EmojiPickerElement extends HTMLElement {
-  skinToneEmoji: string;
-  dataSource: string;
-}
-
-interface EmojiDetail {
-  unicode: string;
-  tags: string[];
-  skins?: { tone: number; unicode: string }[];
-  skintone?: number;
-}
-
-interface EmojiEvent {
-  detail: {
-    emoji: EmojiDetail;
-  };
-}
-
-const database = new Database();
-
-export const EmojiPicker = ({ onInput }: { onInput: (val: EmojiDetail) => void }) => {
-  const ref = React.useRef<EmojiPickerElement>(null);
+export const EmojiPicker = ({ onInput }: { onInput: (val: { unicode: string }) => void }) => {
+  const ref = React.useRef<Picker>(null);
   const isDarkMode = document.documentElement.classList.contains(IS_DARK_CLASSNAME);
 
   useEffect(() => {
@@ -33,25 +15,13 @@ export const EmojiPicker = ({ onInput }: { onInput: (val: EmojiDetail) => void }
     const searchInput = ref.current.shadowRoot?.getElementById('search');
     searchInput?.focus();
 
-    const handler: EventListener = async (event) => {
-      const emojiDetail = (event as unknown as EmojiEvent).detail.emoji;
-
-      const skintone = await database.getPreferredSkinTone();
-      const unicode =
-        (emojiDetail.skins && skintone
-          ? emojiDetail.skins.find((skin) => skin.tone === skintone)?.unicode
-          : undefined) || emojiDetail.unicode;
-
-      onInput({
-        ...emojiDetail,
-        unicode: unicode,
-        skintone,
-      });
+    // It comes in the chosen skin tone
+    const handler = ({ detail: { unicode } }: EmojiClickEvent) => {
+      if (unicode) onInput({ unicode });
     };
 
     ref.current.addEventListener('emoji-click', handler);
     ref.current.skinToneEmoji = '👍';
-    ref.current.dataSource = '/emoji/emoji-data.json';
 
     const style = document.createElement('style');
     style.textContent = `.favorites{display:none}`;
@@ -64,6 +34,8 @@ export const EmojiPicker = ({ onInput }: { onInput: (val: EmojiDetail) => void }
 
   return React.createElement('emoji-picker', {
     ref,
+    // From the start: set later, the picker has asked for its default list already
+    'data-source': EMOJI_LIST,
     class: `${isDarkMode ? 'dark' : 'light'} max-h-[20rem]`,
     style: {
       '--background': 'rgb(var(--color-background))',

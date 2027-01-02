@@ -4,15 +4,11 @@ import { withRef } from '@udecode/cn';
 
 import { PlateElement } from '../../components/plate-ui/plate-element';
 
-import { Database } from 'emoji-picker-element';
 import { NativeEmoji } from 'emoji-picker-element/shared';
 import { DropdownValue, RTEDropdown } from '../Dropdown/RTEDropdown';
 import { TNode } from '@udecode/plate';
 import { PlateEditor } from '@udecode/plate-core/react';
-import { getPlainTextFromRichText } from '@homebase-id/common-app';
-const database = new Database({
-  dataSource: '/emoji/emoji-data.json',
-});
+import { emojiDatabase, getPlainTextFromRichText } from '@homebase-id/common-app';
 
 const onSelectItem = (editor: PlateEditor, item: DropdownValue, node: TNode) => {
   if (node) {
@@ -39,8 +35,10 @@ export const EmojiDropdownInputElement = withRef<typeof PlateElement>(({ ...prop
   const [emojis, setEmojis] = useState<DropdownValue[]>();
 
   useEffect(() => {
+    let isCurrent = true;
     (async () => {
       if (!value || value.trim().length === 0) return [];
+      const database = emojiDatabase();
       const skintone = await database.getPreferredSkinTone();
 
       const filteredEmojis = ((await database.getEmojiBySearchQuery(value.replace(/:$/, ''))) ||
@@ -58,8 +56,12 @@ export const EmojiDropdownInputElement = withRef<typeof PlateElement>(({ ...prop
         };
       });
 
-      setEmojis(dropdownValues);
+      // The first searches wait for the list, and then end in any order
+      if (isCurrent) setEmojis(dropdownValues);
     })();
+    return () => {
+      isCurrent = false;
+    };
   }, [value]);
 
   return (
