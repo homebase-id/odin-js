@@ -59,7 +59,7 @@ export const HlsSource = ({
       if (isGone || !videoRef.current) return;
       if (!Hls.isSupported()) {
         console.log('HLS is not supported');
-        return;
+        return onNoPlayer?.();
       }
 
       hlsInstance = new Hls({

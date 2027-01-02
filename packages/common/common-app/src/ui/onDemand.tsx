@@ -12,6 +12,7 @@ export const onDemand = <P extends object>(load: () => Promise<ComponentType<P>>
 
     useEffect(() => {
       if (Component) return;
+      let isGone = false;
       load()
         .then((component) => {
           Loaded = component;
@@ -19,10 +20,14 @@ export const onDemand = <P extends object>(load: () => Promise<ComponentType<P>>
         })
         .catch((error) => {
           console.error(error);
+          if (isGone) return;
           // A page from before a release asks for a file that is gone
           addError(error, undefined, t('This could not be loaded. Reload the page and try again.'));
           onFailed?.();
         });
+      return () => {
+        isGone = true;
+      };
     }, []);
 
     return Component ? <Component {...(props as unknown as P)} /> : null;

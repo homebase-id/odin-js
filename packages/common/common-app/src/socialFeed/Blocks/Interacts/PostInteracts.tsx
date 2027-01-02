@@ -236,7 +236,7 @@ export const RepostButton = ({
         className={`inline-flex items-center hover:text-foreground`}
         onClick={(e) => {
           e.preventDefault();
-          setIsReposeDialogOpen(!isRepostDialogOpen);
+          setIsReposeDialogOpen(true);
         }}
       >
         <Repost className="inline-block h-5 w-5" />

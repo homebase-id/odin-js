@@ -24,18 +24,21 @@ const firstLoad = (): Plugin => ({
       return chunks;
     };
 
+    let pages = 0;
     for (const entry of Object.values(bundle)) {
       if (entry.type !== 'chunk' || !entry.isEntry) continue;
       for (const name of entry.dynamicImports) {
         const page = bundle[name];
         if (page?.type !== 'chunk' || !/\/src\/(templates|cards)\//.test(page.facadeModuleId ?? ''))
           continue;
+        pages++;
         const chunks = [...chunksOf(name, chunksOf(entry.fileName))];
         const size = Math.round(chunks.reduce((sum, { code }) => sum + code.length, 0) / 1000);
         if (size > MAX_FIRST_LOAD)
           this.error(`${page.name} needs ${size} kB of code first, and may ${MAX_FIRST_LOAD}`);
       }
     }
+    if (!pages) this.error('No page was found to check what it needs first');
   },
 });
 
