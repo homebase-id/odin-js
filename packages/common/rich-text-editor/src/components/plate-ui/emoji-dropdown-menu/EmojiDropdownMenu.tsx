@@ -22,6 +22,7 @@ export function EmojiDropdownMenu({ ...props }) {
       setIsOpen={setIsOpen}
     >
       <EmojiPicker
+        onFailed={() => setIsOpen(false)}
         onInput={({ unicode }) => {
           editor.tf.insertNodes({ text: unicode });
           editor.tf.focus();

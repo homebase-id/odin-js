@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom';
 import { ReactionContext } from '@homebase-id/js-lib/public';
-import { Suspense, useEffect, useState, useRef, forwardRef, Ref, useImperativeHandle } from 'react';
+import { useEffect, useState, useRef, forwardRef, Ref, useImperativeHandle } from 'react';
 import { CanReactInfo } from '../../../../hooks/reactions/useCanReact';
 import { useErrors } from '../../../../hooks/errors/useErrors';
 import { useReaction } from '../../../../hooks/reactions/useReaction';
@@ -253,17 +253,16 @@ export const ReactionsBar = forwardRef(
                   onMouseDown={(e) => e.stopPropagation()}
                   onMouseDownCapture={(e) => e.stopPropagation()}
                 >
-                  <Suspense>
-                    <EmojiPicker
-                      onInput={(emojiDetail) => {
-                        if (defaultValue?.includes(emojiDetail.unicode))
-                          handleUnlike(emojiDetail.unicode);
-                        else handleLike(emojiDetail.unicode);
-                        setIsCustomOpen(false);
-                      }}
-                      key={'emoji-picker'}
-                    />
-                  </Suspense>
+                  <EmojiPicker
+                    onInput={(emojiDetail) => {
+                      if (defaultValue?.includes(emojiDetail.unicode))
+                        handleUnlike(emojiDetail.unicode);
+                      else handleLike(emojiDetail.unicode);
+                      setIsCustomOpen(false);
+                    }}
+                    onFailed={() => setIsCustomOpen(false)}
+                    key={'emoji-picker'}
+                  />
                 </div>,
                 target
               )

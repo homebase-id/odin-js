@@ -27,10 +27,14 @@ import { CommentComposer } from './Comments/CommentComposer';
 import { LikeButton } from './Reactions/LikeButton';
 
 import { ReactionDetailsDialog } from './ReactionDetailsDialog/ReactionDetailsDialog';
-import { RepostDialog } from './RepostDialog/RepostDialog';
-import { ShareDialog } from './ShareDialog/ShareDialog';
 import { HomebaseFile, ApiType, DotYouClient } from '@homebase-id/js-lib/core';
 import { Bubble, Share, Repost } from '../../../ui/Icons';
+import { onDemand } from '../../../ui/onDemand';
+
+const RepostDialog = onDemand(
+  async () => (await import('./RepostDialog/RepostDialog')).RepostDialog
+);
+const ShareDialog = onDemand(async () => (await import('./ShareDialog/ShareDialog')).ShareDialog);
 
 export const PostInteracts = ({
   odinId,
@@ -204,7 +208,12 @@ export const ShareButton = ({ permalink, title }: { permalink: string; title?: s
         <span className="sr-only">{t('Share')}</span>
       </button>
       {showShareDialog ? (
-        <ShareDialog onClose={() => setShowShareDialog(false)} href={permalink} title={title} />
+        <ShareDialog
+          onClose={() => setShowShareDialog(false)}
+          onFailed={() => setShowShareDialog(false)}
+          href={permalink}
+          title={title}
+        />
       ) : null}
     </>
   );
@@ -227,7 +236,7 @@ export const RepostButton = ({
         className={`inline-flex items-center hover:text-foreground`}
         onClick={(e) => {
           e.preventDefault();
-          setIsReposeDialogOpen(!isRepostDialogOpen);
+          setIsReposeDialogOpen(true);
         }}
       >
         <Repost className="inline-block h-5 w-5" />
@@ -248,6 +257,7 @@ export const RepostButton = ({
           }}
           isOpen={isRepostDialogOpen}
           onClose={() => setIsReposeDialogOpen(false)}
+          onFailed={() => setIsReposeDialogOpen(false)}
         />
       ) : null}
     </>
