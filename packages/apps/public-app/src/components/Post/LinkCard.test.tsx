@@ -109,3 +109,10 @@ it('is the public website’s alone: elsewhere the payload is read as before', a
   expect(html).not.toContain(MESSAGE);
   expect(asked).toEqual(['link-metadata']);
 });
+
+it('names the link its picture is, also when that is only the tiny one', () => {
+  expect(draw('image/jpeg', APP, TINY).html).toMatch(/<a [^>]*aria-label="A shop"/);
+  expect(draw('application/json', { hasImage: true }, TINY).html).toMatch(
+    /<a [^>]*aria-label="https:\/\/shop.example\/a\/long\/way\/down"/
+  );
+});
