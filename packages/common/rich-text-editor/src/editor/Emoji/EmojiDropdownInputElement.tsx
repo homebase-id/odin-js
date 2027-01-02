@@ -38,7 +38,7 @@ export const EmojiDropdownInputElement = withRef<typeof PlateElement>(({ ...prop
     let isCurrent = true;
     (async () => {
       if (!value || value.trim().length === 0) return [];
-      const database = emojiDatabase();
+      const database = await emojiDatabase();
       const skintone = await database.getPreferredSkinTone();
 
       const filteredEmojis = ((await database.getEmojiBySearchQuery(value.replace(/:$/, ''))) ||

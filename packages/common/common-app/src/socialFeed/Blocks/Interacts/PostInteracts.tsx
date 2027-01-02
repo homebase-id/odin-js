@@ -27,10 +27,14 @@ import { CommentComposer } from './Comments/CommentComposer';
 import { LikeButton } from './Reactions/LikeButton';
 
 import { ReactionDetailsDialog } from './ReactionDetailsDialog/ReactionDetailsDialog';
-import { RepostDialog } from './RepostDialog/RepostDialog';
-import { ShareDialog } from './ShareDialog/ShareDialog';
 import { HomebaseFile, ApiType, DotYouClient } from '@homebase-id/js-lib/core';
 import { Bubble, Share, Repost } from '../../../ui/Icons';
+import { onDemand } from '../../../ui/onDemand';
+
+const RepostDialog = onDemand(
+  async () => (await import('./RepostDialog/RepostDialog')).RepostDialog
+);
+const ShareDialog = onDemand(async () => (await import('./ShareDialog/ShareDialog')).ShareDialog);
 
 export const PostInteracts = ({
   odinId,

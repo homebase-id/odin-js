@@ -18,10 +18,10 @@ it('makes one list of emoji, our own, and only when it is asked for', async () =
   expect(Database).not.toHaveBeenCalled();
 
   ready.mockRejectedValueOnce(new Error('offline'));
-  const failed = emojiDatabase();
-  await vi.waitFor(() => expect(emojiDatabase()).not.toBe(failed));
+  const failed = await emojiDatabase();
+  await vi.waitFor(async () => expect(await emojiDatabase()).not.toBe(failed));
 
-  expect(emojiDatabase()).toBe(emojiDatabase());
+  expect(await emojiDatabase()).toBe(await emojiDatabase());
   expect(vi.mocked(Database).mock.calls).toEqual(
     Array(2).fill([{ dataSource: '/emoji/emoji-data.json' }])
   );

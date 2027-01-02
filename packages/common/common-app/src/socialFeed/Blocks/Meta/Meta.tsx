@@ -8,12 +8,16 @@ import { t } from '../../../helpers';
 import { ActionGroupOptionProps, ActionGroup, ErrorNotification } from '../../../ui';
 import { ChannelDefinitionVm, useManagePost, useManageSocialFeed } from '../../../hooks';
 import { useIsConnected } from '../../../hooks';
-import { EditPostDialog } from '../../EditPostDialog/EditPostDialog';
+import { onDemand } from '../../../ui/onDemand';
 import { Persons, UserX, Times, Flag, Link, Trash, Lock } from '../../../ui/Icons';
 import { FEED_ROOT_PATH, HOME_ROOT_PATH } from '../../../constants';
 import { useDotYouClientContext } from '../../../hooks';
 import { listedCaption } from '../../PostListItem/listedCaption';
 import { PostPermalink } from '../../PostListItem/PostPermalink';
+
+const EditPostDialog = onDemand(
+  async () => (await import('../../EditPostDialog/EditPostDialog')).EditPostDialog
+);
 
 type PostMetaChannel =
   | HomebaseFile<ChannelDefinitionVm | ChannelDefinition>

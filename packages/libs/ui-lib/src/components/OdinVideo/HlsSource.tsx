@@ -1,9 +1,9 @@
 import { SegmentedVideoMetadata } from '@homebase-id/js-lib/media';
-import { useEffect, useMemo } from 'react';
+import { useEffect } from 'react';
 import { useHlsManifest } from '../../hooks/video/useHlsManifest';
 import { OdinVideoProps } from './OdinVideo';
 import { HomebaseFile } from '@homebase-id/js-lib/core';
-import hls from 'hls.js';
+import type Hls from 'hls.js';
 
 interface OdinHlsProps extends OdinVideoProps {
   videoFileHeader: HomebaseFile;
@@ -46,20 +46,21 @@ export const HlsSource = ({
     return () => videoRef.current?.removeEventListener('error', errorHandler);
   });
 
-  const needsHlsJs = useMemo(
-    () => hls.isSupported(),
-    // hls.isSupported()
-    // && (!videoRef.current?.canPlayType('application/vnd.apple.mpegurl') ||
-    //   (dotYouClient.getType() === ApiType.App &&
-    //     odinId &&
-    //     odinId !== dotYouClient.getHostIdentity())),
-    [videoRef]
-  );
-
   useEffect(() => {
-    if (!needsHlsJs || !hlsManifest) return;
-    if (videoRef.current) {
-      const hlsInstance = new hls({
+    if (!hlsManifest) return;
+    let hlsInstance: Hls | undefined;
+    let isGone = false;
+
+    const play = async () => {
+      // More than half of an app's first script, so it is fetched when there is such a video
+      const { default: Hls } = await import('hls.js');
+      if (isGone || !videoRef.current) return;
+      if (!Hls.isSupported()) {
+        console.log('HLS is not supported');
+        return;
+      }
+
+      hlsInstance = new Hls({
         xhrSetup: (xhr, url) => {
           const headers = url.includes('/api/v2/')
             ? dotYouClient.getHeadersV2()
@@ -71,23 +72,22 @@ export const HlsSource = ({
       });
       hlsInstance.attachMedia(videoRef.current);
 
-      hlsInstance.on(hls.Events.ERROR, (event, data) => {
+      hlsInstance.on(Hls.Events.ERROR, (event, data) => {
         console.error('[Odin-Video]-HLS', data);
         onFatalError && onFatalError();
       });
       hlsInstance.loadSource(hlsManifest);
+    };
+    play().catch((e) => {
+      console.error('[Odin-Video]-HLS', e);
+      if (!isGone) onFatalError && onFatalError();
+    });
 
-      return () => hlsInstance.destroy();
-    }
-  }, [needsHlsJs, hlsManifest]);
+    return () => {
+      isGone = true;
+      hlsInstance?.destroy();
+    };
+  }, [hlsManifest]);
 
-  if (!hlsManifest) return null;
-  if (videoRef.current?.canPlayType('application/vnd.apple.mpegurl')) {
-    // Browsers that support HLS natively; But apparently not all of them actually do...
-    // return <source src={hlsManifest} type={videoMetaData?.mimeType} data-type="direct" />;
-    return null;
-  } else {
-    if (!hls.isSupported()) console.log('HLS is not supported');
-    return null;
-  }
+  return null;
 };

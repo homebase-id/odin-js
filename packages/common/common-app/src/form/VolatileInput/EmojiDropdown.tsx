@@ -17,7 +17,7 @@ export const EmojiDropdown = ({ query, onInput, position }: VolatileInputAutoCom
     let isCurrent = true;
     (async () => {
       if (!query || !query.startsWith(':')) return;
-      const found = await emojiDatabase().getEmojiBySearchQuery(query.slice(1));
+      const found = await (await emojiDatabase()).getEmojiBySearchQuery(query.slice(1));
       // The first search waits for the list
       if (!isCurrent) return;
       setEmojis(found as NativeEmoji[]);
