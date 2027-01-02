@@ -21,7 +21,7 @@ interface MediaGalleryProps {
   maxVisible?: number;
   previewThumbnail?: EmbeddedThumb;
   probablyEncrypted?: boolean;
-  /** Describes the pictures together, so the first has it */
+  /** Describes the pictures together, so the first of them has it */
   alt?: string;
   onClick?: (e: React.MouseEvent<HTMLDivElement, MouseEvent>, index: number) => void;
 }
@@ -53,6 +53,9 @@ export const MediaGallery = ({
   const onNonImageLoad = useCallback(() => setSomeLoaded(true), []);
 
   const slicedFiles = files.length > maxVisible ? files.slice(0, maxVisible) : files;
+  const firstPicture = slicedFiles.find(({ contentType }) =>
+    /^(image|video|application\/vnd\.apple\.mpegurl)/.test(contentType)
+  );
   const countExcludedFromView = files.length - slicedFiles.length;
   const dotYouClient = useDotYouClientContext();
   const { getFromCache } = useImageCache(dotYouClient);
@@ -115,7 +118,7 @@ export const MediaGallery = ({
                         fit="cover"
                         probablyEncrypted={probablyEncrypted}
                         avoidPayload={isVideo}
-                        alt={index === 0 ? alt : undefined}
+                        alt={file === firstPicture ? alt : undefined}
                         onLoad={() => setSomeLoaded(true)}
                       />
                     ) : (

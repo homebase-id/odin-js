@@ -107,7 +107,12 @@ const ClickToCopy = ({ text }: { text: string }) => {
 
   return (
     <div className="relative cursor-pointer" onClick={doCopy}>
-      <Input readOnly aria-label="Permalink" className="pointer-events-none pl-12" value={text} />
+      <Input
+        readOnly
+        aria-label={t('Permalink')}
+        className="pointer-events-none pl-12"
+        value={text}
+      />
       <div className="absolute bottom-0 left-0 top-0 border-r p-2">
         <Clipboard className="h-6 w-6" />
       </div>

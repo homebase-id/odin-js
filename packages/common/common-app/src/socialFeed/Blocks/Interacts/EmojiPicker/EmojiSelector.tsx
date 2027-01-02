@@ -45,7 +45,7 @@ export const EmojiSelector = ({
       <ActionButton
         type="mute"
         size={size}
-        aria-label={t('Emoji')}
+        aria-label={defaultValue ? undefined : t('Emoji')}
         className={className}
         onClick={(e) => {
           e.preventDefault();

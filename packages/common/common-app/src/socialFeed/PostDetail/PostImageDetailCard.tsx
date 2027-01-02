@@ -139,7 +139,8 @@ export const PostImageDetailCard = ({
                   fileKey={currentMediaFile?.key}
                   targetDrive={getChannelDrive(post.channelId)}
                   lastModified={postFile.fileMetadata.updated}
-                  alt={pictureAlt(post)}
+                  // It is what this page is for, so never decoration
+                  alt={pictureAlt(post) || t('Image')}
                   fit="contain"
                   previewThumbnail={
                     currentMediaFile.previewThumbnail ??

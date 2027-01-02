@@ -15,7 +15,7 @@ vi.mock('../../../hooks', () => ({
 }));
 vi.mock('@homebase-id/ui-lib', () => ({ useImageCache: () => ({ getFromCache: () => 'kept' }) }));
 
-const draw = (count: number) =>
+const draw = (count: number, firstType = 'image/webp') =>
   renderToStaticMarkup(
     <PostMedia
       postInfo={
@@ -24,7 +24,7 @@ const draw = (count: number) =>
           content: { caption: 'The river', channelId: 'c', primaryMediaFile: { fileKey: 'p0' } },
           payloads: Array.from({ length: count }, (_, index) => ({
             key: `p${index}`,
-            contentType: 'image/webp',
+            contentType: index ? 'image/webp' : firstType,
           })),
         } as never
       }
@@ -34,4 +34,5 @@ const draw = (count: number) =>
 test('a post’s picture is described by its caption, and of several only the first', () => {
   expect(draw(1)).toEqual([' alt="The river"']);
   expect(draw(3)).toEqual([' alt="The river"', ' alt=""', ' alt=""']);
+  expect(draw(3, 'application/pdf')).toEqual([' alt="The river"', ' alt=""']);
 });

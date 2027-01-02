@@ -86,7 +86,7 @@ export const BetterLink = ({
   const shown = {
     className:
       look?.className ??
-      `relative m-2 flex flex-row hover:shadow-lg focus:outline-none ${
+      `relative m-2 flex flex-row hover:shadow-lg ${
         style === 'secondary'
           ? `rounded border hover:bg-background`
           : `rounded border-0 bg-primary text-primary-contrast transition-colors hover:bg-primary hover:bg-opacity-80`
@@ -103,6 +103,8 @@ export const BetterLink = ({
     <button
       type="button"
       {...shown}
+      // Of itself a button centres its text, and the links beside it don't
+      className={`[text-align:inherit] ${shown.className}`}
       onClick={() => {
         setIsCopied(true);
         navigator.clipboard.writeText(copyText);
