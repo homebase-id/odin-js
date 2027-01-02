@@ -1,29 +1,12 @@
 import 'emoji-picker-element';
+import type { Picker } from 'emoji-picker-element';
+import type { EmojiClickEvent } from 'emoji-picker-element/shared';
 import React, { useEffect } from 'react';
 import { IS_DARK_CLASSNAME } from '../../../../hooks/darkMode/useDarkMode';
 import { EMOJI_LIST } from '../../../../helpers/emojiDatabase';
 
-interface EmojiPickerElement extends HTMLElement {
-  skinToneEmoji: string;
-}
-
-interface EmojiDetail {
-  unicode: string;
-  tags: string[];
-  skintone?: number;
-}
-
-interface EmojiEvent {
-  detail: {
-    emoji: EmojiDetail;
-    /** In the chosen skin tone */
-    unicode?: string;
-    skinTone?: number;
-  };
-}
-
-export const EmojiPicker = ({ onInput }: { onInput: (val: EmojiDetail) => void }) => {
-  const ref = React.useRef<EmojiPickerElement>(null);
+export const EmojiPicker = ({ onInput }: { onInput: (val: { unicode: string }) => void }) => {
+  const ref = React.useRef<Picker>(null);
   const isDarkMode = document.documentElement.classList.contains(IS_DARK_CLASSNAME);
 
   useEffect(() => {
@@ -32,9 +15,9 @@ export const EmojiPicker = ({ onInput }: { onInput: (val: EmojiDetail) => void }
     const searchInput = ref.current.shadowRoot?.getElementById('search');
     searchInput?.focus();
 
-    const handler: EventListener = (event) => {
-      const { emoji, unicode, skinTone } = (event as unknown as EmojiEvent).detail;
-      onInput({ ...emoji, unicode: unicode || emoji.unicode, skintone: skinTone });
+    // It comes in the chosen skin tone
+    const handler = ({ detail: { unicode } }: EmojiClickEvent) => {
+      if (unicode) onInput({ unicode });
     };
 
     ref.current.addEventListener('emoji-click', handler);

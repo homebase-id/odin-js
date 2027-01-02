@@ -37,11 +37,11 @@ export const EmojiDropdownInputElement = withRef<typeof PlateElement>(({ ...prop
   useEffect(() => {
     (async () => {
       if (!value || value.trim().length === 0) return [];
-      const skintone = await emojiDatabase().getPreferredSkinTone();
+      const database = emojiDatabase();
+      const skintone = await database.getPreferredSkinTone();
 
-      const filteredEmojis = ((await emojiDatabase().getEmojiBySearchQuery(
-        value.replace(/:$/, '')
-      )) || []) as NativeEmoji[];
+      const filteredEmojis = ((await database.getEmojiBySearchQuery(value.replace(/:$/, ''))) ||
+        []) as NativeEmoji[];
 
       const dropdownValues: DropdownValue[] = filteredEmojis.map((emoji) => {
         const unicode =

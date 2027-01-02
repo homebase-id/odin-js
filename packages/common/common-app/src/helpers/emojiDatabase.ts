@@ -5,5 +5,5 @@ export const EMOJI_LIST = '/emoji/emoji-data.json';
 
 let database: Database | undefined;
 
-/** One for all, made when it is first asked for: it fetches the list as soon as it is made */
+/** Shared, and made on first use: making it fetches the list */
 export const emojiDatabase = () => (database ??= new Database({ dataSource: EMOJI_LIST }));

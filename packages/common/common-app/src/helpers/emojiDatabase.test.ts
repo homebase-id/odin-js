@@ -1,22 +1,14 @@
+import { Database } from 'emoji-picker-element';
 import { expect, it, vi } from 'vitest';
+import { emojiDatabase } from '../index';
 
-const made = vi.hoisted(() => {
-  vi.stubGlobal('window', { location: { hostname: 'sam.example', pathname: '/' } });
-  return [] as unknown[];
-});
+vi.hoisted(() => vi.stubGlobal('window', { location: { hostname: 'sam.example', pathname: '/' } }));
 // The real one fetches its list as soon as it is made
-vi.mock('emoji-picker-element', () => ({
-  Database: class {
-    constructor(options: unknown) {
-      made.push(options);
-    }
-  },
-}));
+vi.mock('emoji-picker-element', () => ({ Picker: class {}, Database: vi.fn(class {}) }));
 
-it('makes one list of emoji, our own, and only when it is asked for', async () => {
-  const { emojiDatabase } = await import('../index');
-  expect(made).toEqual([]);
+it('makes one list of emoji, our own, and only when it is asked for', () => {
+  expect(Database).not.toHaveBeenCalled();
 
   expect(emojiDatabase()).toBe(emojiDatabase());
-  expect(made).toEqual([{ dataSource: '/emoji/emoji-data.json' }]);
+  expect(Database).toHaveBeenCalledExactlyOnceWith({ dataSource: '/emoji/emoji-data.json' });
 });
