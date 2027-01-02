@@ -23,6 +23,8 @@ export interface OdinImageProps
 
   naturalSize?: ImageSize;
   maxWidth?: string;
+  /** Stays as large as the previewThumbnail says, also when a smaller thumbnail is what comes, so that nothing moves */
+  keepSize?: boolean;
 }
 
 const thumblessContentTypes = ['image/svg+xml', 'image/gif'];
@@ -39,6 +41,7 @@ export const OdinImage = ({
   deferUntilNear,
   naturalSize: naturalSizeProp,
   maxWidth,
+  keepSize,
   ...props
 }: OdinImageProps) => {
   const imgFitClassNames = `${fit === 'cover' ? 'w-full h-full object-cover' : fit === 'contain' ? `max-h-[inherit] ${position === 'left' ? 'my-auto' : 'm-auto'} object-contain` : ''}`;
@@ -70,6 +73,8 @@ export const OdinImage = ({
   const [loadSize, setLoadSize] = useState<ImageSize | 'full' | undefined>(undefined);
 
   const [naturalSize, setNaturalSize] = useState<ImageSize | undefined>(naturalSizeProp || previewThumbnail);
+  // An old preview has its own size, not the picture's
+  const isSizeKnown = keepSize && (previewThumbnail?.pixelWidth ?? 0) > 50;
   const [tinyThumb, setTinyThumb] = useState<ThumbnailMeta | undefined>();
 
   const calculateSize = () => {
@@ -194,19 +199,20 @@ export const OdinImage = ({
           }
           onLoad={(e) => {
             // We re-set the natural size as this would be the max size/thumb of the image
-            setNaturalSize(
-              e.currentTarget.naturalWidth && e.currentTarget.naturalHeight
-                ? {
-                    pixelWidth: e.currentTarget.naturalWidth,
-                    pixelHeight: e.currentTarget.naturalHeight,
-                  }
-                : undefined
-            );
+            if (!isSizeKnown)
+              setNaturalSize(
+                e.currentTarget.naturalWidth && e.currentTarget.naturalHeight
+                  ? {
+                      pixelWidth: e.currentTarget.naturalWidth,
+                      pixelHeight: e.currentTarget.naturalHeight,
+                    }
+                  : undefined
+              );
             setIsFinal(true);
             onLoad?.();
           }}
           onError={() => setIsFatalError(true)}
-          className={`relative transition-opacity duration-300 ${imgFitClassNames} ${isFinal ? 'opacity-100' : 'opacity-0'}`}
+          className={`relative transition-opacity duration-300 ${imgFitClassNames} ${isSizeKnown && fit !== 'cover' ? 'w-full' : ''} ${isFinal ? 'opacity-100' : 'opacity-0'}`}
         />
       ) : null}
       {isFatalError ? <FatalError /> : null}

@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
@@ -73,7 +74,11 @@ vi.mock('../components/ConnectionActions/FollowLink/FollowLink', () => ({
   useFollowLink: () => ({ href: 'https://example.com/follow' }),
 }));
 
-const Wrap = ({ children }: { children: ReactNode }) => <MemoryRouter>{children}</MemoryRouter>;
+const Wrap = ({ children }: { children: ReactNode }) => (
+  <QueryClientProvider client={new QueryClient()}>
+    <MemoryRouter>{children}</MemoryRouter>
+  </QueryClientProvider>
+);
 const draw = (blocks: unknown[], extra: object = {}) =>
   renderToStaticMarkup(
     <Wrap>

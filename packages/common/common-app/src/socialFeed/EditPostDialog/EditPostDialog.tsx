@@ -5,6 +5,7 @@ import {
   getChannelDrive,
   POST_FULL_TEXT_PAYLOAD_KEY,
 } from '@homebase-id/js-lib/public';
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useManagePost } from '../../hooks/socialFeed/post/useManagePost';
@@ -18,7 +19,7 @@ import {
 import { VolatileInput, FileOverview, AllContactMentionDropdown } from '../../form';
 import { t } from '../../helpers';
 import { useChannel, usePortal } from '../../hooks';
-import { usePostBody } from '../../hooks/socialFeed/post/usePostBody';
+import { postBodyQueryKey, usePostBody } from '../../hooks/socialFeed/post/usePostBody';
 import { ErrorNotification, DialogWrapper, ActionButton } from '../../ui';
 import { Save } from '../../ui/Icons';
 import { CaptionPreview, WritePreviewToggle } from '../Composer/WritePreview';
@@ -37,6 +38,7 @@ export const EditPostDialog = ({
   onCancel: () => void;
 }) => {
   const target = usePortal('modal-container');
+  const queryClient = useQueryClient();
   const {
     update: { mutate: updatePost, error: updatePostError, status: updatePostStatus },
   } = useManagePost();
@@ -45,19 +47,33 @@ export const EditPostDialog = ({
     channelKey: incomingPostFile.fileMetadata.appData.content.channelId,
   }).fetch;
 
-  const hasFullTextPayload = incomingPostFile.fileMetadata.payloads?.some(
-    (p) => p.key === POST_FULL_TEXT_PAYLOAD_KEY
-  );
-  const { data: fullPost, error: fullPostError } = usePostBody({
+  const hasPayload = (key: string) =>
+    !!incomingPostFile.fileMetadata.payloads?.some((p) => p.key === key);
+  const hasOldPayload = hasPayload(DEFAULT_PAYLOAD_KEY);
+  const hasFullTextPayload = hasPayload(POST_FULL_TEXT_PAYLOAD_KEY);
+  const payloadOfPost = {
     targetDrive: getChannelDrive(incomingPostFile.fileMetadata.appData.content.channelId),
     fileId: incomingPostFile.fileId,
     odinId,
     globalTransitId: incomingPostFile.fileMetadata.globalTransitId,
+  };
+  // A list has an old post without what is in its payload, and saving replaces that
+  const { data: oldBody, error: oldPostError } = usePostBody({
+    ...payloadOfPost,
     headerPostContent: incomingPostFile.fileMetadata.appData.content,
-    payloadKey: POST_FULL_TEXT_PAYLOAD_KEY,
-    enabled: isOpen && hasFullTextPayload,
+    payloadKey: DEFAULT_PAYLOAD_KEY,
+    enabled: isOpen && hasOldPayload,
   });
-  const isFullTextLoaded = !hasFullTextPayload || !!fullPost;
+  // What is cached can be of a payload that is gone since
+  const oldPost = hasOldPayload ? oldBody : undefined;
+  const { data: fullPost, error: fullPostError } = usePostBody({
+    ...payloadOfPost,
+    headerPostContent: oldPost ?? incomingPostFile.fileMetadata.appData.content,
+    payloadKey: POST_FULL_TEXT_PAYLOAD_KEY,
+    enabled: isOpen && hasFullTextPayload && (!hasOldPayload || !!oldPost),
+  });
+  const loadedPost = hasFullTextPayload ? fullPost : oldPost;
+  const isFullTextLoaded = (!hasFullTextPayload && !hasOldPayload) || !!loadedPost;
 
   const [postFile, setPostFile] = useState<HomebaseFile<PostContent>>({ ...incomingPostFile });
   const [isPreview, setIsPreview] = useState<boolean>();
@@ -73,12 +89,12 @@ export const EditPostDialog = ({
   useEffect(() => {
     if (incomingPostFile) {
       setPostFile(
-        fullPost
+        loadedPost
           ? {
               ...incomingPostFile,
               fileMetadata: {
                 ...incomingPostFile.fileMetadata,
-                appData: { ...incomingPostFile.fileMetadata.appData, content: fullPost },
+                appData: { ...incomingPostFile.fileMetadata.appData, content: loadedPost },
               },
             }
           : { ...incomingPostFile }
@@ -91,10 +107,14 @@ export const EditPostDialog = ({
       );
       if (newMediaFiles) setNewMediaFiles(newMediaFiles);
     }
-  }, [incomingPostFile, fullPost]);
+  }, [incomingPostFile, loadedPost]);
 
   useEffect(() => {
-    if (updatePostStatus === 'success') onConfirm();
+    if (updatePostStatus !== 'success') return;
+    onConfirm();
+    queryClient.removeQueries({
+      queryKey: postBodyQueryKey(payloadOfPost.targetDrive, payloadOfPost.fileId),
+    });
   }, [updatePostStatus]);
 
   if (!isOpen) return null;
@@ -124,7 +144,7 @@ export const EditPostDialog = ({
 
   const dialog = (
     <>
-      <ErrorNotification error={updatePostError || fullPostError} />
+      <ErrorNotification error={updatePostError || oldPostError || fullPostError} />
       <DialogWrapper
         title={<div className="flex flex-row items-center">{t('Edit Post')}</div>}
         onClose={onCancel}

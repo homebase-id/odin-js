@@ -84,6 +84,8 @@ type SiteData = {
   home: HomeSiteData;
 };
 
+export const SITE_DATA_QUERY_KEY = ['site-data'];
+
 const pageLoadedAt = Date.now();
 
 // The browser keeps this data between visits, so what an earlier page load saved is shown but fetched again
@@ -244,7 +246,7 @@ export const useSiteData = () => {
         return withPublishedSite(await getFullData(), staticData.home?.templateSettings);
       } catch (ex) {
         console.error('Fetching sitedata over api failed, fallback to static data', ex);
-        return orSaved(staticData, queryClient.getQueryData<SiteData>(['site-data']));
+        return orSaved(staticData, queryClient.getQueryData<SiteData>(SITE_DATA_QUERY_KEY));
       }
     }
 
@@ -252,7 +254,7 @@ export const useSiteData = () => {
   };
 
   return useQuery({
-    queryKey: ['site-data'],
+    queryKey: SITE_DATA_QUERY_KEY,
     queryFn: fetchData,
     staleTime: siteDataStaleTime,
   });
@@ -280,7 +282,7 @@ export const withPublishedSite = (data: SiteData, published: TemplateSettings): 
     : data;
 
 export const invalidateSiteData = (queryClient: QueryClient) => {
-  queryClient.invalidateQueries({ queryKey: ['site-data'] });
+  queryClient.invalidateQueries({ queryKey: SITE_DATA_QUERY_KEY });
 };
 
 // Best first, by the rule that picks the status the site shows
@@ -296,30 +298,40 @@ const toStatuses = (attrs: (Attribute | undefined)[]) =>
     attr?.id && attr.data?.status ? [{ id: attr.id, status: attr.data.status as string }] : []
   );
 
-const getOwnerDataStatic = (fileData: Map<string, ResponseEntry[]>): OwnerSiteData | undefined => {
-  if (fileData.has('name') && fileData.has('photo')) {
-    const nameAttr = fileData.get('name')?.[0]?.payload as Attribute;
-    const photoAttrHeader = fileData.get('photo')?.[0]?.header;
-    const photoAttr = fileData.get('photo')?.[0]?.payload as Attribute;
-    const statusAttr = fileData.get('status')?.[0]?.payload as Attribute;
+const getOwnerDataStatic = (fileData: Map<string, ResponseEntry[]>): OwnerSiteData | undefined =>
+  fileData.get('name')?.[0]?.payload && fileData.get('photo')?.[0]?.payload
+    ? publishedOwner(fileData)
+    : undefined;
 
-    if (nameAttr && photoAttr) {
-      return {
-        nameId: nameAttr?.id,
-        statuses: toStatuses(
-          fileData.get('status')?.map((entry) => entry.payload as Attribute) ?? []
-        ),
-        displayName: nameAttr?.data?.displayName,
-        firstName: nameAttr?.data?.givenName,
-        surName: nameAttr?.data?.surname,
-        profileImageFileId: photoAttrHeader?.fileId,
-        profileImageFileKey: photoAttr?.data?.profileImageKey,
-        profileImagePreviewThumbnail: photoAttrHeader?.fileMetadata.appData.previewThumbnail,
-        profileImageLastModified: photoAttrHeader?.fileMetadata.updated,
-        status: statusAttr?.data?.status,
-      };
-    }
-  }
+const publishedOwner = (fileData: Map<string, ResponseEntry[]>): OwnerSiteData => {
+  const nameAttr = fileData.get('name')?.[0]?.payload as Attribute | undefined;
+  const photoAttrHeader = fileData.get('photo')?.[0]?.header;
+  const photoAttr = fileData.get('photo')?.[0]?.payload as Attribute | undefined;
+  const statusAttr = fileData.get('status')?.[0]?.payload as Attribute | undefined;
+
+  return {
+    nameId: nameAttr?.id,
+    statuses: toStatuses(
+      fileData.get('status')?.map((entry) => entry.payload as Attribute | undefined) ?? []
+    ),
+    displayName: nameAttr?.data?.displayName,
+    firstName: nameAttr?.data?.givenName,
+    surName: nameAttr?.data?.surname,
+    profileImageFileId: photoAttrHeader?.fileId,
+    profileImageFileKey: photoAttr?.data?.profileImageKey,
+    profileImagePreviewThumbnail: photoAttrHeader?.fileMetadata.appData.previewThumbnail,
+    profileImageLastModified: photoAttrHeader?.fileMetadata.updated,
+    status: statusAttr?.data?.status,
+  };
+};
+
+/** All there is for someone who isn't signed in, also when the owner has no name or photo for them */
+export const publishedSiteData = (fileData: Map<string, ResponseEntry[]>): SiteData => {
+  const owner = publishedOwner(fileData);
+  return {
+    owner: { ...owner, displayName: owner.displayName ?? window.location.hostname },
+    home: getHomeDataStatic(fileData) ?? {},
+  };
 };
 
 const getHomeDataStatic = (fileData: Map<string, ResponseEntry[]>): HomeSiteData | undefined => {

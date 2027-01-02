@@ -1,7 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { ApiType, getSecurityContext, getSecurityContextOverPeer } from '@homebase-id/js-lib/core';
+import { isSignedOut } from '../auth/isSignedOut';
 import { useDotYouClientContext } from '../auth/useDotYouClientContext';
 
+/** @param isEnabled A visitor who isn't signed in has nothing but what is public, so by default it isn't asked for them */
 export const useSecurityContext = (odinId?: string, isEnabled?: boolean) => {
   const dotYouClient = useDotYouClientContext();
 
@@ -20,7 +22,7 @@ export const useSecurityContext = (odinId?: string, isEnabled?: boolean) => {
       queryKey: ['security-context', odinId],
       queryFn: () => fetch(odinId),
       staleTime: 1000 * 60 * 60, // 1 hour
-      enabled: isEnabled === undefined ? true : isEnabled,
+      enabled: isEnabled ?? !isSignedOut(dotYouClient),
     }),
   };
 };

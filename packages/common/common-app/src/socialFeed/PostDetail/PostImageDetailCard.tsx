@@ -135,9 +135,10 @@ export const PostImageDetailCard = ({
                   alt="post"
                   fit="contain"
                   previewThumbnail={
-                    mediaFiles?.length === 1
+                    currentMediaFile.previewThumbnail ??
+                    (mediaFiles?.length === 1
                       ? postFile.fileMetadata.appData.previewThumbnail
-                      : undefined
+                      : undefined)
                   }
                   probablyEncrypted={postFile.fileMetadata.isEncrypted}
                   key={(postFile.fileId || '') + (currentMediaFile?.key || currIndex)}

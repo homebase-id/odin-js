@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
@@ -17,7 +18,7 @@ vi.mock('@homebase-id/common-app', () => ({
   usePostsInfinite: () => ({ hasNextPage, isFetched: true }),
   flattenInfinteData: () => posts.map((fileId) => ({ fileId })),
   PostTeaser: ({ postFile }: { postFile: { fileId: string } }) => <b>{postFile.fileId}</b>,
-  SubtleMessage: () => null,
+  SubtleMessage: ({ children }: { children: ReactNode }) => <i>{children}</i>,
 }));
 
 const draw = (limit?: number) => {
@@ -38,4 +39,12 @@ it('tells the end of the posts, but not where a limit cut them', () => {
   hasNextPage = true;
   expect(draw(3)).not.toMatch(/No more posts|Loading/);
   expect(draw(4)).toContain('Loading...');
+});
+
+it('says that there is nothing only when there is nothing more to look through', () => {
+  posts = [];
+  hasNextPage = true;
+  expect(draw()).not.toContain('Nothing has been posted yet');
+  hasNextPage = false;
+  expect(draw()).toContain('Nothing has been posted yet');
 });

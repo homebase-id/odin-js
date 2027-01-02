@@ -1,5 +1,6 @@
 import { FallbackImg, RichTextRenderer, t, Image, useBiography } from '@homebase-id/common-app';
 import { ReactNode, useState } from 'react';
+import type { EmbeddedThumb } from '@homebase-id/js-lib/core';
 import { BuiltInProfiles, GetTargetDriveFromProfileId } from '@homebase-id/js-lib/profile';
 import { Arrow } from '@homebase-id/common-app/icons';
 
@@ -24,6 +25,7 @@ const About = ({ className }: { className?: string }) => {
                   link={experienceItem.link}
                   imageFileId={experienceItem.imageFileId}
                   imageFileKey={experienceItem.imageFileKey}
+                  imagePreviewThumbnail={experienceItem.imagePreviewThumbnail}
                   lastModified={experienceItem.lastModified}
                   key={experienceItem.id}
                 />
@@ -42,6 +44,7 @@ export const ExperienceBlock = ({
   link,
   imageFileId,
   imageFileKey,
+  imagePreviewThumbnail,
   lastModified,
   className,
   titleAs: Title = 'h1',
@@ -52,6 +55,7 @@ export const ExperienceBlock = ({
   link?: string;
   imageFileId?: string;
   imageFileKey?: string;
+  imagePreviewThumbnail?: EmbeddedThumb;
   lastModified: number | undefined;
   className?: string;
   titleAs?: 'h1' | 'h2' | 'h3';
@@ -69,8 +73,10 @@ export const ExperienceBlock = ({
           targetDrive={GetTargetDriveFromProfileId(BuiltInProfiles.StandardProfileId)}
           fileId={imageFileId}
           fileKey={imageFileKey}
+          previewThumbnail={imagePreviewThumbnail}
           lastModified={lastModified}
           fit="contain"
+          keepSize
           className="relative aspect-square w-1/6 flex-shrink-0 flex-grow-0"
         />
       ) : domain ? (

@@ -1,4 +1,4 @@
-import { BlogConfig, PostContent } from '@homebase-id/js-lib/public';
+import { BlogConfig, isWithoutText, PostContent } from '@homebase-id/js-lib/public';
 import { FC } from 'react';
 import { PostMeta } from '../Blocks/Meta/Meta';
 import { useNavigate } from 'react-router-dom';
@@ -51,7 +51,7 @@ export const PostTeaser: FC<PostTeaserProps> = ({
   const targetPath = `${postPath}${
     post.type !== 'Article' && post.primaryMediaFile?.fileId ? '/0' : ''
   }`;
-  const titleIsLink = post.type === 'Article' && !!post.caption;
+  const titleIsLink = isWithoutText(post) || (post.type === 'Article' && !!post.caption);
 
   return (
     <div className={`w-full ${className ?? ''}`}>

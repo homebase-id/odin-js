@@ -1,15 +1,9 @@
 import { QueryClient, useInfiniteQuery } from '@tanstack/react-query';
-import {
-  BlogConfig,
-  getPosts,
-  getRecentPosts,
-  PostContent,
-  PostType,
-} from '@homebase-id/js-lib/public';
-import { getCachedPosts, getCachedRecentPosts } from './cachedDataHelpers';
-import { HomebaseFile } from '@homebase-id/js-lib/core';
+import { formatGuidId } from '@homebase-id/js-lib/helpers';
+import { PostType } from '@homebase-id/js-lib/public';
 import { useChannels } from '../channels/useChannels';
 import { useDotYouClientContext } from '../../auth/useDotYouClientContext';
+import { fetchPostsPage, POSTS_PAGE_SIZE, PostsRest } from './postsPage';
 
 type usePostsInfiniteProps = {
   channelId?: string;
@@ -18,12 +12,18 @@ type usePostsInfiniteProps = {
   includeHidden?: boolean;
 };
 
-export type usePostsInfiniteReturn = {
-  results: HomebaseFile<PostContent>[];
-  cursorState: string | Record<string, string>;
-};
+export const BLOG_POST_INFIITE_PAGE_SIZE = POSTS_PAGE_SIZE;
 
-export const BLOG_POST_INFIITE_PAGE_SIZE = 30;
+export const postsQueryKey = (channelId?: string, postType?: PostType, includeHidden = false) => [
+  'posts',
+  channelId ? formatGuidId(channelId) : '',
+  postType || '',
+  includeHidden,
+];
+
+/** That a channel has posts, when the page came with that and none of them */
+export const hasPostsQueryKey = (channelId: string) => ['has-posts', formatGuidId(channelId)];
+
 export const usePostsInfinite = ({
   channelId,
   postType,
@@ -35,60 +35,28 @@ export const usePostsInfinite = ({
   const isAuthenticated = dotYouClient.isAuthenticated();
   const { data: channels } = useChannels({ isAuthenticated, isOwner });
 
-  const fetchBlogData = async ({
-    channelId,
-    pageParam,
-  }: {
-    channelId?: string;
-    pageParam: string | Record<string, string> | undefined;
-  }): Promise<usePostsInfiniteReturn> => {
-    const canRunCached = !pageParam && !isAuthenticated;
-    const cachedData = canRunCached
-      ? channelId
-        ? await getCachedPosts(dotYouClient, channelId, postType)
-        : await getCachedRecentPosts(dotYouClient, postType)
-      : undefined;
-
-    const response =
-      cachedData ||
-      (channelId
-        ? await getPosts(
-            dotYouClient,
-            channelId,
-            postType,
-            false,
-            typeof pageParam === 'string' ? pageParam : undefined,
-            BLOG_POST_INFIITE_PAGE_SIZE
-          )
-        : await getRecentPosts(
-            dotYouClient,
-            postType,
-            false,
-            typeof pageParam === 'object' ? pageParam : undefined,
-            BLOG_POST_INFIITE_PAGE_SIZE,
-            channels,
-            includeHidden
-          ));
-
-    return {
-      results: response.results.filter(
-        (file) => file.fileMetadata.appData.fileType !== BlogConfig.DraftPostFileType
-      ),
-      cursorState: response.cursorState,
-    };
-  };
-
   return useInfiniteQuery({
-    queryKey: ['posts', channelId || '', postType || '', includeHidden],
-    initialPageParam: undefined as string | Record<string, string> | undefined,
-    queryFn: ({ pageParam }) => fetchBlogData({ channelId, pageParam }),
-    getNextPageParam: (lastPage) =>
-      lastPage?.results?.length >= BLOG_POST_INFIITE_PAGE_SIZE ? lastPage.cursorState : undefined,
+    queryKey: postsQueryKey(channelId, postType, includeHidden),
+    initialPageParam: undefined as PostsRest | undefined,
+    queryFn: ({ pageParam: rest }) =>
+      fetchPostsPage({
+        dotYouClient,
+        isAuthenticated,
+        rest,
+        channelId,
+        postType,
+        channels,
+        includeHidden,
+      }),
+    getNextPageParam: (lastPage) => lastPage?.cursorState,
     staleTime: 1000 * 60 * 60, // 1 hour
     enabled: enabled,
   });
 };
 
 export const invalidatePosts = (queryClient: QueryClient, channelId: string) => {
-  queryClient.invalidateQueries({ queryKey: ['posts', channelId], exact: false });
+  queryClient.invalidateQueries({
+    queryKey: postsQueryKey(channelId).slice(0, 2),
+    exact: false,
+  });
 };

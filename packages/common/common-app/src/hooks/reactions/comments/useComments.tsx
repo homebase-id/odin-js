@@ -12,7 +12,13 @@ export interface UseCommentsVal {
   cursorState: string | undefined;
 }
 
-export const useComments = ({ context }: { context: ReactionContext }) => {
+export const useComments = ({
+  context,
+  isEnabled = true,
+}: {
+  context: ReactionContext;
+  isEnabled?: boolean;
+}) => {
   const dotYouClient = useDotYouClientContext();
 
   const queryClient = useQueryClient();
@@ -54,7 +60,8 @@ export const useComments = ({ context }: { context: ReactionContext }) => {
           ? lastPage.cursorState
           : undefined,
       staleTime: 1000 * 60 * 2, // 2 minutes
-      enabled: !!context.odinId && !!context.channelId && !!context.target.globalTransitId,
+      enabled:
+        isEnabled && !!context.odinId && !!context.channelId && !!context.target.globalTransitId,
     }),
   };
 };

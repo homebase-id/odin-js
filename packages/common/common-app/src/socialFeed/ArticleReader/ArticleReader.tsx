@@ -529,6 +529,7 @@ const Responses = ({
             login={login}
             composerFirst
             threadClassName="grid grid-flow-row gap-2"
+            preview={preview.comments}
           />
         </Suspense>
       </div>

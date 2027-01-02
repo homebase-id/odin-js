@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  CONNECTIONS_PAGE_SIZE,
   LoadingBlock,
   SubtleMessage,
   t,
@@ -36,12 +37,10 @@ const Connections = ({
   );
 };
 
-const PAGE_SIZE = 30;
-
 // Whether the sections have anyone, undefined until that is known, from the queries they make themselves
 // eslint-disable-next-line react-refresh/only-export-components
 export const useHasConnections = () => {
-  const { data, isFetched } = useActiveConnections({ pageSize: PAGE_SIZE }).fetch;
+  const { data, isFetched } = useActiveConnections({ pageSize: CONNECTIONS_PAGE_SIZE }).fetch;
   return isFetched ? !!data?.pages[0]?.results.length : undefined;
 };
 // eslint-disable-next-line react-refresh/only-export-components
@@ -58,20 +57,19 @@ const ConnectionSection = ({ gridClassName, limit }: { gridClassName: string; li
     isLoading: connectionsLoading,
     hasNextPage: hasNextPageOnServer,
     fetchNextPage,
-    isFetchedAfterMount,
   } = useActiveConnections({
-    pageSize: PAGE_SIZE,
+    pageSize: CONNECTIONS_PAGE_SIZE,
   }).fetch;
 
   useEffect(() => {
-    if (!isFetchedAfterMount) return;
+    if (!connectionsFetched) return;
 
     if (connections?.pages[activePage - 1]) {
       // already have that
     } else {
       fetchNextPage();
     }
-  }, [activePage, isFetchedAfterMount]);
+  }, [activePage, connectionsFetched]);
 
   const hasNextPage = connections?.pages[activePage] || hasNextPageOnServer;
 
@@ -104,7 +102,7 @@ const ConnectionSection = ({ gridClassName, limit }: { gridClassName: string; li
           </div>
         ) : connectionsLoading ? (
           <div className={gridClassName}>
-            {Array.from(Array(limit ?? PAGE_SIZE)).map((_val, index) => (
+            {Array.from(Array(limit ?? CONNECTIONS_PAGE_SIZE)).map((_val, index) => (
               <LoadingBlock key={index} className="h-24 w-full" />
             ))}
           </div>
@@ -121,7 +119,6 @@ const FollowingSection = ({ gridClassName, limit }: { gridClassName: string; lim
     isLoading: identitiesLoading,
     hasNextPage: hasNextPageOnServer,
     fetchNextPage,
-    isFetchedAfterMount,
   } = useFollowingInfinite().fetch;
 
   const flattenedIdentities = identitiesIFollow?.pages.flatMap((page) => page?.results);
@@ -129,14 +126,14 @@ const FollowingSection = ({ gridClassName, limit }: { gridClassName: string; lim
   const [currentPage, setCurrentPage] = useState(1);
 
   useEffect(() => {
-    if (!isFetchedAfterMount) return;
+    if (!identitiesFetched) return;
 
     if (identitiesIFollow?.pages[currentPage - 1]) {
       // already have that
     } else {
       fetchNextPage();
     }
-  }, [currentPage, isFetchedAfterMount]);
+  }, [currentPage, identitiesFetched]);
 
   const hasNextPage = identitiesIFollow?.pages[currentPage] || hasNextPageOnServer;
 
@@ -169,7 +166,7 @@ const FollowingSection = ({ gridClassName, limit }: { gridClassName: string; lim
           </div>
         ) : identitiesLoading ? (
           <div className={gridClassName}>
-            {Array.from(Array(limit ?? PAGE_SIZE)).map((_val, index) => (
+            {Array.from(Array(limit ?? CONNECTIONS_PAGE_SIZE)).map((_val, index) => (
               <LoadingBlock key={index} className="h-24 w-full" />
             ))}
           </div>

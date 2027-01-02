@@ -14,20 +14,8 @@
 
     <!-- @@identifier-content@@ -->
 
-    <!-- Open issue on HTML Standard: https://github.com/whatwg/html/issues/7887 -->
-    <!-- Open Bug on Chrome to respect the spec: https://bugs.chromium.org/p/chromium/issues/detail?id=1072144#c18 -->
-    <!--
-      <link rel="preload" href="/cdn/sitedata.json" as="fetch" />
-    -->
     <script>
       (function () {
-        if (window.location.pathname === '/preview') return;
-        // The card's app mode renders only what the app sends
-        const host = new URLSearchParams(window.location.search).get('host');
-        if (window.location.pathname === '/card' && (host === 'app' || host === 'frame')) return;
-        const apiDomain = `https://${window.location.hostname}`;
-        fetch(`${apiDomain}/cdn/sitedata.json`, { cache: 'no-cache' });
-
         // As useDarkMode, for the page's text from the server, which is there before the app
         const prefersDark =
           new URLSearchParams(window.location.search).get('prefersDark') ??

@@ -1,4 +1,4 @@
-import { ChannelDefinition, PostContent } from '@homebase-id/js-lib/public';
+import { ChannelDefinition, isWithoutText, PostContent } from '@homebase-id/js-lib/public';
 import { useState } from 'react';
 import { useManagePost } from '../../../hooks/socialFeed/post/useManagePost';
 import { HomebaseFile, NewHomebaseFile } from '@homebase-id/js-lib/core';
@@ -9,6 +9,7 @@ import { t } from '../../../helpers/i18n/dictionary';
 import { Globe, Trash } from '../../../ui/Icons';
 import { EditPostDialog } from '../../EditPostDialog/EditPostDialog';
 import { useDotYouClientContext } from '../../../hooks';
+import { listedCaption } from '../../PostListItem/listedCaption';
 
 export const OwnerActions = ({
   postFile,
@@ -52,7 +53,7 @@ export const OwnerActions = ({
                   label: t(postContent.type === 'Article' ? 'Remove Article' : 'Remove post'),
                   confirmOptions: {
                     title: `${t('Remove')} "${
-                      postContent.caption.substring(0, 50) || t('Untitled')
+                      listedCaption(postContent).substring(0, 50) || t('Untitled')
                     }"`,
                     buttonText: 'Permanently remove',
                     body: t(
@@ -73,6 +74,8 @@ export const OwnerActions = ({
                     return false;
                   },
                 },
+                // Saved as it is here, so not without its text
+                !isWithoutText(postContent) &&
                 channel?.fileMetadata.appData.content.isCollaborative &&
                 !postFile.fileMetadata.appData.content.isCollaborative
                   ? {

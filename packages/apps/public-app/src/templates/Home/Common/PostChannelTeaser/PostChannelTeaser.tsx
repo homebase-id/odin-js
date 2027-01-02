@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import {
   ChannelDefinitionVm,
   HOME_ROOT_PATH,
+  listedCaption,
   PrimaryMedia,
   usePostsInfinite,
 } from '@homebase-id/common-app';
@@ -13,6 +14,7 @@ import { Arrow } from '@homebase-id/common-app/icons';
 import { t } from '@homebase-id/common-app';
 import { ActionLink } from '@homebase-id/common-app';
 
+import { loadNearEnd } from '../../../../hooks/moved/loadNearEnd';
 import './PostChannelTeaser.css';
 import { HomebaseFile, PayloadDescriptor } from '@homebase-id/js-lib/core';
 
@@ -35,12 +37,21 @@ export const PostChannelTeaser: FC<PostChannelTeaserProps> = ({
   const [clientWidth, setClientWidth] = useState<number>();
   const scrollContainer = useRef<HTMLDivElement>(null);
 
-  const { data: blogPosts, isFetched: blogsFetched } = usePostsInfinite({
+  const {
+    data: blogPosts,
+    isFetched: blogsFetched,
+    hasNextPage,
+    fetchNextPage,
+  } = usePostsInfinite({
     channelId: channel?.fileMetadata.appData.uniqueId,
   });
   const flattenedPosts = blogPosts ? blogPosts?.pages?.flatMap((page) => page.results) : [];
 
-  const doScroll = (direction: number) => {
+  const loadMore = hasNextPage ? () => fetchNextPage({ cancelRefetch: false }) : undefined;
+
+  const doScroll = async (direction: number) => {
+    if (direction > 0 && scrollContainer.current)
+      await loadNearEnd(scrollContainer.current, loadMore);
     if (scrollContainer?.current) {
       const newIndex = index + direction;
       setIndex(newIndex);
@@ -50,7 +61,6 @@ export const PostChannelTeaser: FC<PostChannelTeaserProps> = ({
         left: newIndex * scrollContainer.current.clientWidth,
         behavior: 'smooth',
       });
-      setMaxIndex(scrollContainer.current.scrollWidth / scrollContainer.current.clientWidth - 1);
     }
   };
 
@@ -62,13 +72,21 @@ export const PostChannelTeaser: FC<PostChannelTeaserProps> = ({
     }
   };
 
+  // Also when there are more posts, or the row has another width; where it is only once a scroll has ended
   useEffect(() => {
-    if (disableAutomaticIndexCalculcation) {
-      setTimeout(() => {
-        setDisableAutomaticIndexCalculation(false);
-      }, 1000);
-    }
-  }, [disableAutomaticIndexCalculcation]);
+    const row = scrollContainer.current;
+    if (!row) return;
+    const observer = new ResizeObserver(() => {
+      calculateIndex();
+      setMaxIndex(row.scrollWidth / row.clientWidth - 1);
+    });
+    observer.observe(row);
+    const scrolled = setTimeout(() => setDisableAutomaticIndexCalculation(false), 1000);
+    return () => {
+      observer.disconnect();
+      clearTimeout(scrolled);
+    };
+  }, [disableAutomaticIndexCalculcation, flattenedPosts.length]);
 
   useEffect(() => {
     const handleResize = () => setClientWidth(document.documentElement.clientWidth);
@@ -78,11 +96,6 @@ export const PostChannelTeaser: FC<PostChannelTeaserProps> = ({
       window.removeEventListener('resize', handleResize);
     };
   });
-
-  useEffect(() => {
-    // calculate index on load to ensure that there was no scroll state enforced by the browser
-    calculateIndex();
-  }, []);
 
   if (!flattenedPosts?.length && blogsFetched) {
     return <>{fallback}</> || null;
@@ -119,7 +132,10 @@ export const PostChannelTeaser: FC<PostChannelTeaserProps> = ({
         <div
           className="overflow-vertical-hidden overflow-horizontal-scroll flex w-full flex-nowrap"
           ref={scrollContainer}
-          onScroll={calculateIndex}
+          onScroll={(e) => {
+            calculateIndex();
+            loadNearEnd(e.currentTarget, loadMore);
+          }}
         >
           {flattenedPosts?.map((postFile) => {
             return (
@@ -146,7 +162,7 @@ export const PostChannelTeaser: FC<PostChannelTeaserProps> = ({
             </button>
           </div>
         ) : null}
-        {index < maxIndex ? (
+        {index < maxIndex - 0.01 || hasNextPage ? (
           <div className="absolute bottom-20 right-[-1.6rem] top-0 hidden w-14 flex-col justify-center bg-opacity-25 px-2 sm:flex">
             <button
               className="rounded-full bg-surface-container-high p-2"
@@ -176,7 +192,7 @@ const PostTeaser: FC<PostTeaserProps> = ({ className, postFile, linkRoot }) => {
 
   return (
     <div className={`mb-0 h-full flex-shrink-0 flex-grow-0 p-1 ${className}`}>
-      <Link to={linkRoot + (postContent.slug ?? '#')} className="flex flex-col">
+      <Link to={linkRoot + (postContent.slug ?? postContent.id)} className="flex flex-col">
         <div className="relative aspect-video overflow-hidden transition-transform duration-300 hover:scale-110">
           {postContent.primaryMediaFile && primaryPayload ? (
             <PrimaryMedia
@@ -189,12 +205,14 @@ const PostTeaser: FC<PostTeaserProps> = ({ className, postFile, linkRoot }) => {
             />
           ) : (
             <div className="flex h-full w-full overflow-hidden bg-surface-container-high text-outline-variant">
-              <p className="absolute inset-0 p-2 text-6xl leading-none">{postContent.caption}</p>
+              <p className="absolute inset-0 p-2 text-6xl leading-none">
+                {listedCaption(postContent)}
+              </p>
             </div>
           )}
         </div>
         <h2 className="title-font fade-overflow max-h-16 whitespace-normal break-words pt-2 text-lg text-opacity-90">
-          {postContent.caption}
+          {listedCaption(postContent)}
         </h2>
       </Link>
     </div>

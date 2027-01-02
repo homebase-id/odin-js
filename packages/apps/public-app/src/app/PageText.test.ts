@@ -1,5 +1,5 @@
 import { onlineManager, QueryClient } from '@tanstack/react-query';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { replaceWhenDrawn, SCROLL_STORAGE_KEY } from './PageText';
 
 const isThere = () => !remove.mock.calls.length;
@@ -20,17 +20,46 @@ const ask = (key: string) => {
   };
 };
 
+/** As long as the page is, and how far down it can be scrolled */
+let end = Infinity;
+vi.stubGlobal('requestAnimationFrame', (next: () => void) => setTimeout(next, 16));
+vi.stubGlobal('cancelAnimationFrame', (frame: number) => clearTimeout(frame));
+let resized: () => void = () => undefined;
+vi.stubGlobal(
+  'ResizeObserver',
+  class {
+    constructor(private tell: () => void) {}
+    observe = () => (resized = this.tell);
+    disconnect = () => (resized = () => undefined);
+  }
+);
+
 const visit = ({ y = 0, hasMoved = false, key = undefined as string | undefined }) => {
-  const dataset = hasMoved ? { moved: '' } : {};
-  vi.stubGlobal('document', { querySelector: () => ({ remove }), documentElement: { dataset } });
-  const location = { pathname: '/about' };
-  vi.stubGlobal('window', { scrollY: y, scrollTo, location, history: { state: { key } } });
+  const documentElement = {
+    dataset: hasMoved ? { moved: '' } : {},
+    get scrollHeight() {
+      return end + 800;
+    },
+  };
+  vi.stubGlobal('document', { querySelector: () => ({ remove }), documentElement });
+  const window = Object.assign(new EventTarget(), {
+    ...{
+      scrollY: y,
+      innerHeight: 800,
+      scrollTo,
+      location: { pathname: '/about' },
+      history: { state: { key } },
+    },
+  });
+  scrollTo.mockImplementation((_, to) => (window.scrollY = Math.min(to, end)));
+  vi.stubGlobal('window', window);
 };
 
 beforeEach(() => {
   vi.useFakeTimers();
   remove.mockClear();
   scrollTo.mockClear();
+  end = Infinity;
   visit({});
   queryClient = new QueryClient();
 });
@@ -142,4 +171,72 @@ it('keeps the place without a storage', async () => {
   });
   await takeOver();
   expect(scrollTo.mock.calls).toEqual([[0, 1800]]);
+});
+
+describe('a place from before', () => {
+  const changeTo = async (length: number) => {
+    end = length;
+    resized();
+    await vi.advanceTimersByTimeAsync(20);
+    return window.scrollY;
+  };
+  const scrolledTo = (y: number) => {
+    window.scrollTo(0, y);
+    window.dispatchEvent(new Event('scroll'));
+  };
+  beforeEach(async () => {
+    end = 1000;
+    store({ '/about': 5000 });
+    await takeOver();
+    expect(window.scrollY).toBe(1000);
+  });
+
+  it('is gone to again whenever the page gets longer, whatever it is that loads', async () => {
+    expect(await changeTo(3000)).toBe(3000);
+    expect(await changeTo(9000)).toBe(5000);
+  });
+
+  it('is come back to after the page was shorter for a while', async () => {
+    await changeTo(9000);
+    window.scrollTo(0, 4200);
+    expect(await changeTo(4500)).toBe(4500);
+    expect(await changeTo(9000)).toBe(5000);
+  });
+
+  it('is gone to whatever a list does meanwhile, as it measures its posts', async () => {
+    // Back to where it was, in the same moment
+    await changeTo(4000);
+    scrolledTo(1000);
+    expect(await changeTo(9000)).toBe(5000);
+    scrolledTo(5000);
+    scrolledTo(4300);
+    expect(await changeTo(9500)).toBe(5000);
+  });
+
+  it('counts as a move, so that the lists load on', () => {
+    expect(document.documentElement.dataset).toHaveProperty('moved');
+  });
+
+  it.each<[string, () => unknown]>([
+    ['at another address', () => (window.location.pathname = '/links')],
+    [
+      'once the page was scrolled more than a screen up by something else',
+      () => {
+        scrolledTo(2100);
+        window.scrollTo(0, 3000);
+      },
+    ],
+    ['after ten seconds', () => vi.advanceTimersByTimeAsync(10000)],
+    ...['wheel', 'touchmove', 'keydown', 'pointerdown'].map((type): [string, () => unknown] => [
+      `once the visitor moved by ${type}`,
+      () => window.dispatchEvent(new Event(type)),
+    ]),
+  ])('is left alone %s', async (_, happens) => {
+    await changeTo(3000);
+    scrolledTo(3000);
+    await happens();
+    expect(await changeTo(9000)).toBe(3000);
+    window.location.pathname = '/about';
+    expect(await changeTo(9500)).toBe(3000);
+  });
 });

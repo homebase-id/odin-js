@@ -1,6 +1,6 @@
 import { Virtualizer, useWindowVirtualizer } from '@tanstack/react-virtual';
 import { PostContent } from '@homebase-id/js-lib/public';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import {
   BLOG_POST_INFIITE_PAGE_SIZE,
   HOME_ROOT_PATH,
@@ -20,6 +20,8 @@ import LoginDialog from '../../../../components/Dialog/LoginDialog/LoginDialog';
 import { HomebaseFile } from '@homebase-id/js-lib/core';
 import { stringGuidsEqual } from '@homebase-id/js-lib/helpers';
 import { useNavigate } from 'react-router-dom';
+import { useHasMoved } from '../../../../hooks/moved/useHasMoved';
+import { useLoadOn } from '../../../../hooks/posts/useLoadOn';
 
 const VerticalPosts = ({ className }: { className?: string }) => {
   return (
@@ -111,11 +113,13 @@ export const MainVerticalPosts = ({
     ) || false;
 
   const [isLogin, setIsLogin] = useState(false);
+  const hasMoved = useHasMoved();
 
   const {
     data: blogPosts,
     hasNextPage,
     fetchNextPage,
+    isFetching,
     isFetchingNextPage,
     isFetched: isPostsLoaded,
   } = usePostsInfinite({ channelId: channelId });
@@ -129,6 +133,7 @@ export const MainVerticalPosts = ({
   const isCut =
     !!limit && (shownPosts.length > limit || (shownPosts.length === limit && hasNextPage));
   const hasMorePosts = hasNextPage && !isCut;
+  const isLookingOn = isFetchingNextPage || (hasMoved && hasMorePosts);
 
   const parentRef = useRef<HTMLDivElement>(null);
   const parentOffsetRef = useRef(0);
@@ -174,27 +179,16 @@ export const MainVerticalPosts = ({
     },
   });
 
-  useEffect(() => {
-    const [lastItem] = [...virtualizer.getVirtualItems()].reverse();
-    if (!lastItem) return;
-
-    if (lastItem.index >= flattenedPosts?.length - 1 && hasMorePosts && !isFetchingNextPage) {
-      fetchNextPage();
-    }
-  }, [
-    hasMorePosts,
-    fetchNextPage,
-    flattenedPosts?.length,
-    isFetchingNextPage,
-    virtualizer.getVirtualItems(),
-  ]);
-
   const items = virtualizer.getVirtualItems();
+  const isEndInSight = !!items.length && items[items.length - 1].index >= flattenedPosts.length - 1;
+  useLoadOn(hasMoved && hasMorePosts && isEndInSight, blogPosts, isFetching, () =>
+    fetchNextPage({ cancelRefetch: false })
+  );
 
   return (
     <>
       <div className={className}>
-        {!isPostsLoaded ? (
+        {!isPostsLoaded || (!flattenedPosts.length && isLookingOn) ? (
           <div className="flex flex-col gap-4 px-4">
             <LoadingBlock className="h-10" />
             <LoadingBlock className="h-10" />
@@ -260,7 +254,7 @@ export const MainVerticalPosts = ({
               </div>
             </div>
           </div>
-        ) : (
+        ) : hasMorePosts ? null : (
           <SubtleMessage>{t('Nothing has been posted yet')}</SubtleMessage>
         )}
       </div>

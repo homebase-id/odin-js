@@ -1,4 +1,5 @@
-import { useQuery, UseQueryResult } from '@tanstack/react-query';
+import { useQuery, useQueryClient, UseQueryResult } from '@tanstack/react-query';
+import { fileHeaderQueryKey } from '../fileHeaderQueryKey';
 import {
   DEFAULT_PAYLOAD_DESCRIPTOR_KEY,
   DotYouClient,
@@ -47,6 +48,7 @@ export const useVideo = (
   getChunk: (chunkStart: number, chunkEnd?: number) => Promise<Uint8Array | null> | null;
 } => {
   const identity = dotYouClient.getHostIdentity();
+  const queryClient = useQueryClient();
 
   const fetchVideoData = async (
     odinId: string,
@@ -82,7 +84,8 @@ export const useVideo = (
             : await getFileHeaderOverPeer(dotYouClient, odinId, videoDrive, videoFileId, {
               systemFileType,
             })
-          : await getFileHeader(dotYouClient, videoDrive, videoFileId, { systemFileType });
+          : queryClient.getQueryData<HomebaseFile>(fileHeaderQueryKey(videoFileId)) ??
+            await getFileHeader(dotYouClient, videoDrive, videoFileId, { systemFileType });
 
       if (!fileHeader) return undefined;
       const payloadData = fileHeader.fileMetadata.payloads?.find((p) => p.key === videoFileKey);

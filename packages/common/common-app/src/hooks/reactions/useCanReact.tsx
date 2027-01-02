@@ -4,6 +4,7 @@ import { stringGuidsEqual } from '@homebase-id/js-lib/helpers';
 
 import { useQuery } from '@tanstack/react-query';
 import { useSecurityContext } from '../securityContext/useSecurityContext';
+import { isSignedOut } from '../auth/isSignedOut';
 import { useDotYouClientContext } from '../auth/useDotYouClientContext';
 
 interface UseCanReactProps {
@@ -42,11 +43,13 @@ export const useCanReact = ({
   isOwner,
   isAuthenticated,
 }: UseCanReactProps) => {
-  const loggedInIdentity = useDotYouClientContext().getLoggedInIdentity();
+  const dotYouClient = useDotYouClientContext();
+  const loggedInIdentity = dotYouClient.getLoggedInIdentity();
+  const isNobody = isSignedOut(dotYouClient);
   const isAuthor = odinId === loggedInIdentity;
   const { data: securityContext, isFetched: securityFetched } = useSecurityContext(
     odinId,
-    isEnabled
+    isEnabled && !isNobody
   ).fetch;
 
   const isCanReact = async (): Promise<CanReactInfo> => {
@@ -86,6 +89,6 @@ export const useCanReact = ({
     queryKey: ['can-react', odinId, channelId, postContent.id],
     queryFn: isCanReact,
     staleTime: 1000 * 60 * 60 * 24, // 24 hours
-    enabled: isEnabled && securityFetched,
+    enabled: isEnabled && (securityFetched || isNobody),
   });
 };

@@ -28,7 +28,7 @@ import {
   Stackoverflow,
   Globe,
 } from '../../../ui/Icons';
-import { GetFile } from '@homebase-id/js-lib/public';
+import { GetFile, type ResponseEntry } from '@homebase-id/js-lib/public';
 
 export type LinkType = {
   id?: string;
@@ -40,6 +40,31 @@ export type LinkType = {
   children: ReactNode;
 };
 
+const parseSocialData = (
+  socialData: { id?: string; type: string; username: string; priority: number } | null
+) => (socialData ? toSocialLink(socialData) : null);
+
+export const publishedSocials = (siteData: Map<string, ResponseEntry[]>) =>
+  (
+    siteData
+      .get('socials')
+      ?.map((entry) => {
+        if (!entry.payload?.data) return null;
+        const value = Object.values(entry.payload?.data)?.[0];
+
+        return {
+          id: entry.payload?.id,
+          type: Object.keys(entry.payload?.data)?.[0],
+          username: typeof value === 'string' ? value : '',
+          priority: entry.payload?.priority,
+        };
+      })
+      ?.map(parseSocialData)
+      ?.filter(Boolean) as LinkType[] | undefined
+  )?.sort((attrA, attrB) => attrA.priority - attrB.priority);
+
+export const socialsQueryKey = (odinId?: string) => ['socials', odinId || ''];
+
 export const useSocials = (props?: { odinId: string } | undefined) => {
   const { odinId } = props || {};
 
@@ -48,36 +73,12 @@ export const useSocials = (props?: { odinId: string } | undefined) => {
   const queryClient = useQueryClient();
 
   const fetchData: (odinId?: string) => Promise<LinkType[] | undefined> = async () => {
-    const parseSocialData = (
-      socialData: { id?: string; type: string; username: string; priority: number } | null
-    ) => (socialData ? toSocialLink(socialData) : null);
-
     const fetchStaticData = async () => {
       if (odinId) return null;
 
       const fileData = await GetFile(dotYouClient, 'sitedata.json');
-      if (fileData.has('socials')) {
-        const fileBasedResponse = (
-          fileData
-            .get('socials')
-            ?.sort((a, b) => (a?.payload?.priority ?? 0) - (b?.payload?.priority ?? 0))
-            ?.map((entry) => {
-              if (!entry.payload?.data) return null;
-              const value = Object.values(entry.payload?.data)?.[0];
-
-              return {
-                id: entry.payload?.id,
-                type: Object.keys(entry.payload?.data)?.[0],
-                username: typeof value === 'string' ? value : '',
-                priority: entry.payload?.priority,
-              };
-            })
-            ?.map(parseSocialData)
-            ?.filter(Boolean) as LinkType[] | undefined
-        )?.sort((attrA, attrB) => attrA.priority - attrB.priority);
-
-        if (fileBasedResponse?.length) return fileBasedResponse;
-      }
+      const socials = publishedSocials(fileData);
+      if (socials?.length) return socials;
     };
 
     const fetchDynamicData = async () => {
@@ -119,7 +120,7 @@ export const useSocials = (props?: { odinId: string } | undefined) => {
       // We are authenticated, so we might have more data when fetching non-static data; Let's do so async with timeout to allow other static info to load and render
       setTimeout(async () => {
         const dynamicData = await fetchDynamicData();
-        if (dynamicData) queryClient.setQueryData(['socials', odinId || ''], dynamicData);
+        if (dynamicData) queryClient.setQueryData(socialsQueryKey(odinId), dynamicData);
       }, 500);
     }
 
@@ -127,7 +128,7 @@ export const useSocials = (props?: { odinId: string } | undefined) => {
   };
 
   return useQuery({
-    queryKey: ['socials', odinId || ''],
+    queryKey: socialsQueryKey(odinId),
     queryFn: () => fetchData(odinId),
     staleTime: 1000 * 60 * 60 * 24, // 24 hours
   });

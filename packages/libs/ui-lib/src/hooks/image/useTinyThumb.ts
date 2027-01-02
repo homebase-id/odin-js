@@ -1,8 +1,9 @@
-import { useQuery, UseQueryResult } from '@tanstack/react-query';
+import { useQuery, useQueryClient, UseQueryResult } from '@tanstack/react-query';
 
-import { TargetDrive, DotYouClient, SystemFileType } from '@homebase-id/js-lib/core';
+import { TargetDrive, DotYouClient, HomebaseFile, SystemFileType } from '@homebase-id/js-lib/core';
 import { getDecryptedThumbnailMeta, ThumbnailMeta } from '@homebase-id/js-lib/media';
 import { getDecryptedThumbnailMetaOverPeer } from '@homebase-id/js-lib/peer';
+import { fileHeaderQueryKey } from '../fileHeaderQueryKey';
 
 export const useTinyThumb = (
   dotYouClient: DotYouClient,
@@ -14,6 +15,7 @@ export const useTinyThumb = (
   systemFileType?: SystemFileType
 ): UseQueryResult<ThumbnailMeta | null | undefined, Error> => {
   const localHost = dotYouClient.getHostIdentity();
+  const queryClient = useQueryClient();
 
   const fetchImageData = async (
     odinId: string,
@@ -51,7 +53,8 @@ export const useTinyThumb = (
         imageDrive,
         imageFileId,
         imageFileKey,
-        systemFileType
+        systemFileType,
+        queryClient.getQueryData<HomebaseFile>(fileHeaderQueryKey(imageFileId))
       )) || null
     );
   };

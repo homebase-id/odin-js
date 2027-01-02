@@ -8,6 +8,7 @@ import {
   useIsRestoring,
   useQueryClient,
 } from '@tanstack/react-query';
+import { countAsMoved } from '../hooks/moved/useHasMoved';
 
 // Not a page's lists: those can take seconds, and load in the drawn page
 const PAGE_QUERIES = ['site-data', 'biography', 'links', 'socials', 'channel', 'post'];
@@ -65,11 +66,52 @@ export const useFollowsHash = () => {
   return !isPageText && placeOf(location) !== stayedAt;
 };
 
+const placeNow = () =>
+  placeOf({ key: window.history.state?.key ?? 'default', pathname: window.location.pathname });
+
+const BY_HAND = ['wheel', 'touchmove', 'keydown', 'pointerdown'];
+const KEPT_FOR = 10000;
+/** Goes to where the visitor was, and again whenever the page gets another size: lists load on, and measure their posts */
+const keepAt = (y: number) => {
+  const page = placeNow();
+  /** Where that left the page, once it is told: in the same moment a list can go back to where it was */
+  let at: number | undefined;
+  let frame = 0;
+  const stop = () => {
+    cancelAnimationFrame(frame);
+    clearTimeout(timer);
+    observer.disconnect();
+    window.removeEventListener('scroll', onScroll);
+    BY_HAND.forEach((type) => window.removeEventListener(type, stop));
+  };
+  const go = () => {
+    if (placeNow() !== page) return stop();
+    const from = window.scrollY;
+    window.scrollTo(0, y);
+    if (window.scrollY !== from) at = undefined;
+  };
+  // Some ways to scroll say nothing else. By itself a list moves the page less than a screen, as it measures its posts
+  const onScroll = () => {
+    at ??= window.scrollY;
+    const end = document.documentElement.scrollHeight - window.innerHeight;
+    if (window.scrollY < Math.min(at, end) - window.innerHeight) stop();
+  };
+  const observer = new ResizeObserver(() => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(go);
+  });
+  const timer = setTimeout(stop, KEPT_FOR);
+  BY_HAND.forEach((type) => window.addEventListener(type, stop, { passive: true }));
+  go();
+  observer.observe(document.body);
+  window.addEventListener('scroll', onScroll, { passive: true });
+  countAsMoved();
+};
+
 const takeOver = () => {
   // index.html listens for it from the start
   const hasMoved = 'moved' in document.documentElement.dataset;
-  const key = window.history.state?.key ?? 'default';
-  const place = placeOf({ key, pathname: window.location.pathname });
+  const place = placeNow();
   let to = window.scrollY;
   try {
     const places = JSON.parse(sessionStorage.getItem(SCROLL_STORAGE_KEY) ?? '{}');
@@ -80,12 +122,13 @@ const takeOver = () => {
   } catch {
     // No storage, so no place from before
   }
-  if (hasMoved) stayedAt = place;
+  if (hasMoved || to) stayedAt = place;
 
   pageText()?.remove();
   // The router starts at the top, and goes to the place a frame later
   flushSync(() => listeners.forEach((listener) => listener()));
-  if (hasMoved || to) window.scrollTo(0, to);
+  if (hasMoved) window.scrollTo(0, to);
+  else if (to) keepAt(to);
 };
 
 const CHECK_EVERY = 25;
