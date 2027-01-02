@@ -42,7 +42,7 @@ const ProfileHero = ({ hideLinks }: { hideLinks?: boolean }) => {
                 type="button"
                 aria-label={name ? `${t('Open photo')}: ${name}` : t('Open photo')}
                 onClick={() => setIsImageLightboxOpen(true)}
-                className="absolute bottom-[-4.5rem] block h-32 w-32 cursor-pointer overflow-hidden rounded-full border-4 border-page-background bg-background sm:h-40 sm:w-40 md:bottom-[-7.5rem] md:h-60 md:w-60"
+                className="absolute bottom-[-4.5rem] block h-32 w-32 overflow-hidden rounded-full border-4 border-page-background bg-background sm:h-40 sm:w-40 md:bottom-[-7.5rem] md:h-60 md:w-60"
               >
                 <Image
                   fileId={owner?.profileImageFileId}

@@ -49,7 +49,7 @@ const Ping = lazy(() => import('../templates/Ping/Ping'));
 
 /** What a page is about, in one <main>, as the server's text of it has one. A site has its own, which leaves out its menu */
 const Main = () => (
-  <main className="flex grow flex-col">
+  <main className="contents">
     <Outlet />
   </main>
 );
@@ -193,11 +193,7 @@ export const PublicRoute = ({ children }: { children: ReactNode }) => {
                 </small>
               ) : !isAuthenticated ? (
                 <small className="mt-1 block">
-                  <button
-                    type="button"
-                    onClick={() => setIsLogin(true)}
-                    className="cursor-pointer underline"
-                  >
+                  <button type="button" onClick={() => setIsLogin(true)} className="underline">
                     {t('Login')}
                   </button>
                 </small>
@@ -207,11 +203,7 @@ export const PublicRoute = ({ children }: { children: ReactNode }) => {
             <>
               <LoginBox />
               <small className="block">
-                <button
-                  type="button"
-                  onClick={() => setIsLogin(false)}
-                  className="cursor-pointer underline"
-                >
+                <button type="button" onClick={() => setIsLogin(false)} className="underline">
                   {t('Cancel')}
                 </button>
               </small>

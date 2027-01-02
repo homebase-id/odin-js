@@ -42,7 +42,6 @@ export const OdinImage = ({
   naturalSize: naturalSizeProp,
   maxWidth,
   keepSize,
-  alt,
   ...props
 }: OdinImageProps) => {
   const imgFitClassNames = `${fit === 'cover' ? 'w-full h-full object-cover' : fit === 'contain' ? `max-h-[inherit] ${position === 'left' ? 'my-auto' : 'm-auto'} object-contain` : ''}`;
@@ -158,7 +157,7 @@ export const OdinImage = ({
         {...props}
         previewThumbnail={previewThumbnail}
         // The picture itself has it once it is there, so that it isn't said twice
-        alt={loadSize === undefined ? alt : ''}
+        alt={loadSize === undefined ? props.alt : ''}
         onLoad={(naturalSize: ImageSize | undefined, tinyThumb: ThumbnailMeta | undefined) => {
           setNaturalSize((oldVal) => naturalSize || oldVal);
           setTinyThumb(tinyThumb);
@@ -175,7 +174,6 @@ export const OdinImage = ({
       {loadSize === 'full' ? (
         <OdinPayloadImage
           {...props}
-          alt={alt}
           naturalSize={naturalSize}
           probablyEncrypted={probablyEncrypted}
           style={
@@ -193,7 +191,6 @@ export const OdinImage = ({
       ) : loadSize !== undefined ? (
         <OdinThumbnailImage
           {...props}
-          alt={alt}
           naturalSize={naturalSize}
           probablyEncrypted={probablyEncrypted}
           loadSize={loadSize}

@@ -106,7 +106,7 @@ const HomePreview = () => {
         <meta name="robots" content="noindex" />
       </Helmet>
       {page ? (
-        <main className="flex min-h-0 grow flex-col">
+        <main className="contents">
           <FreePageView page={page} />
         </main>
       ) : site ? (
@@ -117,7 +117,7 @@ const HomePreview = () => {
           hrefOf={(address) => hrefOf(shown, address)}
         />
       ) : (
-        <main className="flex grow flex-col">
+        <main className="contents">
           <NotFound />
         </main>
       )}

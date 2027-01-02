@@ -29,13 +29,7 @@ const Home = () => {
     } else if (themeId === HomePageTheme.Links.toString()) {
       return <HomeLinks />;
     } else {
-      return (
-        <>
-          <HomeCover templateSettings={home?.templateSettings as ThemeCoverSettings} />
-          {/* Three parts of the room around it: it stands at a third, not in the middle */}
-          <div className="mt-auto" />
-        </>
-      );
+      return <HomeCover templateSettings={home?.templateSettings as ThemeCoverSettings} />;
     }
   }, [home]);
 

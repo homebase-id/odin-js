@@ -103,7 +103,6 @@ export const BetterLink = ({
     <button
       type="button"
       {...shown}
-      className={`${shown.className} cursor-pointer`}
       onClick={() => {
         setIsCopied(true);
         navigator.clipboard.writeText(copyText);

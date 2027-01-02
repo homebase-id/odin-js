@@ -45,6 +45,9 @@ const isWithinLeftOut = (element: Element): boolean =>
 
 const NEEDS_NAME = ['a', 'button', 'select', 'textarea', 'input', 'iframe'];
 const ROLES_WITH_NAME = ['link', 'button', 'dialog', 'img'];
+const needsName = ({ tag, attributes }: Element) =>
+  (NEEDS_NAME.includes(tag) && attributes.type !== 'hidden') ||
+  ROLES_WITH_NAME.includes(attributes.role);
 
 /** What a screen reader or a search engine can't tell of a page: where it starts, a picture, or what a link or button is */
 export const unnamedIn = (html: string) => {
@@ -60,20 +63,10 @@ export const unnamedIn = (html: string) => {
     const text = element.tag === 'select' ? element.attributes['aria-label'] : textOf(element);
     return [text, title, label && textOf(label)].some((name) => name?.trim());
   };
+  const isWrong = (element: Element) =>
+    (element.tag === 'img' && element.attributes.alt === undefined) ||
+    (element.tag === 'a' && !element.attributes.href) ||
+    (needsName(element) && !isWithinLeftOut(element) && !isNamed(element));
   const mains = all.filter(({ tag }) => tag === 'main').length;
-  return [
-    ...(mains === 1 ? [] : [`${mains} <main>s`]),
-    ...all
-      .filter(({ tag, attributes }) => tag === 'img' && attributes.alt === undefined)
-      .map(shown),
-    ...all.filter(({ tag, attributes }) => tag === 'a' && !attributes.href).map(shown),
-    ...all
-      .filter(
-        ({ tag, attributes }) =>
-          (NEEDS_NAME.includes(tag) && attributes.type !== 'hidden') ||
-          ROLES_WITH_NAME.includes(attributes.role)
-      )
-      .filter((element) => !isWithinLeftOut(element) && !isNamed(element))
-      .map(shown),
-  ];
+  return [...(mains === 1 ? [] : [`${mains} <main>s`]), ...all.filter(isWrong).map(shown)];
 };
