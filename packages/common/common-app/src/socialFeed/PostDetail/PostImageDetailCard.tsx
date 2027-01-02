@@ -24,6 +24,8 @@ import { BoringFile } from '../Blocks/Media/PrimaryMedia';
 import { PostMeta, ToGroupBlock } from '../Blocks/Meta/Meta';
 import { Image } from '../../media/Image';
 import { PostSource } from '../Blocks/Meta/PostSource';
+import { pictureAlt } from '../Blocks/Media/pictureAlt';
+import { t } from '../../helpers/i18n/dictionary';
 
 export const PostImageDetailCard = ({
   odinId,
@@ -114,7 +116,12 @@ export const PostImageDetailCard = ({
           />
         ) : null}
       </Helmet>
-      <div className="relative z-40 bg-black lg:bg-transparent" role="dialog" aria-modal="true">
+      <div
+        className="relative z-40 bg-black lg:bg-transparent"
+        role="dialog"
+        aria-modal="true"
+        aria-label={(post && pictureAlt(post)) || t('Post')}
+      >
         <div className="inset-0 bg-black transition-opacity lg:fixed"></div>
         <div className="inset-0 z-10 lg:fixed">
           <div className="flex h-full min-h-screen flex-col lg:flex-row overflow-auto lg:overflow-none">
@@ -132,7 +139,7 @@ export const PostImageDetailCard = ({
                   fileKey={currentMediaFile?.key}
                   targetDrive={getChannelDrive(post.channelId)}
                   lastModified={postFile.fileMetadata.updated}
-                  alt="post"
+                  alt={pictureAlt(post)}
                   fit="contain"
                   previewThumbnail={
                     currentMediaFile.previewThumbnail ??
@@ -174,6 +181,7 @@ export const PostImageDetailCard = ({
               ) : null}
               <ActionButton
                 icon={Times}
+                aria-label={t('Close')}
                 onClick={doClose}
                 className="absolute left-2 top-2 rounded-full p-3 lg:absolute"
                 size="square"
@@ -182,6 +190,7 @@ export const PostImageDetailCard = ({
               {currIndex !== 0 ? (
                 <ActionButton
                   icon={ArrowLeft}
+                  aria-label={t('Previous')}
                   onClick={() => doSlide(-1)}
                   className="absolute left-2 top-[calc(50%-1.25rem)] rounded-full p-3"
                   size="square"
@@ -191,6 +200,7 @@ export const PostImageDetailCard = ({
               {mediaFiles && currIndex !== mediaFiles.length - 1 ? (
                 <ActionButton
                   icon={Arrow}
+                  aria-label={t('Next')}
                   onClick={() => doSlide(1)}
                   className="absolute right-2 top-[calc(50%-1.25rem)] rounded-full p-3"
                   size="square"

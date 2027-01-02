@@ -157,6 +157,7 @@ export const CommentEditor = ({
             maxSize={TEN_MEGA_BYTES}
           >
             <ImageIcon className="h-5 w-5" />
+            <span className="sr-only">{t('Image')}</span>
           </FileSelector>
 
           <div className="flex flex-row ml-auto">
@@ -174,6 +175,7 @@ export const CommentEditor = ({
               <ActionButton
                 type="mute"
                 size="none"
+                aria-label={t('Post')}
                 className={`text-primary transition-opacity px-1 py-1 hover:bg-foreground/10 `}
                 onClick={() => doPost(body, attachment)}
               >

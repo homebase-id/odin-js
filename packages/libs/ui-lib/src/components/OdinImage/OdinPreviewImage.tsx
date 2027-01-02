@@ -47,6 +47,8 @@ export const OdinPreviewImage = forwardRef(
       onError,
       onLoad,
       className,
+      alt = '',
+      style,
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       lastModified,
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -121,6 +123,9 @@ export const OdinPreviewImage = forwardRef(
       <img
         ref={ref}
         src={previewUrl}
+        alt={alt}
+        // Until it has a picture a browser draws a broken one, with the description in it
+        style={previewUrl ? style : { ...style, clipPath: 'inset(100%)' }}
         onError={onError}
         onLoad={() => {
           onLoad?.(

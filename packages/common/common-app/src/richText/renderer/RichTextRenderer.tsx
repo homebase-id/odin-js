@@ -26,6 +26,13 @@ const getFallbackText = (body: unknown): string => {
   }
 };
 
+const hasWords = (entry: unknown): boolean => {
+  if (Array.isArray(entry)) return entry.some(hasWords);
+  if (typeof entry !== 'object' || entry === null) return !!String(entry ?? '').trim();
+  const { text, value, children } = entry as Record<string, unknown>;
+  return [text, value, children].some(hasWords);
+};
+
 /** className for Markdown captions: bold headings below the post title's size, and a gap between blocks */
 export const captionBlocksClassName =
   '[&>*+*]:mt-2 [&_p]:mb-0 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:text-base [&_h2]:font-semibold [&_h3]:font-semibold';
@@ -198,23 +205,25 @@ export const RichTextRenderer = ({
         );
       case 'li':
         return <li>{children}</li>;
-      case 'a':
+      case 'a': {
         // TODO: expand with check for attributes?.odinId, and if so check if it is a contact, and if we have a name for them...
+        const href = linkHref(attributes?.url);
+        const words = children ?? (attributes?.text || attributes?.url) + '';
+        if (!href) return <span className="text-primary break-words">{words}</span>;
         return (
           <a
-            href={linkHref(attributes?.url) ?? ''}
-            target={
-              typeof attributes?.url === 'string' && attributes.url.startsWith(window.location.origin)
-                ? '_self'
-                : '_blank'
-            }
+            href={href}
+            target={href.startsWith(window.location.origin) ? '_self' : '_blank'}
             rel="noopener noreferrer"
+            // An import can have left nothing in it, or only an image
+            aria-label={children && !hasWords(attributes?.children) ? href : undefined}
             className="text-primary hover:underline break-words"
             onClick={(e) => e.stopPropagation()}
           >
-            {children ?? (attributes?.text || attributes?.url) + ''}
+            {words}
           </a>
         );
+      }
       case 'local_image':
         if (attributes && options) {
           const matchingPreviewThumbnail = options.previewThumbnails?.find(

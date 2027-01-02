@@ -23,6 +23,7 @@ import '@fontsource-variable/inter';
 import '../../richText/article/articleProse.css';
 import { MIN_TOC_HEADINGS } from '../../richText/article/headingSlugs';
 import { ImageLightbox, type LightboxImage } from '../../dialogs/ImageLightbox/ImageLightbox';
+import { pictureAlt } from '../Blocks/Media/pictureAlt';
 import { abstractSubtitle } from './abstractSubtitle';
 import {
   t,
@@ -229,6 +230,7 @@ export const ArticleReader = ({
                   probablyEncrypted={isEncrypted}
                   fit="cover"
                   className="aspect-[2/1] w-full rounded-xl"
+                  alt={pictureAlt(article)}
                 />
               </CoverZoom>
             </div>

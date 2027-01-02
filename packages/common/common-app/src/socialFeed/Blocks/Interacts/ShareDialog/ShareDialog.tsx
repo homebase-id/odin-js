@@ -38,6 +38,7 @@ export const ShareDialog = ({
         <ActionLink
           href={`https://api.whatsapp.com/send?text=${title || ''} ${href}`}
           icon={Whatsapp}
+          aria-label="WhatsApp"
           type="secondary"
           size="square"
           className="justify-center"
@@ -47,6 +48,7 @@ export const ShareDialog = ({
         <ActionLink
           href={`https://www.facebook.com/sharer.php?u=${href}`}
           icon={Facebook}
+          aria-label="Facebook"
           type="secondary"
           size="square"
           className="justify-center"
@@ -56,6 +58,7 @@ export const ShareDialog = ({
         <ActionLink
           href={`https://twitter.com/share?url=${href}&text=${title || ''}`}
           icon={Twitter}
+          aria-label="Twitter"
           type="secondary"
           size="square"
           className="justify-center"
@@ -65,6 +68,7 @@ export const ShareDialog = ({
         <ActionLink
           href={`https://www.linkedin.com/shareArticle?url=${href}&title=${title || ''}`}
           icon={Linkedin}
+          aria-label="LinkedIn"
           type="secondary"
           size="square"
           className="justify-center"
@@ -74,6 +78,7 @@ export const ShareDialog = ({
         <ActionLink
           href={`https://reddit.com/submit?url=${href}&title=${title || ''}`}
           icon={Reddit}
+          aria-label="Reddit"
           type="secondary"
           size="square"
           className="justify-center"
@@ -102,7 +107,7 @@ const ClickToCopy = ({ text }: { text: string }) => {
 
   return (
     <div className="relative cursor-pointer" onClick={doCopy}>
-      <Input readOnly className="pointer-events-none pl-12" value={text} />
+      <Input readOnly aria-label="Permalink" className="pointer-events-none pl-12" value={text} />
       <div className="absolute bottom-0 left-0 top-0 border-r p-2">
         <Clipboard className="h-6 w-6" />
       </div>

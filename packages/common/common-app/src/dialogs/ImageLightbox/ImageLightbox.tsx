@@ -33,6 +33,7 @@ type OneImage = {
   previewThumbnail?: EmbeddedThumb;
   lastModified: number | undefined;
   systemFileType?: SystemFileType;
+  alt?: string;
   images?: never;
 };
 
@@ -58,6 +59,7 @@ export const ImageLightbox = (props: (OneImage | ManyImages) & { onClose: () => 
       previewThumbnail: (props as OneImage).previewThumbnail,
       lastModified: (props as OneImage).lastModified,
       systemFileType: (props as OneImage).systemFileType,
+      alt: (props as OneImage).alt,
     },
   ];
   const count = images.length;
