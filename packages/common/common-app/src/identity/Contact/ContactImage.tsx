@@ -46,12 +46,14 @@ export const ContactImage = ({
       ) : contactContent?.imageUrl ? (
         <img
           src={contactContent?.imageUrl}
+          alt=""
           className="h-full w-full"
           onError={() => setFullError(true)}
         />
       ) : (
         <img
           src={`${new DotYouClient({ hostIdentity: odinId, api: ApiType.Guest }).getRoot()}/pub/image`}
+          alt=""
           className="h-full w-full"
           onError={() => setFullError(true)}
         />

@@ -2,6 +2,7 @@ import { EmbeddedThumb, TargetDrive } from '@homebase-id/js-lib/core';
 import { useMemo, useState } from 'react';
 import { OdinImage } from '@homebase-id/ui-lib';
 import { ImageLightbox } from '../../../../../dialogs/ImageLightbox/ImageLightbox';
+import { t } from '../../../../../helpers/i18n/dictionary';
 import { useDotYouClientContext } from '../../../../../hooks/auth/useDotYouClientContext';
 
 export const CommentMedia = ({
@@ -26,7 +27,12 @@ export const CommentMedia = ({
   return (
     <>
       <div className="max-w-[250px] mr-auto">
-        <a onClick={() => setIsImageLightboxOpen(true)} className="cursor-pointer">
+        <button
+          type="button"
+          aria-label={t('Open photo')}
+          onClick={() => setIsImageLightboxOpen(true)}
+          className="block w-full cursor-pointer"
+        >
           <OdinImage
             odinId={postAuthorOdinId}
             dotYouClient={dotYouClient}
@@ -40,7 +46,7 @@ export const CommentMedia = ({
             systemFileType="Comment"
             fit="contain"
           />
-        </a>
+        </button>
       </div>
       {isImageLightboxOpen && fileId && fileKey ? (
         <ImageLightbox
@@ -63,7 +69,7 @@ export const CommentMediaPreview = ({ attachment: file }: { attachment: File | u
 
   return (
     <>
-      <img src={imageUrl} className="my-1 max-w-[250px]" />
+      <img src={imageUrl} alt="" className="my-1 max-w-[250px]" />
     </>
   );
 };

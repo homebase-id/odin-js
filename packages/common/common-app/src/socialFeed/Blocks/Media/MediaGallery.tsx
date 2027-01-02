@@ -21,6 +21,8 @@ interface MediaGalleryProps {
   maxVisible?: number;
   previewThumbnail?: EmbeddedThumb;
   probablyEncrypted?: boolean;
+  /** Describes the pictures together, so the first of them has it */
+  alt?: string;
   onClick?: (e: React.MouseEvent<HTMLDivElement, MouseEvent>, index: number) => void;
 }
 
@@ -39,6 +41,7 @@ export const MediaGallery = ({
 
   previewThumbnail,
   probablyEncrypted,
+  alt,
   onClick,
 }: MediaGalleryProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -50,6 +53,9 @@ export const MediaGallery = ({
   const onNonImageLoad = useCallback(() => setSomeLoaded(true), []);
 
   const slicedFiles = files.length > maxVisible ? files.slice(0, maxVisible) : files;
+  const firstPicture = slicedFiles.find(({ contentType }) =>
+    /^(image|video|application\/vnd\.apple\.mpegurl)/.test(contentType)
+  );
   const countExcludedFromView = files.length - slicedFiles.length;
   const dotYouClient = useDotYouClientContext();
   const { getFromCache } = useImageCache(dotYouClient);
@@ -112,6 +118,7 @@ export const MediaGallery = ({
                         fit="cover"
                         probablyEncrypted={probablyEncrypted}
                         avoidPayload={isVideo}
+                        alt={file === firstPicture ? alt : undefined}
                         onLoad={() => setSomeLoaded(true)}
                       />
                     ) : (
@@ -172,7 +179,7 @@ const MediaGalleryLoading = ({
     <div
       className={`relative ${totalCount === 2 ? 'aspect-[2.02]' : 'aspect-square'} h-auto w-full`}
     >
-      <img src={tinyThumbUrl} className="h-full w-full blur-[20px]" />
+      <img src={tinyThumbUrl} alt="" className="h-full w-full blur-[20px]" />
       <div
         className="absolute inset-0"
         style={{

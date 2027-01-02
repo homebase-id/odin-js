@@ -47,6 +47,44 @@ const CardApp = lazy(() => import('../cards/CardApp'));
 
 const Ping = lazy(() => import('../templates/Ping/Ping'));
 
+/** What a page is about, in one <main>, as the server's text of it has one. A site has its own, which leaves out its menu */
+const Main = () => (
+  <main className="contents">
+    <Outlet />
+  </main>
+);
+
+/** The pages between the site's header and footer */
+export const PAGES = (
+  <>
+    <Route element={<OwnPageOr />}>
+      <Route element={<Main />}>
+        <Route index={true} element={<Home />} />
+        <Route path="about" element={<Home />} />
+        <Route path="links" element={<Home />} />
+        <Route path="posts" element={<Home />} />
+        <Route path="connections" element={<Home />} />
+      </Route>
+    </Route>
+
+    <Route element={<Main />}>
+      <Route path="posts/:channelKey" element={<PostOverview />} />
+      <Route path="posts/:channelKey/:postKey" element={<PostDetail />} />
+      <Route path="posts/:channelKey/:postKey/:attachmentKey" element={<PostImageDetail />} />
+
+      <Route path="linked" element={<LinksPage />} />
+      <Route path="ping" element={<Ping />} />
+    </Route>
+
+    <Route path="home-preview" element={<HomePreview />} />
+    <Route element={<OwnPageOr loading={null} />}>
+      <Route element={<Main />}>
+        <Route path="*" element={<NotFound />} />
+      </Route>
+    </Route>
+  </>
+);
+
 function App() {
   const router = createBrowserRouter(
     createRoutesFromElements(
@@ -76,25 +114,7 @@ function App() {
               </PublicRoute>
             }
           >
-            <Route element={<OwnPageOr />}>
-              <Route index={true} element={<Home />} />
-              <Route path="about" element={<Home />} />
-              <Route path="links" element={<Home />} />
-              <Route path="posts" element={<Home />} />
-              <Route path="connections" element={<Home />} />
-            </Route>
-
-            <Route path="posts/:channelKey" element={<PostOverview />} />
-            <Route path="posts/:channelKey/:postKey" element={<PostDetail />} />
-            <Route path="posts/:channelKey/:postKey/:attachmentKey" element={<PostImageDetail />} />
-
-            <Route path="linked" element={<LinksPage />} />
-
-            <Route path="home-preview" element={<HomePreview />} />
-            <Route path="ping" element={<Ping />} />
-            <Route element={<OwnPageOr loading={null} />}>
-              <Route path="*" element={<NotFound />} />
-            </Route>
+            {PAGES}
           </Route>
         </Route>
         <Route
@@ -150,7 +170,7 @@ export const PublicRoute = ({ children }: { children: ReactNode }) => {
     (!siteData.home?.templateSettings?.themeId || siteData.home?.templateSettings?.themeId === '0')
   ) {
     return (
-      <div className="flex min-h-screen">
+      <main className="flex min-h-screen">
         <span className="m-auto text-center">
           {!isLogin ? (
             <>
@@ -173,9 +193,9 @@ export const PublicRoute = ({ children }: { children: ReactNode }) => {
                 </small>
               ) : !isAuthenticated ? (
                 <small className="mt-1 block">
-                  <a onClick={() => setIsLogin(true)} className="cursor-pointer underline">
+                  <button type="button" onClick={() => setIsLogin(true)} className="underline">
                     {t('Login')}
-                  </a>
+                  </button>
                 </small>
               ) : null}
             </>
@@ -183,14 +203,14 @@ export const PublicRoute = ({ children }: { children: ReactNode }) => {
             <>
               <LoginBox />
               <small className="block">
-                <a onClick={() => setIsLogin(false)} className="cursor-pointer underline">
+                <button type="button" onClick={() => setIsLogin(false)} className="underline">
                   {t('Cancel')}
-                </a>
+                </button>
               </small>
             </>
           )}
         </span>
-      </div>
+      </main>
     );
   }
 

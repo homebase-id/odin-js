@@ -34,6 +34,7 @@ export const OdinThumbnailImage = ({
 
   onError,
   preferObjectUrl,
+  alt = '',
   ...props
 }: OdinThumbnailImageProps) => {
   const fetchThumb = loadSize !== undefined;
@@ -66,5 +67,5 @@ export const OdinThumbnailImage = ({
     if (isImageFetched && !imageData) onError?.();
   }, [imageData, isImageFetched]);
 
-  return <img src={imageData?.url} onError={onError} {...props} />;
+  return <img src={imageData?.url} alt={alt} onError={onError} {...props} />;
 };

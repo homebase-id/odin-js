@@ -30,7 +30,12 @@ const Header = () => {
       <div
         className={`mx-auto flex flex-row flex-wrap items-center px-5 py-2 lg:container md:flex-row lg:p-5 lg:py-3`}
       >
-        <Link className="title-font flex items-center font-medium" to={HOME_ROOT_PATH}>
+        <Link
+          className="title-font flex items-center font-medium"
+          to={HOME_ROOT_PATH}
+          // On a phone it shows only the photo, if there is one
+          aria-label={owner?.displayName || window.location.hostname}
+        >
           {owner?.profileImageFileKey ? (
             <OwnerImage className="h-8 w-8 rounded-full lg:h-[3rem] lg:w-[3rem]" />
           ) : null}

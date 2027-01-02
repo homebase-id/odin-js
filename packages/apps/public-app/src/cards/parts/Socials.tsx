@@ -1,17 +1,6 @@
 import { CARD_FOCUS, CARD_TEXT_PLATE, type SocialsVariant } from '../CardDesign';
 import type { CardData } from '../useCardData';
-
-// eslint-disable-next-line react-refresh/only-export-components
-export const hostName = (url: string) => {
-  try {
-    return new URL(url).host.replace(/^www\./, '').split('.')[0];
-  } catch {
-    return '';
-  }
-};
-
-// eslint-disable-next-line react-refresh/only-export-components
-export const socialLabel = (s: CardData['socials'][number]) => s.type || hostName(s.link) || s.link;
+import { hostName, socialLabel } from './socialLabel';
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const socialHandles = (socials: CardData['socials']) =>

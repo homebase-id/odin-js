@@ -7,6 +7,7 @@ import {
 } from '@homebase-id/js-lib/core';
 import { MediaGallery } from './MediaGallery';
 import { PrimaryMedia } from './PrimaryMedia';
+import { pictureAlt } from './pictureAlt';
 import { listedCaption } from '../../PostListItem/listedCaption';
 
 const EXCLUDE_PAYLOAD_KEYS = [
@@ -79,6 +80,7 @@ export const PostMedia = ({
         className={`${className || ''}`}
         previewThumbnail={previewThumbnail}
         probablyEncrypted={postInfo.isEncrypted}
+        alt={pictureAlt(post)}
         onClick={onClick}
       />
     );
@@ -98,6 +100,7 @@ export const PostMedia = ({
         probablyEncrypted={postInfo.isEncrypted}
         onClick={onClick ? (e) => onClick(e, 0) : undefined}
         clickToLoad={true}
+        alt={pictureAlt(post)}
       />
     </div>
   );

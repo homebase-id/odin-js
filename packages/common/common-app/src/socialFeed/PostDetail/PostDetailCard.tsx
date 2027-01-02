@@ -22,6 +22,7 @@ import {
   PostSource,
 } from '../../..';
 import { spilledCaptionRichText } from '../../helpers';
+import { pictureAlt } from '../Blocks/Media/pictureAlt';
 import {
   DEFAULT_PAYLOAD_DESCRIPTOR_KEY,
   DEFAULT_PAYLOAD_KEY,
@@ -156,6 +157,7 @@ export const PostDetailCard = ({
               maxVisible={4}
               odinId={odinId}
               probablyEncrypted={postFile?.fileMetadata.isEncrypted}
+              alt={pictureAlt(post)}
               onClick={
                 onNavigate
                   ? (e, index) => {
@@ -183,6 +185,7 @@ export const PostDetailCard = ({
                     )?.previewThumbnail
                   }
                   probablyEncrypted={postFile?.fileMetadata.isEncrypted}
+                  alt={pictureAlt(post)}
                 />
               ) : null}
             </div>

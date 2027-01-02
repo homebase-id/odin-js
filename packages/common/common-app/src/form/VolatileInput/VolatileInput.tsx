@@ -243,6 +243,7 @@ export const VolatileInput = forwardRef(
       >
         <span
           role="textbox"
+          aria-label={placeholder}
           contentEditable
           className={`before:content block w-full cursor-text resize whitespace-pre-wrap break-words before:text-muted-foreground
             before:empty:content-[inherit] focus:outline-none after:absolute after:content-[''] after:pointer-events-none

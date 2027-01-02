@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { type FC, Suspense } from 'react';
 import { prerenderToNodeStream } from 'react-dom/static';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import templatesRaw from '../../public/homepage-templates/templates.json?raw';
+import { unnamedIn } from '../testing/unnamed';
 import fixtureRaw from './__fixtures__/page-texts.json?raw';
 
 // odin-core has the same fixture, and a test that writes the texts in it from the same data
@@ -30,8 +31,12 @@ vi.hoisted(() => {
 vi.mock('emoji-picker-element', () => ({ Picker: class {}, Database: class {} }));
 // In a portal, which needs a browser
 vi.mock('../components/Dialog/LoginDialog/LoginDialog', () => ({ default: () => null }));
-vi.mock('../components/ui/Layout/Header/Header', () => ({ SiteNav: () => null }));
 vi.mock('@2002bishwajeet/live-blocks', () => ({ LiveBlock: () => null }));
+// Writes to the document
+vi.mock('../../../../common/common-app/src/hooks/darkMode/useDarkMode', async (original) => ({
+  ...(await original<object>()),
+  useDarkMode: () => ({ isDarkMode: false }),
+}));
 // Waits for a hash in an effect
 vi.mock('../../../../common/common-app/src/richText/article/ArticleDoc', async () => {
   const { ArticleDocRenderer } = await vi.importActual<{ ArticleDocRenderer: FC<{ doc: object }> }>(
@@ -189,11 +194,9 @@ const answer = (page: Page, url: string, body: string): unknown => {
 
 const { DotYouClientProvider, seedPageData } = await import('@homebase-id/common-app');
 const { ApiType, DotYouClient } = await import('@homebase-id/js-lib/core');
-const { OwnPageOr } = await import('../templates/ActiveSite/OwnPageOr');
-const { default: Home } = await import('../templates/Home/Home');
-const { default: PostOverview } = await import('../templates/Posts/Overview/PostOverview');
-const { default: PostDetail } = await import('../templates/Posts/Detail/PostDetail');
-const { default: PostImageDetail } = await import('../templates/Posts/Detail/PostImageDetail');
+const { PAGES } = await import('./App');
+const { default: Header } = await import('../components/ui/Layout/Header/Header');
+const { default: Footer } = await import('../components/ui/Layout/Footer/Footer');
 
 const TEXT_QUERIES = [
   'site-data',
@@ -208,28 +211,15 @@ const TEXT_QUERIES = [
   'following',
 ];
 
-const htmlOf = async (page: Page, queryClient: QueryClient) => {
+const htmlOf = async (page: Page, queryClient: QueryClient, withBars = false) => {
   const { prelude } = await prerenderToNodeStream(
     <QueryClientProvider client={queryClient}>
       <DotYouClientProvider>
         <MemoryRouter initialEntries={[page.path]}>
           <Suspense>
-            <Routes>
-              <Route element={<OwnPageOr />}>
-                {['/', '/about', '/links', '/posts', '/connections'].map((path) => (
-                  <Route key={path} path={path} element={<Home />} />
-                ))}
-              </Route>
-              <Route path="posts/:channelKey" element={<PostOverview />} />
-              <Route path="posts/:channelKey/:postKey" element={<PostDetail />} />
-              <Route
-                path="posts/:channelKey/:postKey/:attachmentKey"
-                element={<PostImageDetail />}
-              />
-              <Route element={<OwnPageOr loading={null} />}>
-                <Route path="*" element={<p>not found</p>} />
-              </Route>
-            </Routes>
+            {withBars ? <Header /> : null}
+            <Routes>{PAGES}</Routes>
+            {withBars ? <Footer className="" /> : null}
           </Suspense>
         </MemoryRouter>
       </DotYouClientProvider>
@@ -366,7 +356,7 @@ const drawWithData = async (page: Page) => {
   const visited = new Set<string>();
   for (;;) {
     const toRun = toAsk(queryClient, visited);
-    if (!toRun.length) return { html, asked, isShort };
+    if (!toRun.length) return { html, asked, isShort, queryClient };
     await Promise.all(toRun.map((query) => query.fetch().catch(() => undefined)));
     await htmlOf(page, queryClient);
   }
@@ -417,6 +407,15 @@ describe.each(FIXTURE.pages)('$name', (page) => {
     // Another identity's media is asked for as soon as it is on the screen, and refused
     expect(html.match(/data-odinid="[^"]*"/g) ?? []).toEqual([]);
     expectTextIn(html, page);
+  });
+
+  it('has one <main>, and a name for every picture, link and button', async () => {
+    const { queryClient } = await drawWithData(page);
+    const html = await htmlOf(page, queryClient, true);
+    expect(unnamedIn(html)).toEqual([]);
+    const photos = html.match(/<figure[^>]* data-filekey="pfp".*?<\/figure>/g) ?? [];
+    expect(photos.length).toBeGreaterThan(0);
+    for (const photo of photos) expect(photo).toContain(' alt="Sam Rivers"');
   });
 
   it('asks for what it needs, and has all of the server’s text, without it', async () => {

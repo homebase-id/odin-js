@@ -156,6 +156,8 @@ export const OdinImage = ({
       <OdinPreviewImage
         {...props}
         previewThumbnail={previewThumbnail}
+        // The picture itself has it once it is there, so that it isn't said twice
+        alt={loadSize === undefined ? props.alt : ''}
         onLoad={(naturalSize: ImageSize | undefined, tinyThumb: ThumbnailMeta | undefined) => {
           setNaturalSize((oldVal) => naturalSize || oldVal);
           setTinyThumb(tinyThumb);

@@ -10,7 +10,7 @@ const PreviewPage = () => {
   const showProfileImage = owner?.profileImageFileKey && targetDrive;
 
   return (
-    <section className="flex h-56 max-w-2xl flex-col bg-background">
+    <main className="flex h-56 max-w-2xl flex-col bg-background">
       <div className="relative h-24">
         <Image
           fileId={(home?.templateSettings as ThemeLinksSettings)?.imageFileId}
@@ -36,6 +36,7 @@ const PreviewPage = () => {
               targetDrive={targetDrive}
               className="h-full w-full"
               fit="cover"
+              alt={owner?.displayName}
             />
           </div>
         ) : null}
@@ -47,7 +48,7 @@ const PreviewPage = () => {
           <small className="block text-base text-muted-foreground">{owner?.status}</small>
         </div>
       </div>
-    </section>
+    </main>
   );
 };
 export default PreviewPage;

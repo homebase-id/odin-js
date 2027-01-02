@@ -35,6 +35,7 @@ export const FallbackImg = ({
   odinId,
   nameData,
   className,
+  alt = '',
 }: {
   odinId: string | undefined;
   nameData?:
@@ -45,6 +46,7 @@ export const FallbackImg = ({
         surname?: string | undefined;
       };
   className?: string;
+  alt?: string;
 }) => {
   const backgroundColor = odinId ? getOdinIdColor(odinId).lightTheme : '#000000';
   const initials = getInitials(odinId, nameData);
@@ -53,6 +55,7 @@ export const FallbackImg = ({
   return (
     <img
       src={fallbackSvg}
+      alt={alt}
       className={`${className || ''} ${className?.includes('h-') ? '' : 'h-full'} ${className?.includes('w-') ? '' : 'w-full'}`}
     />
   );
