@@ -5,7 +5,7 @@ import { ChannelDefinition } from '@homebase-id/js-lib/public';
 export const ChannelPostComposer = ({ channel }: { channel: HomebaseFile<ChannelDefinition> }) => (
   <div className="mb-8 max-w-xl">
     <PostComposer
-      forcedChannel={channel || undefined}
+      forcedChannel={channel}
       className="border-outline-variant bg-background mb-2 w-full rounded-md p-4 shadow-sm lg:border"
     />
   </div>

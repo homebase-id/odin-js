@@ -1,4 +1,4 @@
-import { useState, useRef, Suspense, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { t } from '../../../../helpers/i18n/dictionary';
 import { useOutsideTrigger, useMostSpace } from '../../../../hooks';
 import { ActionButton, ActionButtonProps } from '../../../../ui';
@@ -63,15 +63,13 @@ export const EmojiSelector = ({
         ref={wrapperRef}
       >
         {isOpen ? (
-          <Suspense>
-            <EmojiPicker
-              onInput={(emojiDetail) => {
-                onInput(emojiDetail.unicode);
-                setIsOpen(false);
-              }}
-              key={'emoji-picker'}
-            />
-          </Suspense>
+          <EmojiPicker
+            onInput={(emojiDetail) => {
+              onInput(emojiDetail.unicode);
+              setIsOpen(false);
+            }}
+            key={'emoji-picker'}
+          />
         ) : null}
       </div>
     </div>

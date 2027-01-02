@@ -36,14 +36,14 @@ export const HlsSource = ({
     lastModified
   ).fetch;
 
-  useEffect(() => {
-    const errorHandler = (e: unknown) => {
-      console.error('[Odin-Video]-HLS', e);
-      onFatalError && onFatalError();
-    };
+  const fail = (e: unknown) => {
+    console.error('[Odin-Video]-HLS', e);
+    onFatalError?.();
+  };
 
-    videoRef.current?.addEventListener('error', errorHandler);
-    return () => videoRef.current?.removeEventListener('error', errorHandler);
+  useEffect(() => {
+    videoRef.current?.addEventListener('error', fail);
+    return () => videoRef.current?.removeEventListener('error', fail);
   });
 
   useEffect(() => {
@@ -52,7 +52,7 @@ export const HlsSource = ({
     let isGone = false;
 
     const play = async () => {
-      // More than half of an app's first script, so it is fetched when there is such a video
+      // Large, so it is fetched only when there is such a video
       const { default: Hls } = await import('hls.js');
       if (isGone || !videoRef.current) return;
       if (!Hls.isSupported()) {
@@ -72,16 +72,10 @@ export const HlsSource = ({
       });
       hlsInstance.attachMedia(videoRef.current);
 
-      hlsInstance.on(Hls.Events.ERROR, (event, data) => {
-        console.error('[Odin-Video]-HLS', data);
-        onFatalError && onFatalError();
-      });
+      hlsInstance.on(Hls.Events.ERROR, (_, data) => fail(data));
       hlsInstance.loadSource(hlsManifest);
     };
-    play().catch((e) => {
-      console.error('[Odin-Video]-HLS', e);
-      if (!isGone) onFatalError && onFatalError();
-    });
+    play().catch((e) => !isGone && fail(e));
 
     return () => {
       isGone = true;

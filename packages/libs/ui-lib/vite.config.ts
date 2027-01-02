@@ -15,8 +15,8 @@ export default defineConfig({
       fileName: `homebase-ui`,
     },
     rollupOptions: {
-      // js-lib too: with its own copy of it, an app had it twice
-      external: ['@tanstack/react-query', 'react', /^@homebase-id\/js-lib/],
+      // What an app has itself: with a copy in here it had it twice, or with every page
+      external: ['@tanstack/react-query', /^react(\/|$)/, 'hls.js', /^@homebase-id\/js-lib/],
       output: {
         globals: {
           react: 'react',

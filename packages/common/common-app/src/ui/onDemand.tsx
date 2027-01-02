@@ -9,21 +9,21 @@ export const onDemand = <P extends object>(load: () => Promise<ComponentType<P>>
   let Loaded: ComponentType<P> | undefined;
 
   const OnDemand = (props: P) => {
-    const [isLoaded, setIsLoaded] = useState(!!Loaded);
+    const [Component, setComponent] = useState(() => Loaded);
     const [error, setError] = useState<unknown>();
 
     useEffect(() => {
-      if (Loaded) return setIsLoaded(true);
+      if (Component) return;
       load()
         .then((component) => {
           Loaded = component;
-          setIsLoaded(true);
+          setComponent(() => component);
         })
         .catch(setError);
     }, []);
 
     if (error) return <ErrorNotification error={error} />;
-    return isLoaded && Loaded ? <Loaded {...props} /> : null;
+    return Component ? <Component {...props} /> : null;
   };
   return OnDemand;
 };

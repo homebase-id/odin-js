@@ -7,13 +7,9 @@ import { ActionGroup, ActionGroupOptionProps } from '../../../ui/Buttons/ActionG
 import { Pencil } from '../../../ui/Icons/Pencil';
 import { t } from '../../../helpers/i18n/dictionary';
 import { Globe, Trash } from '../../../ui/Icons';
-import { onDemand } from '../../../ui/onDemand';
+import { EditPostDialog } from '../../EditPostDialog/EditPostDialog';
 import { useDotYouClientContext } from '../../../hooks';
 import { listedCaption } from '../../PostListItem/listedCaption';
-
-const EditPostDialog = onDemand(
-  async () => (await import('../../EditPostDialog/EditPostDialog')).EditPostDialog
-);
 
 export const OwnerActions = ({
   postFile,
