@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom';
 
-import { EmbeddedThumb, SystemFileType, TargetDrive } from '@homebase-id/js-lib/core';
+import { EmbeddedThumb, ImageSize, SystemFileType, TargetDrive } from '@homebase-id/js-lib/core';
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type TouchEvent } from 'react';
 import { ButtonColors } from '../../ui/Buttons/ColorConfig';
@@ -21,6 +21,7 @@ export type LightboxImage =
       globalTransitId?: string;
       odinId?: string;
       previewThumbnail?: EmbeddedThumb;
+      thumbnails?: ImageSize[];
       lastModified?: number;
       systemFileType?: SystemFileType;
       alt?: string;
@@ -187,6 +188,7 @@ export const ImageLightbox = (props: (OneImage | ManyImages) & { onClose: () => 
               fileKey={image.fileKey}
               targetDrive={image.targetDrive}
               previewThumbnail={image.previewThumbnail}
+              thumbnails={image.thumbnails}
               lastModified={image.lastModified}
               systemFileType={image.systemFileType}
               alt={image.alt}

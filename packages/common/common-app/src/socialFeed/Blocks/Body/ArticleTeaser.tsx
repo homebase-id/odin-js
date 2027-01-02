@@ -47,6 +47,7 @@ export const ArticleTeaser = ({
           fileKey={coverPayload.key}
           previewThumbnail={coverPayload.previewThumbnail}
           thumbnails={coverPayload.thumbnails}
+          deferUntilNear
           probablyEncrypted={postFile.fileMetadata.isEncrypted}
           fit="cover"
           className="mb-3 aspect-[2/1] w-full rounded-lg bg-foreground/10"

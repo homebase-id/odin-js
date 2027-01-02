@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { screenPixels, selectThumbSize } from './ThumbSize';
+import { fitInto, screenPixels, selectThumbSize, withoutTiny } from './ThumbSize';
 
 const size = (pixelWidth: number, pixelHeight: number) => ({ pixelWidth, pixelHeight });
 const LANDSCAPE = [size(1080, 810), size(320, 240), size(640, 480)];
@@ -44,12 +44,32 @@ describe('selectThumbSize', () => {
 
 describe('screenPixels', () => {
   it.each([
-    [undefined, 300],
     [1, 300],
     [1.5, 450],
     [2, 600],
     [3, 600],
   ])('density %s', (density, width) => {
     expect(screenPixels(size(300, 200), density).pixelWidth).toBe(width);
+  });
+});
+
+describe('fitInto', () => {
+  it.each([
+    ['a wide one', size(4000, 2000), size(300, 150)],
+    ['a tall one', size(1000, 4000), size(50, 200)],
+    ['one smaller than its place', size(30, 10), size(300, 100)],
+    ['one of unknown size', undefined, size(300, 200)],
+  ])('%s', (_, picture, drawn) => {
+    expect(fitInto(size(300, 200), picture)).toEqual(drawn);
+  });
+});
+
+describe('withoutTiny', () => {
+  it('leaves the thumbnails', () => {
+    expect(withoutTiny([size(15, 20), size(240, 320)])).toEqual([size(240, 320)]);
+  });
+  it('tells a file with only a tiny from an unknown one', () => {
+    expect(withoutTiny([size(20, 12)])).toEqual([]);
+    expect(withoutTiny(undefined)).toBeUndefined();
   });
 });

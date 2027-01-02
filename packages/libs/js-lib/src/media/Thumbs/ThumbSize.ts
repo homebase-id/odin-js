@@ -1,26 +1,43 @@
 import { ImageSize } from '../../core/DriveData/File/DriveFileTypes';
+import { tinyThumbSize } from './ThumbnailProvider';
 
 // A third pixel for each point of the screen can't be seen without zooming
 const MAX_DENSITY = 2;
 
+const scaleSize = ({ pixelWidth, pixelHeight }: ImageSize, scale: number): ImageSize => ({
+  pixelWidth: Math.round(pixelWidth * scale),
+  pixelHeight: Math.round(pixelHeight * scale),
+});
+
 /** The pixels to fill a place on the page with */
-export const screenPixels = (place: ImageSize, density: number | undefined): ImageSize => {
-  const scale = Math.min(density || 1, MAX_DENSITY);
-  return {
-    pixelWidth: Math.round(place.pixelWidth * scale),
-    pixelHeight: Math.round(place.pixelHeight * scale),
-  };
-};
+export const screenPixels = (place: ImageSize, density: number) =>
+  scaleSize(place, Math.min(density, MAX_DENSITY));
+
+/** The size a picture is drawn in when it is fitted into a place */
+export const fitInto = (place: ImageSize, picture: ImageSize | undefined) =>
+  picture?.pixelWidth && picture.pixelHeight
+    ? scaleSize(
+        picture,
+        Math.min(place.pixelWidth / picture.pixelWidth, place.pixelHeight / picture.pixelHeight)
+      )
+    : place;
+
+/** The tiny is in a file's list as well, and is no picture to end with */
+export const withoutTiny = (thumbnails: ImageSize[] | undefined) =>
+  thumbnails?.filter(
+    ({ pixelWidth, pixelHeight }) =>
+      Math.max(pixelWidth, pixelHeight) > (tinyThumbSize.maxPixelDimension ?? 0)
+  );
 
 /**
  * The smallest thumbnail that covers the view, stretched by 10% at most, or else the largest: as `selectThumbSize` in
  * our apps. A cropped picture has to fill both edges, a fitted one only one.
  */
-export const selectThumbSize = <T extends ImageSize>(
+export const selectThumbSize = (
   view: ImageSize,
-  thumbnails: T[],
+  thumbnails: ImageSize[],
   crop: boolean
-): T | undefined => {
+): ImageSize | undefined => {
   const smallestFirst = [...thumbnails].sort(
     (a, b) => Math.max(a.pixelWidth, a.pixelHeight) - Math.max(b.pixelWidth, b.pixelHeight)
   );

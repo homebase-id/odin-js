@@ -6,11 +6,13 @@ import Loader from '../ui/Icons/Loader/Loader';
 import { Exclamation } from '../ui/Icons/Exclamation';
 import { ImageSize } from '@homebase-id/js-lib/core';
 import { useIntersection } from '../../hooks/intersection/useIntersection';
+import { getLargestThumbOfPayload } from '@homebase-id/js-lib/helpers';
 import {
+  fitInto,
   screenPixels,
   selectThumbSize,
   ThumbnailMeta,
-  tinyThumbSize,
+  withoutTiny,
 } from '@homebase-id/js-lib/media';
 
 export interface OdinImageProps
@@ -37,32 +39,6 @@ export interface OdinImageProps
 }
 
 const thumblessContentTypes = ['image/svg+xml', 'image/gif'];
-
-const largest = (sizes: ImageSize[] = []) =>
-  sizes.reduce<ImageSize | undefined>(
-    (max, size) => (max && max.pixelWidth >= size.pixelWidth ? max : size),
-    undefined
-  );
-
-/** The tiny is in the list as well, and is no picture to end with */
-const withoutTiny = (sizes: ImageSize[] | undefined) =>
-  sizes?.filter(
-    ({ pixelWidth, pixelHeight }) =>
-      Math.max(pixelWidth, pixelHeight) > tinyThumbSize.maxPixelDimension
-  );
-
-/** The size a picture is drawn in when it is fitted into a place */
-const fitInto = (place: ImageSize, picture: ImageSize | undefined): ImageSize => {
-  if (!picture?.pixelWidth || !picture.pixelHeight) return place;
-  const scale = Math.min(
-    place.pixelWidth / picture.pixelWidth,
-    place.pixelHeight / picture.pixelHeight
-  );
-  return {
-    pixelWidth: Math.round(picture.pixelWidth * scale),
-    pixelHeight: Math.round(picture.pixelHeight * scale),
-  };
-};
 
 export const OdinImage = ({
   className,
@@ -110,12 +86,12 @@ export const OdinImage = ({
 
   const [loadSize, setLoadSize] = useState<ImageSize | 'full' | undefined>(undefined);
 
-  const largestThumb = largest(withoutTiny(thumbnails));
+  const largestThumb = getLargestThumbOfPayload({ thumbnails: withoutTiny(thumbnails) });
   // An old preview has its own size, not the picture's
-  const hasPreviewSize = (previewThumbnail?.pixelWidth ?? 0) > 50;
-  const isSizeKnown = (keepSize && hasPreviewSize) || !!largestThumb;
+  const headerSize = (previewThumbnail?.pixelWidth ?? 0) > 50 ? previewThumbnail : largestThumb;
+  const isSizeKnown = !!largestThumb || (keepSize && !!headerSize);
   const [naturalSize, setNaturalSize] = useState<ImageSize | undefined>(
-    naturalSizeProp || (hasPreviewSize ? previewThumbnail : largestThumb || previewThumbnail)
+    naturalSizeProp || headerSize || previewThumbnail
   );
   const [tinyThumb, setTinyThumb] = useState<ThumbnailMeta | undefined>();
 
@@ -142,10 +118,15 @@ export const OdinImage = ({
       },
       window.devicePixelRatio
     );
-    if (sizes) setLoadSize(selectThumbSize(place, sizes, fit === 'cover'));
+    const isCropped = fit === 'cover';
+    if (sizes) {
+      setLoadSize(selectThumbSize(place, sizes, isCropped));
+      return;
+    }
+
     // Without a place it isn't drawn, and shouldn't be fetched
-    else if (place.pixelWidth && place.pixelHeight)
-      setLoadSize(fit === 'cover' ? place : fitInto(place, naturalSize));
+    if (!place.pixelWidth || !place.pixelHeight) return;
+    setLoadSize(isCropped ? place : fitInto(place, naturalSize));
   };
 
   useEffect(() => {
