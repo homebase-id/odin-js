@@ -4,7 +4,7 @@ import md5 from './md5/md5';
 import {
   AccessControlList,
   EncryptedKeyHeader,
-  PayloadDescriptor,
+  ImageSize,
   SecurityGroupType,
   TargetDrive,
 } from '../core/DriveData/File/DriveFileTypes';
@@ -477,7 +477,9 @@ export const getBlobFromBytes = ({
   return new OdinBlob([bytes], { type: contentType });
 };
 
-export const getLargestThumbOfPayload = (payload?: PayloadDescriptor) => {
+export const getLargestThumbOfPayload = <T extends ImageSize>(payload?: {
+  thumbnails?: T[];
+}): T | undefined => {
   if (!payload?.thumbnails?.length) return;
   return payload.thumbnails?.reduce((prev, curr) => {
     return prev.pixelHeight * prev.pixelWidth > curr.pixelHeight * curr.pixelWidth ? prev : curr;

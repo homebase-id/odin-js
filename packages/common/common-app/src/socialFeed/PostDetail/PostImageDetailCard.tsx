@@ -142,6 +142,8 @@ export const PostImageDetailCard = ({
                   // It is what this page is for, so never decoration
                   alt={pictureAlt(post) || t('Image')}
                   fit="contain"
+                  thumbnails={currentMediaFile.thumbnails}
+                  withOriginal
                   previewThumbnail={
                     currentMediaFile.previewThumbnail ??
                     (mediaFiles?.length === 1

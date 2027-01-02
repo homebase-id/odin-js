@@ -160,6 +160,7 @@ export const ArticleReader = ({
     const targetDrive = getChannelDrive(article.channelId);
     const images = triggers.map(({ dataset }): LightboxImage => {
       const { fileKey, fileId, globalTransitId, src, alt } = dataset;
+      const payload = payloads?.find(({ key }) => key === fileKey);
       return fileKey && fileId
         ? {
             targetDrive,
@@ -168,8 +169,8 @@ export const ArticleReader = ({
             globalTransitId,
             odinId,
             lastModified: updated,
-            previewThumbnail: payloads?.find((payload) => payload.key === fileKey)
-              ?.previewThumbnail,
+            previewThumbnail: payload?.previewThumbnail,
+            thumbnails: payload?.thumbnails,
             alt,
           }
         : { src: src ?? '', alt };

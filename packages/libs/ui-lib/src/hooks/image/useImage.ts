@@ -110,10 +110,7 @@ export const useImage = (props: {
       };
     });
 
-    // Check if we have entry without size (as that would be payload)
-    const payload = cachedEntriesWithSize.find((entry) => !entry.size);
-    if (payload) return payload;
-
+    // The payload doesn't stand in for a thumbnail: a browser may not be able to show it
     if (!size) return cachedEntriesWithSize.find((entry) => !entry.size);
 
     return cachedEntriesWithSize
@@ -282,7 +279,8 @@ export const useImage = (props: {
       refetchOnMount: true,
       refetchOnWindowFocus: false,
       staleTime: 1000 * 60 * 60 * 24, // 24 hours
-      gcTime: Infinity,
+      // An encrypted original is here as a whole
+      gcTime: size ? Infinity : 1000 * 60 * 5,
       enabled: !!imageFileId && imageFileId !== '' && !!imageDrive && !!imageFileKey,
     }),
   };

@@ -226,9 +226,8 @@ export const RichTextRenderer = ({
       }
       case 'local_image':
         if (attributes && options) {
-          const matchingPreviewThumbnail = options.previewThumbnails?.find(
-            (payload) => payload.key === attributes.fileKey
-          )?.previewThumbnail;
+          const payload = options.previewThumbnails?.find(({ key }) => key === attributes.fileKey);
+          const matchingPreviewThumbnail = payload?.previewThumbnail;
 
           return (
             <div
@@ -242,6 +241,7 @@ export const RichTextRenderer = ({
                 lastModified={options.lastModified}
                 fileKey={attributes.fileKey as string}
                 previewThumbnail={matchingPreviewThumbnail}
+                thumbnails={payload?.thumbnails}
                 className="my-4 max-w-md"
                 odinId={odinId}
               />
