@@ -14,11 +14,18 @@ export const EmojiDropdown = ({ query, onInput, position }: VolatileInputAutoCom
   const { verticalSpace, horizontalSpace } = useMostSpace(wrapperRef);
 
   useEffect(() => {
+    let isCurrent = true;
     (async () => {
       if (!query || !query.startsWith(':')) return;
-      setEmojis((await emojiDatabase().getEmojiBySearchQuery(query.slice(1))) as NativeEmoji[]);
+      const found = await emojiDatabase().getEmojiBySearchQuery(query.slice(1));
+      // The first search waits for the list
+      if (!isCurrent) return;
+      setEmojis(found as NativeEmoji[]);
       setActiveIndex(0);
     })();
+    return () => {
+      isCurrent = false;
+    };
   }, [query]);
 
   const handleKeyDown = useCallback(

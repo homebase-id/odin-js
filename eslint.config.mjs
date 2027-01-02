@@ -56,14 +56,15 @@ export default [
       '@typescript-eslint/no-unused-expressions': ['error', { allowShortCircuit: true }],
       'react/prop-types': 'off',
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
-      'no-restricted-imports': [
+      '@typescript-eslint/no-restricted-imports': [
         'error',
         {
-          paths: ['emoji-picker-element', 'emoji-picker-element/database'].map((name) => ({
-            name,
-            importNames: ['Database', 'default'],
+          paths: ['', '/database', '/database.js', '/picker', '/picker.js'].map((path) => ({
+            name: `emoji-picker-element${path}`,
+            importNames: ['Database', 'Picker', 'default'],
+            allowTypeImports: true,
             message:
-              'It asks another company for the list of emoji: use emojiDatabase() of common-app',
+              'It asks another company for the list of emoji: use emojiDatabase() or EmojiPicker of common-app',
           })),
         },
       ],
@@ -71,6 +72,6 @@ export default [
   },
   {
     files: ['**/helpers/emojiDatabase{,.test}.ts'],
-    rules: { 'no-restricted-imports': 'off' },
+    rules: { '@typescript-eslint/no-restricted-imports': 'off' },
   },
 ];
