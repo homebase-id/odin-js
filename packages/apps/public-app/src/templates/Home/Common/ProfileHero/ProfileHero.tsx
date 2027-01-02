@@ -6,6 +6,7 @@ import FollowLink from '../../../../components/ConnectionActions/FollowLink/Foll
 import {
   OwnerName,
   Image,
+  t,
   useSiteData,
   ImageLightbox,
   ThemeLinksSettings,
@@ -19,6 +20,7 @@ const ProfileHero = ({ hideLinks }: { hideLinks?: boolean }) => {
   const targetDrive = GetTargetDriveFromProfileId(BuiltInProfiles.StandardProfileId);
 
   const showProfileImage = owner?.profileImageFileKey && targetDrive;
+  const name = owner?.displayName;
 
   return (
     <>
@@ -36,7 +38,9 @@ const ProfileHero = ({ hideLinks }: { hideLinks?: boolean }) => {
 
           {showProfileImage ? (
             <div className="container absolute bottom-0 left-0 right-0 top-0 mx-auto flex justify-center px-5 md:block">
-              <a
+              <button
+                type="button"
+                aria-label={name ? `${t('Open photo')}: ${name}` : t('Open photo')}
                 onClick={() => setIsImageLightboxOpen(true)}
                 className="absolute bottom-[-4.5rem] block h-32 w-32 cursor-pointer overflow-hidden rounded-full border-4 border-page-background bg-background sm:h-40 sm:w-40 md:bottom-[-7.5rem] md:h-60 md:w-60"
               >
@@ -48,8 +52,9 @@ const ProfileHero = ({ hideLinks }: { hideLinks?: boolean }) => {
                   lastModified={owner?.profileImageLastModified}
                   className="h-full w-full"
                   fit="cover"
+                  alt={name}
                 />
-              </a>
+              </button>
             </div>
           ) : null}
         </div>
@@ -92,6 +97,7 @@ const ProfileHero = ({ hideLinks }: { hideLinks?: boolean }) => {
           fileId={owner.profileImageFileId}
           fileKey={owner.profileImageFileKey}
           lastModified={owner.profileImageLastModified}
+          alt={name}
           onClose={() => setIsImageLightboxOpen(false)}
         />
       ) : null}

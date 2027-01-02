@@ -106,7 +106,9 @@ const HomePreview = () => {
         <meta name="robots" content="noindex" />
       </Helmet>
       {page ? (
-        <FreePageView page={page} />
+        <main className="flex min-h-0 grow flex-col">
+          <FreePageView page={page} />
+        </main>
       ) : site ? (
         <SiteView
           key={hrefOf(shown)}
@@ -115,7 +117,9 @@ const HomePreview = () => {
           hrefOf={(address) => hrefOf(shown, address)}
         />
       ) : (
-        <NotFound />
+        <main className="flex grow flex-col">
+          <NotFound />
+        </main>
       )}
       <PreviewBar templates={templates ?? []} ownSites={ownSites ?? []} current={hrefOf(shown)} />
     </div>

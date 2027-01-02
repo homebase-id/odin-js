@@ -155,6 +155,7 @@ export const PostChannelTeaser: FC<PostChannelTeaserProps> = ({
         {index !== 0 ? (
           <div className="absolute bottom-20 left-[-1.6rem] top-0 hidden w-14 flex-col justify-center bg-opacity-25 px-2 sm:flex">
             <button
+              aria-label={`${t('Previous')}: ${title}`}
               className="rounded-full bg-surface-container-high p-2"
               onClick={() => doScroll(-1)}
             >
@@ -165,6 +166,7 @@ export const PostChannelTeaser: FC<PostChannelTeaserProps> = ({
         {index < maxIndex - 0.01 || hasNextPage ? (
           <div className="absolute bottom-20 right-[-1.6rem] top-0 hidden w-14 flex-col justify-center bg-opacity-25 px-2 sm:flex">
             <button
+              aria-label={`${t('Next')}: ${title}`}
               className="rounded-full bg-surface-container-high p-2"
               onClick={() => doScroll(+1)}
             >
@@ -192,7 +194,11 @@ const PostTeaser: FC<PostTeaserProps> = ({ className, postFile, linkRoot }) => {
 
   return (
     <div className={`mb-0 h-full flex-shrink-0 flex-grow-0 p-1 ${className}`}>
-      <Link to={linkRoot + (postContent.slug ?? postContent.id)} className="flex flex-col">
+      <Link
+        to={linkRoot + (postContent.slug ?? postContent.id)}
+        aria-label={listedCaption(postContent)?.trim() ? undefined : t('Untitled')}
+        className="flex flex-col"
+      >
         <div className="relative aspect-video overflow-hidden transition-transform duration-300 hover:scale-110">
           {postContent.primaryMediaFile && primaryPayload ? (
             <PrimaryMedia

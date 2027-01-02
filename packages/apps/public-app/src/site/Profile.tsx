@@ -23,7 +23,7 @@ import type { PostContent } from '@homebase-id/js-lib/public';
 import { CardImg } from '../cards/parts/CardImg';
 import { cardPost, formatPostDate, postDate, postImage, usePostHref } from '../cards/parts/posts';
 import { isScriptLink } from '../cards/parts/linkMark';
-import { socialLabel } from '../cards/parts/Socials';
+import { socialLabel } from '../cards/parts/socialLabel';
 import type { CardPost } from '../cards/useCardData';
 import { useFollowLink } from '../components/ConnectionActions/FollowLink/FollowLink';
 import { BetterLink, useAllLinks } from '../components/ui/Layout/Links/Links';
@@ -77,6 +77,7 @@ const PHOTO_SHAPES = { circle: 'rounded-full', square: '', rounded: 'rounded-2xl
 
 export const Photo = ({ block }: Leaf<'photo'>) => {
   const source = usePhotoSource();
+  const name = useSiteData().data?.owner?.displayName;
   const [isOpen, setIsOpen] = useState(false);
   if (!source?.fileId || !source.fileKey) return null;
   const { size, shape, overlap } = block;
@@ -84,7 +85,7 @@ export const Photo = ({ block }: Leaf<'photo'>) => {
     <>
       <button
         type="button"
-        aria-label={t('Open photo')}
+        aria-label={name ? `${t('Open photo')}: ${name}` : t('Open photo')}
         onClick={() => setIsOpen(true)}
         className={`bg-background relative z-10 block cursor-zoom-in overflow-hidden ${PHOTO_SHAPES[shape]} ${FOCUS} ${
           size === 'full'
@@ -94,7 +95,7 @@ export const Photo = ({ block }: Leaf<'photo'>) => {
       >
         <SitePicture
           name="photo"
-          alt=""
+          alt={name ?? ''}
           fit="cover"
           className={size === 'full' ? 'aspect-square w-full' : 'h-full w-full'}
         />
@@ -105,6 +106,7 @@ export const Photo = ({ block }: Leaf<'photo'>) => {
           fileId={source.fileId}
           fileKey={source.fileKey}
           lastModified={source.lastModified}
+          alt={name}
           onClose={() => setIsOpen(false)}
         />
       ) : null}
@@ -316,7 +318,7 @@ export const LinkList = ({ block }: List) => {
   const look =
     block.look === 'list'
       ? {
-          className: `relative flex min-h-11 items-center gap-3 border-b border-outline-variant py-4 text-lg transition-colors hover:text-primary ${justify} ${FOCUS}`,
+          className: `relative flex min-h-11 w-full items-center gap-3 border-b border-outline-variant py-4 text-lg transition-colors hover:text-primary ${justify} ${FOCUS}`,
         }
       : buttonLook(site.style, block.outlined, stacked ? 'flex! w-full text-start' : '');
   return (
