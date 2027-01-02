@@ -72,7 +72,9 @@ export const OdinImage = ({
 
   const weDontHaveSourceProps = !props.fileId || !props.fileKey || !props.targetDrive;
 
-  const [isNear, setIsNear] = useState(!deferUntilNear || typeof IntersectionObserver === 'undefined');
+  const [isNear, setIsNear] = useState(
+    !deferUntilNear || typeof IntersectionObserver === 'undefined'
+  );
   useEffect(() => {
     const wrapper = wrapperRef.current;
     if (isNear || !wrapper) return;
@@ -118,15 +120,12 @@ export const OdinImage = ({
       },
       window.devicePixelRatio
     );
-    const isCropped = fit === 'cover';
-    if (sizes) {
-      setLoadSize(selectThumbSize(place, sizes, isCropped));
-      return;
-    }
-
     // Without a place it isn't drawn, and shouldn't be fetched
     if (!place.pixelWidth || !place.pixelHeight) return;
-    setLoadSize(isCropped ? place : fitInto(place, naturalSize));
+
+    const isCropped = fit === 'cover';
+    if (sizes) setLoadSize(selectThumbSize(place, sizes, isCropped));
+    else setLoadSize(isCropped ? place : fitInto(place, naturalSize));
   };
 
   useEffect(() => {
@@ -159,7 +158,14 @@ export const OdinImage = ({
         naturalSize?.pixelWidth && naturalSize?.pixelHeight && fit !== 'cover'
           ? {
               aspectRatio: `${naturalSize?.pixelWidth}/${naturalSize?.pixelHeight}`,
-              maxWidth: maxWidth || (naturalSize.pixelWidth > 50 ? `${naturalSize.pixelWidth}px` : undefined),
+              // A box as wide as what is in it has no width before that is there
+              ...(isSizeKnown && !maxWidth
+                ? { width: `${naturalSize.pixelWidth}px`, maxWidth: '100%' }
+                : {
+                    maxWidth:
+                      maxWidth ||
+                      (naturalSize.pixelWidth > 50 ? `${naturalSize.pixelWidth}px` : undefined),
+                  }),
             }
           : undefined
       }
@@ -225,7 +231,7 @@ export const OdinImage = ({
             onLoad?.();
           }}
           onError={() => setIsFatalError(true)}
-          className={`relative transition-opacity duration-300 ${imgFitClassNames} ${isSizeKnown && fit !== 'cover' ? 'w-full' : ''} ${isFinal ? 'opacity-100' : 'opacity-0'}`}
+          className={`relative transition-opacity duration-300 ${imgFitClassNames} ${isSizeKnown && fit !== 'cover' ? 'w-full' : ''} ${isFinal && !isOriginalLoaded ? 'opacity-100' : 'opacity-0'}`}
         />
       ) : null}
       {withOriginal && isFinal && loadSize !== 'full' ? (

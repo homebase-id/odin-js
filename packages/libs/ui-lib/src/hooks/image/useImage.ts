@@ -110,10 +110,7 @@ export const useImage = (props: {
       };
     });
 
-    // Check if we have entry without size (as that would be payload)
-    const payload = cachedEntriesWithSize.find((entry) => !entry.size);
-    if (payload) return payload;
-
+    // The payload doesn't stand in for a thumbnail: a browser may not be able to show it
     if (!size) return cachedEntriesWithSize.find((entry) => !entry.size);
 
     return cachedEntriesWithSize

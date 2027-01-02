@@ -29,10 +29,7 @@ export const withoutTiny = (thumbnails: ImageSize[] | undefined) =>
       Math.max(pixelWidth, pixelHeight) > (tinyThumbSize.maxPixelDimension ?? 0)
   );
 
-/**
- * The smallest thumbnail that covers the view, stretched by 10% at most, or else the largest: as `selectThumbSize` in
- * our apps. A cropped picture has to fill both edges, a fitted one only one.
- */
+/** As `selectThumbSize` in our apps, which every client has to follow */
 export const selectThumbSize = (
   view: ImageSize,
   thumbnails: ImageSize[],
