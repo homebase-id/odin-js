@@ -63,6 +63,8 @@ export const PrimaryMedia = ({
       {isImage ? (
         <Image
           keepSize
+          deferUntilNear
+          thumbnails={file.thumbnails}
           odinId={odinId}
           targetDrive={getChannelDrive(channelId)}
           fileId={fileId}

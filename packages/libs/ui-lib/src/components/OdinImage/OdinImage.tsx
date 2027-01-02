@@ -6,7 +6,12 @@ import Loader from '../ui/Icons/Loader/Loader';
 import { Exclamation } from '../ui/Icons/Exclamation';
 import { ImageSize } from '@homebase-id/js-lib/core';
 import { useIntersection } from '../../hooks/intersection/useIntersection';
-import { ThumbnailMeta } from '@homebase-id/js-lib/media';
+import {
+  screenPixels,
+  selectThumbSize,
+  ThumbnailMeta,
+  tinyThumbSize,
+} from '@homebase-id/js-lib/media';
 
 export interface OdinImageProps
   extends Omit<Omit<OdinPreviewImageProps, 'onLoad'>, 'blockFetchFromServer'> {
@@ -21,6 +26,10 @@ export interface OdinImageProps
   position?: 'left' | 'center';
   preferObjectUrl?: boolean; // => Prefer image urls over base64; But the objectUrls are never cleared after use;
 
+  /** The stored sizes, when the file's header is known; without it the server chooses one */
+  thumbnails?: ImageSize[];
+  /** Full screen: the original replaces the thumbnail once it is there, when the browser can show it */
+  withOriginal?: boolean;
   naturalSize?: ImageSize;
   maxWidth?: string;
   /** Stays as large as the previewThumbnail says, also when a smaller thumbnail is what comes, so that nothing moves */
@@ -28,6 +37,32 @@ export interface OdinImageProps
 }
 
 const thumblessContentTypes = ['image/svg+xml', 'image/gif'];
+
+const largest = (sizes: ImageSize[] = []) =>
+  sizes.reduce<ImageSize | undefined>(
+    (max, size) => (max && max.pixelWidth >= size.pixelWidth ? max : size),
+    undefined
+  );
+
+/** The tiny is in the list as well, and is no picture to end with */
+const withoutTiny = (sizes: ImageSize[] | undefined) =>
+  sizes?.filter(
+    ({ pixelWidth, pixelHeight }) =>
+      Math.max(pixelWidth, pixelHeight) > tinyThumbSize.maxPixelDimension
+  );
+
+/** The size a picture is drawn in when it is fitted into a place */
+const fitInto = (place: ImageSize, picture: ImageSize | undefined): ImageSize => {
+  if (!picture?.pixelWidth || !picture.pixelHeight) return place;
+  const scale = Math.min(
+    place.pixelWidth / picture.pixelWidth,
+    place.pixelHeight / picture.pixelHeight
+  );
+  return {
+    pixelWidth: Math.round(picture.pixelWidth * scale),
+    pixelHeight: Math.round(picture.pixelHeight * scale),
+  };
+};
 
 export const OdinImage = ({
   className,
@@ -39,6 +74,8 @@ export const OdinImage = ({
   onLoad,
   lazyLoad = true,
   deferUntilNear,
+  thumbnails,
+  withOriginal,
   naturalSize: naturalSizeProp,
   maxWidth,
   keepSize,
@@ -51,6 +88,7 @@ export const OdinImage = ({
 
   const [isTinyLoaded, setIsTinyLoaded] = useState(false);
   const [isFinal, setIsFinal] = useState(false);
+  const [isOriginalLoaded, setIsOriginalLoaded] = useState(false);
   const [isFatalError, setIsFatalError] = useState(false);
 
   const [isInView, setIsInView] = useState(!lazyLoad);
@@ -72,50 +110,42 @@ export const OdinImage = ({
 
   const [loadSize, setLoadSize] = useState<ImageSize | 'full' | undefined>(undefined);
 
-  const [naturalSize, setNaturalSize] = useState<ImageSize | undefined>(naturalSizeProp || previewThumbnail);
+  const largestThumb = largest(withoutTiny(thumbnails));
   // An old preview has its own size, not the picture's
-  const isSizeKnown = keepSize && (previewThumbnail?.pixelWidth ?? 0) > 50;
+  const hasPreviewSize = (previewThumbnail?.pixelWidth ?? 0) > 50;
+  const isSizeKnown = (keepSize && hasPreviewSize) || !!largestThumb;
+  const [naturalSize, setNaturalSize] = useState<ImageSize | undefined>(
+    naturalSizeProp || (hasPreviewSize ? previewThumbnail : largestThumb || previewThumbnail)
+  );
   const [tinyThumb, setTinyThumb] = useState<ThumbnailMeta | undefined>();
 
   const calculateSize = () => {
     if (loadSize !== undefined) return;
 
-    // If no element or nothing to create a size that has the aspect ratio, don't bother and load full...
-    // If the image is an svg.. Then there are no thumbs and we should just load the full image;
+    const sizes = withoutTiny(thumbnails ?? tinyThumb?.sizes);
+    // An svg has no thumbnails, and a file without any has nothing but its original
     if (
-      !previewImgRef.current ||
+      !wrapperRef.current ||
       thumblessContentTypes.includes(
         previewThumbnail?.contentType || tinyThumb?.contentType || ''
       ) ||
-      (tinyThumb && !tinyThumb?.sizes?.length)
+      sizes?.length === 0
     ) {
       setLoadSize(avoidPayload ? { pixelHeight: 200, pixelWidth: 200 } : 'full');
       return;
     }
 
-    const targetWidth = previewImgRef.current?.clientWidth;
-    const targetHeight = previewImgRef.current?.clientHeight;
-
-    // Find the best matching size in the meta sizes
-    let matchingSize = tinyThumb?.sizes?.find((size) => {
-      return targetWidth < size.pixelWidth && targetHeight < size.pixelHeight;
-    });
-
-    // If no exact size, pass the size of the img element
-    // If targetWidth or targetHeight is 0, we can't calculate the size; And shouldn't even fetch
-    if (!matchingSize && targetWidth && targetHeight) {
-      // The preview size is heavily rounded so we recalculate the pixelHeight
-      const validatedHeight = naturalSize
-        ? Math.round(targetWidth * (naturalSize.pixelHeight / naturalSize.pixelWidth))
-        : targetHeight;
-
-      matchingSize = {
-        pixelWidth: targetWidth,
-        pixelHeight: validatedHeight,
-      };
-    }
-
-    setLoadSize(matchingSize);
+    const place = screenPixels(
+      {
+        pixelWidth: wrapperRef.current.clientWidth,
+        pixelHeight: wrapperRef.current.clientHeight || previewImgRef.current?.clientHeight || 0,
+      },
+      window.devicePixelRatio
+    );
+    if (sizes) setLoadSize(selectThumbSize(place, sizes, fit === 'cover'));
+    // Without a place it isn't drawn, and shouldn't be fetched
+    else if (place.pixelWidth && place.pixelHeight)
+      setLoadSize(fit === 'cover' ? place : fitInto(place, naturalSize));
   };
 
   useEffect(() => {
@@ -159,7 +189,7 @@ export const OdinImage = ({
         // The picture itself has it once it is there, so that it isn't said twice
         alt={loadSize === undefined ? props.alt : ''}
         onLoad={(naturalSize: ImageSize | undefined, tinyThumb: ThumbnailMeta | undefined) => {
-          setNaturalSize((oldVal) => naturalSize || oldVal);
+          if (!isSizeKnown) setNaturalSize((oldVal) => naturalSize || oldVal);
           setTinyThumb(tinyThumb);
           setIsTinyLoaded(true);
         }}
@@ -215,6 +245,21 @@ export const OdinImage = ({
           }}
           onError={() => setIsFatalError(true)}
           className={`relative transition-opacity duration-300 ${imgFitClassNames} ${isSizeKnown && fit !== 'cover' ? 'w-full' : ''} ${isFinal ? 'opacity-100' : 'opacity-0'}`}
+        />
+      ) : null}
+      {withOriginal && isFinal && loadSize !== 'full' ? (
+        <OdinPayloadImage
+          {...props}
+          naturalSize={naturalSize}
+          probablyEncrypted={probablyEncrypted}
+          onLoad={({ currentTarget: { naturalWidth, naturalHeight } }) => {
+            setNaturalSize({ pixelWidth: naturalWidth, pixelHeight: naturalHeight });
+            setIsOriginalLoaded(true);
+          }}
+          // The thumbnail stays when this can't be shown
+          onError={undefined}
+          alt=""
+          className={`absolute inset-0 h-full w-full object-contain ${isOriginalLoaded ? '' : 'opacity-0'}`}
         />
       ) : null}
       {isFatalError ? <FatalError /> : null}

@@ -115,6 +115,7 @@ export const MediaGallery = ({
                         lastModified={lastModified}
                         targetDrive={targetDrive}
                         previewThumbnail={file.previewThumbnail}
+                        thumbnails={file.thumbnails}
                         fit="cover"
                         probablyEncrypted={probablyEncrypted}
                         avoidPayload={isVideo}

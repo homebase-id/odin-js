@@ -191,6 +191,7 @@ export const ImageLightbox = (props: (OneImage | ManyImages) & { onClose: () => 
               systemFileType={image.systemFileType}
               alt={image.alt}
               fit="contain"
+              withOriginal
             />
           )}
 

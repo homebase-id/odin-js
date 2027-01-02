@@ -620,9 +620,7 @@ const ImageNode = ({ node, parent }: Props) => {
   let img: ReactNode;
   if (fileKey) {
     if (!options) return null;
-    const previewThumbnail = options.previewThumbnails?.find(
-      (payload) => payload.key === fileKey
-    )?.previewThumbnail;
+    const payload = options.previewThumbnails?.find(({ key }) => key === fileKey);
     img = (
       <Image
         targetDrive={options.imageDrive}
@@ -630,7 +628,8 @@ const ImageNode = ({ node, parent }: Props) => {
         globalTransitId={fileId ? undefined : options.defaultGlobalTransitId}
         lastModified={options.lastModified}
         fileKey={fileKey}
-        previewThumbnail={previewThumbnail}
+        previewThumbnail={payload?.previewThumbnail}
+        thumbnails={payload?.thumbnails}
         odinId={odinId}
         alt={alt}
         className={imgClass}
