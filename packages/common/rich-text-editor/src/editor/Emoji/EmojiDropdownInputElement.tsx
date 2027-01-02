@@ -35,6 +35,7 @@ export const EmojiDropdownInputElement = withRef<typeof PlateElement>(({ ...prop
   const [emojis, setEmojis] = useState<DropdownValue[]>();
 
   useEffect(() => {
+    let isCurrent = true;
     (async () => {
       if (!value || value.trim().length === 0) return [];
       const database = emojiDatabase();
@@ -55,8 +56,12 @@ export const EmojiDropdownInputElement = withRef<typeof PlateElement>(({ ...prop
         };
       });
 
-      setEmojis(dropdownValues);
+      // The first searches wait for the list, and then end in any order
+      if (isCurrent) setEmojis(dropdownValues);
     })();
+    return () => {
+      isCurrent = false;
+    };
   }, [value]);
 
   return (

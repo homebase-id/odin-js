@@ -7,9 +7,10 @@ let database: Database | undefined;
 
 /** Shared, and made on first use: making it fetches the list */
 export const emojiDatabase = () => {
-  if (database) return database;
-  const made = new Database({ dataSource: EMOJI_LIST });
+  const current = (database ??= new Database({ dataSource: EMOJI_LIST }));
   // One that couldn't fetch the list never tries again, so the next use makes another
-  made.ready().catch(() => (database = undefined));
-  return (database = made);
+  current.ready().catch(() => {
+    if (database === current) database = undefined;
+  });
+  return current;
 };
