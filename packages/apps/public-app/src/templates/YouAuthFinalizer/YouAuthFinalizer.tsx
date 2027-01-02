@@ -22,7 +22,7 @@ const ERROR_MESSAGES: Record<string, string> = {
 };
 
 const SignInProblem = ({ code }: { code: string }) => (
-  <section className="flex min-h-screen flex-col justify-center">
+  <main className="flex min-h-screen flex-col justify-center">
     <div className="container mx-auto max-w-lg p-5">
       <p className="mb-2 text-lg">
         {ERROR_MESSAGES[code] ?? t('Something went wrong signing in.')}
@@ -33,7 +33,7 @@ const SignInProblem = ({ code }: { code: string }) => (
         {t('Error')}: <span className="font-mono">{code}</span>
       </p>
     </div>
-  </section>
+  </main>
 );
 
 const YouAuthFinalizer = () => {

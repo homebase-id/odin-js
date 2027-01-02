@@ -32,6 +32,7 @@ export const OdinPayloadImage = ({
 
   onError,
   preferObjectUrl,
+  alt = '',
   ...props
 }: OdinPayloadImageProps) => {
   const {
@@ -62,5 +63,5 @@ export const OdinPayloadImage = ({
     if (isImageFetched && !imageData) onError?.();
   }, [imageData, isImageFetched]);
 
-  return <img src={imageData?.url} onError={onError} {...props} />;
+  return <img src={imageData?.url} alt={alt} onError={onError} {...props} />;
 };

@@ -59,6 +59,7 @@ const ChannelSidebar = ({ className }: { className: string }) => {
       <div className="lg:hidden">
         <Label>{t('Channel')}:</Label>
         <Select
+          aria-label={t('Channel')}
           defaultValue={'all'}
           onChange={(e) => {
             const channel = channels?.find((chnl) =>

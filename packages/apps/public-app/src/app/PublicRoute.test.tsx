@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
+import { unnamedIn } from '../testing/unnamed';
 import { PublicRoute } from './App';
 
 let themeId: string | undefined;
@@ -34,6 +35,7 @@ it('shows a placeholder while the homepage is off, but for the owner’s preview
     expect(at('/home-preview?own=x')).toBe('the page');
     for (const address of ['/', '/posts', '/home-preview/x'])
       expect(at(address)).toContain('This is a registered');
+    expect(unnamedIn(at('/'))).toEqual([]);
 
     for ([isOwner, isAuthenticated] of [
       [false, false],
@@ -41,6 +43,7 @@ it('shows a placeholder while the homepage is off, but for the owner’s preview
       [true, false],
     ])
       expect(at('/home-preview?own=x')).toContain('This is a registered');
+    expect(unnamedIn(at('/'))).toEqual([]);
   }
 });
 

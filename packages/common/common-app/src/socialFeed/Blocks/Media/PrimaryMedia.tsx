@@ -29,6 +29,7 @@ export const PrimaryMedia = ({
   probablyEncrypted,
   onClick,
   clickToLoad,
+  alt,
 }: {
   odinId?: string;
   file: PayloadDescriptor;
@@ -42,6 +43,8 @@ export const PrimaryMedia = ({
   probablyEncrypted?: boolean;
   onClick?: (e: React.MouseEvent<HTMLDivElement, MouseEvent>) => void;
   clickToLoad?: boolean;
+  /** Describes a picture; without it the picture is decoration */
+  alt?: string;
 }) => {
   const doNavigate = (e: React.MouseEvent<HTMLDivElement, MouseEvent>) => {
     onClick && onClick(e);
@@ -70,6 +73,7 @@ export const PrimaryMedia = ({
           previewThumbnail={previewThumbnail}
           fit={fit}
           probablyEncrypted={probablyEncrypted}
+          alt={alt}
         />
       ) : isVideo ? (
         <>

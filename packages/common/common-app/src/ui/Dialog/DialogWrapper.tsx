@@ -1,6 +1,7 @@
 import { ReactNode, useEffect, useRef } from 'react';
 
 import { useOutsideTrigger } from '../../hooks/clickedOutsideTrigger/useClickedOutsideTrigger';
+import { t } from '../../helpers/i18n/dictionary';
 import { Times } from '../../ui/Icons';
 
 export const DialogWrapper = ({
@@ -95,7 +96,7 @@ export const DialogWrapper = ({
                     </h3>
                   ) : null}
                   {onClose ? (
-                    <button onClick={onClose} className="ml-auto p-2">
+                    <button onClick={onClose} aria-label={t('Close')} className="ml-auto p-2">
                       <Times className="h-5 w-5" />
                     </button>
                   ) : null}

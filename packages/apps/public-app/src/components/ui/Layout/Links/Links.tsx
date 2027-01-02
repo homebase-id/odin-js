@@ -83,49 +83,57 @@ export const BetterLink = ({
     }, 2000);
   }, [isCopied]);
 
-  return (
-    <>
-      <a
-        href={link}
-        className={
-          look?.className ??
-          `relative m-2 flex flex-row hover:shadow-lg focus:outline-none ${
-            style === 'secondary'
-              ? `rounded border hover:bg-background`
-              : `rounded border-0 bg-primary text-primary-contrast transition-colors hover:bg-primary hover:bg-opacity-80`
-          } ${className ?? ''}`
-        }
-        style={look?.style}
-        target="_blank"
-        rel={'noopener noreferrer'}
-        onClick={(e) => {
-          if (copyText) {
-            e.preventDefault();
-            setIsCopied(true);
-            navigator.clipboard.writeText(copyText);
-          }
-        }}
-      >
-        <Icon
-          className={`my-auto ${look ? 'shrink-0' : style === 'secondary' ? 'mr-2' : 'mr-5'} h-5 w-5`}
-        />
-        {copyText ? (
-          <div className="flex w-full flex-row">
-            {children}
-            <ClipboardIcon className="ml-auto h-5 w-5" />
-          </div>
-        ) : (
-          children
-        )}
-        {isCopied && (
-          <div className="absolute inset-0 z-10 flex w-full flex-row items-center justify-center">
-            <span className="rounded-lg bg-background/75 px-2 py-1 text-foreground shadow-lg">
-              {t('Copied')}
-            </span>
-          </div>
-        )}
-      </a>
-    </>
+  const shown = {
+    className:
+      look?.className ??
+      `relative m-2 flex flex-row hover:shadow-lg ${
+        style === 'secondary'
+          ? `rounded border hover:bg-background`
+          : `rounded border-0 bg-primary text-primary-contrast transition-colors hover:bg-primary hover:bg-opacity-80`
+      } ${className ?? ''}`,
+    style: look?.style,
+  };
+  const icon = (
+    <Icon
+      className={`my-auto ${look ? 'shrink-0' : style === 'secondary' ? 'mr-2' : 'mr-5'} h-5 w-5`}
+    />
+  );
+
+  return copyText ? (
+    <button
+      type="button"
+      {...shown}
+      // Of itself a button centres its text, and the links beside it don't
+      className={`[text-align:inherit] ${shown.className}`}
+      onClick={() => {
+        setIsCopied(true);
+        navigator.clipboard.writeText(copyText);
+      }}
+    >
+      {icon}
+      <div className="flex w-full flex-row">
+        {children}
+        <ClipboardIcon className="ml-auto h-5 w-5" />
+      </div>
+      {isCopied && (
+        <div className="absolute inset-0 z-10 flex w-full flex-row items-center justify-center">
+          <span className="rounded-lg bg-background/75 px-2 py-1 text-foreground shadow-lg">
+            {t('Copied')}
+          </span>
+        </div>
+      )}
+    </button>
+  ) : (
+    <a
+      href={link}
+      {...shown}
+      target="_blank"
+      rel={'noopener noreferrer'}
+      aria-label={children ? undefined : link}
+    >
+      {icon}
+      {children}
+    </a>
   );
 };
 

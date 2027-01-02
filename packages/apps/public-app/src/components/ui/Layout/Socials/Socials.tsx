@@ -1,4 +1,5 @@
 import { useSocials } from '@homebase-id/common-app';
+import { socialLabel } from '../../../../cards/parts/socialLabel';
 
 const Socials = ({ className }: { className: string }) => {
   const { data: socials } = useSocials();
@@ -16,7 +17,7 @@ const Socials = ({ className }: { className: string }) => {
             key={index}
           >
             <socialLink.icon className="h-5 w-5" />
-            <span className="sr-only">{socialLink.copyText}</span>
+            <span className="sr-only">{socialLabel(socialLink)}</span>
           </a>
         ))}
     </span>

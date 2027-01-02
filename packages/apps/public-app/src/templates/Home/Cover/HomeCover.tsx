@@ -38,6 +38,7 @@ const HomeCover = ({ templateSettings }: { templateSettings?: ThemeCoverSettings
                 lastModified={owner?.profileImageLastModified}
                 targetDrive={targetDrive}
                 keepSize
+                alt={owner.displayName}
                 className="w-full"
               />
             ) : null}

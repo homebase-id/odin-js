@@ -6,7 +6,8 @@ import { CardItemText, featuredLink, hasBlockContent, isDrawnEntry } from '../..
 import { CardPortrait, portraitImage } from '../../parts/Portrait';
 import { BreakAtDots, CardName } from '../../parts/Type';
 import { CardBanner, CardBio, headerImage, nameStep } from '../../parts/Header';
-import { hostName, socialHandles, socialLabel } from '../../parts/Socials';
+import { socialHandles } from '../../parts/Socials';
+import { hostName, socialLabel } from '../../parts/socialLabel';
 import { CardArrow } from '../../parts/Arrow';
 import { plan, type Entry, type Tile } from './plan';
 import { CardImg } from '../../parts/CardImg';

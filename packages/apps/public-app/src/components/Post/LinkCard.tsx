@@ -51,6 +51,7 @@ export const LinkCard = ({
           href={link.url}
           target="_blank"
           rel="noopener noreferrer"
+          aria-label={link.title || link.url}
           className="bg-foreground/10 relative block w-full overflow-hidden"
           style={{ aspectRatio: size ? `${size[0]}/${size[1]}` : '16/9' }}
         >

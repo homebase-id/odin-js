@@ -52,10 +52,18 @@ test('links only to http(s), mailto or a same-site path', () => {
     { type: 'p', children: [{ type: 'a', url: '/posts/x', children: [{ text: 'ok' }] }] },
   ]);
   expect(html).not.toContain('javascript:');
+  // Of another only the words stay
+  expect(html.match(/<a /g)).toHaveLength(1);
+  expect(html).toContain('bad');
   expect(html).toContain('href="/posts/x"');
   expect(render([{ type: 'link', linkText: 'Read more', linkTarget: 'javascript:alert(1)' }])).toContain(
     '<p>Read more</p>'
   );
+  // One that an import left empty says at least where it goes
+  const link = (children: unknown[]) => render([{ type: 'a', url: 'https://a.test/x.jpg', children }]);
+  for (const children of [[], [{ text: ' ' }], [{ type: 'span', children: [null] }]])
+    expect(link(children)).toContain('aria-label="https://a.test/x.jpg"');
+  expect(link([{ type: 'span', children: [{ text: 'words' }] }])).not.toContain('aria-label');
   vi.unstubAllGlobals();
 });
 

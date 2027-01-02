@@ -1,4 +1,5 @@
 import { useState, useRef, Suspense, useEffect } from 'react';
+import { t } from '../../../../helpers/i18n/dictionary';
 import { useOutsideTrigger, useMostSpace } from '../../../../hooks';
 import { ActionButton, ActionButtonProps } from '../../../../ui';
 import { EmojiPicker } from './EmojiPicker';
@@ -44,6 +45,7 @@ export const EmojiSelector = ({
       <ActionButton
         type="mute"
         size={size}
+        aria-label={defaultValue ? undefined : t('Emoji')}
         className={className}
         onClick={(e) => {
           e.preventDefault();

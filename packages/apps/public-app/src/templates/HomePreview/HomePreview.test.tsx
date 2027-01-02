@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { DotYouClientProvider } from '@homebase-id/common-app';
 import { expect, it, vi } from 'vitest';
+import { unnamedIn } from '../../testing/unnamed';
 import HomePreview from './HomePreview';
 
 let isOwner = false;
@@ -107,6 +108,13 @@ it('draws the active site as the page of today, and the theme’s own without a 
   activeSite = { pages: [] };
   expect(preview('')).toBe(classic);
   activeSite = undefined;
+});
+
+it('has one <main>, and a name for everything, in whatever it shows', () => {
+  isOwner = true;
+  const sites = [file('free', { name: 'Free', kind: 'page' })];
+  for (const query of ['', 'site=shop', 'own=mine', 'own=free', 'own=gone'])
+    expect(unnamedIn(preview(query, sites)), query).toEqual([]);
 });
 
 it('waits for the templates only to draw one', () => {
